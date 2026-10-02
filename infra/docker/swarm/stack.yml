@@ -1,0 +1,101 @@
+# Docker Swarm stack — application services only.
+# Postgres / Redis / MinIO / mail live in a separate infra stack; attach via EXTERNAL_NETWORK.
+#
+# Usage:
+#   cp infra/docker/swarm/.env.example infra/docker/swarm/.env   # fill in values
+#   docker compose --env-file infra/docker/swarm/.env \
+#     -f infra/docker/swarm/stack.yml config | docker stack deploy -c - abitrack
+#
+# Images must already be built/pushed (see infra/docker/{api,panel}/Dockerfile).
+
+x-deploy-defaults: &deploy_defaults
+  restart_policy:
+    condition: on-failure
+    delay: 5s
+    max_attempts: 3
+    window: 120s
+  update_config:
+    parallelism: 1
+    delay: 10s
+    order: start-first
+    failure_action: rollback
+  rollback_config:
+    parallelism: 1
+    delay: 5s
+
+services:
+  api:
+    image: ${API_IMAGE:-abitrack-api:latest}
+    networks:
+      - dokploy-network
+    ports:
+      - target: 3000
+        published: 3000
+        protocol: tcp
+        mode: ingress
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: "3000"
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # Opt-in features (default false). When enabled, API Zod requires the matching vars.
+      STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
+      STORAGE_PRESIGN_EXPIRES_SECONDS: ${STORAGE_PRESIGN_EXPIRES_SECONDS:-900}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-abitrack <noreply@example.com>}
+      MAIL_APP_NAME: ${MAIL_APP_NAME:-abitrack}
+      NOTIFICATION_ENABLED: ${NOTIFICATION_ENABLED:-false}
+      REDIS_URL: ${REDIS_URL:-}
+      NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
+      NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
+      NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
+      # Keep false while replicas=1. If you scale api, set true and migrate out-of-band.
+      skip_migration: "false"
+    deploy:
+      <<: *deploy_defaults
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  panel:
+    image: ${PANEL_IMAGE:-abitrack-panel:latest}
+    networks:
+      - abitrack
+    ports:
+      - target: 8080
+        published: 8080
+        protocol: tcp
+        mode: ingress
+    environment:
+      # Browser calls same-origin /api/v1; nginx proxies /api → API_PROXY_TARGET.
+      API_BASE_URL: ${PANEL_API_BASE_URL:-/api/v1}
+      API_PROXY_TARGET: ${PANEL_API_PROXY_TARGET:-http://api:3000}
+      APP_ENV: ${APP_ENV:-production}
+    deploy:
+      <<: *deploy_defaults
+      replicas: 1
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+
+networks:
+  dokploy-network:
+    external: true

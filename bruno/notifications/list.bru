@@ -1,0 +1,32 @@
+meta {
+  name: List
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/notifications?limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  limit: 20
+  ~cursor:
+  ~sort: createdAt:desc
+  ~filter[unread]: true
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns notification page", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("data");
+    expect(body).to.have.property("nextCursor");
+    expect(body).to.have.property("hasMore");
+  });
+}

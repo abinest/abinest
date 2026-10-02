@@ -1,0 +1,59 @@
+---
+description: Vue 3 SPA panel conventions — components, state, data fetching, UI and i18n
+globs: apps/panel/**/*.ts,apps/panel/**/*.vue
+alwaysApply: false
+---
+
+# Panel Conventions (Vue 3 SPA)
+
+Stack: Vite + Vue 3 `<script setup lang="ts">` + TypeScript, shadcn-vue (Reka) + Tailwind,
+Pinia + TanStack Query, Vue Router, vue-i18n.
+
+## Components (SFC)
+- Always `<script setup lang="ts">`. Never the Options API (lint enforces `script-setup` only).
+- SFC block order: `<script>` → `<template>` → `<style>`. Macro order:
+  `defineOptions` → `defineProps` → `defineEmits` → `defineSlots`.
+- Type props/emits with the generic form; give defaults via `withDefaults`. Use PascalCase for
+  component tags in templates. Keep `<style>` scoped; prefer Tailwind utilities over ad-hoc CSS.
+- Extract reusable logic into composables in `src/composables/` named `useXxx.ts`.
+
+```vue
+<script setup lang="ts">
+const props = withDefaults(defineProps<{ label: string; loading?: boolean }>(), {
+  loading: false,
+});
+const emit = defineEmits<{ submit: [id: string] }>();
+</script>
+```
+
+## State: client vs server
+- **Pinia** for client/UI state (auth session, theme). One store per domain in
+  `src/stores/`; use the setup-store style. Do not put server data in Pinia.
+- **TanStack Query** for all server state (fetching/caching/mutations). Never fetch in `onMounted`
+  and stash the result in a `ref`.
+- Centralize query keys and keep API calls in a typed client layer (`src/api/`); components call
+  composables like `useUsersQuery()`, not `fetch`/`axios` directly.
+
+## Contracts & types
+- Reuse **`@app/contracts`** Zod schemas for request/response shapes, form validation and query
+  types — never hand-declare interfaces that duplicate the API. Derive types with `z.infer`.
+- Map API errors by the shared `ErrorCode` enum to i18n messages; never render raw server strings.
+
+## Routing & auth
+- Routes are auth-gated by default; protect them with a global navigation guard and mark public
+  routes explicitly (e.g. login/register). Redirect unauthenticated users to the auth layout.
+- Show/hide navigation and actions by role (role-aware menu/guards), but never rely on the client
+  for authorization — the API is the source of truth.
+
+## UI & i18n
+- Use shadcn-vue components from `src/components/ui` (add via CLI); style with Tailwind tokens.
+  For data-heavy tables prefer TanStack Table on top of shadcn primitives. Support light/dark theme.
+- No hardcoded user-facing strings — everything goes through `vue-i18n` (`t('...')`).
+
+## Rules
+- No `console.log` and no floating promises (lint enforces this). Use inline type imports and the
+  shared import ordering.
+- Runtime config comes from `/env.js` → `window.__ENV__` via `src/config/runtime-env.ts`
+  (Docker entrypoint injects it). Prefer same-origin `API_BASE_URL=/api/v1` — Vite (dev) and
+  nginx (Docker) proxy `/api` to the Nest API. Absolute URLs remain allowed. Never hardcode
+  secrets; never put secrets in `window.__ENV__`.

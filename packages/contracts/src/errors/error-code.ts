@@ -1,0 +1,114 @@
+import { z } from "zod";
+
+/**
+ * Shared, stable error codes returned in every error response (`problem.code`).
+ *
+ * These are the contract between API and clients: the frontend maps codes to
+ * i18n messages and typed handling, never parsing free-text `detail`.
+ *
+ * Zod-first: `errorCodeSchema` is the single source of truth; the `ErrorCode`
+ * value object and type are both derived from it.
+ */
+export const errorCodeSchema = z.enum([
+  // Generic / transport-level
+  "INTERNAL_ERROR",
+  "VALIDATION_FAILED",
+  "BAD_REQUEST",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "CONFLICT",
+  "RATE_LIMITED",
+
+  // Auth domain
+  "AUTH_INVALID_CREDENTIALS",
+  "AUTH_EMAIL_IN_USE",
+  "AUTH_INVALID_REFRESH_TOKEN",
+  "AUTH_REFRESH_TOKEN_REUSED",
+  "AUTH_REFRESH_TOKEN_EXPIRED",
+  "AUTH_UNAUTHENTICATED",
+
+  // User domain
+  "USER_NOT_FOUND",
+  "AUTH_INSUFFICIENT_ROLE",
+
+  // Storage domain
+  "STORAGE_OBJECT_NOT_FOUND",
+  "STORAGE_OPERATION_FAILED",
+
+  // Mail domain
+  "MAIL_SEND_FAILED",
+  "MAIL_TEMPLATE_NOT_FOUND",
+
+  // Notification domain
+  "NOTIFICATION_NOT_FOUND",
+  "NOTIFICATION_CHANNEL_FAILED",
+  "NOTIFICATION_QUEUE_FAILED",
+]);
+
+export type ErrorCode = z.infer<typeof errorCodeSchema>;
+
+/** Value accessor, e.g. `ErrorCode.USER_NOT_FOUND`. */
+export const ErrorCode = errorCodeSchema.enum;
+
+/** Lowest status considered a server-side fault. */
+const SERVER_ERROR_STATUS = 500;
+
+/** Default HTTP status used when a code is thrown without an explicit one. */
+const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
+  INTERNAL_ERROR: 500,
+  VALIDATION_FAILED: 422,
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  RATE_LIMITED: 429,
+
+  AUTH_INVALID_CREDENTIALS: 401,
+  AUTH_EMAIL_IN_USE: 409,
+  AUTH_INVALID_REFRESH_TOKEN: 401,
+  AUTH_REFRESH_TOKEN_REUSED: 401,
+  AUTH_REFRESH_TOKEN_EXPIRED: 401,
+  AUTH_UNAUTHENTICATED: 401,
+
+  USER_NOT_FOUND: 404,
+  AUTH_INSUFFICIENT_ROLE: 403,
+
+  STORAGE_OBJECT_NOT_FOUND: 404,
+  STORAGE_OPERATION_FAILED: 502,
+
+  MAIL_SEND_FAILED: 502,
+  MAIL_TEMPLATE_NOT_FOUND: 500,
+
+  NOTIFICATION_NOT_FOUND: 404,
+  NOTIFICATION_CHANNEL_FAILED: 502,
+  NOTIFICATION_QUEUE_FAILED: 503,
+};
+
+/** Resolves the conventional HTTP status for a given error code. */
+export function defaultStatusForCode(code: ErrorCode): number {
+  return DEFAULT_STATUS_BY_CODE[code];
+}
+
+const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
+  400: ErrorCode.BAD_REQUEST,
+  401: ErrorCode.UNAUTHORIZED,
+  403: ErrorCode.FORBIDDEN,
+  404: ErrorCode.NOT_FOUND,
+  409: ErrorCode.CONFLICT,
+  422: ErrorCode.VALIDATION_FAILED,
+  429: ErrorCode.RATE_LIMITED,
+};
+
+/**
+ * Maps a bare HTTP status (e.g. from a framework-thrown error) to a generic
+ * error code, so even non-domain errors carry a stable code.
+ */
+export function codeForStatus(status: number): ErrorCode {
+  const mapped = CODE_BY_STATUS[status];
+  if (mapped) {
+    return mapped;
+  }
+  return status >= SERVER_ERROR_STATUS ? ErrorCode.INTERNAL_ERROR : ErrorCode.BAD_REQUEST;
+}

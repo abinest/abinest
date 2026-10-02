@@ -1,0 +1,13 @@
+# Build output
+dist
+
+# Local env files (only .env.example is tracked)
+.env
+.env.*
+!.env.example
+
+# Vite cache
+node_modules/.vite
+
+# Logs
+*.log

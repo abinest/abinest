@@ -1,0 +1,31 @@
+import { fileURLToPath, URL } from "node:url";
+
+import tailwindcss from "@tailwindcss/vite";
+import vue from "@vitejs/plugin-vue";
+import { defineConfig } from "vite";
+
+// Workspace packages emit CJS for Nest; Vite needs ESM named exports, so resolve
+// shared contract sources directly instead of the compiled dist.
+const contractsSrc = fileURLToPath(
+  new URL("../../packages/contracts/src/index.ts", import.meta.url),
+);
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [vue(), tailwindcss()],
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@app/contracts": contractsSrc,
+    },
+  },
+  server: {
+    port: 5173,
+    proxy: {
+      "/api": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+      },
+    },
+  },
+});

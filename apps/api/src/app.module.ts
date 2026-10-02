@@ -1,0 +1,31 @@
+import { Module } from "@nestjs/common";
+
+import { AppController } from "./app.controller";
+import { AppService } from "./app.service";
+import { AuthModule } from "./auth/auth.module";
+import { AppConfigModule } from "./config/config.module";
+import { LoggerAppModule } from "./logger/logger.module";
+import { MailModule } from "./mail/mail.module";
+import { NotificationModule } from "./notification/notification.module";
+import { PrismaModule } from "./prisma/prisma.module";
+import { StorageModule } from "./storage/storage.module";
+
+/**
+ * Feature modules are opt-in via env flags (default false). Zod validates the
+ * matching required vars; here we only gate Nest provider registration so
+ * clients/transports are never constructed when disabled.
+ */
+@Module({
+  imports: [
+    AppConfigModule,
+    LoggerAppModule,
+    PrismaModule,
+    AuthModule,
+    ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule] : []),
+    ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),
+    ...(process.env.NOTIFICATION_ENABLED === "true" ? [NotificationModule] : []),
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
