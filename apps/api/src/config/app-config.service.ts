@@ -76,6 +76,16 @@ export class AppConfigService {
     return this.config.get("CORS_ORIGINS", { infer: true });
   }
 
+  /** Bootstrap admin email. Unset when admin seeding is not configured. */
+  get adminEmail(): string | undefined {
+    return this.config.get("ADMIN_EMAIL", { infer: true });
+  }
+
+  /** Bootstrap admin password. Unset when admin seeding is not configured. */
+  get adminPassword(): string | undefined {
+    return this.config.get("ADMIN_PASSWORD", { infer: true });
+  }
+
   get storageEnabled(): boolean {
     return this.config.get("STORAGE_ENABLED", { infer: true });
   }

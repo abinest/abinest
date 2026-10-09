@@ -8,6 +8,7 @@ import { LoggerAppModule } from "./logger/logger.module";
 import { MailModule } from "./mail/mail.module";
 import { NotificationModule } from "./notification/notification.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { SeedModule } from "./seed/seed.module";
 import { StorageModule } from "./storage/storage.module";
 
 /**
@@ -20,6 +21,7 @@ import { StorageModule } from "./storage/storage.module";
     AppConfigModule,
     LoggerAppModule,
     PrismaModule,
+    SeedModule,
     AuthModule,
     ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule] : []),
     ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),

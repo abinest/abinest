@@ -35,6 +35,9 @@ export const envSchema = z
     JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
     JWT_ACCESS_TTL: z.string().min(1).default("15m"),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+    // Bootstrap admin. Optional when users already exist; the seed step requires both on an empty table.
+    ADMIN_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
+    ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).max(128).optional()),
 
     // CORS — comma-separated list of allowed origins.
     CORS_ORIGINS: z
@@ -86,6 +89,22 @@ export const envSchema = z
     NOTIFICATION_SMS_ENABLED: boolFromEnv("false"),
   })
   .superRefine((env, ctx) => {
+    if (env.ADMIN_EMAIL && !env.ADMIN_PASSWORD) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_PASSWORD"],
+        message: "ADMIN_PASSWORD is required when ADMIN_EMAIL is set",
+      });
+    }
+
+    if (env.ADMIN_PASSWORD && !env.ADMIN_EMAIL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_EMAIL"],
+        message: "ADMIN_EMAIL is required when ADMIN_PASSWORD is set",
+      });
+    }
+
     if (env.STORAGE_ENABLED) {
       if (!env.STORAGE_ENDPOINT) {
         ctx.addIssue({
