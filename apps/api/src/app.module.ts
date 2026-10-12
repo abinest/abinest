@@ -10,6 +10,7 @@ import { NotificationModule } from "./notification/notification.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { SeedModule } from "./seed/seed.module";
 import { StorageModule } from "./storage/storage.module";
+import { UsersModule } from "./users/users.module";
 
 /**
  * Feature modules are opt-in via env flags (default false). Zod validates the
@@ -23,6 +24,7 @@ import { StorageModule } from "./storage/storage.module";
     PrismaModule,
     SeedModule,
     AuthModule,
+    UsersModule,
     ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule] : []),
     ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),
     ...(process.env.NOTIFICATION_ENABLED === "true" ? [NotificationModule] : []),

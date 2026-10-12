@@ -1,25 +1,43 @@
 <script setup lang="ts">
-import { HomeIcon } from "@lucide/vue";
+import { HomeIcon, UsersIcon } from "@lucide/vue";
+import { storeToRefs } from "pinia";
 import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth.store";
 
 const emit = defineEmits<{ navigate: [] }>();
 
 const { t } = useI18n();
 const route = useRoute();
+const { user } = storeToRefs(useAuthStore());
 
-const items = computed(() => [
-  {
-    name: "dashboard" as const,
-    label: t("nav.dashboard"),
-    icon: HomeIcon as Component,
-  },
-]);
+const items = computed(() => {
+  const next: { name: string; label: string; icon: Component }[] = [
+    {
+      name: "dashboard",
+      label: t("nav.dashboard"),
+      icon: HomeIcon,
+    },
+  ];
+
+  if (user.value?.role === "ADMIN") {
+    next.push({
+      name: "users",
+      label: t("nav.users"),
+      icon: UsersIcon,
+    });
+  }
+
+  return next;
+});
 
 function isActive(name: string): boolean {
+  if (name === "users") {
+    return route.name === "users" || route.name === "user-detail";
+  }
   return route.name === name;
 }
 </script>

@@ -1,3 +1,4 @@
+import { type UserRole } from "@app/contracts";
 import { createRouter, createWebHistory } from "vue-router";
 
 import { useAuthStore } from "@/stores/auth.store";
@@ -8,6 +9,8 @@ declare module "vue-router" {
     requiresAuth?: boolean;
     /** When true, authenticated visitors are redirected away (login/register). */
     guestOnly?: boolean;
+    /** Platform role required to enter the route. Checked after authentication. */
+    requiresRole?: UserRole;
   }
 }
 
@@ -42,6 +45,18 @@ export const router = createRouter({
           name: "dashboard",
           component: () => import("@/views/DashboardView.vue"),
         },
+        {
+          path: "users",
+          name: "users",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/users/UsersListView.vue"),
+        },
+        {
+          path: "users/:id",
+          name: "user-detail",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/users/UserDetailView.vue"),
+        },
       ],
     },
     { path: "/:pathMatch(.*)*", redirect: { name: "dashboard" } },
@@ -68,6 +83,12 @@ router.beforeEach(async (to) => {
   }
 
   if (guestOnly && auth.isAuthenticated) {
+    return { name: "dashboard" };
+  }
+
+  const requiredRole = [...to.matched].reverse().find((record) => record.meta.requiresRole)
+    ?.meta.requiresRole;
+  if (requiredRole && auth.user?.role !== requiredRole) {
     return { name: "dashboard" };
   }
 

@@ -1,0 +1,28 @@
+import { type AdminUser } from "@app/contracts";
+
+import { type Prisma } from "../generated/prisma/client";
+
+export const userPublicSelect = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  emailVerified: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.UserSelect;
+
+export type PublicUserRow = Prisma.UserGetPayload<{ select: typeof userPublicSelect }>;
+
+/** Serializes a user row without secrets. Dates are ISO strings. */
+export function toAdminUser(row: PublicUserRow): AdminUser {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    emailVerified: row.emailVerified,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}

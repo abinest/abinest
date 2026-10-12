@@ -30,6 +30,7 @@ export const errorCodeSchema = z.enum([
 
   // User domain
   "USER_NOT_FOUND",
+  "USER_LAST_ADMIN",
   "AUTH_INSUFFICIENT_ROLE",
 
   // Storage domain
@@ -73,6 +74,7 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   AUTH_UNAUTHENTICATED: 401,
 
   USER_NOT_FOUND: 404,
+  USER_LAST_ADMIN: 409,
   AUTH_INSUFFICIENT_ROLE: 403,
 
   STORAGE_OBJECT_NOT_FOUND: 404,

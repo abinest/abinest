@@ -6,4 +6,9 @@ export const queryKeys = {
   auth: {
     me: ["auth", "me"] as const,
   },
+  users: {
+    all: ["users"] as const,
+    list: (filter: { role?: string; email?: string }) => ["users", "list", filter] as const,
+    detail: (id: string) => ["users", "detail", id] as const,
+  },
 } as const;

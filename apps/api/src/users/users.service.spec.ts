@@ -1,0 +1,183 @@
+import { defaultStatusForCode, ErrorCode, updateAdminUserSchema } from "@app/contracts";
+
+import { AppException } from "../common/errors/app.exception";
+import { type PrismaService } from "../prisma/prisma.service";
+
+import { UsersService } from "./users.service";
+
+jest.mock("../prisma/prisma.service", () => ({
+  PrismaService: class PrismaService {},
+}));
+
+const createdAt = new Date("2026-01-02T00:00:00.000Z");
+const updatedAt = new Date("2026-01-03T00:00:00.000Z");
+
+function userRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "user-1",
+    email: "Ada@Example.com",
+    name: "Ada",
+    role: "ADMIN" as const,
+    emailVerified: true,
+    createdAt,
+    updatedAt,
+    ...overrides,
+  };
+}
+
+describe("defaultStatusForCode USER_LAST_ADMIN", () => {
+  it("maps USER_LAST_ADMIN to 409", () => {
+    expect(defaultStatusForCode(ErrorCode.USER_LAST_ADMIN)).toBe(409);
+  });
+});
+
+describe("updateAdminUserSchema", () => {
+  it("rejects a body with neither name nor role", () => {
+    expect(updateAdminUserSchema.safeParse({}).success).toBe(false);
+  });
+
+  it("accepts a name, a role, or a cleared name", () => {
+    expect(updateAdminUserSchema.safeParse({ name: "Ada" }).success).toBe(true);
+    expect(updateAdminUserSchema.safeParse({ role: "USER" }).success).toBe(true);
+    expect(updateAdminUserSchema.safeParse({ name: null }).success).toBe(true);
+  });
+});
+
+describe("UsersService", () => {
+  const prisma = {
+    user: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      count: jest.fn(),
+    },
+    $queryRaw: jest.fn(),
+    $transaction: jest.fn(),
+  };
+
+  const service = new UsersService(prisma as unknown as PrismaService);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.$queryRaw.mockResolvedValue([]);
+    prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
+      fn(prisma),
+    );
+  });
+
+  it("lists with role and case-insensitive email filters and omits the password hash", async () => {
+    prisma.user.findMany.mockResolvedValue([
+      userRow(),
+      userRow({ id: "user-2", email: "ada.other@example.com" }),
+    ]);
+
+    const page = await service.list({
+      limit: 1,
+      sort: [],
+      filter: { role: "ADMIN", email: "ada" },
+    });
+
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          role: "ADMIN",
+          email: { contains: "ada", mode: "insensitive" },
+        },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          emailVerified: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        take: 2,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      }),
+    );
+    expect(page.data).toHaveLength(1);
+    expect(page.hasMore).toBe(true);
+    expect(page.nextCursor).toBe("user-1");
+    expect(page.data[0]).not.toHaveProperty("passwordHash");
+    expect(page.data[0]?.createdAt).toBe(createdAt.toISOString());
+    expect(page.data[0]?.role).toBe("ADMIN");
+  });
+
+  it("returns USER_NOT_FOUND when the user does not exist", async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(service.get("missing")).rejects.toBeInstanceOf(AppException);
+    await expect(service.get("missing")).rejects.toMatchObject({
+      code: ErrorCode.USER_NOT_FOUND,
+    });
+  });
+
+  it("returns a public user without a password hash", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow());
+
+    const user = await service.get("user-1");
+
+    expect(user).not.toHaveProperty("passwordHash");
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        emailVerified: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  });
+
+  it("rejects demoting the last admin and does not write", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow({ role: "ADMIN" }));
+    prisma.user.count.mockResolvedValue(0);
+
+    await expect(service.update("user-1", { role: "USER" })).rejects.toMatchObject({
+      code: ErrorCode.USER_LAST_ADMIN,
+    });
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("demotes an admin when another admin remains", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow({ role: "ADMIN" }));
+    prisma.user.count.mockResolvedValue(1);
+    prisma.user.update.mockResolvedValue(userRow({ role: "USER" }));
+
+    const user = await service.update("user-1", { role: "USER" });
+
+    expect(user.role).toBe("USER");
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { role: "USER" } }),
+    );
+  });
+
+  it("promotes a user without locking admin rows", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow({ role: "USER" }));
+    prisma.user.update.mockResolvedValue(userRow({ role: "ADMIN" }));
+
+    const user = await service.update("user-1", { role: "ADMIN" });
+
+    expect(user.role).toBe("ADMIN");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("renames the last admin without the admin lock", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow({ role: "ADMIN" }));
+    prisma.user.update.mockResolvedValue(userRow({ name: "New" }));
+
+    const user = await service.update("user-1", { name: "New" });
+
+    expect(user.name).toBe("New");
+    expect(user.role).toBe("ADMIN");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { name: "New" } }),
+    );
+  });
+});
