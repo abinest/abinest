@@ -29,20 +29,28 @@ Any authenticated caller MUST be able to create a project, whether their platfor
 - **WHEN** a create request has no valid session
 - **THEN** the system responds with `401` and does not create a project
 
-### Requirement: Slug is generated once and stays fixed
-On create, the system MUST generate a slug from the name and MUST NOT accept a client-supplied slug. The slug MUST be lowercase, URL-safe, unique across all projects, and MUST remain unchanged when the name or description changes. Turkish characters in the name MUST be transliterated, so `İş Takibi` produces `is-takibi`. A second project whose name produces the same base slug MUST receive the next free suffix `-2`, `-3`, and so on. A name that produces no slug characters MUST still receive a unique slug that starts with `project`. Two concurrent creates that would produce the same base slug MUST both succeed and MUST persist two different slugs.
+### Requirement: Slug is generated from the name
+On create, the system MUST generate a slug from the name and MUST NOT accept a client-supplied slug. The slug MUST be lowercase, URL-safe, and unique across all projects. When an update changes the name, the system MUST generate a new slug from that name with the same rules, ignoring the project's current slug when detecting collisions. A description-only update MUST leave the slug unchanged. Turkish characters in the name MUST be transliterated, so `İş Takibi` produces `is-takibi`. A second project whose name produces the same base slug MUST receive the next free suffix `-2`, `-3`, and so on. A name that produces no slug characters MUST still receive a unique slug that starts with `project`. The slug `new` is reserved for the panel create screen, so a name that slugifies to `new` MUST receive `new-2` when that suffix is free. Two concurrent creates that would produce the same base slug MUST both succeed and MUST persist two different slugs.
 
 #### Scenario: Name becomes a slug
 - **WHEN** a user creates a project named `İş Takibi`
 - **THEN** the stored slug is `is-takibi`
 
+#### Scenario: Reserved create slug
+- **WHEN** a user creates a project whose name slugifies to `new` and `new-2` is free
+- **THEN** the stored slug is `new-2`
+
 #### Scenario: Colliding names
 - **WHEN** a user creates a second project whose name also slugifies to `is-takibi`
 - **THEN** the second project's slug is `is-takibi-2` and the first slug stays `is-takibi`
 
-#### Scenario: Rename keeps the slug
-- **WHEN** a membership admin changes the project name
-- **THEN** the slug in the response is the slug assigned at creation
+#### Scenario: Rename updates the slug
+- **WHEN** a membership admin changes the project name to `Yeni Ad` and `yeni-ad` is free
+- **THEN** the stored slug becomes `yeni-ad`
+
+#### Scenario: Description-only update keeps the slug
+- **WHEN** a membership admin updates only the description
+- **THEN** the slug stays the slug assigned before the update
 
 #### Scenario: Concurrent creates
 - **WHEN** two creates that slugify to the same base run at the same time
@@ -90,15 +98,15 @@ The system MUST return the same project shape when the caller is a member and th
 - **THEN** the system responds with `404` and `PROJECT_NOT_FOUND`
 
 ### Requirement: Membership admin updates name and description
-A caller whose membership role is `ADMIN` MUST be able to change the project's name, description, or both. The update MUST NOT change the slug or the membership. The name and description limits MUST match create. A body with neither name nor description, or a body that includes `slug`, MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change the project. A caller whose membership role is `MEMBER` MUST be rejected with `403` and `PROJECT_INSUFFICIENT_ROLE` and the project MUST stay unchanged. A missing slug, or a slug the caller does not belong to, MUST produce `404` and `PROJECT_NOT_FOUND`. A successful update MUST return the updated project. An omitted description MUST leave the stored description unchanged. A `null` or blank description MUST store `null`.
+A caller whose membership role is `ADMIN` MUST be able to change the project's name, description, or both. A name change MUST replace the slug with one generated from the new name. A description-only update MUST NOT change the slug. The update MUST NOT change the membership. The name and description limits MUST match create. A body with neither name nor description, or a body that includes `slug`, MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change the project. A caller whose membership role is `MEMBER` MUST be rejected with `403` and `PROJECT_INSUFFICIENT_ROLE` and the project MUST stay unchanged. A missing slug, or a slug the caller does not belong to, MUST produce `404` and `PROJECT_NOT_FOUND`. A successful update MUST return the updated project. An omitted description MUST leave the stored description unchanged. A `null` or blank description MUST store `null`.
 
 #### Scenario: Rename
-- **WHEN** a membership admin updates only the name
-- **THEN** the stored name changes, the slug stays the same, and the response is the updated project
+- **WHEN** a membership admin updates only the name to `Yeni Ad` and `yeni-ad` is free
+- **THEN** the stored name becomes `Yeni Ad`, the slug becomes `yeni-ad`, and the response is the updated project
 
 #### Scenario: Clear description
-- **WHEN** a membership admin sends `description: null`
-- **THEN** the stored description becomes `null` and the name stays the same
+- **WHEN** a membership admin sends `description: null` and does not send a name
+- **THEN** the stored description becomes `null`, the name stays the same, and the slug stays the same
 
 #### Scenario: Empty update
 - **WHEN** a membership admin submits a body that includes neither name nor description
@@ -135,19 +143,27 @@ A caller whose platform role is `ADMIN` MUST follow the same membership rules as
 - **THEN** the project is absent from the list and the slug request responds with `404` and `PROJECT_NOT_FOUND`
 
 ### Requirement: Panel lists and opens projects
-The panel MUST show a projects navigation entry to every signed-in user. The list screen MUST list that user's projects and MUST create a project from that screen. There MUST NOT be a `/projects/new` route. After a successful create, the panel MUST open `/projects/:slug` for the returned slug. The project screen MUST show the name, description, read-only slug, and the caller's membership role. When that role is `ADMIN`, the screen MUST allow editing the name and description and MUST allow deleting the project. When that role is `MEMBER`, the screen MUST NOT offer edit or delete. After a successful delete, the panel MUST return to the project list. `PROJECT_NOT_FOUND` and `PROJECT_INSUFFICIENT_ROLE` MUST be shown with the translated message for that code.
+The panel MUST show a projects navigation entry to every signed-in user. The list screen MUST list that user's projects and MUST NOT contain the create form. Creating a project MUST happen on `/projects/new`. After a successful create, the panel MUST open `/projects/:slug` for the returned slug. The list and the project screen MUST show the slug with the label `Slug`. The project screen MUST show the name, description, read-only slug, and the caller's membership role. When that role is `ADMIN`, the screen MUST allow editing the name and description and MUST allow deleting the project. When that role is `MEMBER`, the screen MUST NOT offer edit or delete. After a successful delete, the panel MUST return to the project list. `PROJECT_NOT_FOUND` and `PROJECT_INSUFFICIENT_ROLE` MUST be shown with the translated message for that code.
 
 #### Scenario: Signed-in user sees projects
 - **WHEN** a signed-in user opens the app shell
-- **THEN** the navigation includes projects and the list screen can create a project
+- **THEN** the navigation includes projects and the list screen links to the create screen
+
+#### Scenario: Create screen is separate
+- **WHEN** a signed-in user opens the project list
+- **THEN** the list does not show the create form and offers a way to open `/projects/new`
 
 #### Scenario: Create lands on the project
-- **WHEN** a signed-in user creates a project from the list screen
+- **WHEN** a signed-in user creates a project from `/projects/new`
 - **THEN** the panel opens `/projects/:slug` using the slug from the create response
 
 #### Scenario: Admin can edit and delete
 - **WHEN** a signed-in membership admin opens the project screen
-- **THEN** the screen shows the read-only slug and offers name and description editing and delete
+- **THEN** the screen shows the read-only slug labeled `Slug` and offers name and description editing and delete
+
+#### Scenario: Rename opens the new slug
+- **WHEN** a membership admin renames the project and the update response has a different slug
+- **THEN** the panel opens `/projects/:slug` using that slug
 
 #### Scenario: Member cannot edit or delete
 - **WHEN** a signed-in user whose membership role is `MEMBER` opens the project screen

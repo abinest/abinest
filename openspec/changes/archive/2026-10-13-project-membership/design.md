@@ -15,7 +15,6 @@
 **Non-Goals:**
 
 - Davet, üye listesi, rol değiştirme, kanal, zaman kaydı, poker.
-- Slug'ı ad değişince yeniden üretmek.
 - Yeni bir slug kütüphanesi eklemek.
 
 ## Decisions
@@ -36,7 +35,7 @@ Alternatif: yalnızca `ownerId`. Davette ikinci bir sahiplik modeli açılır; e
 
 `apps/api/src/projects/slug.ts` içinde saf fonksiyon. Türkçe harfler çevrilir (`çğışöü` ve büyükleri), kalan metin küçültülür, `[a-z0-9]` dışı tire olur, tekrarlar ve kenar tireler düşer, taban 48 karaktere kesilir. Boş sonuç `project` olur. `İş Takibi` → `is-takibi`.
 
-Create, transaction içinde tabanı ve `taban-<sayı>` eşleşmelerini okur, ilk boş adayı seçer. Yazma `slug` tekil indeksine takılırsa (eşzamanlı create) aday bir sonraki sonek ile yeniden denenir. Üst sınır aşılırsa işlem başarısız olur. Update slug'a dokunmaz.
+Create ve ad güncellemesi, transaction içinde tabanı ve `taban-<sayı>` eşleşmelerini okur, ilk boş adayı seçer. Projenin kendi slug'ı çakışma sayılmaz. Yazma `slug` tekil indeksine takılırsa aday bir sonraki sonek ile yeniden denenir. Üst sınır aşılırsa işlem başarısız olur. Yalnızca açıklama güncellemesi slug'ı değiştirmez. Adres değişince panel yeni slug'a gider.
 
 Alternatif: `slugify` paketi. Tek harita için bağımlılık gerekmez.
 
@@ -66,9 +65,9 @@ Migration yalnızca `pnpm --filter @app/api db:create-migration -- --name add-pr
 
 ### Panel
 
-Route'lar uygulama kabuğunda, `requiresAuth`: `projects` ve `projects/:slug`. `/projects/new` yoktur. Sidebar girişi her giriş yapmış kullanıcıda görünür; platform admin koşulu yoktur.
+Route'lar uygulama kabuğunda, `requiresAuth`: `projects`, `projects/new` ve `projects/:slug`. `projects/new`, `:slug` rotasından önce durur. Slug `new` oluşturma adresine ayrılır; `claimSlug` bu tabanı dolu sayar ve `new-2` verir. Sidebar girişi her giriş yapmış kullanıcıda görünür; platform admin koşulu yoktur.
 
-Liste: Naive UI tablo ve aynı sayfada oluşturma formu. Başarıda `projects/:slug` açılır. Proje sayfası adı, açıklamayı, salt okunur slug'ı ve üyelik rolünü gösterir. `ADMIN` için düzenleme formu ve silme vardır; silme sonrası listeye dönülür. `MEMBER` için düzenleme ve silme yoktur. Sunucu durumu TanStack Query'dedir. Hata metinleri `en` ve `tr` içinde `errors.PROJECT_NOT_FOUND` ve `errors.PROJECT_INSUFFICIENT_ROLE` olur.
+Liste: Naive UI tablo ve oluşturma ekranına giden düğme. Slug sütununun etiketi `Slug` olur. Form `/projects/new` üzerindedir. Başarıda `projects/:slug` açılır. Proje sayfası adı, açıklamayı, salt okunur slug'ı (`Slug` etiketi) ve üyelik rolünü gösterir. `ADMIN` için düzenleme formu ve silme vardır; silme sonrası listeye dönülür. `MEMBER` için düzenleme ve silme yoktur. Sunucu durumu TanStack Query'dedir. Hata metinleri `en` ve `tr` içinde `errors.PROJECT_NOT_FOUND` ve `errors.PROJECT_INSUFFICIENT_ROLE` olur.
 
 ## Risks / Trade-offs
 

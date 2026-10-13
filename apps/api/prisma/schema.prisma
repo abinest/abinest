@@ -41,6 +41,7 @@ model User {
 
   refreshTokens RefreshToken[]
   notifications Notification[]
+  memberships   Membership[]
 
   @@map("users")
 }
@@ -98,4 +99,39 @@ model NotificationDelivery {
   @@unique([notificationId, channel])
   @@index([status])
   @@map("notification_deliveries")
+}
+
+// Project-level role. Distinct from platform UserRole.
+enum MembershipRole {
+  ADMIN
+  MEMBER
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships Membership[]
+
+  @@map("projects")
+}
+
+model Membership {
+  id        String         @id @default(cuid())
+  projectId String
+  userId    String
+  role      MembershipRole
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("memberships")
 }

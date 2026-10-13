@@ -1,0 +1,25 @@
+meta {
+  name: Get
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectSlug}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns one project by slug", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("slug");
+    expect(body).to.have.property("membershipRole");
+    expect(body.slug).to.equal(bru.getVar("projectSlug"));
+  });
+}

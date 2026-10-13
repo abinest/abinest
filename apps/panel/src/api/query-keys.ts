@@ -11,4 +11,9 @@ export const queryKeys = {
     list: (filter: { role?: string; email?: string }) => ["users", "list", filter] as const,
     detail: (id: string) => ["users", "detail", id] as const,
   },
+  projects: {
+    all: ["projects"] as const,
+    list: ["projects", "list"] as const,
+    detail: (slug: string) => ["projects", "detail", slug] as const,
+  },
 } as const;
