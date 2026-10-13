@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FolderKanbanIcon, HomeIcon, UsersIcon } from "@lucide/vue";
+import { ClockIcon, FolderKanbanIcon, HomeIcon, UsersIcon } from "@lucide/vue";
 import { type MenuOption, NFlex, NMenu, NText } from "naive-ui";
 import { storeToRefs } from "pinia";
 import { computed, h, type Component } from "vue";
@@ -31,6 +31,11 @@ const options = computed<MenuOption[]>(() => {
       label: t("nav.projects"),
       icon: renderIcon(FolderKanbanIcon),
     },
+    {
+      key: "time",
+      label: t("nav.time"),
+      icon: renderIcon(ClockIcon),
+    },
   ];
 
   if (user.value?.role === "ADMIN") {
@@ -47,6 +52,9 @@ const options = computed<MenuOption[]>(() => {
 const activeKey = computed(() => {
   if (route.name === "users" || route.name === "user-detail") {
     return "users";
+  }
+  if (route.name === "time") {
+    return "time";
   }
   if (
     route.name === "projects" ||

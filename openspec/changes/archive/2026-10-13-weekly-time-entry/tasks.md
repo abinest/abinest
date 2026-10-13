@@ -1,0 +1,24 @@
+# Tasks
+
+## 1. Sözleşme
+
+- [x] 1.1 `packages/contracts/src/timesheet/` altına hafta görünümü, kaydetme gövdesi ve `week` sorgusunu ekle ve paket indeksinden dışa aç. Görünüm `week`, `entries` (`id`, `title`, `description` nullable), `mine.rows` (`id`, `title`, `description`, opsiyonel `monday` … `friday` dakika) ve `others` (`id`, `name` nullable, `email`, `rows`) taşısın. Kaydetme gövdesi `.strict()` olsun: `rows[]` içinde trim edilmiş `title` (1–120), opsiyonel `description` (en fazla 500, boşsa null) ve aynı beş opsiyonel dakika. Dakika pozitif, 15'in katı ve en fazla 1440 olsun. `week` `YYYY-MM-DD` ve pazartesi olsun. Kullanıcı id ve altıncı gün anahtarı şemaya girilmesin. `pnpm --filter @app/contracts typecheck` geçtiğini doğrula.
+
+## 2. Şema
+
+- [x] 2.1 `TimesheetEntry` (`projectId`, `title`, `description` nullable, `@@unique([projectId, title])`, projede `onDelete: Cascade`) ve `Timesheet` (`userId`, `timesheetEntryId`, `projectId`, `date` `@db.Date`, `minutes`, `@@unique([userId, timesheetEntryId, date])`, `@@index([projectId, date])`, kullanıcı, kalem ve projede `onDelete: Cascade`) modellerini `schema.prisma` içine ekle. Tablolar `timesheet_entries` ve `timesheets` olsun. `Project` ve `User` ters ilişkilerini bağla. Migration üret ve uygulatma. SQL'de iki tablonun, başlık tekil çiftinin ve kullanıcı-kalem-gün tekil üçlüsünün durduğunu doğrula.
+
+## 3. API
+
+- [x] 3.1 `apps/api/src/timesheet/` modülünü yaz ve `AppModule`'e bağla. `GET /projects/:slug/time?week=` üyelik yoksa veya proje yoksa `PROJECT_NOT_FOUND` dönsün. Çağıranın süreleri başlık sırasında, boş günler atlanmış olarak gelsin. Yanıt projenin `entries` havuzunu taşısın. Üyelik `MEMBER` ise `others` boş olsun ve diğer kullanıcıların süreleri sorgulanmasın. Üyelik `ADMIN` ise o haftada süresi olan diğer üyeler ad veya e-posta sırasıyla gruplansın; süresi olmayan üye gelmesin. Pazartesi olmayan veya tarih olmayan `week` `422` / `VALIDATION_FAILED` olsun. Platform `@Roles` kullanılmasın. Servis birim testinde boş hafta, salı dakikası, üye yanıtında başkasının süresinin olmaması, admin grubunun boş üyeyi atlaması ve üye olmayanın `404` olması doğrulansın.
+- [x] 3.2 `PUT /projects/:slug/time?week=` çağıranın o haftasının sürelerini tek transaction'da değiştirsin. Üyelik satırı `FOR UPDATE` kilitlensin. Başlık varsa aynı `TimesheetEntry` kullanılsın, yoksa oluşturulsun. Gövdede olmayan kendi günleri silinsin, boş `rows` çağıranın haftasını temizlesin, ortak kalem ve başka üyenin süresi değişmesin. Başarı, aynı çağıranın okuma görünümünü dönsün. Başlık trim edilsin. Trim sonrası tekrar, 15'in katı olmayan dakika, 1440 üstü, 500 karakteri aşan açıklama ve kullanıcı id `422` / `VALIDATION_FAILED` olsun ve saklanan hafta değişmesin. Büyük-küçük harf farkı iki kalem olsun. Servis birim testinde yazma, silinen gün, boş kayıt, kalemin yeniden kullanımı, diğer üyenin durması ve reddedilen gövdenin yazmayı çağırmaması doğrulansın.
+- [x] 3.3 `bruno/projects/time-get.bru` ve `bruno/projects/time-save.bru` ekle. İsteklerde `{{baseUrl}}`, bearer `{{accessToken}}` ve `{{projectSlug}}` kullanıldığını, `week` sorgusunun durduğunu ve kaydetme gövdesinde kullanıcı id olmadığını doğrula.
+
+## 4. Panel
+
+- [x] 4.1 `src/api` istemcisi ve query key'i (`slug` + `week`) ekle. Kabuğa `projects/:slug/time` rotasını `requiresAuth` ile `project-time` adıyla ekle. Sidebar aktif anahtarı bu rotada `projects` kalsın ve ayrı bir zaman maddesi eklenmesin. Proje sayfasına her üyeye görünen zaman geçişi ekle. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
+- [x] 4.2 Haftalık ızgarayı yaz. Hafta `week` sorgu parametresinde dursun; yoksa izleyicinin yerel pazartesine `replace` edilsin. Pazartesi hesabı `Date` ile yapılsın, tarih paketi eklenmesin. Satır bir iş, kolonlar Pazartesi–Cuma, boş hücre `-` olsun. Taslak dakika tutsun; hücre saat göstersin (adım `0.25`, üst sınır `24`, `120` dakika `2` saat, `90` dakika `1.5` saat). Satır, var olan kalem seçilerek veya yeni başlık yazılarak eklensin; açıklama isteğe bağlı olsun. Seçilen başlık ızgarada yeniden adlandırılmasın. Satır silme taslakta olsun. `MEMBER` yalnız kendi ızgarasını görsün. `ADMIN` diğer ızgaraları salt okunur, ad veya e-posta etiketiyle görsün. Kaydet tek `PUT` olsun, yalnız kirliyken açılsın ve bitene kadar meşgul kalsın. Başarıda tek `useMessage().success` çıksın ve uyarı kalksın. Hata taslağı ve uyarıyı bıraksın, çevrilmiş kodu sayfa akışında göstersin. Kirliyken hafta değişimi ve `onBeforeRouteLeave` Naive onay sorsun; vazgeçince hafta ve taslak kalsın, onayda taslak atılsın. Yenileme `beforeunload` ile sorulsun. Metinler `en.ts` ve `tr.ts` içinde dursun. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
+
+## 5. Doğrulama
+
+- [x] 5.1 `pnpm --filter @app/api test`, `pnpm --filter @app/api typecheck`, `pnpm --filter @app/contracts typecheck` ve `pnpm --filter @app/panel typecheck` komutlarının geçtiğini doğrula.

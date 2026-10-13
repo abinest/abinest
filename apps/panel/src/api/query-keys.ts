@@ -16,4 +16,8 @@ export const queryKeys = {
     list: ["projects", "list"] as const,
     detail: (slug: string) => ["projects", "detail", slug] as const,
   },
+  timesheet: {
+    week: (week: string) => ["timesheet", week] as const,
+    entries: (slug: string, q: string) => ["timesheet", "entries", slug, q] as const,
+  },
 } as const;

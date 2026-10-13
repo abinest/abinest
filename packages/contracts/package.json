@@ -23,6 +23,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "dayjs": "^1.11.23",
     "zod": "^4.4.3"
   },
   "devDependencies": {

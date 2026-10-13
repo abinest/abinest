@@ -70,6 +70,19 @@ export const router = createRouter({
           component: () => import("@/views/projects/ProjectCreateView.vue"),
         },
         {
+          path: "time",
+          name: "time",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/projects/ProjectTimeView.vue"),
+        },
+        {
+          path: "projects/:slug/time",
+          redirect: (to) => ({
+            name: "time",
+            query: { project: String(to.params.slug) },
+          }),
+        },
+        {
           path: "projects/:slug",
           name: "project-detail",
           meta: { requiresAuth: true },

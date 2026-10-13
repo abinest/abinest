@@ -126,7 +126,12 @@ function onDelete(): void {
   <NFlex vertical>
     <PageTitle :title="t('projects.detailTitle')">
       <template #leading>
-        <RouterLink :to="{ name: 'projects' }">{{ t("projects.back") }}</RouterLink>
+        <NFlex :size="12">
+          <RouterLink :to="{ name: 'projects' }">{{ t("projects.back") }}</RouterLink>
+          <RouterLink :to="{ name: 'time', query: { project: slug } }">
+            {{ t("time.open") }}
+          </RouterLink>
+        </NFlex>
       </template>
     </PageTitle>
 

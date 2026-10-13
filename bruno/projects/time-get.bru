@@ -1,0 +1,30 @@
+meta {
+  name: Time get
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/timesheet?week=2026-10-11
+  body: none
+  auth: bearer
+}
+
+params:query {
+  week: 2026-10-11
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns the caller week grid", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.week).to.equal("2026-10-11");
+    expect(body).to.have.property("rows");
+    expect(body).to.not.have.property("entries");
+    expect(body).to.not.have.property("others");
+  });
+}

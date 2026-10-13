@@ -1,13 +1,17 @@
 <script setup lang="ts">
+import { useQueryClient } from "@tanstack/vue-query";
 import { useMediaQuery } from "@vueuse/core";
 import { NDrawer, NDrawerContent, NLayout, NLayoutContent, NLayoutSider } from "naive-ui";
-import { ref, watch } from "vue";
+import { onMounted, ref, watch } from "vue";
 
+import { projectsApi } from "@/api/projects.api";
+import { queryKeys } from "@/api/query-keys";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopbar from "@/components/layout/AppTopbar.vue";
 
 const isWide = useMediaQuery("(min-width: 1024px)");
 const drawerOpen = ref(false);
+const queryClient = useQueryClient();
 
 function closeDrawer(): void {
   drawerOpen.value = false;
@@ -16,6 +20,14 @@ function closeDrawer(): void {
 function openDrawer(): void {
   drawerOpen.value = true;
 }
+
+onMounted(() => {
+  void queryClient.prefetchInfiniteQuery({
+    queryKey: queryKeys.projects.list,
+    queryFn: ({ pageParam }) => projectsApi.list({ limit: 20, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+  });
+});
 
 watch(isWide, (wide) => {
   if (wide) {

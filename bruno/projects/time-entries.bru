@@ -1,0 +1,31 @@
+meta {
+  name: Time entries
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/timesheet/projects/{{projectSlug}}/entries?q=api
+  body: none
+  auth: bearer
+}
+
+params:query {
+  q: api
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns matching entries", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.be.an("array");
+    if (body.length > 0) {
+      expect(body[0]).to.have.property("id");
+      expect(body[0]).to.have.property("title");
+    }
+  });
+}

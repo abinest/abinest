@@ -91,12 +91,12 @@ throw new Error("user row missing in db");
 - After changing `schema.prisma`, create a migration (see below) and regenerate
   (`pnpm --filter @app/api db:generate`).
 
-### Migrations — create-only, never apply
+### Migrations — create-only, never apply, never hand-edit
 - **Never** create or write migration files by hand (`prisma/migrations/**/migration.sql`, folders, etc.).
+- **Never** hand-edit a migration that already exists, including one just produced by the create-only
+  script. Warnings (drift, destructive change, rename detected) do not authorize editing
+  `migration.sql`. Fix the schema and generate a new migration with the create-only script.
 - **Never** apply migrations. Do **not** run `db:migrate`, `db:deploy`, `db:push`, `db:reset`, or raw
   `prisma migrate dev` / `prisma migrate deploy` / `prisma db push`.
-- Only generate the SQL with the create-only script:
+- The only way to add or change migration SQL is the create-only script:
   `pnpm --filter @app/api db:create-migration -- --name <name>`
-- If the shell prints a **warning** (e.g. drift, destructive change, rename detected), you may then
-  **manually edit** the generated migration SQL to fix it — that is the only allowed hand edit.
-  Still never invent a migration folder/SQL from scratch.
