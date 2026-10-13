@@ -1,8 +1,36 @@
 <script setup lang="ts">
-import { Toaster } from "@/components/ui/sonner";
+import {
+  darkTheme,
+  dateEnUS,
+  dateTrTR,
+  enUS,
+  NConfigProvider,
+  NMessageProvider,
+  trTR,
+} from "naive-ui";
+import { storeToRefs } from "pinia";
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+
+import { useThemeStore } from "@/stores/theme.store";
+
+const { locale } = useI18n();
+const { isDark } = storeToRefs(useThemeStore());
+
+const theme = computed(() => (isDark.value ? darkTheme : undefined));
+const naiveLocale = computed(() => (locale.value === "tr" ? trTR : enUS));
+const naiveDateLocale = computed(() => (locale.value === "tr" ? dateTrTR : dateEnUS));
 </script>
 
 <template>
-  <RouterView />
-  <toaster position="top-right" rich-colors close-button />
+  <NConfigProvider
+    :theme="theme"
+    :locale="naiveLocale"
+    :date-locale="naiveDateLocale"
+    style="height: 100%; position: relative"
+  >
+    <NMessageProvider>
+      <RouterView />
+    </NMessageProvider>
+  </NConfigProvider>
 </template>

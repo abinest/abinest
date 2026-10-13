@@ -1,52 +1,54 @@
 <script setup lang="ts">
-import { type UserRole } from "@app/contracts";
+import { type AdminUser, type UserRole } from "@app/contracts";
 import { useInfiniteQuery } from "@tanstack/vue-query";
 import { refDebounced } from "@vueuse/core";
-import { computed, ref } from "vue";
+import {
+  type DataTableColumns,
+  NButton,
+  NDataTable,
+  NFlex,
+  NForm,
+  NFormItem,
+  NInput,
+  NSelect,
+  NText,
+} from "naive-ui";
+import { computed, h, reactive, toRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
 import { usersApi } from "@/api/users.api";
-import { ComboboxSelect } from "@/components/combobox-select";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import PageTitle from "@/components/page-title/PageTitle.vue";
 import { useErrorToast } from "@/composables/useErrorToast";
 
 const { t, locale } = useI18n();
 const { messageFor } = useErrorToast();
 
-const email = ref("");
-const debouncedEmail = refDebounced(email, 300);
-const role = ref<UserRole | null>(null);
+const filters = reactive<{ email: string; role: UserRole | null }>({
+  email: "",
+  role: null,
+});
+const debouncedEmail = refDebounced(toRef(filters, "email"), 300);
 
 const roleFilterOptions = computed(() => [
-  { value: null, label: t("users.allRoles") },
   { value: "USER" as const, label: t("users.roleUser") },
   { value: "ADMIN" as const, label: t("users.roleAdmin") },
 ]);
 
-const filters = computed(() => ({
+const queryFilters = computed(() => ({
   email: debouncedEmail.value.trim() || undefined,
-  role: role.value ?? undefined,
+  role: filters.role ?? undefined,
 }));
 
 const usersQuery = useInfiniteQuery({
-  queryKey: computed(() => queryKeys.users.list(filters.value)),
+  queryKey: computed(() => queryKeys.users.list(queryFilters.value)),
   queryFn: ({ pageParam }) =>
     usersApi.list({
       limit: 20,
       cursor: pageParam,
-      email: filters.value.email,
-      role: filters.value.role,
+      email: queryFilters.value.email,
+      role: queryFilters.value.role,
     }),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -64,82 +66,83 @@ function formatDate(value: string): string {
 function roleLabel(value: UserRole): string {
   return value === "ADMIN" ? t("users.roleAdmin") : t("users.roleUser");
 }
+
+const columns = computed<DataTableColumns<AdminUser>>(() => [
+  {
+    title: t("common.email"),
+    key: "email",
+    render(row) {
+      return h(
+        RouterLink,
+        { to: { name: "user-detail", params: { id: row.id } } },
+        () => row.email,
+      );
+    },
+  },
+  {
+    title: t("users.name"),
+    key: "name",
+    render: (row) => row.name ?? "—",
+  },
+  {
+    title: t("users.role"),
+    key: "role",
+    render: (row) => roleLabel(row.role),
+  },
+  {
+    title: t("users.emailVerified"),
+    key: "emailVerified",
+    render: (row) => (row.emailVerified ? t("users.verified") : t("users.unverified")),
+  },
+  {
+    title: t("users.createdAt"),
+    key: "createdAt",
+    render: (row) => formatDate(row.createdAt),
+  },
+]);
+
+function loadMore(): void {
+  void usersQuery.fetchNextPage();
+}
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl space-y-6">
-    <div class="space-y-1">
-      <h1 class="text-2xl font-semibold tracking-tight">{{ t("users.title") }}</h1>
-    </div>
+  <NFlex vertical>
+    <PageTitle :title="t('users.title')" />
 
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
-      <div class="flex-1 space-y-2">
-        <Label for="user-email-filter">{{ t("users.filterEmail") }}</Label>
-        <Input id="user-email-filter" v-model="email" type="search" autocomplete="off" />
-      </div>
-      <div class="w-full space-y-2 sm:w-48">
-        <Label for="user-role-filter">{{ t("users.filterRole") }}</Label>
-        <ComboboxSelect
-          id="user-role-filter"
-          v-model="role"
-          :options="roleFilterOptions"
-          :placeholder="t('users.searchRole')"
-          :empty-text="t('users.roleEmpty')"
+    <NForm inline :model="filters" :show-feedback="false">
+      <NFormItem path="email" :label="t('users.filterEmail')">
+        <NInput
+          v-model:value="filters.email"
+          placeholder=""
+          :input-props="{ type: 'search', autocomplete: 'off' }"
         />
-      </div>
-    </div>
+      </NFormItem>
+      <NFormItem path="role" :label="t('users.filterRole')">
+        <NSelect
+          v-model:value="filters.role"
+          :options="roleFilterOptions"
+          clearable
+          :placeholder="t('users.allRoles')"
+          style="min-width: 12rem"
+        />
+      </NFormItem>
+    </NForm>
 
-    <p v-if="usersQuery.isError.value" class="text-destructive text-sm">
+    <NText v-if="usersQuery.isError.value" type="error">
       {{ messageFor(usersQuery.error.value) }}
-    </p>
-    <p v-else-if="usersQuery.isPending.value" class="text-muted-foreground text-sm">
-      {{ t("common.loading") }}
-    </p>
+    </NText>
+    <NText v-else-if="usersQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
+    <NDataTable v-else :columns="columns" :data="users" :bordered="true">
+      <template #empty>{{ t("users.empty") }}</template>
+    </NDataTable>
 
-    <div v-else class="bg-card rounded-xl border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{{ t("common.email") }}</TableHead>
-            <TableHead>{{ t("users.name") }}</TableHead>
-            <TableHead>{{ t("users.role") }}</TableHead>
-            <TableHead>{{ t("users.emailVerified") }}</TableHead>
-            <TableHead>{{ t("users.createdAt") }}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-if="users.length === 0">
-            <TableCell colspan="5" class="text-muted-foreground py-8 text-center">
-              {{ t("users.empty") }}
-            </TableCell>
-          </TableRow>
-          <TableRow v-for="user in users" :key="user.id">
-            <TableCell>
-              <RouterLink
-                :to="{ name: 'user-detail', params: { id: user.id } }"
-                class="font-medium underline-offset-4 hover:underline"
-              >
-                {{ user.email }}
-              </RouterLink>
-            </TableCell>
-            <TableCell>{{ user.name ?? "—" }}</TableCell>
-            <TableCell>{{ roleLabel(user.role) }}</TableCell>
-            <TableCell>
-              {{ user.emailVerified ? t("users.verified") : t("users.unverified") }}
-            </TableCell>
-            <TableCell>{{ formatDate(user.createdAt) }}</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </div>
-
-    <Button
+    <NButton
       v-if="usersQuery.hasNextPage.value"
-      variant="outline"
-      :disabled="usersQuery.isFetchingNextPage.value"
-      @click="usersQuery.fetchNextPage()"
+      :loading="usersQuery.isFetchingNextPage.value"
+      @click="loadMore"
     >
       {{ t("users.loadMore") }}
-    </Button>
-  </div>
+    </NButton>
+  </NFlex>
 </template>

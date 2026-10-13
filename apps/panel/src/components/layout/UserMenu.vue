@@ -1,19 +1,11 @@
 <script setup lang="ts">
-import { ChevronDownIcon, ChevronUpIcon, LogOutIcon } from "@lucide/vue";
+import { LogOutIcon } from "@lucide/vue";
+import { type DropdownOption, NButton, NDropdown } from "naive-ui";
 import { storeToRefs } from "pinia";
-import { computed, ref } from "vue";
+import { computed, h } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/stores/auth.store";
 
 const { t } = useI18n();
@@ -23,36 +15,39 @@ const { user } = storeToRefs(auth);
 
 const label = computed(() => user.value?.name ?? user.value?.email ?? "…");
 
-const isOpen = ref(false);
+const options = computed<DropdownOption[]>(() => [
+  {
+    key: "account",
+    type: "render",
+    render: () =>
+      h(
+        "div",
+        { style: "padding: 8px 12px" },
+        t("auth.loggedInAs", { email: user.value?.email ?? "" }),
+      ),
+  },
+  { key: "divider", type: "divider" },
+  {
+    key: "sign-out",
+    label: t("common.signOut"),
+    icon: () => h(LogOutIcon, { size: 16 }),
+  },
+]);
 
 async function signOut(): Promise<void> {
   await auth.logout();
   await router.push({ name: "login" });
 }
 
-function onUpdateOpen(open: boolean): void {
-  isOpen.value = open;
+function onSelect(key: string): void {
+  if (key === "sign-out") {
+    void signOut();
+  }
 }
 </script>
 
 <template>
-  <DropdownMenu @update:open="onUpdateOpen">
-    <DropdownMenuTrigger as-child>
-      <Button type="button" variant="ghost" class="max-w-44 gap-1 px-2" :aria-label="label">
-        <span class="truncate text-sm">{{ label }}</span>
-        <ChevronDownIcon v-if="!isOpen" class="size-3.5 opacity-70" />
-        <ChevronUpIcon v-if="isOpen" class="size-3.5 opacity-70" />
-      </Button>
-    </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" class="w-56">
-      <DropdownMenuLabel class="font-normal">
-        {{ t("auth.loggedInAs", { email: user?.email ?? "" }) }}
-      </DropdownMenuLabel>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem @click="void signOut()">
-        <LogOutIcon />
-        {{ t("common.signOut") }}
-      </DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>
+  <NDropdown trigger="click" :options="options" @select="onSelect">
+    <NButton quaternary :aria-label="label">{{ label }}</NButton>
+  </NDropdown>
 </template>

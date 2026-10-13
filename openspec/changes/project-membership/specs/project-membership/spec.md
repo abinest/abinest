@@ -1,0 +1,158 @@
+# Spec Delta
+
+## Purpose
+
+Giriş yapmış kullanıcının proje oluşturmasını, salt okunur bir slug almasını ve üyelik rolüne göre projeyi listelemesini, açmasını, güncellemesini ve silmesini tanımlar.
+
+## ADDED Requirements
+
+### Requirement: Authenticated user creates a project
+Any authenticated caller MUST be able to create a project, whether their platform role is `USER` or `ADMIN`. The body MUST include a name and MAY include a description. The name MUST be a trimmed string of 1 to 120 characters. A description, when present, MUST be a trimmed string of at most 500 characters or `null`. An empty description MUST be stored as `null`. A missing name, a blank name, or a value outside those limits MUST be rejected with `422` and `VALIDATION_FAILED`. A body that includes `slug` MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT create a project. A request without a valid session MUST be rejected with `401` and MUST NOT create a project. A successful create MUST return the new project, including its id, name, description, slug, the caller's membership role, and creation and update times.
+
+#### Scenario: User creates a project
+- **WHEN** an authenticated user submits a name and an optional description
+- **THEN** the system creates the project and returns it with a generated slug and membership role `ADMIN`
+
+#### Scenario: Platform admin creates a project
+- **WHEN** an authenticated caller whose platform role is `ADMIN` submits a valid name
+- **THEN** the system creates the project for that caller
+
+#### Scenario: Invalid name
+- **WHEN** an authenticated user submits a missing, blank, or over-length name
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and does not create a project
+
+#### Scenario: Client sends a slug
+- **WHEN** an authenticated user includes `slug` in the create body
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and does not create a project
+
+#### Scenario: Missing session
+- **WHEN** a create request has no valid session
+- **THEN** the system responds with `401` and does not create a project
+
+### Requirement: Slug is generated once and stays fixed
+On create, the system MUST generate a slug from the name and MUST NOT accept a client-supplied slug. The slug MUST be lowercase, URL-safe, unique across all projects, and MUST remain unchanged when the name or description changes. Turkish characters in the name MUST be transliterated, so `İş Takibi` produces `is-takibi`. A second project whose name produces the same base slug MUST receive the next free suffix `-2`, `-3`, and so on. A name that produces no slug characters MUST still receive a unique slug that starts with `project`. Two concurrent creates that would produce the same base slug MUST both succeed and MUST persist two different slugs.
+
+#### Scenario: Name becomes a slug
+- **WHEN** a user creates a project named `İş Takibi`
+- **THEN** the stored slug is `is-takibi`
+
+#### Scenario: Colliding names
+- **WHEN** a user creates a second project whose name also slugifies to `is-takibi`
+- **THEN** the second project's slug is `is-takibi-2` and the first slug stays `is-takibi`
+
+#### Scenario: Rename keeps the slug
+- **WHEN** a membership admin changes the project name
+- **THEN** the slug in the response is the slug assigned at creation
+
+#### Scenario: Concurrent creates
+- **WHEN** two creates that slugify to the same base run at the same time
+- **THEN** both succeed and the stored slugs differ
+
+### Requirement: Creator is the first admin member
+Creating a project MUST create exactly one membership, for the caller, with membership role `ADMIN`. The membership role set MUST be `ADMIN` and `MEMBER`. This change MUST NOT expose an operation that assigns `MEMBER` or that adds, removes, or changes another person's membership. A caller MUST have at most one membership on a given project.
+
+#### Scenario: Creator membership
+- **WHEN** a user creates a project
+- **THEN** that user is the only member and their membership role is `ADMIN`
+
+#### Scenario: No member assignment API
+- **WHEN** a client looks for an operation that invites a user or sets a membership role to `MEMBER`
+- **THEN** no such operation exists
+
+### Requirement: Caller lists only member projects
+The system MUST return a cursor page of projects for which the caller has a membership. Each item MUST include id, name, description, slug, the caller's membership role, and creation and update times. The page MUST use the shared cursor envelope (`data`, `nextCursor`, `hasMore`). The caller MUST be able to sort by creation time or name. The default order MUST be creation time descending. Projects the caller does not belong to MUST NOT appear. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Own projects
+- **WHEN** an authenticated user requests the project list
+- **THEN** every returned project has a membership for that user, and each item includes that membership role and the project slug
+
+#### Scenario: Another user's project is absent
+- **WHEN** a user requests the project list and another user owns a project the caller has not joined
+- **THEN** that project is not in the page
+
+#### Scenario: First page
+- **WHEN** an authenticated user requests the list with a limit and no cursor
+- **THEN** the system returns at most that many projects, a `nextCursor` when more rows exist, and `hasMore` reflecting that
+
+### Requirement: Member reads a project by slug
+The system MUST return the same project shape when the caller is a member and the slug exists. A slug that does not exist MUST produce `404` and `PROJECT_NOT_FOUND`. A slug that exists but for which the caller has no membership MUST also produce `404` and `PROJECT_NOT_FOUND`. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Member opens the project
+- **WHEN** a member requests the project by its slug
+- **THEN** the system returns that project and the caller's membership role
+
+#### Scenario: Unknown slug
+- **WHEN** an authenticated user requests a slug that belongs to no project
+- **THEN** the system responds with `404` and `PROJECT_NOT_FOUND`
+
+#### Scenario: Non-member
+- **WHEN** an authenticated user requests the slug of a project they do not belong to
+- **THEN** the system responds with `404` and `PROJECT_NOT_FOUND`
+
+### Requirement: Membership admin updates name and description
+A caller whose membership role is `ADMIN` MUST be able to change the project's name, description, or both. The update MUST NOT change the slug or the membership. The name and description limits MUST match create. A body with neither name nor description, or a body that includes `slug`, MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change the project. A caller whose membership role is `MEMBER` MUST be rejected with `403` and `PROJECT_INSUFFICIENT_ROLE` and the project MUST stay unchanged. A missing slug, or a slug the caller does not belong to, MUST produce `404` and `PROJECT_NOT_FOUND`. A successful update MUST return the updated project. An omitted description MUST leave the stored description unchanged. A `null` or blank description MUST store `null`.
+
+#### Scenario: Rename
+- **WHEN** a membership admin updates only the name
+- **THEN** the stored name changes, the slug stays the same, and the response is the updated project
+
+#### Scenario: Clear description
+- **WHEN** a membership admin sends `description: null`
+- **THEN** the stored description becomes `null` and the name stays the same
+
+#### Scenario: Empty update
+- **WHEN** a membership admin submits a body that includes neither name nor description
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and does not change the project
+
+#### Scenario: Member cannot update
+- **WHEN** a caller whose membership role is `MEMBER` updates the project
+- **THEN** the system responds with `403` and `PROJECT_INSUFFICIENT_ROLE` and the project stays unchanged
+
+#### Scenario: Outsider cannot update
+- **WHEN** an authenticated user who is not a member updates a project slug
+- **THEN** the system responds with `404` and `PROJECT_NOT_FOUND` and the project stays unchanged
+
+### Requirement: Membership admin deletes a project
+A caller whose membership role is `ADMIN` MUST be able to delete the project by slug. A successful delete MUST remove the project and its memberships and MUST respond with `204`. A later read of that slug by the former member MUST produce `404` and `PROJECT_NOT_FOUND`. A caller whose membership role is `MEMBER` MUST be rejected with `403` and `PROJECT_INSUFFICIENT_ROLE` and the project MUST remain. A missing slug, or a slug the caller does not belong to, MUST produce `404` and `PROJECT_NOT_FOUND` and MUST NOT delete anything.
+
+#### Scenario: Admin deletes
+- **WHEN** a membership admin deletes the project by slug
+- **THEN** the system responds with `204` and a later read of that slug returns `404` and `PROJECT_NOT_FOUND`
+
+#### Scenario: Member cannot delete
+- **WHEN** a caller whose membership role is `MEMBER` deletes the project
+- **THEN** the system responds with `403` and `PROJECT_INSUFFICIENT_ROLE` and the project still exists
+
+#### Scenario: Outsider cannot delete
+- **WHEN** an authenticated user who is not a member deletes a project slug
+- **THEN** the system responds with `404` and `PROJECT_NOT_FOUND` and the project still exists
+
+### Requirement: Platform admin is not an implicit member
+A caller whose platform role is `ADMIN` MUST follow the same membership rules as any other caller. Platform role MUST NOT add a project to their list, MUST NOT allow them to read, update, or delete a project they have not joined, and MUST NOT bypass `PROJECT_NOT_FOUND` or `PROJECT_INSUFFICIENT_ROLE`.
+
+#### Scenario: Platform admin does not see someone else's project
+- **WHEN** a platform admin requests the list or the slug of a project they have not joined
+- **THEN** the project is absent from the list and the slug request responds with `404` and `PROJECT_NOT_FOUND`
+
+### Requirement: Panel lists and opens projects
+The panel MUST show a projects navigation entry to every signed-in user. The list screen MUST list that user's projects and MUST create a project from that screen. There MUST NOT be a `/projects/new` route. After a successful create, the panel MUST open `/projects/:slug` for the returned slug. The project screen MUST show the name, description, read-only slug, and the caller's membership role. When that role is `ADMIN`, the screen MUST allow editing the name and description and MUST allow deleting the project. When that role is `MEMBER`, the screen MUST NOT offer edit or delete. After a successful delete, the panel MUST return to the project list. `PROJECT_NOT_FOUND` and `PROJECT_INSUFFICIENT_ROLE` MUST be shown with the translated message for that code.
+
+#### Scenario: Signed-in user sees projects
+- **WHEN** a signed-in user opens the app shell
+- **THEN** the navigation includes projects and the list screen can create a project
+
+#### Scenario: Create lands on the project
+- **WHEN** a signed-in user creates a project from the list screen
+- **THEN** the panel opens `/projects/:slug` using the slug from the create response
+
+#### Scenario: Admin can edit and delete
+- **WHEN** a signed-in membership admin opens the project screen
+- **THEN** the screen shows the read-only slug and offers name and description editing and delete
+
+#### Scenario: Member cannot edit or delete
+- **WHEN** a signed-in user whose membership role is `MEMBER` opens the project screen
+- **THEN** the screen does not offer edit or delete
+
+#### Scenario: Delete returns to the list
+- **WHEN** a membership admin deletes the project from the project screen
+- **THEN** the panel shows the project list

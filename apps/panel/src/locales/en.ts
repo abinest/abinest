@@ -65,6 +65,8 @@ export default {
   validation: {
     required: "This field is required.",
     email: "Enter a valid email address.",
+    password: "Check the password requirements.",
+    name: "Name must be at most 120 characters.",
     minLength: "Must be at least {min} characters.",
     maxLength: "Must be at most {max} characters.",
   },

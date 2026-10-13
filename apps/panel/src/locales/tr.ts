@@ -67,6 +67,8 @@ const tr: MessageSchema = {
   validation: {
     required: "Bu alan zorunludur.",
     email: "Geçerli bir e-posta adresi gir.",
+    password: "Şifre kurallarını kontrol et.",
+    name: "Ad en fazla 120 karakter olabilir.",
     minLength: "En az {min} karakter olmalı.",
     maxLength: "En fazla {max} karakter olmalı.",
   },

@@ -13,7 +13,7 @@ function resolveInitialTheme(): ThemeMode {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-/** UI theme (light/dark), synced to the `.dark` class and persisted locally. */
+/** UI theme (light/dark), persisted locally. App.vue feeds it to NConfigProvider. */
 export const useThemeStore = defineStore("theme", () => {
   const mode = ref<ThemeMode>(resolveInitialTheme());
   const isDark = computed(() => mode.value === "dark");
@@ -29,7 +29,6 @@ export const useThemeStore = defineStore("theme", () => {
   watch(
     mode,
     (next) => {
-      document.documentElement.classList.toggle("dark", next === "dark");
       localStorage.setItem(THEME_STORAGE_KEY, next);
     },
     { immediate: true },

@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Panel Conventions (Vue 3 SPA)
 
-Stack: Vite + Vue 3 `<script setup lang="ts">` + TypeScript, shadcn-vue (Reka) + Tailwind,
+Stack: Vite + Vue 3 `<script setup lang="ts">` + TypeScript, Naive UI (default light/dark theme),
 Pinia + TanStack Query, Vue Router, vue-i18n.
 
 ## Components (SFC)
@@ -14,7 +14,8 @@ Pinia + TanStack Query, Vue Router, vue-i18n.
 - SFC block order: `<script>` → `<template>` → `<style>`. Macro order:
   `defineOptions` → `defineProps` → `defineEmits` → `defineSlots`.
 - Type props/emits with the generic form; give defaults via `withDefaults`. Use PascalCase for
-  component tags in templates. Keep `<style>` scoped; prefer Tailwind utilities over ad-hoc CSS.
+  component tags in templates. Lay screens out with Naive component props. Do not add utility
+  classes or hand-authored visual classes.
 - Extract reusable logic into composables in `src/composables/` named `useXxx.ts`.
 
 ```vue
@@ -46,8 +47,10 @@ const emit = defineEmits<{ submit: [id: string] }>();
   for authorization — the API is the source of truth.
 
 ## UI & i18n
-- Use shadcn-vue components from `src/components/ui` (add via CLI); style with Tailwind tokens.
-  For data-heavy tables prefer TanStack Table on top of shadcn primitives. Support light/dark theme.
+- Use Naive UI components by named import (`NButton`, `NForm`, `NDataTable`, and the rest).
+  Keep the default light/dark theme. Drive it from `theme.store` through `NConfigProvider`.
+- Form rules call `@app/contracts` Zod schemas and show `validation.*` locale text. Do not render
+  Zod's built-in issue text.
 - No hardcoded user-facing strings — everything goes through `vue-i18n` (`t('...')`).
 
 ## Rules

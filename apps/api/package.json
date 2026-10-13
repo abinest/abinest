@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "prisma generate && nest build",
-    "dev": "nest start --watch",
+    "dev": "nest start --debug 9229 --watch",
     "start": "node dist/src/main.js",
     "start:prod": "node dist/src/main.js",
     "start:debug": "nest start --debug --watch",

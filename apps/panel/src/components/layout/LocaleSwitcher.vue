@@ -1,31 +1,26 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { NButton, NButtonGroup } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SUPPORTED_LOCALES, setLocale, type AppLocale } from "@/plugins/i18n";
 
 const { locale } = useI18n();
 
-const model = computed({
-  get: () => locale.value as AppLocale,
-  set: (value: string) => {
-    if (SUPPORTED_LOCALES.includes(value as AppLocale)) {
-      setLocale(value as AppLocale);
-    }
-  },
-});
+function selectLocale(value: AppLocale): void {
+  setLocale(value);
+}
 </script>
 
 <template>
-  <ToggleGroup v-model="model" type="single" size="sm" variant="outline">
-    <ToggleGroupItem
+  <NButtonGroup>
+    <NButton
       v-for="value in SUPPORTED_LOCALES"
       :key="value"
-      :value="value"
+      :type="locale === value ? 'primary' : 'default'"
       :aria-label="value.toUpperCase()"
+      @click="selectLocale(value)"
     >
       {{ value.toUpperCase() }}
-    </ToggleGroupItem>
-  </ToggleGroup>
+    </NButton>
+  </NButtonGroup>
 </template>

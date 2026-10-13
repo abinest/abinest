@@ -25,7 +25,7 @@ Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başk
 | ------------- | ------------------------------------------------- |
 | Monorepo      | pnpm workspaces + Turborepo                       |
 | API           | NestJS + Prisma (PostgreSQL)                      |
-| Panel         | Vue 3 SPA (Vite + shadcn-vue + Tailwind)          |
+| Panel         | Vue 3 SPA (Vite + Naive UI)                       |
 | Contracts     | Zod-first `@app/contracts` (tek doğruluk kaynağı) |
 | Queue / cache | Redis + BullMQ                                    |
 | Storage       | S3 uyumlu (MinIO / AWS S3)                        |

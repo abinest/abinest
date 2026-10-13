@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { loginSchema } from "@app/contracts";
-import { Loader2Icon } from "@lucide/vue";
-import { toTypedSchema } from "@vee-validate/zod";
-import { useForm } from "vee-validate";
-import { ref } from "vue";
+import { type FormInst, NButton, NForm, NFormItem, NInput, NText } from "naive-ui";
+import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
-import Button from "@/components/ui/button/Button.vue";
-import { Input } from "@/components/ui/input";
-import { PasswordInput } from "@/components/ui/password-input";
+import PageTitle from "@/components/page-title/PageTitle.vue";
 import { useErrorToast } from "@/composables/useErrorToast";
+import { useZodFieldRule } from "@/composables/useZodForm";
 import { useAuthStore } from "@/stores/auth.store";
 
 const { t } = useI18n();
@@ -19,23 +16,33 @@ const router = useRouter();
 const auth = useAuthStore();
 const { show: showError } = useErrorToast();
 
+const formRef = ref<FormInst | null>(null);
 const submitting = ref(false);
-
-const { defineField, handleSubmit, errors } = useForm({
-  validationSchema: toTypedSchema(loginSchema),
-  initialValues: {
-    email: "",
-    password: "",
-  },
+const model = reactive({
+  email: "",
+  password: "",
 });
 
-const [email, emailAttrs] = defineField("email");
-const [password, passwordAttrs] = defineField("password");
+const rules = {
+  email: useZodFieldRule(loginSchema.shape.email, "email"),
+  password: useZodFieldRule(loginSchema.shape.password, "password"),
+};
 
-const onSubmit = handleSubmit(async (values) => {
+async function onSubmit(): Promise<void> {
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
+
+  const parsed = loginSchema.safeParse(model);
+  if (!parsed.success) {
+    return;
+  }
+
   submitting.value = true;
   try {
-    await auth.login(values);
+    await auth.login(parsed.data);
     const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/";
     await router.replace(redirect);
   } catch (error) {
@@ -43,56 +50,39 @@ const onSubmit = handleSubmit(async (values) => {
   } finally {
     submitting.value = false;
   }
-});
+}
 </script>
 
 <template>
-  <div class="space-y-8">
-    <div class="space-y-2 text-center">
-      <h1 class="text-2xl font-semibold tracking-tight">{{ t("auth.loginTitle") }}</h1>
-      <p class="text-muted-foreground text-sm">{{ t("auth.loginSubtitle") }}</p>
-    </div>
+  <NForm ref="formRef" :model="model" :rules="rules" @submit.prevent="onSubmit">
+    <PageTitle :title="t('auth.loginTitle')" :description="t('auth.loginSubtitle')" />
 
-    <form class="space-y-4" @submit="onSubmit">
-      <div class="flex flex-col gap-1.5">
-        <label for="login-email">{{ t("common.email") }}</label>
-        <Input
-          id="login-email"
-          v-model="email"
-          v-bind="emailAttrs"
-          type="email"
-          autocomplete="email"
-          :aria-invalid="Boolean(errors.email) || undefined"
-        />
-        <p v-if="errors.email" class="text-destructive text-sm">{{ errors.email }}</p>
-      </div>
+    <NFormItem path="email" :label="t('common.email')">
+      <NInput
+        v-model:value="model.email"
+        placeholder=""
+        type="text"
+        :input-props="{ autocomplete: 'email', type: 'email' }"
+      />
+    </NFormItem>
 
-      <div class="flex flex-col gap-1.5">
-        <label for="login-password">{{ t("common.password") }}</label>
-        <PasswordInput
-          id="login-password"
-          v-model="password"
-          v-bind="passwordAttrs"
-          autocomplete="current-password"
-          :aria-invalid="Boolean(errors.password) || undefined"
-        />
-        <p v-if="errors.password" class="text-destructive text-sm">{{ errors.password }}</p>
-      </div>
+    <NFormItem path="password" :label="t('common.password')">
+      <NInput
+        v-model:value="model.password"
+        placeholder=""
+        type="password"
+        show-password-on="click"
+        :input-props="{ autocomplete: 'current-password' }"
+      />
+    </NFormItem>
 
-      <Button type="submit" class="w-full" :disabled="submitting">
-        <Loader2Icon v-if="submitting" class="animate-spin" />
-        {{ t("common.signIn") }}
-      </Button>
-    </form>
+    <NButton attr-type="submit" type="primary" block :loading="submitting">
+      {{ t("common.signIn") }}
+    </NButton>
 
-    <p class="text-muted-foreground text-center text-sm">
+    <NText depth="3" tag="p">
       {{ t("auth.noAccount") }}
-      <RouterLink
-        :to="{ name: 'register' }"
-        class="text-foreground font-medium underline-offset-2 hover:underline"
-      >
-        {{ t("common.signUp") }}
-      </RouterLink>
-    </p>
-  </div>
+      <RouterLink :to="{ name: 'register' }">{{ t("common.signUp") }}</RouterLink>
+    </NText>
+  </NForm>
 </template>

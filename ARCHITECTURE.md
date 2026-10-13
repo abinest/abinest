@@ -23,10 +23,10 @@
 | Monorepo               | **pnpm workspaces + Turborepo**                   | Cache'li build/lint/test                |
 | API                    | **NestJS**                                        | Modüler, DI, TypeScript-first           |
 | Panel                  | **Vue 3 SPA** (Vite)                              | SPA, auth-gated uygulama                |
-| Panel UI               | **shadcn-vue (Reka) + Tailwind**                  | Copy-in components; toast via vue-sonner      |
+| Panel UI               | **Naive UI**                                      | Varsayılan açık/koyu tema                     |
 | Panel state            | **Pinia + TanStack Query**                        | Client + server state ayrımı            |
 | Landing                | **Nuxt**                                          | SSR/SSG, SEO                            |
-| Landing UI             | **shadcn-vue (Reka) + Tailwind**                  | Panel ile aynı UI dili (`shadcn-nuxt`)  |
+| Landing UI             | **Naive UI**                                      | Uygulama henüz yok; panel ile aynı dil        |
 | Landing SEO            | **`@nuxtjs/seo`**                                 | sitemap, robots, schema.org, OG, meta   |
 | CMS                    | **Nuxt Content**                                  | Blog / döküman / marketing içerikleri   |
 | ORM                    | **Prisma**                                        | PostgreSQL ORM                          |
@@ -60,7 +60,7 @@
   Plan-limit / feature-flag soyutlaması baştan var.
 - **Orchestrator:** Turborepo.
 - **CMS:** Nuxt Content (landing içerikleri). Panelde CRM yok.
-- **Panel UI:** shadcn-vue + Tailwind (component kaynak kodu repo içinde; marka kontrolü).
+- **Panel UI:** Naive UI, varsayılan açık/koyu tema. Utility sınıfı ve özel görsel sınıf yok.
 - **Tip paylaşımı:** Zod-first — `@app/contracts` tek doğruluk kaynağı.
 - **Yetkilendirme:** Tek katmanlı basit rol modeli (permission RBAC YOK):
   - **Platform (`User.role`):** `USER` | `ADMIN` — JWT claim `role`; `@Roles(...)` guard.
@@ -86,7 +86,7 @@
 abitrack/
 ├── apps/
 │   ├── api/           # NestJS
-│   ├── panel/         # Vue 3 SPA (Vite + shadcn-vue)
+│   ├── panel/         # Vue 3 SPA (Vite + Naive UI)
 │   └── web/           # Nuxt landing + Nuxt Content CMS
 ├── packages/
 │   ├── contracts/     # Zod şemaları + tipler (DTO, entity, API sözleşmeleri, job payloads)
@@ -160,7 +160,7 @@ abitrack/
 
 ### Panel (Vue 3 SPA)
 - Vite + Vue 3 `<script setup>` + TypeScript.
-- shadcn-vue (Reka UI) + Tailwind.
+- Naive UI, varsayılan açık/koyu tema.
 - Pinia (client state) + TanStack Query (server state).
 - Vue Router (auth guard'lar).
 - vue-i18n.
@@ -170,7 +170,7 @@ abitrack/
 
 ### Landing / Web (Nuxt)
 - Nuxt + Nuxt Content (CMS).
-- shadcn-vue + Tailwind (`shadcn-nuxt`, panel ile aynı token/stil: reka-nova + Geist).
+- Naive UI, varsayılan açık/koyu tema (uygulama henüz yok; panel ile aynı dil).
 - `@nuxtjs/i18n` (`en`/`tr`, `prefix_except_default`) + Content locale klasörleri
   (`content/en`, `content/tr` → `content_en` / `content_tr`, default locale fallback).
 - **SEO altyapısı (`@nuxtjs/seo`):**
@@ -257,7 +257,7 @@ abitrack/
 
 ### Faz 3 — Contracts & Panel
 - [x] `@app/contracts` (Zod) + nestjs-zod entegrasyonu
-- [x] Panel iskeleti (Vite + Vue + shadcn-vue + Tailwind)
+- [x] Panel iskeleti (Vite + Vue + Naive UI)
 - [x] Temel layout (app shell: sidebar + topbar, auth layout, light/dark)
 - [x] Auth akışları + org switcher + role-aware menü/guard
 - [x] TanStack Query + contracts tip paylaşımı
@@ -310,13 +310,10 @@ abitrack/
 - `2026-07-26` — Panel Vue SPA ayağa kalktı: bootstrap (`main`/`App`), router + auth guard,
   AuthLayout + AppShell, login/register/dashboard, TanStack Query + vue-i18n + light/dark.
 - `2026-07-26` — Panel UI: PrimeVue **5** + `@primeuix/themes`; lisans `VITE_PRIMEUI_LICENSE` ile.
-- `2026-07-26` — Panel UI: PrimeVue'den **shadcn-vue** (Tailwind + vue-sonner) geçildi;
-  lisans bağımlılığı kaldırıldı, component kaynakları `src/components/ui` altında.
+- `2026-07-26` — Panel UI: PrimeVue lisansından çıkıldı.
 - `2026-07-26` — Landing (`apps/web`) initialize: Nuxt 4 + Nuxt Content (`content` template),
   paket `@app/web`, port `3001`, shared ESLint/Prettier + turbo (`web:dev` / `web:build`).
   Node `engines` **>= 22.19** (Nuxt 4.5); Content için `better-sqlite3` eklendi.
-- `2026-07-26` — Landing UI: **shadcn-vue + Tailwind v4** (`shadcn-nuxt`); panel ile aynı
-  `reka-nova` / Geist / neutral token'lar; örnek `Button` component eklendi.
 - `2026-07-26` — Landing i18n: `@nuxtjs/i18n` (`en`/`tr`, `prefix_except_default`) + Nuxt
   Content locale koleksiyonları (`content_en` / `content_tr`, fallback default locale).
 - `2026-07-26` — Notification altyapısı: BullMQ queue + kanal adapter'ları (in-app / email stub /
@@ -342,3 +339,5 @@ abitrack/
   `NOTIFICATION_ENABLED` (default `false`). Kapalıyken Nest modülü register edilmez ve
   feature env’leri zorunlu değil. `NOTIFICATION_EMAIL_ENABLED` ⇒ `MAIL_ENABLED` +
   `NOTIFICATION_ENABLED` (Zod fail-fast). Redis yalnızca notification açıkken gerekir.
+- `2026-10-12` — Panel UI: **Naive UI**, varsayılan açık/koyu tema. Utility sınıfı kalkar.
+  Landing uygulaması repoda yok; geldiğinde panel ile aynı Naive dilini kullanır.

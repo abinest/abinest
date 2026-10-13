@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { type UpdateAdminUserInput, type UserRole, userRoleSchema } from "@app/contracts";
-import { Loader2Icon } from "@lucide/vue";
+import { type UpdateAdminUserInput, type UserRole, updateAdminUserSchema } from "@app/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { computed, ref, watch } from "vue";
+import { type FormInst, NButton, NForm, NFormItem, NInput, NSelect, NText } from "naive-ui";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import { z } from "zod";
 
 import { queryKeys } from "@/api/query-keys";
 import { usersApi } from "@/api/users.api";
-import { ComboboxSelect } from "@/components/combobox-select";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import PageTitle from "@/components/page-title/PageTitle.vue";
 import { useErrorToast } from "@/composables/useErrorToast";
+import { useZodFieldRule } from "@/composables/useZodForm";
+
+const nameFieldSchema = z.string().trim().max(120);
 
 const { t } = useI18n();
 const route = useRoute();
@@ -20,13 +21,20 @@ const queryClient = useQueryClient();
 const { show: showError } = useErrorToast();
 
 const userId = computed(() => String(route.params.id));
-const name = ref("");
-const role = ref<UserRole>("USER");
+const formRef = ref<FormInst | null>(null);
+const model = reactive<{ name: string; role: UserRole }>({
+  name: "",
+  role: "USER",
+});
 
 const roleOptions = computed(() => [
   { value: "USER" as const, label: t("users.roleUser") },
   { value: "ADMIN" as const, label: t("users.roleAdmin") },
 ]);
+
+const rules = {
+  name: useZodFieldRule(nameFieldSchema, "name"),
+};
 
 const userQuery = useQuery({
   queryKey: computed(() => queryKeys.users.detail(userId.value)),
@@ -41,8 +49,8 @@ watch(
     if (!user) {
       return;
     }
-    name.value = user.name ?? "";
-    role.value = user.role;
+    model.name = user.name ?? "";
+    model.role = user.role;
   },
   { immediate: true },
 );
@@ -58,65 +66,53 @@ const updateUser = useMutation({
   },
 });
 
-function onSubmit(): void {
-  const trimmed = name.value.trim();
-  if (trimmed.length > 120 || !userRoleSchema.safeParse(role.value).success) {
+async function onSubmit(): Promise<void> {
+  try {
+    await formRef.value?.validate();
+  } catch {
     return;
   }
 
-  updateUser.mutate({
+  const trimmed = model.name.trim();
+  const parsed = updateAdminUserSchema.safeParse({
     name: trimmed.length > 0 ? trimmed : null,
-    role: role.value,
+    role: model.role,
   });
+  if (!parsed.success) {
+    return;
+  }
+
+  updateUser.mutate(parsed.data);
 }
 </script>
 
 <template>
-  <div class="mx-auto max-w-lg space-y-6">
-    <div class="space-y-2">
-      <RouterLink
-        :to="{ name: 'users' }"
-        class="text-muted-foreground text-sm underline-offset-4 hover:underline"
-      >
-        {{ t("users.back") }}
-      </RouterLink>
-      <h1 class="text-2xl font-semibold tracking-tight">{{ t("users.detailTitle") }}</h1>
-    </div>
+  <NForm ref="formRef" :model="model" :rules="rules" @submit.prevent="onSubmit">
+    <PageTitle :title="t('users.detailTitle')">
+      <template #leading>
+        <RouterLink :to="{ name: 'users' }">{{ t("users.back") }}</RouterLink>
+      </template>
+    </PageTitle>
 
-    <p v-if="userQuery.isPending.value" class="text-muted-foreground text-sm">
-      {{ t("common.loading") }}
-    </p>
-    <p v-else-if="userQuery.isError.value" class="text-destructive text-sm">
-      {{ t("errors.USER_NOT_FOUND") }}
-    </p>
+    <NText v-if="userQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
+    <NText v-else-if="userQuery.isError.value" type="error">{{ t("errors.USER_NOT_FOUND") }}</NText>
 
-    <form v-else class="space-y-4" @submit.prevent="onSubmit">
-      <div class="space-y-2">
-        <Label for="user-email">{{ t("common.email") }}</Label>
-        <Input id="user-email" :model-value="loadedEmail" disabled />
-      </div>
+    <template v-else>
+      <NFormItem :label="t('common.email')">
+        <NInput :value="loadedEmail" placeholder="" disabled />
+      </NFormItem>
 
-      <div class="space-y-2">
-        <Label for="user-name">{{ t("users.name") }}</Label>
-        <Input id="user-name" v-model="name" autocomplete="off" />
-        <p class="text-muted-foreground text-xs">{{ t("users.clearName") }}</p>
-      </div>
+      <NFormItem path="name" :label="t('users.name')">
+        <NInput v-model:value="model.name" placeholder="" :input-props="{ autocomplete: 'off' }" />
+      </NFormItem>
 
-      <div class="space-y-2">
-        <Label for="user-role">{{ t("users.role") }}</Label>
-        <ComboboxSelect
-          id="user-role"
-          v-model="role"
-          :options="roleOptions"
-          :placeholder="t('users.searchRole')"
-          :empty-text="t('users.roleEmpty')"
-        />
-      </div>
+      <NFormItem path="role" :label="t('users.role')">
+        <NSelect v-model:value="model.role" :options="roleOptions" />
+      </NFormItem>
 
-      <Button type="submit" :disabled="updateUser.isPending.value">
-        <Loader2Icon v-if="updateUser.isPending.value" class="size-4 animate-spin" />
+      <NButton attr-type="submit" type="primary" :loading="updateUser.isPending.value">
         {{ t("common.save") }}
-      </Button>
-    </form>
-  </div>
+      </NButton>
+    </template>
+  </NForm>
 </template>

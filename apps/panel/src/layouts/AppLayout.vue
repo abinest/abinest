@@ -1,40 +1,45 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { useMediaQuery } from "@vueuse/core";
+import { NDrawer, NDrawerContent, NLayout, NLayoutContent, NLayoutSider } from "naive-ui";
+import { ref, watch } from "vue";
 
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopbar from "@/components/layout/AppTopbar.vue";
 
-const sidebarOpen = ref(false);
+const isWide = useMediaQuery("(min-width: 1024px)");
+const drawerOpen = ref(false);
 
-function closeSidebar(): void {
-  sidebarOpen.value = false;
+function closeDrawer(): void {
+  drawerOpen.value = false;
 }
 
-function toggleSidebar(): void {
-  sidebarOpen.value = !sidebarOpen.value;
+function openDrawer(): void {
+  drawerOpen.value = true;
 }
+
+watch(isWide, (wide) => {
+  if (wide) {
+    drawerOpen.value = false;
+  }
+});
 </script>
 
 <template>
-  <div class="bg-background text-foreground flex min-h-full">
-    <!-- Mobile overlay -->
-    <div
-      v-if="sidebarOpen"
-      class="fixed inset-0 z-30 bg-black/40 lg:hidden"
-      @click="closeSidebar"
-    />
-
-    <app-sidebar
-      class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full transition-transform lg:static lg:translate-x-0"
-      :class="{ 'translate-x-0': sidebarOpen }"
-      @navigate="closeSidebar"
-    />
-
-    <div class="flex min-w-0 flex-1 flex-col">
-      <app-topbar @toggle-sidebar="toggleSidebar" />
-      <main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+  <NLayout position="absolute" :has-sider="isWide">
+    <NLayoutSider v-if="isWide" bordered :width="240">
+      <AppSidebar />
+    </NLayoutSider>
+    <NLayout style="height: 100%">
+      <AppTopbar :show-menu-button="!isWide" @toggle-sidebar="openDrawer" />
+      <NLayoutContent content-style="padding: 24px">
         <RouterView />
-      </main>
-    </div>
-  </div>
+      </NLayoutContent>
+    </NLayout>
+  </NLayout>
+
+  <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="240">
+    <NDrawerContent body-content-style="padding: 0">
+      <AppSidebar @navigate="closeDrawer" />
+    </NDrawerContent>
+  </NDrawer>
 </template>

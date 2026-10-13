@@ -6,8 +6,13 @@ import vueParser from "vue-eslint-parser";
 
 /** Panel (Vue 3 SPA) ESLint config — shared base + Vue SFC rules. */
 export default tseslint.config(
-  // Generated/vendor UI primitives from shadcn-vue CLI — keep them lint-light.
-  { ignores: ["dist/**", "eslint.config.mjs", "src/components/ui/**"] },
+  { ignores: ["dist/**", "eslint.config.mjs"] },
+  {
+    files: ["public/**/*.js"],
+    languageOptions: {
+      globals: { window: "readonly" },
+    },
+  },
   ...base,
   ...pluginVue.configs["flat/recommended"],
 

@@ -1,5 +1,6 @@
 import { VersioningType } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { type NestExpressApplication } from "@nestjs/platform-express";
 import { Logger } from "nestjs-pino";
 import { ZodValidationPipe } from "nestjs-zod";
 
@@ -9,9 +10,14 @@ import { AppConfigService } from "./config/app-config.service";
 
 async function bootstrap() {
   // Buffer early logs until the Pino logger is resolved so nothing is lost.
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
   const logger = app.get(Logger);
   app.useLogger(logger);
+
+  // Express 5's default "simple" parser keeps `filter[role]` as a flat key, and
+  // the Zod query DTO then strips it. List contracts expect `?filter[field]=value`
+  // as a nested object.
+  app.set("query parser", "extended");
 
   const config = app.get(AppConfigService);
 

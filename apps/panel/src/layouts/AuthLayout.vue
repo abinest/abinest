@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NFlex, NLayout, NLayoutContent, NLayoutHeader, NText } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
 import LocaleSwitcher from "@/components/layout/LocaleSwitcher.vue";
@@ -8,19 +9,20 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <div class="bg-background text-foreground relative flex min-h-full flex-col">
-    <header class="flex items-center justify-between px-6 py-4">
-      <span class="text-lg font-semibold tracking-tight">{{ t("common.appName") }}</span>
-      <div class="flex items-center gap-2">
-        <LocaleSwitcher />
-        <ThemeToggle />
-      </div>
-    </header>
-
-    <main class="flex flex-1 items-center justify-center px-4 pb-16">
-      <div class="w-full max-w-md">
+  <NLayout position="absolute">
+    <NLayoutHeader bordered>
+      <NFlex align="center" justify="space-between" style="padding: 16px 24px">
+        <NText strong>{{ t("common.appName") }}</NText>
+        <NFlex align="center">
+          <LocaleSwitcher />
+          <ThemeToggle />
+        </NFlex>
+      </NFlex>
+    </NLayoutHeader>
+    <NLayoutContent content-style="display: flex; justify-content: center; padding: 24px 16px 64px">
+      <div style="width: 100%; max-width: 28rem">
         <RouterView />
       </div>
-    </main>
-  </div>
+    </NLayoutContent>
+  </NLayout>
 </template>
