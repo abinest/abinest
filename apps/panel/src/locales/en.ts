@@ -35,6 +35,9 @@ export default {
     noAccount: "Don't have an account?",
     hasAccount: "Already have an account?",
     loggedInAs: "Signed in as {email}",
+    signedIn: "Signed in.",
+    signedUp: "Account created.",
+    signedOut: "Signed out.",
   },
   dashboard: {
     title: "Dashboard",
@@ -62,6 +65,7 @@ export default {
     empty: "No users found.",
     back: "Back to users",
     clearName: "Leave blank to clear the name.",
+    saved: "User saved.",
   },
   projects: {
     title: "Projects",
@@ -79,6 +83,9 @@ export default {
     back: "Back to projects",
     delete: "Delete project",
     deleteConfirm: "Delete this project? This cannot be undone.",
+    created: "Project created.",
+    saved: "Project saved.",
+    deleted: "Project deleted.",
   },
   validation: {
     required: "This field is required.",

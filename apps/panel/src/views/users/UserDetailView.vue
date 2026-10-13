@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { type UpdateAdminUserInput, type UserRole, updateAdminUserSchema } from "@app/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { type FormInst, NButton, NForm, NFormItem, NInput, NSelect, NText } from "naive-ui";
+import {
+  type FormInst,
+  NButton,
+  NForm,
+  NFormItem,
+  NInput,
+  NSelect,
+  NText,
+  useMessage,
+} from "naive-ui";
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -10,7 +19,7 @@ import { z } from "zod";
 import { queryKeys } from "@/api/query-keys";
 import { usersApi } from "@/api/users.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
-import { useErrorToast } from "@/composables/useErrorToast";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
 const nameFieldSchema = z.string().trim().max(120);
@@ -18,10 +27,12 @@ const nameFieldSchema = z.string().trim().max(120);
 const { t } = useI18n();
 const route = useRoute();
 const queryClient = useQueryClient();
-const { show: showError } = useErrorToast();
+const message = useMessage();
+const { messageFor } = useErrorMessage();
 
 const userId = computed(() => String(route.params.id));
 const formRef = ref<FormInst | null>(null);
+const writeError = ref<string | null>(null);
 const model = reactive<{ name: string; role: UserRole }>({
   name: "",
   role: "USER",
@@ -58,11 +69,13 @@ watch(
 const updateUser = useMutation({
   mutationFn: (input: UpdateAdminUserInput) => usersApi.update(userId.value, input),
   onSuccess: async (user) => {
+    writeError.value = null;
+    message.success(t("users.saved"));
     queryClient.setQueryData(queryKeys.users.detail(user.id), user);
     await queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
   },
   onError: (error: unknown) => {
-    showError(error);
+    writeError.value = messageFor(error);
   },
 });
 
@@ -82,6 +95,7 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
+  writeError.value = null;
   updateUser.mutate(parsed.data);
 }
 </script>
@@ -109,6 +123,8 @@ async function onSubmit(): Promise<void> {
       <NFormItem path="role" :label="t('users.role')">
         <NSelect v-model:value="model.role" :options="roleOptions" />
       </NFormItem>
+
+      <NText v-if="writeError" type="error">{{ writeError }}</NText>
 
       <NButton attr-type="submit" type="primary" :loading="updateUser.isPending.value">
         {{ t("common.save") }}

@@ -52,6 +52,13 @@ const emit = defineEmits<{ submit: [id: string] }>();
 - Form rules call `@app/contracts` Zod schemas and show `validation.*` locale text. Do not render
   Zod's built-in issue text.
 - No hardcoded user-facing strings — everything goes through `vue-i18n` (`t('...')`).
+- A user-initiated API write keeps the control that started it busy until the write settles.
+  On failure, show `errors.<code>` in the page flow with `NText`. Do not use `useMessage` or a
+  notification for write failures, and do not render raw server strings. On success, call
+  `useMessage().success` with an i18n key that names the action. Do not add a feedback
+  composable, and do not render the success text inside the form or list.
+- Page reads keep their in-page pending and error text. Field validation stays on the field.
+  Theme and locale changes do not show a success message.
 
 ## Rules
 - No `console.log` and no floating promises (lint enforces this). Use inline type imports and the

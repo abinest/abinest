@@ -9,11 +9,11 @@ import { RouterLink, useRouter } from "vue-router";
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import PageTitle from "@/components/page-title/PageTitle.vue";
-import { useErrorToast } from "@/composables/useErrorToast";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const { t, locale } = useI18n();
 const router = useRouter();
-const { messageFor } = useErrorToast();
+const { messageFor } = useErrorMessage();
 
 const projectsQuery = useInfiniteQuery({
   queryKey: queryKeys.projects.list,

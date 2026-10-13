@@ -10,6 +10,7 @@ import {
   NInput,
   NPopconfirm,
   NText,
+  useMessage,
 } from "naive-ui";
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -19,7 +20,7 @@ import { z } from "zod";
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import PageTitle from "@/components/page-title/PageTitle.vue";
-import { useErrorToast } from "@/composables/useErrorToast";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
 const nameFieldSchema = z.string().trim().min(1).max(120);
@@ -29,10 +30,13 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
-const { messageFor, show: showError } = useErrorToast();
+const message = useMessage();
+const { messageFor } = useErrorMessage();
 
 const slug = computed(() => String(route.params.slug));
 const formRef = ref<FormInst | null>(null);
+const updateError = ref<string | null>(null);
+const deleteError = ref<string | null>(null);
 const model = reactive({ name: "", description: "" });
 
 const rules = {
@@ -63,6 +67,8 @@ watch(
 const updateProject = useMutation({
   mutationFn: (input: UpdateProjectInput) => projectsApi.update(slug.value, input),
   onSuccess: async (updated) => {
+    updateError.value = null;
+    message.success(t("projects.saved"));
     queryClient.setQueryData(queryKeys.projects.detail(updated.slug), updated);
     await queryClient.invalidateQueries({ queryKey: queryKeys.projects.list });
     if (updated.slug !== slug.value) {
@@ -70,18 +76,20 @@ const updateProject = useMutation({
     }
   },
   onError: (error: unknown) => {
-    showError(error);
+    updateError.value = messageFor(error);
   },
 });
 
 const deleteProject = useMutation({
   mutationFn: () => projectsApi.remove(slug.value),
   onSuccess: async () => {
+    deleteError.value = null;
+    message.success(t("projects.deleted"));
     await queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
     await router.push({ name: "projects" });
   },
   onError: (error: unknown) => {
-    showError(error);
+    deleteError.value = messageFor(error);
   },
 });
 
@@ -104,10 +112,12 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
+  updateError.value = null;
   updateProject.mutate(parsed.data);
 }
 
 function onDelete(): void {
+  deleteError.value = null;
   deleteProject.mutate();
 }
 </script>
@@ -156,17 +166,23 @@ function onDelete(): void {
         </NFormItem>
 
         <NFlex v-if="isAdmin">
-          <NButton attr-type="submit" type="primary" :loading="updateProject.isPending.value">
-            {{ t("common.save") }}
-          </NButton>
-          <NPopconfirm @positive-click="onDelete">
-            <template #trigger>
-              <NButton type="error" :loading="deleteProject.isPending.value">
-                {{ t("projects.delete") }}
-              </NButton>
-            </template>
-            {{ t("projects.deleteConfirm") }}
-          </NPopconfirm>
+          <NFlex vertical>
+            <NText v-if="updateError" type="error">{{ updateError }}</NText>
+            <NButton attr-type="submit" type="primary" :loading="updateProject.isPending.value">
+              {{ t("common.save") }}
+            </NButton>
+          </NFlex>
+          <NFlex vertical>
+            <NText v-if="deleteError" type="error">{{ deleteError }}</NText>
+            <NPopconfirm @positive-click="onDelete">
+              <template #trigger>
+                <NButton type="error" :loading="deleteProject.isPending.value">
+                  {{ t("projects.delete") }}
+                </NButton>
+              </template>
+              {{ t("projects.deleteConfirm") }}
+            </NPopconfirm>
+          </NFlex>
         </NFlex>
       </NForm>
     </template>

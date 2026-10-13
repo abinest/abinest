@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { registerSchema } from "@app/contracts";
-import { type FormInst, NButton, NForm, NFormItem, NInput, NText } from "naive-ui";
+import { type FormInst, NButton, NForm, NFormItem, NInput, NText, useMessage } from "naive-ui";
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { z } from "zod";
 
 import PageTitle from "@/components/page-title/PageTitle.vue";
-import { useErrorToast } from "@/composables/useErrorToast";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -16,10 +16,12 @@ const optionalNameSchema = z.string().trim().max(120);
 const { t } = useI18n();
 const router = useRouter();
 const auth = useAuthStore();
-const { show: showError } = useErrorToast();
+const message = useMessage();
+const { messageFor } = useErrorMessage();
 
 const formRef = ref<FormInst | null>(null);
 const submitting = ref(false);
+const writeError = ref<string | null>(null);
 const model = reactive({
   email: "",
   password: "",
@@ -48,12 +50,14 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
+  writeError.value = null;
   submitting.value = true;
   try {
     await auth.register(parsed.data);
+    message.success(t("auth.signedUp"));
     await router.replace({ name: "dashboard" });
   } catch (error) {
-    showError(error);
+    writeError.value = messageFor(error);
   } finally {
     submitting.value = false;
   }
@@ -85,6 +89,8 @@ async function onSubmit(): Promise<void> {
     <NFormItem path="name" :label="`${t('common.name')} (${t('common.optional')})`">
       <NInput v-model:value="model.name" placeholder="" :input-props="{ autocomplete: 'name' }" />
     </NFormItem>
+
+    <NText v-if="writeError" type="error">{{ writeError }}</NText>
 
     <NButton attr-type="submit" type="primary" block :loading="submitting">
       {{ t("common.signUp") }}

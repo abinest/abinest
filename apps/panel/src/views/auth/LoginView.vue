@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { loginSchema } from "@app/contracts";
-import { type FormInst, NButton, NForm, NFormItem, NInput, NText } from "naive-ui";
+import { type FormInst, NButton, NForm, NFormItem, NInput, NText, useMessage } from "naive-ui";
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import PageTitle from "@/components/page-title/PageTitle.vue";
-import { useErrorToast } from "@/composables/useErrorToast";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -14,10 +14,12 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const { show: showError } = useErrorToast();
+const message = useMessage();
+const { messageFor } = useErrorMessage();
 
 const formRef = ref<FormInst | null>(null);
 const submitting = ref(false);
+const writeError = ref<string | null>(null);
 const model = reactive({
   email: "",
   password: "",
@@ -40,13 +42,15 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
+  writeError.value = null;
   submitting.value = true;
   try {
     await auth.login(parsed.data);
+    message.success(t("auth.signedIn"));
     const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/";
     await router.replace(redirect);
   } catch (error) {
-    showError(error);
+    writeError.value = messageFor(error);
   } finally {
     submitting.value = false;
   }
@@ -75,6 +79,8 @@ async function onSubmit(): Promise<void> {
         :input-props="{ autocomplete: 'current-password' }"
       />
     </NFormItem>
+
+    <NText v-if="writeError" type="error">{{ writeError }}</NText>
 
     <NButton attr-type="submit" type="primary" block :loading="submitting">
       {{ t("common.signIn") }}

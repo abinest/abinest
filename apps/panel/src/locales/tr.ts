@@ -37,6 +37,9 @@ const tr: MessageSchema = {
     noAccount: "Hesabın yok mu?",
     hasAccount: "Zaten hesabın var mı?",
     loggedInAs: "{email} olarak giriş yapıldı",
+    signedIn: "Giriş yapıldı.",
+    signedUp: "Hesap oluşturuldu.",
+    signedOut: "Çıkış yapıldı.",
   },
   dashboard: {
     title: "Panel",
@@ -64,6 +67,7 @@ const tr: MessageSchema = {
     empty: "Kullanıcı bulunamadı.",
     back: "Kullanıcılara dön",
     clearName: "Adı silmek için boş bırak.",
+    saved: "Kullanıcı kaydedildi.",
   },
   projects: {
     title: "Projeler",
@@ -81,6 +85,9 @@ const tr: MessageSchema = {
     back: "Projelere dön",
     delete: "Projeyi sil",
     deleteConfirm: "Bu proje silinsin mi? Bu işlem geri alınamaz.",
+    created: "Proje oluşturuldu.",
+    saved: "Proje kaydedildi.",
+    deleted: "Proje silindi.",
   },
   validation: {
     required: "Bu alan zorunludur.",

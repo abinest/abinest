@@ -20,10 +20,10 @@ import { RouterLink } from "vue-router";
 import { queryKeys } from "@/api/query-keys";
 import { usersApi } from "@/api/users.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
-import { useErrorToast } from "@/composables/useErrorToast";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const { t, locale } = useI18n();
-const { messageFor } = useErrorToast();
+const { messageFor } = useErrorMessage();
 
 const filters = reactive<{ email: string; role: UserRole | null }>({
   email: "",
