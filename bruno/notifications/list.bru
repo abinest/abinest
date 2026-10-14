@@ -21,6 +21,11 @@ auth:bearer {
   token: {{accessToken}}
 }
 
+docs {
+  Omitting `filter[unread]` returns both read and unread notifications.
+  `filter[unread]=true` returns unread only.
+}
+
 tests {
   test("returns notification page", function () {
     expect(res.getStatus()).to.equal(200);

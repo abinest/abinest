@@ -3,11 +3,15 @@ import { ErrorCode } from "@app/contracts";
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";
 
-import { type JoinNotifier } from "./join-notifier";
+import { type ProjectNotifier } from "./project-notifier";
 import { ProjectsService } from "./projects.service";
 
 jest.mock("../prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
+}));
+
+jest.mock("./project-notifier", () => ({
+  ProjectNotifier: class ProjectNotifier {},
 }));
 
 const createdAt = new Date("2026-06-01T12:00:00.000Z");
@@ -60,9 +64,9 @@ describe("ProjectsService join tokens", () => {
     user: { findUnique: jest.fn() },
     $transaction: jest.fn(),
   };
-  const joined = jest.fn();
-  const joinNotifier: JoinNotifier = { joined };
-  const service = new ProjectsService(prisma as unknown as PrismaService, joinNotifier);
+  const memberJoined = jest.fn();
+  const projectNotifier = { memberJoined } as unknown as ProjectNotifier;
+  const service = new ProjectsService(prisma as unknown as PrismaService, projectNotifier);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -70,7 +74,7 @@ describe("ProjectsService join tokens", () => {
       fn(prisma),
     );
     prisma.project.findUnique.mockResolvedValue(projectRow());
-    joined.mockResolvedValue(undefined);
+    memberJoined.mockResolvedValue(undefined);
   });
 
   it("creates an unlimited token and a second active token", async () => {
@@ -191,7 +195,7 @@ describe("ProjectsService join tokens", () => {
     expect(prisma.membership.create).toHaveBeenCalledWith({
       data: { projectId: "project-1", userId: "user-2", role: "MEMBER" },
     });
-    expect(joined).toHaveBeenCalledWith(
+    expect(memberJoined).toHaveBeenCalledWith(
       expect.objectContaining({
         projectSlug: "is-takibi",
         joinedUserId: "user-2",
@@ -209,7 +213,7 @@ describe("ProjectsService join tokens", () => {
 
     expect(project.membershipRole).toBe("ADMIN");
     expect(prisma.membership.create).not.toHaveBeenCalled();
-    expect(joined).not.toHaveBeenCalled();
+    expect(memberJoined).not.toHaveBeenCalled();
   });
 
   it("lets two users join through the same active token", async () => {
@@ -250,7 +254,7 @@ describe("ProjectsService join tokens", () => {
     const project = await service.acceptJoinToken("user-2", "raw-token");
 
     expect(project.membershipRole).toBe("MEMBER");
-    expect(joined).not.toHaveBeenCalled();
+    expect(memberJoined).not.toHaveBeenCalled();
   });
 
   it("keeps the membership when the notification queue fails", async () => {
@@ -259,7 +263,7 @@ describe("ProjectsService join tokens", () => {
     prisma.membership.create.mockResolvedValue({ role: "MEMBER" });
     prisma.membership.findMany.mockResolvedValue([{ userId: "admin-1" }]);
     prisma.user.findUnique.mockResolvedValue({ email: "ada@example.com" });
-    joined.mockRejectedValue(new AppException(ErrorCode.NOTIFICATION_QUEUE_FAILED));
+    memberJoined.mockRejectedValue(new AppException(ErrorCode.NOTIFICATION_QUEUE_FAILED));
 
     const project = await service.acceptJoinToken("user-2", "raw-token");
 

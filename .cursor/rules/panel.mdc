@@ -57,6 +57,8 @@ const emit = defineEmits<{ submit: [id: string] }>();
   notification for write failures, and do not render raw server strings. On success, call
   `useMessage().success` with an i18n key that names the action. Do not add a feedback
   composable, and do not render the success text inside the form or list.
+  Marking an in-app notification read does not call `useMessage().success`. The eye control
+  stays busy until that write settles, and the failure stays in the popover flow as `NText`.
 - Page reads keep their in-page pending and error text. Field validation stays on the field.
   Theme and locale changes do not show a success message.
 

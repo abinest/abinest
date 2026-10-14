@@ -62,7 +62,11 @@ export const NOTIFICATION_SORTABLE_FIELDS = ["createdAt"] as const;
 export type NotificationSortField = (typeof NOTIFICATION_SORTABLE_FIELDS)[number];
 
 export const notificationListFilterSchema = z.object({
-  /** When `"true"`, only unread notifications are returned. */
+  /**
+   * `true` returns only rows whose `readAt` is empty.
+   * `false` returns only rows whose `readAt` is set.
+   * Omit the field to return both.
+   */
   unread: z
     .enum(["true", "false"])
     .optional()

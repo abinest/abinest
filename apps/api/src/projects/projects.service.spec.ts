@@ -8,11 +8,15 @@ import {
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";
 
-import { type JoinNotifier } from "./join-notifier";
+import { type ProjectNotifier } from "./project-notifier";
 import { ProjectsService } from "./projects.service";
 
 jest.mock("../prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
+}));
+
+jest.mock("./project-notifier", () => ({
+  ProjectNotifier: class ProjectNotifier {},
 }));
 
 const createdAt = new Date("2026-01-02T00:00:00.000Z");
@@ -70,8 +74,8 @@ describe("ProjectsService", () => {
     $transaction: jest.fn(),
   };
 
-  const joinNotifier: JoinNotifier = { joined: jest.fn() };
-  const service = new ProjectsService(prisma as unknown as PrismaService, joinNotifier);
+  const projectNotifier = { memberJoined: jest.fn() } as unknown as ProjectNotifier;
+  const service = new ProjectsService(prisma as unknown as PrismaService, projectNotifier);
 
   beforeEach(() => {
     jest.clearAllMocks();

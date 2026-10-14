@@ -153,6 +153,17 @@ export default {
     unsavedConfirm: "You have unsaved changes. Discard them?",
     discard: "Discard",
   },
+  notifications: {
+    open: "Notifications",
+    unread: "Unread",
+    read: "Read",
+    emptyUnread: "No unread notifications.",
+    emptyRead: "No read notifications.",
+    more: "More notifications",
+    markRead: "Mark as read",
+    loading: "Loading...",
+    memberJoined: "{email} joined {project}",
+  },
   validation: {
     required: "This field is required.",
     email: "Enter a valid email address.",

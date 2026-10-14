@@ -82,7 +82,8 @@ export const envSchema = z
     MAIL_FROM: z.string().min(1).default("abitrack <noreply@localhost>"),
     MAIL_APP_NAME: z.string().min(1).default("abitrack"),
 
-    // Notifications — queue + channel flags. Module loads only when NOTIFICATION_ENABLED.
+    // Notifications — queue + channel flags. The module always loads.
+    // Redis and the worker are wired only when NOTIFICATION_ENABLED.
     NOTIFICATION_ENABLED: boolFromEnv("false"),
     NOTIFICATION_QUEUE_NAME: z.string().min(1).default("notifications"),
     NOTIFICATION_EMAIL_ENABLED: boolFromEnv("false"),

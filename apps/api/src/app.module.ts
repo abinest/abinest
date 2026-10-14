@@ -15,9 +15,10 @@ import { TimesheetModule } from "./timesheet/timesheet.module";
 import { UsersModule } from "./users/users.module";
 
 /**
- * Feature modules are opt-in via env flags (default false). Zod validates the
+ * Storage and mail stay opt-in via env flags (default false). Zod validates the
  * matching required vars; here we only gate Nest provider registration so
- * clients/transports are never constructed when disabled.
+ * clients/transports are never constructed when disabled. Notifications always
+ * load; `NotificationService` no-ops when `NOTIFICATION_ENABLED` is false.
  */
 @Module({
   imports: [
@@ -29,9 +30,9 @@ import { UsersModule } from "./users/users.module";
     UsersModule,
     TimesheetModule,
     ProjectsModule,
+    NotificationModule,
     ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule] : []),
     ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),
-    ...(process.env.NOTIFICATION_ENABLED === "true" ? [NotificationModule] : []),
   ],
   controllers: [AppController],
   providers: [AppService],

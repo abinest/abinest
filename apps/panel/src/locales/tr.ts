@@ -155,6 +155,17 @@ const tr: MessageSchema = {
     unsavedConfirm: "Kaydedilmemiş değişiklikler var. Vazgeçilsin mi?",
     discard: "Vazgeç",
   },
+  notifications: {
+    open: "Bildirimler",
+    unread: "Okunmamış",
+    read: "Okunmuş",
+    emptyUnread: "Okunmamış bildirim yok.",
+    emptyRead: "Okunmuş bildirim yok.",
+    more: "Daha fazla bildirim",
+    markRead: "Okundu işaretle",
+    loading: "Yükleniyor...",
+    memberJoined: "{email}, {project} projesine katıldı",
+  },
   validation: {
     required: "Bu alan zorunludur.",
     email: "Geçerli bir e-posta adresi gir.",

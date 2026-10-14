@@ -9,10 +9,11 @@ import {
   notifyInputSchema,
 } from "@app/contracts";
 import { InjectQueue } from "@nestjs/bullmq";
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { type Queue } from "bullmq";
 
 import { AppException } from "../common/errors/app.exception";
+import { AppConfigService } from "../config/app-config.service";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -29,14 +30,25 @@ export class NotificationService {
 
   constructor(
     private readonly prisma: PrismaService,
-    @InjectQueue(NOTIFICATIONS_QUEUE) private readonly queue: Queue,
-  ) {}
+    private readonly config: AppConfigService,
+    @Optional() @InjectQueue(NOTIFICATIONS_QUEUE) private readonly queue?: Queue,
+  ) {
+    if (!config.notificationEnabled) {
+      this.logger.log("Notifications are disabled");
+    }
+  }
 
   /**
    * Persists a notification + per-channel deliveries, then enqueues one BullMQ
    * job per delivery. Other feature modules should call this (not the queue).
+   * Returns null when notifications are disabled.
    */
-  async notify(input: NotifyInput): Promise<NotificationDto> {
+  async notify(input: NotifyInput): Promise<NotificationDto | null> {
+    if (this.disabled()) {
+      this.logger.warn("Notifications are disabled; skipping notification");
+      return null;
+    }
+
     const data = notifyInputSchema.parse(input);
 
     const notification = await this.prisma.notification.create({
@@ -65,7 +77,7 @@ export class NotificationService {
             channel,
           };
 
-          await this.queue.add(`deliver:${channel}`, job, {
+          await this.requireQueue().add(`deliver:${channel}`, job, {
             attempts: NOTIFICATION_JOB_ATTEMPTS,
             backoff: { type: "exponential", delay: NOTIFICATION_JOB_BACKOFF_MS },
             removeOnComplete: true,
@@ -88,9 +100,17 @@ export class NotificationService {
   }
 
   async listForUser(userId: string, query: NotificationListQuery): Promise<NotificationListPage> {
+    if (this.disabled()) {
+      return { data: [], nextCursor: null, hasMore: false };
+    }
+
     const where: Prisma.NotificationWhereInput = {
       userId,
-      ...(query.filter?.unread === true ? { readAt: null } : {}),
+      ...(query.filter?.unread === true
+        ? { readAt: null }
+        : query.filter?.unread === false
+          ? { readAt: { not: null } }
+          : {}),
     };
 
     const orderBy: Prisma.NotificationOrderByWithRelationInput[] =
@@ -119,6 +139,10 @@ export class NotificationService {
   }
 
   async markRead(userId: string, notificationId: string): Promise<NotificationDto> {
+    if (this.disabled()) {
+      throw new AppException(ErrorCode.NOTIFICATION_NOT_FOUND);
+    }
+
     const existing = await this.prisma.notification.findFirst({
       where: { id: notificationId, userId },
     });
@@ -140,11 +164,28 @@ export class NotificationService {
   }
 
   async markAllRead(userId: string): Promise<{ updated: number }> {
+    if (this.disabled()) {
+      return { updated: 0 };
+    }
+
     const result = await this.prisma.notification.updateMany({
       where: { userId, readAt: null },
       data: { readAt: new Date() },
     });
 
     return { updated: result.count };
+  }
+
+  private disabled(): boolean {
+    return !this.config.notificationEnabled;
+  }
+
+  private requireQueue(): Queue {
+    if (!this.queue) {
+      throw new AppException(ErrorCode.NOTIFICATION_QUEUE_FAILED, {
+        detail: "Notification queue is not available",
+      });
+    }
+    return this.queue;
   }
 }

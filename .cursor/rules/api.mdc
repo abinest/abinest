@@ -38,9 +38,11 @@ export class RegisterDto extends createZodDto(registerSchema) {}
   only through the typed `AppConfigService`; never touch `process.env` elsewhere (exception:
   `AppModule` / feature modules may gate imports with `process.env.*_ENABLED === "true"` so
   providers are never constructed when a feature is off).
-- Storage / mail / notification are opt-in (`STORAGE_ENABLED` / `MAIL_ENABLED` /
-  `NOTIFICATION_ENABLED`, default false). Feature env vars are required only when enabled.
-  `NOTIFICATION_EMAIL_ENABLED` requires both `NOTIFICATION_ENABLED` and `MAIL_ENABLED`.
+- Storage and mail are opt-in (`STORAGE_ENABLED` / `MAIL_ENABLED`, default false). Feature env
+  vars are required only when enabled. `NotificationModule` always loads. When
+  `NOTIFICATION_ENABLED` is false, `NotificationService` does no work and logs that notifications
+  are disabled; the BullMQ worker and Redis stay unwired. `NOTIFICATION_EMAIL_ENABLED` requires
+  both `NOTIFICATION_ENABLED` and `MAIL_ENABLED`.
 
 ## Error handling
 - Errors surface through a single global exception filter — no ad-hoc error responses in

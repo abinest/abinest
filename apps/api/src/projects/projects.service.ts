@@ -18,14 +18,14 @@ import {
   type UpdateProjectInput,
   buildCursorPage,
 } from "@app/contracts";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
-import { JOIN_NOTIFIER, type JoinNotifier } from "./join-notifier";
 import { expiresAtFor, joinTokenStatus } from "./join-token";
+import { ProjectNotifier } from "./project-notifier";
 import { type ProjectRow, toJoinToken, toProject, toProjectMember } from "./projects.mapper";
 import { slugifyProjectName } from "./slug";
 
@@ -63,7 +63,7 @@ export class ProjectsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    @Inject(JOIN_NOTIFIER) private readonly joinNotifier: JoinNotifier,
+    private readonly projectNotifier: ProjectNotifier,
   ) {}
 
   async create(userId: string, input: CreateProjectInput): Promise<Project> {
@@ -364,7 +364,7 @@ export class ProjectsService {
     }
 
     try {
-      await this.joinNotifier.joined({
+      await this.projectNotifier.memberJoined({
         projectId: project.id,
         projectSlug: project.slug,
         projectName: project.name,

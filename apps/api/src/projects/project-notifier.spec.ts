@@ -3,7 +3,7 @@ import { ErrorCode, NotificationChannel } from "@app/contracts";
 import { AppException } from "../common/errors/app.exception";
 import { type NotificationService } from "../notification/notification.service";
 
-import { NotificationJoinNotifier } from "./notification-join-notifier";
+import { ProjectNotifier } from "./project-notifier";
 
 jest.mock("../prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -13,9 +13,9 @@ jest.mock("../notification/notification.service", () => ({
   NotificationService: class NotificationService {},
 }));
 
-describe("NotificationJoinNotifier", () => {
+describe("ProjectNotifier", () => {
   const notifications = { notify: jest.fn() };
-  const notifier = new NotificationJoinNotifier(notifications as unknown as NotificationService);
+  const notifier = new ProjectNotifier(notifications as unknown as NotificationService);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -23,7 +23,7 @@ describe("NotificationJoinNotifier", () => {
   });
 
   it("writes an in-app record for each admin except the joiner", async () => {
-    await notifier.joined({
+    await notifier.memberJoined({
       projectId: "project-1",
       projectSlug: "is-takibi",
       projectName: "İş Takibi",
@@ -38,7 +38,12 @@ describe("NotificationJoinNotifier", () => {
       type: "project.member_joined",
       title: "ada@example.com joined İş Takibi",
       body: "ada@example.com joined the project İş Takibi.",
-      data: { projectSlug: "is-takibi", joinedUserId: "user-2" },
+      data: {
+        projectSlug: "is-takibi",
+        joinedUserId: "user-2",
+        projectName: "İş Takibi",
+        joinedUserEmail: "ada@example.com",
+      },
       channels: [NotificationChannel.in_app],
     });
   });
@@ -49,7 +54,7 @@ describe("NotificationJoinNotifier", () => {
       .mockResolvedValueOnce({});
 
     await expect(
-      notifier.joined({
+      notifier.memberJoined({
         projectId: "project-1",
         projectSlug: "is-takibi",
         projectName: "İş Takibi",

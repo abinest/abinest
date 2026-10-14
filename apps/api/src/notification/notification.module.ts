@@ -17,30 +17,40 @@ const emailChannelProviders: Provider[] =
   process.env.NOTIFICATION_EMAIL_ENABLED === "true" ? [EmailChannel] : [];
 
 /**
- * Multi-channel notifications over BullMQ. Exposes `NotificationService.notify()`
- * app-wide. Email uses the Mail module; SMS remains a stub until a transport is wired.
- * Loaded only when `NOTIFICATION_ENABLED=true`.
+ * BullMQ worker and channel adapters need Redis. They stay unwired when
+ * `NOTIFICATION_ENABLED` is false so the process can boot without it.
+ */
+const notificationRuntime =
+  process.env.NOTIFICATION_ENABLED === "true"
+    ? {
+        imports: [
+          BullModule.forRootAsync({
+            inject: [AppConfigService],
+            useFactory: (config: AppConfigService) => ({
+              connection: { url: config.redisUrl },
+            }),
+          }),
+          BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
+        ],
+        providers: [
+          NotificationProcessor,
+          ChannelRegistry,
+          InAppChannel,
+          SmsChannel,
+          ...emailChannelProviders,
+        ] satisfies Provider[],
+      }
+    : { imports: [], providers: [] satisfies Provider[] };
+
+/**
+ * Always loaded. `NotificationService` no-ops and logs when notifications are
+ * disabled. The queue and worker exist only when `NOTIFICATION_ENABLED=true`.
  */
 @Global()
 @Module({
-  imports: [
-    BullModule.forRootAsync({
-      inject: [AppConfigService],
-      useFactory: (config: AppConfigService) => ({
-        connection: { url: config.redisUrl },
-      }),
-    }),
-    BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
-  ],
+  imports: notificationRuntime.imports,
   controllers: [NotificationController],
-  providers: [
-    NotificationService,
-    NotificationProcessor,
-    ChannelRegistry,
-    InAppChannel,
-    SmsChannel,
-    ...emailChannelProviders,
-  ],
+  providers: [NotificationService, ...notificationRuntime.providers],
   exports: [NotificationService],
 })
 export class NotificationModule {}

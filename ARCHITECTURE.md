@@ -341,3 +341,6 @@ abitrack/
   `NOTIFICATION_ENABLED` (Zod fail-fast). Redis yalnızca notification açıkken gerekir.
 - `2026-10-12` — Panel UI: **Naive UI**, varsayılan açık/koyu tema. Utility sınıfı kalkar.
   Landing uygulaması repoda yok; geldiğinde panel ile aynı Naive dilini kullanır.
+- `2026-10-14` — Notification modülü her zaman yüklenir. `NOTIFICATION_ENABLED` kapalıyken
+  `NotificationService` iş yapmaz ve disabled loglar; BullMQ ve Redis bağlanmaz. Proje
+  bildirimleri `ProjectNotifier` üzerinden gider. `DisabledJoinNotifier` ve `JOIN_NOTIFIER` kalktı.

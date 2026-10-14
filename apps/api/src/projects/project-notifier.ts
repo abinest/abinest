@@ -4,16 +4,24 @@ import { Injectable, Logger } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { NotificationService } from "../notification/notification.service";
 
-import { type JoinJoinedNotice, type JoinNotifier } from "./join-notifier";
+/** Facts a project notification needs after a member joins. */
+export interface ProjectMemberJoinedNotice {
+  projectId: string;
+  projectSlug: string;
+  projectName: string;
+  joinedUserId: string;
+  joinedUserEmail: string;
+  adminUserIds: string[];
+}
 
-/** Writes one in-app notification per project admin after a new member joins. */
+/** Project-scoped notifications. Callers stay unaware of the queue. */
 @Injectable()
-export class NotificationJoinNotifier implements JoinNotifier {
-  private readonly logger = new Logger(NotificationJoinNotifier.name);
+export class ProjectNotifier {
+  private readonly logger = new Logger(ProjectNotifier.name);
 
   constructor(private readonly notifications: NotificationService) {}
 
-  async joined(notice: JoinJoinedNotice): Promise<void> {
+  async memberJoined(notice: ProjectMemberJoinedNotice): Promise<void> {
     const recipients = notice.adminUserIds.filter((userId) => userId !== notice.joinedUserId);
 
     for (const userId of recipients) {
@@ -26,6 +34,8 @@ export class NotificationJoinNotifier implements JoinNotifier {
           data: {
             projectSlug: notice.projectSlug,
             joinedUserId: notice.joinedUserId,
+            projectName: notice.projectName,
+            joinedUserEmail: notice.joinedUserEmail,
           },
           channels: [NotificationChannel.in_app],
         });

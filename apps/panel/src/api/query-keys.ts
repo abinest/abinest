@@ -21,6 +21,10 @@ export const queryKeys = {
   joinTokens: {
     preview: (token: string) => ["join-tokens", "preview", token] as const,
   },
+  notifications: {
+    unread: ["notifications", "unread"] as const,
+    read: ["notifications", "read"] as const,
+  },
   timesheet: {
     week: (week: string) => ["timesheet", week] as const,
     entries: (slug: string, q: string) => ["timesheet", "entries", slug, q] as const,

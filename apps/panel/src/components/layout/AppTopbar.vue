@@ -4,6 +4,7 @@ import { NButton, NFlex, NLayoutHeader, NText } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
 import LocaleSwitcher from "@/components/layout/LocaleSwitcher.vue";
+import NotificationBell from "@/components/layout/NotificationBell.vue";
 import ThemeToggle from "@/components/layout/ThemeToggle.vue";
 import UserMenu from "@/components/layout/UserMenu.vue";
 
@@ -31,6 +32,7 @@ const { t } = useI18n();
       <NFlex align="center">
         <LocaleSwitcher />
         <ThemeToggle />
+        <NotificationBell />
         <UserMenu />
       </NFlex>
     </NFlex>
