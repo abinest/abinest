@@ -17,6 +17,7 @@ import {
   NInput,
   NInputGroup,
   NModal,
+  NPopconfirm,
   NSelect,
   NText,
   useMessage,
@@ -53,8 +54,10 @@ const createError = ref<string | null>(null);
 const revokeError = ref<string | null>(null);
 const copyError = ref<string | null>(null);
 const roleError = ref<string | null>(null);
+const removeError = ref<string | null>(null);
 const revokingId = ref<string | null>(null);
 const updatingUserId = ref<string | null>(null);
+const removingUserId = ref<string | null>(null);
 
 const membersQuery = useQuery({
   queryKey: computed(() => queryKeys.projects.members(slug.value)),
@@ -105,6 +108,18 @@ const roleMutation = useMutation({
   },
   onError: (error) => {
     roleError.value = messageFor(error);
+  },
+});
+
+const removeMutation = useMutation({
+  mutationFn: (userId: string) => projectsApi.removeMember(slug.value, userId),
+  onSuccess: async () => {
+    removeError.value = null;
+    message.success(t("projects.memberRemoved"));
+    await queryClient.invalidateQueries({ queryKey: queryKeys.projects.members(slug.value) });
+  },
+  onError: (error) => {
+    removeError.value = messageFor(error);
   },
 });
 
@@ -179,6 +194,12 @@ function closeCreatedLink(): void {
   copyError.value = null;
 }
 
+function removeMember(userId: string): void {
+  removeError.value = null;
+  removingUserId.value = userId;
+  removeMutation.mutate(userId);
+}
+
 function changeRole(userId: string, current: MembershipRole, value: string): void {
   if ((value !== "ADMIN" && value !== "MEMBER") || value === current) {
     return;
@@ -204,6 +225,30 @@ const memberColumns = computed<DataTableColumns<ProjectMember>>(() => [
           changeRole(row.userId, row.role, value);
         },
       }),
+  },
+  {
+    title: t("projects.actions"),
+    key: "actions",
+    render: (row) =>
+      row.role === "MEMBER"
+        ? h(
+            NPopconfirm,
+            { onPositiveClick: () => removeMember(row.userId) },
+            {
+              trigger: () =>
+                h(
+                  NButton,
+                  {
+                    size: "small",
+                    type: "error",
+                    loading: removeMutation.isPending.value && removingUserId.value === row.userId,
+                  },
+                  () => t("projects.removeMember"),
+                ),
+              default: () => t("projects.removeMemberConfirm"),
+            },
+          )
+        : null,
   },
 ]);
 
@@ -329,6 +374,7 @@ function createToken(): void {
       </NModal>
 
       <NText v-if="roleError" type="error">{{ roleError }}</NText>
+      <NText v-if="removeError" type="error">{{ removeError }}</NText>
       <NDataTable
         :columns="memberColumns"
         :data="membersQuery.data.value?.data ?? []"

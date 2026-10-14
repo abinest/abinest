@@ -42,6 +42,7 @@ describe("defaultStatusForCode project codes", () => {
     expect(defaultStatusForCode(ErrorCode.JOIN_TOKEN_NOT_FOUND)).toBe(404);
     expect(defaultStatusForCode(ErrorCode.JOIN_TOKEN_INACTIVE)).toBe(409);
     expect(defaultStatusForCode(ErrorCode.PROJECT_LAST_ADMIN)).toBe(409);
+    expect(defaultStatusForCode(ErrorCode.PROJECT_ADMIN_NOT_REMOVABLE)).toBe(409);
     expect(defaultStatusForCode(ErrorCode.MEMBERSHIP_NOT_FOUND)).toBe(404);
   });
 });

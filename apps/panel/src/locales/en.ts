@@ -78,6 +78,9 @@ export default {
     roleAdmin: "Admin",
     roleMember: "Member",
     roleUpdated: "Membership role updated.",
+    removeMember: "Remove",
+    removeMemberConfirm: "Remove this member from the project?",
+    memberRemoved: "Member removed.",
     create: "Create project",
     createTitle: "New project",
     empty: "No projects yet.",
@@ -194,6 +197,8 @@ export default {
     PROJECT_NOT_FOUND: "Project not found.",
     PROJECT_INSUFFICIENT_ROLE: "You need to be a project admin to do that.",
     PROJECT_LAST_ADMIN: "The project must keep at least one admin.",
+    PROJECT_ADMIN_NOT_REMOVABLE:
+      "A project admin cannot be removed. Change their role to member first.",
     MEMBERSHIP_NOT_FOUND: "That person is not a member of this project.",
     JOIN_TOKEN_NOT_FOUND: "Join link not found.",
     JOIN_TOKEN_INACTIVE: "This join link is no longer active.",

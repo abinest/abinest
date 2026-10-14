@@ -69,6 +69,12 @@ export const projectsApi = {
     return projectMemberListSchema.parse(data);
   },
 
+  async removeMember(slug: string, userId: string): Promise<void> {
+    await http.delete(
+      `/projects/${encodeURIComponent(slug)}/members/${encodeURIComponent(userId)}`,
+    );
+  },
+
   async updateMemberRole(
     slug: string,
     userId: string,

@@ -237,6 +237,38 @@ export class ProjectsService {
     });
   }
 
+  async removeMember(callerId: string, slug: string, memberUserId: string): Promise<void> {
+    const project = await this.findForCaller(callerId, slug, { requireAdmin: true });
+    // Lock the target row so a concurrent promotion cannot change a member
+    // into an admin between the role check and the delete.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT id FROM "memberships"
+        WHERE "projectId" = ${project.id} AND "userId" = ${memberUserId}
+        FOR UPDATE
+      `;
+
+      const existing = await tx.membership.findUnique({
+        where: { projectId_userId: { projectId: project.id, userId: memberUserId } },
+        select: { role: true },
+      });
+      if (!existing) {
+        throw new AppException(ErrorCode.MEMBERSHIP_NOT_FOUND, {
+          detail: "Membership not found.",
+        });
+      }
+      if (existing.role === "ADMIN") {
+        throw new AppException(ErrorCode.PROJECT_ADMIN_NOT_REMOVABLE, {
+          detail: "A project admin cannot be removed.",
+        });
+      }
+
+      await tx.membership.delete({
+        where: { projectId_userId: { projectId: project.id, userId: memberUserId } },
+      });
+    });
+  }
+
   async createJoinToken(
     userId: string,
     slug: string,

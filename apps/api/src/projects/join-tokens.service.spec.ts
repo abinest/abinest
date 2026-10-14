@@ -58,6 +58,7 @@ describe("ProjectsService join tokens", () => {
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
       count: jest.fn(),
     },
     $queryRaw: jest.fn(),
@@ -127,7 +128,7 @@ describe("ProjectsService join tokens", () => {
     const page = await service.listJoinTokens("admin-1", "is-takibi");
 
     expect(prisma.joinToken.findMany).toHaveBeenCalledWith({
-      where: { projectId: "project-1" },
+      where: { projectId: "project-1", revokedAt: null },
       orderBy: { createdAt: "desc" },
     });
     expect(page.data.map((item) => item.token)).toEqual(["raw-new", "raw-old"]);
@@ -339,5 +340,54 @@ describe("ProjectsService join tokens", () => {
       service.updateMemberRole("outsider", "is-takibi", "user-2", { role: "ADMIN" }),
     ).rejects.toMatchObject({ code: ErrorCode.PROJECT_NOT_FOUND });
     expect(prisma.membership.update).not.toHaveBeenCalled();
+  });
+
+  it("removes a member and does not notify", async () => {
+    prisma.membership.findUnique.mockResolvedValueOnce({ role: "MEMBER" });
+    prisma.membership.delete.mockResolvedValueOnce({ id: "membership-2" });
+
+    await service.removeMember("admin-1", "is-takibi", "user-2");
+
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(prisma.membership.delete).toHaveBeenCalledWith({
+      where: { projectId_userId: { projectId: "project-1", userId: "user-2" } },
+    });
+    expect(memberJoined).not.toHaveBeenCalled();
+    expect(prisma.joinToken.update).not.toHaveBeenCalled();
+    expect(prisma.joinToken.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects removing an admin, including the caller", async () => {
+    prisma.membership.findUnique.mockResolvedValueOnce({ role: "ADMIN" });
+    await expect(service.removeMember("admin-1", "is-takibi", "user-2")).rejects.toMatchObject({
+      code: ErrorCode.PROJECT_ADMIN_NOT_REMOVABLE,
+    });
+
+    prisma.membership.findUnique.mockResolvedValueOnce({ role: "ADMIN" });
+    await expect(service.removeMember("admin-1", "is-takibi", "admin-1")).rejects.toMatchObject({
+      code: ErrorCode.PROJECT_ADMIN_NOT_REMOVABLE,
+    });
+    expect(prisma.membership.delete).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing member", async () => {
+    prisma.membership.findUnique.mockResolvedValueOnce(null);
+    await expect(service.removeMember("admin-1", "is-takibi", "missing")).rejects.toMatchObject({
+      code: ErrorCode.MEMBERSHIP_NOT_FOUND,
+    });
+    expect(prisma.membership.delete).not.toHaveBeenCalled();
+  });
+
+  it("rejects a member and an outsider who remove someone", async () => {
+    prisma.project.findUnique.mockResolvedValueOnce(projectRow("MEMBER"));
+    await expect(service.removeMember("member-1", "is-takibi", "user-2")).rejects.toMatchObject({
+      code: ErrorCode.PROJECT_INSUFFICIENT_ROLE,
+    });
+
+    prisma.project.findUnique.mockResolvedValueOnce(null);
+    await expect(service.removeMember("outsider", "is-takibi", "user-2")).rejects.toMatchObject({
+      code: ErrorCode.PROJECT_NOT_FOUND,
+    });
+    expect(prisma.membership.delete).not.toHaveBeenCalled();
   });
 });

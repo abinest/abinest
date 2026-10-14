@@ -39,6 +39,16 @@ export class ProjectsController {
     return this.projects.updateMemberRole(user.userId, slug, memberUserId, dto);
   }
 
+  @Delete(":slug/members/:userId")
+  @HttpCode(204)
+  async removeMember(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Param("userId") memberUserId: string,
+  ): Promise<void> {
+    await this.projects.removeMember(user.userId, slug, memberUserId);
+  }
+
   @Post(":slug/join-tokens")
   createJoinToken(
     @CurrentUser() user: AuthUser,

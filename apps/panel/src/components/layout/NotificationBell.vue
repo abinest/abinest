@@ -199,8 +199,14 @@ function formatDate(value: string): string {
       <NText v-else-if="listFailed" type="error">{{ listError }}</NText>
       <template v-else>
         <NText v-if="items.length === 0" depth="3">{{ emptyText }}</NText>
-        <NFlex v-for="row in items" :key="row.id" justify="space-between" align="center">
-          <NFlex vertical :size="0">
+        <NFlex
+          v-for="row in items"
+          :key="row.id"
+          justify="space-between"
+          align="center"
+          :wrap="false"
+        >
+          <NFlex vertical :size="0" style="min-width: 0; flex: 1">
             <NText>{{ rowTitle(row) }}</NText>
             <NText depth="3">{{ formatDate(row.createdAt) }}</NText>
           </NFlex>
@@ -213,7 +219,9 @@ function formatDate(value: string): string {
             :aria-label="t('notifications.markRead')"
             @click="onMarkRead(row.id)"
           >
-            <EyeIcon v-if="markingId !== row.id" :size="16" />
+            <template #icon>
+              <EyeIcon :size="16" />
+            </template>
           </NButton>
         </NFlex>
         <NText v-if="markError" type="error">{{ markError }}</NText>
