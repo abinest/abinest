@@ -1,0 +1,31 @@
+meta {
+  name: Update member role
+  type: http
+  seq: 13
+}
+
+patch {
+  url: {{baseUrl}}/projects/{{projectSlug}}/members/{{memberUserId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "role": "ADMIN"
+  }
+}
+
+tests {
+  test("updates the membership role", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.userId).to.equal(bru.getVar("memberUserId"));
+    expect(body.role).to.equal("ADMIN");
+    expect(body).to.include.keys("email");
+  });
+}

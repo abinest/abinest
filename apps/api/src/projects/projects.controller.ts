@@ -3,8 +3,10 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
+import { CreateJoinTokenDto } from "./dto/create-join-token.dto";
 import { CreateProjectDto } from "./dto/create-project.dto";
 import { ListProjectsDto } from "./dto/list-projects.dto";
+import { UpdateMembershipRoleDto } from "./dto/update-membership-role.dto";
 import { UpdateProjectDto } from "./dto/update-project.dto";
 import { ProjectsService } from "./projects.service";
 
@@ -20,6 +22,44 @@ export class ProjectsController {
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() query: ListProjectsDto) {
     return this.projects.list(user.userId, query);
+  }
+
+  @Get(":slug/members")
+  listMembers(@CurrentUser() user: AuthUser, @Param("slug") slug: string) {
+    return this.projects.listMembers(user.userId, slug);
+  }
+
+  @Patch(":slug/members/:userId")
+  updateMemberRole(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Param("userId") memberUserId: string,
+    @Body() dto: UpdateMembershipRoleDto,
+  ) {
+    return this.projects.updateMemberRole(user.userId, slug, memberUserId, dto);
+  }
+
+  @Post(":slug/join-tokens")
+  createJoinToken(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Body() dto: CreateJoinTokenDto,
+  ) {
+    return this.projects.createJoinToken(user.userId, slug, dto);
+  }
+
+  @Get(":slug/join-tokens")
+  listJoinTokens(@CurrentUser() user: AuthUser, @Param("slug") slug: string) {
+    return this.projects.listJoinTokens(user.userId, slug);
+  }
+
+  @Post(":slug/join-tokens/:tokenId/revoke")
+  revokeJoinToken(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Param("tokenId") tokenId: string,
+  ) {
+    return this.projects.revokeJoinToken(user.userId, slug, tokenId);
   }
 
   @Get(":slug")

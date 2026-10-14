@@ -36,6 +36,17 @@ export const router = createRouter({
       ],
     },
     {
+      path: "/join/:token",
+      component: () => import("@/layouts/JoinLayout.vue"),
+      children: [
+        {
+          path: "",
+          name: "project-join",
+          component: () => import("@/views/projects/ProjectJoinView.vue"),
+        },
+      ],
+    },
+    {
       path: "/",
       component: () => import("@/layouts/AppLayout.vue"),
       meta: { requiresAuth: true },
@@ -81,6 +92,12 @@ export const router = createRouter({
             name: "time",
             query: { project: String(to.params.slug) },
           }),
+        },
+        {
+          path: "projects/:slug/members",
+          name: "project-members",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/projects/ProjectMembersView.vue"),
         },
         {
           path: "projects/:slug",

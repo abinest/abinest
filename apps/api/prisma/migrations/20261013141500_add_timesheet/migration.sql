@@ -17,7 +17,7 @@ CREATE TABLE "timesheets" (
     "timesheetEntryId" TEXT NOT NULL,
     "projectId" TEXT NOT NULL,
     "date" DATE NOT NULL,
-    "minutes" INTEGER NOT NULL,
+    "seconds" INTEGER NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

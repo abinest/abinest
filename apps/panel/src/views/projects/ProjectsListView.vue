@@ -61,6 +61,25 @@ const columns = computed<DataTableColumns<Project>>(() => [
     key: "createdAt",
     render: (row) => formatDate(row.createdAt),
   },
+  {
+    title: t("projects.actions"),
+    key: "actions",
+    render(row) {
+      if (row.membershipRole !== "ADMIN") {
+        return null;
+      }
+      return h(
+        NButton,
+        {
+          size: "small",
+          onClick: () => {
+            void router.push({ name: "project-members", params: { slug: row.slug } });
+          },
+        },
+        () => t("projects.members"),
+      );
+    },
+  },
 ]);
 
 function openCreate(): void {

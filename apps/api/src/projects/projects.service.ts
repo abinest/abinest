@@ -1,21 +1,32 @@
+import { randomBytes } from "node:crypto";
+
 import {
+  type CreateJoinTokenInput,
   type CreateProjectInput,
   ErrorCode,
+  type JoinToken,
+  type JoinTokenList,
+  type JoinTokenPreview,
   type Project,
   type ProjectListPage,
   type ProjectListQuery,
+  type ProjectMember,
+  type ProjectMemberList,
   type ProjectSortField,
   type SortDirection,
+  type UpdateMembershipRoleInput,
   type UpdateProjectInput,
   buildCursorPage,
 } from "@app/contracts";
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
-import { type ProjectRow, toProject } from "./projects.mapper";
+import { JOIN_NOTIFIER, type JoinNotifier } from "./join-notifier";
+import { expiresAtFor, joinTokenStatus } from "./join-token";
+import { type ProjectRow, toJoinToken, toProject, toProjectMember } from "./projects.mapper";
 import { slugifyProjectName } from "./slug";
 
 /** Bounds unique-index retries when two creates pick the same slug. */
@@ -23,6 +34,12 @@ const MAX_SLUG_ATTEMPTS = 20;
 
 /** Panel route segment. A project must not take this slug. */
 const RESERVED_SLUGS = new Set(["new"]);
+
+const memberSelect = {
+  userId: true,
+  role: true,
+  user: { select: { email: true, name: true } },
+} satisfies Prisma.MembershipSelect;
 
 type ProjectDb = Prisma.TransactionClient | PrismaService;
 
@@ -42,7 +59,12 @@ function escapeRegExp(value: string): string {
 
 @Injectable()
 export class ProjectsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(ProjectsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(JOIN_NOTIFIER) private readonly joinNotifier: JoinNotifier,
+  ) {}
 
   async create(userId: string, input: CreateProjectInput): Promise<Project> {
     const reserved = new Set<string>();
@@ -148,6 +170,232 @@ export class ProjectsService {
   async remove(userId: string, slug: string): Promise<void> {
     const row = await this.findForCaller(userId, slug, { requireAdmin: true });
     await this.prisma.project.delete({ where: { id: row.id } });
+  }
+
+  async listMembers(userId: string, slug: string): Promise<ProjectMemberList> {
+    const project = await this.findForCaller(userId, slug, { requireAdmin: true });
+    const rows = await this.prisma.membership.findMany({
+      where: { projectId: project.id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        userId: true,
+        role: true,
+        user: { select: { email: true, name: true } },
+      },
+    });
+    return { data: rows.map((row) => toProjectMember(row)) };
+  }
+
+  async updateMemberRole(
+    callerId: string,
+    slug: string,
+    memberUserId: string,
+    input: UpdateMembershipRoleInput,
+  ): Promise<ProjectMember> {
+    const project = await this.findForCaller(callerId, slug, { requireAdmin: true });
+    // Lock admin rows before a demotion so two concurrent updates cannot both
+    // observe a remaining admin and leave the project with zero admins.
+    return this.prisma.$transaction(async (tx) => {
+      if (input.role === "MEMBER") {
+        await tx.$queryRaw`
+          SELECT id FROM "memberships"
+          WHERE "projectId" = ${project.id} AND role = 'ADMIN'::"MembershipRole"
+          FOR UPDATE
+        `;
+      }
+
+      const existing = await tx.membership.findUnique({
+        where: { projectId_userId: { projectId: project.id, userId: memberUserId } },
+        select: memberSelect,
+      });
+      if (!existing) {
+        throw new AppException(ErrorCode.MEMBERSHIP_NOT_FOUND, {
+          detail: "Membership not found.",
+        });
+      }
+      if (existing.role === input.role) {
+        return toProjectMember(existing);
+      }
+
+      if (existing.role === "ADMIN" && input.role === "MEMBER") {
+        const otherAdmins = await tx.membership.count({
+          where: { projectId: project.id, role: "ADMIN", NOT: { userId: memberUserId } },
+        });
+        if (otherAdmins === 0) {
+          throw new AppException(ErrorCode.PROJECT_LAST_ADMIN, {
+            detail: "At least one project admin must remain.",
+          });
+        }
+      }
+
+      const updated = await tx.membership.update({
+        where: { projectId_userId: { projectId: project.id, userId: memberUserId } },
+        data: { role: input.role },
+        select: memberSelect,
+      });
+      return toProjectMember(updated);
+    });
+  }
+
+  async createJoinToken(
+    userId: string,
+    slug: string,
+    input: CreateJoinTokenInput,
+  ): Promise<JoinToken> {
+    const project = await this.findForCaller(userId, slug, { requireAdmin: true });
+    const now = new Date();
+    const row = await this.prisma.joinToken.create({
+      data: {
+        projectId: project.id,
+        token: randomBytes(32).toString("base64url"),
+        expiresAt: expiresAtFor(input.duration, now),
+        createdById: userId,
+      },
+    });
+    return toJoinToken(row, joinTokenStatus(row, now));
+  }
+
+  async listJoinTokens(userId: string, slug: string): Promise<JoinTokenList> {
+    const project = await this.findForCaller(userId, slug, { requireAdmin: true });
+    const now = new Date();
+    const rows = await this.prisma.joinToken.findMany({
+      where: { projectId: project.id, revokedAt: null },
+      orderBy: { createdAt: "desc" },
+    });
+    return { data: rows.map((row) => toJoinToken(row, joinTokenStatus(row, now))) };
+  }
+
+  async revokeJoinToken(userId: string, slug: string, tokenId: string): Promise<JoinToken> {
+    const project = await this.findForCaller(userId, slug, { requireAdmin: true });
+    const now = new Date();
+    const row = await this.prisma.joinToken.findFirst({
+      where: { id: tokenId, projectId: project.id },
+    });
+    if (!row) {
+      throw new AppException(ErrorCode.JOIN_TOKEN_NOT_FOUND, { detail: "Join token not found." });
+    }
+    if (joinTokenStatus(row, now) !== "active") {
+      throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
+        detail: "Join token is not active.",
+      });
+    }
+    const updated = await this.prisma.joinToken.update({
+      where: { id: row.id },
+      data: { revokedAt: now },
+    });
+    return toJoinToken(updated, "revoked");
+  }
+
+  async previewJoinToken(token: string): Promise<JoinTokenPreview> {
+    const row = await this.findActiveToken(token);
+    return { projectName: row.project.name };
+  }
+
+  async acceptJoinToken(userId: string, token: string): Promise<Project> {
+    const now = new Date();
+    const accepted = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.joinToken.findUnique({
+        where: { token },
+        include: { project: true },
+      });
+      if (!row) {
+        throw new AppException(ErrorCode.JOIN_TOKEN_NOT_FOUND, { detail: "Join token not found." });
+      }
+      if (joinTokenStatus(row, now) !== "active") {
+        throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
+          detail: "Join token is not active.",
+        });
+      }
+
+      const existing = await tx.membership.findUnique({
+        where: { projectId_userId: { projectId: row.projectId, userId } },
+      });
+      if (existing) {
+        return { project: row.project, role: existing.role, created: false };
+      }
+
+      try {
+        await tx.membership.create({
+          data: { projectId: row.projectId, userId, role: "MEMBER" },
+        });
+      } catch (error) {
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+        const raced = await tx.membership.findUnique({
+          where: { projectId_userId: { projectId: row.projectId, userId } },
+        });
+        if (!raced) {
+          throw error;
+        }
+        return { project: row.project, role: raced.role, created: false };
+      }
+
+      return { project: row.project, role: "MEMBER" as const, created: true };
+    });
+
+    if (accepted.created) {
+      await this.notifyAdmins(accepted.project, userId);
+    }
+
+    return toProject({
+      ...accepted.project,
+      memberships: [{ role: accepted.role }],
+    });
+  }
+
+  private async notifyAdmins(
+    project: { id: string; slug: string; name: string },
+    joinedUserId: string,
+  ): Promise<void> {
+    const [admins, joined] = await Promise.all([
+      this.prisma.membership.findMany({
+        where: { projectId: project.id, role: "ADMIN" },
+        select: { userId: true },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: joinedUserId },
+        select: { email: true },
+      }),
+    ]);
+
+    if (!joined) {
+      return;
+    }
+
+    try {
+      await this.joinNotifier.joined({
+        projectId: project.id,
+        projectSlug: project.slug,
+        projectName: project.name,
+        joinedUserId,
+        joinedUserEmail: joined.email,
+        adminUserIds: admins.map((admin) => admin.userId),
+      });
+    } catch (error) {
+      if (error instanceof AppException && error.code === ErrorCode.NOTIFICATION_QUEUE_FAILED) {
+        this.logger.error(`Join notification queue failed for project ${project.id}`);
+        return;
+      }
+      throw error;
+    }
+  }
+
+  private async findActiveToken(token: string) {
+    const now = new Date();
+    const row = await this.prisma.joinToken.findUnique({
+      where: { token },
+      include: { project: { select: { name: true } } },
+    });
+    if (!row) {
+      throw new AppException(ErrorCode.JOIN_TOKEN_NOT_FOUND, { detail: "Join token not found." });
+    }
+    if (joinTokenStatus(row, now) !== "active") {
+      throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
+        detail: "Join token is not active.",
+      });
+    }
+    return row;
   }
 
   private async findForCaller(

@@ -8,6 +8,7 @@ import {
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";
 
+import { type JoinNotifier } from "./join-notifier";
 import { ProjectsService } from "./projects.service";
 
 jest.mock("../prisma/prisma.service", () => ({
@@ -34,6 +35,10 @@ describe("defaultStatusForCode project codes", () => {
   it("maps project error codes to their HTTP statuses", () => {
     expect(defaultStatusForCode(ErrorCode.PROJECT_NOT_FOUND)).toBe(404);
     expect(defaultStatusForCode(ErrorCode.PROJECT_INSUFFICIENT_ROLE)).toBe(403);
+    expect(defaultStatusForCode(ErrorCode.JOIN_TOKEN_NOT_FOUND)).toBe(404);
+    expect(defaultStatusForCode(ErrorCode.JOIN_TOKEN_INACTIVE)).toBe(409);
+    expect(defaultStatusForCode(ErrorCode.PROJECT_LAST_ADMIN)).toBe(409);
+    expect(defaultStatusForCode(ErrorCode.MEMBERSHIP_NOT_FOUND)).toBe(404);
   });
 });
 
@@ -65,7 +70,8 @@ describe("ProjectsService", () => {
     $transaction: jest.fn(),
   };
 
-  const service = new ProjectsService(prisma as unknown as PrismaService);
+  const joinNotifier: JoinNotifier = { joined: jest.fn() };
+  const service = new ProjectsService(prisma as unknown as PrismaService, joinNotifier);
 
   beforeEach(() => {
     jest.clearAllMocks();

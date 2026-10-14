@@ -1,0 +1,43 @@
+meta {
+  name: Create join token
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectSlug}}/join-tokens
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "duration": "7d"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 201 || res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.id) {
+      bru.setVar("joinTokenId", body.id);
+    }
+    if (body && body.token) {
+      bru.setVar("joinToken", body.token);
+    }
+  }
+}
+
+tests {
+  test("creates a join token with only a duration", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.status).to.equal("active");
+    expect(body.token).to.be.a("string");
+    expect(body).to.have.property("expiresAt");
+  });
+}

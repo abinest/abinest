@@ -1,0 +1,22 @@
+meta {
+  name: Preview
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/join-tokens/{{joinToken}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns the project name without joining", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().projectName).to.be.a("string");
+  });
+}

@@ -1,0 +1,167 @@
+# Spec Delta
+
+## Purpose
+
+Üyelik admininin süreli katılım linki üretmesini, link ile giriş yapmış kullanıcının projeye `MEMBER` olarak katılmasını ve bu katılımın adminlere in-app bildirim kaydı yazmasını tanımlar.
+
+## ADDED Requirements
+
+### Requirement: Membership admin creates a join token
+A caller whose membership role is `ADMIN` MUST be able to create a join token for a project. The body MUST include a duration of `unlimited`, `30d`, `7d`, `1d`, or `1h`. `unlimited` MUST store no expiry. `30d`, `7d`, `1d`, and `1h` MUST store an expiry 30 days, 7 days, 24 hours, and 1 hour after creation. A missing or unknown duration MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT create a token. The caller MUST be able to create more than one active token on the same project. A successful create MUST return the token, including its raw token value, expiry, and active status. A caller whose membership role is `MEMBER` MUST be rejected with `403` and `PROJECT_INSUFFICIENT_ROLE` and MUST NOT create a token. A missing project, or a project the caller has not joined, MUST produce `404` and `PROJECT_NOT_FOUND`. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Unlimited token
+- **WHEN** a membership admin creates a join token with duration `unlimited`
+- **THEN** the system stores a token with no expiry and returns it as active, including the raw token value
+
+#### Scenario: Timed token
+- **WHEN** a membership admin creates a join token with duration `1h`
+- **THEN** the stored expiry is 1 hour after creation and the returned token is active
+
+#### Scenario: Second active token
+- **WHEN** a membership admin creates a join token while another active token already exists on that project
+- **THEN** both tokens remain active
+
+#### Scenario: Invalid duration
+- **WHEN** a membership admin submits a missing or unknown duration
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and does not create a token
+
+#### Scenario: Member cannot create
+- **WHEN** a caller whose membership role is `MEMBER` creates a join token
+- **THEN** the system responds with `403` and `PROJECT_INSUFFICIENT_ROLE` and does not create a token
+
+#### Scenario: Outsider cannot create
+- **WHEN** an authenticated user who is not a member creates a join token for a project
+- **THEN** the system responds with `404` and `PROJECT_NOT_FOUND` and does not create a token
+
+### Requirement: Membership admin lists join tokens
+A membership admin MUST be able to list every join token for that project, including active, expired, and revoked tokens. Each item MUST include the raw token value, the expiry or an empty expiry, the status `active`, `expired`, or `revoked`, and the creation time. A token with a revoke time MUST have status `revoked`. A token with no revoke time and an expiry at or before the current time MUST have status `expired`. Any other token MUST have status `active`. The list MUST be ordered by creation time descending. A caller whose membership role is `MEMBER` MUST be rejected with `403` and `PROJECT_INSUFFICIENT_ROLE`. A missing project, or a project the caller has not joined, MUST produce `404` and `PROJECT_NOT_FOUND`. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Admin sees earlier tokens
+- **WHEN** a membership admin lists join tokens and the project has an active token and a revoked token
+- **THEN** both tokens are returned with their raw token values and those statuses
+
+#### Scenario: Expiry wins when the token was not revoked
+- **WHEN** a membership admin lists a token whose expiry is in the past and that has no revoke time
+- **THEN** that token's status is `expired`
+
+#### Scenario: Member cannot list
+- **WHEN** a caller whose membership role is `MEMBER` lists join tokens
+- **THEN** the system responds with `403` and `PROJECT_INSUFFICIENT_ROLE`
+
+### Requirement: Membership admin revokes an active token
+A membership admin MUST be able to revoke an active join token. A successful revoke MUST keep the token in the list with status `revoked` and MUST NOT delete it. A later accept of that token MUST NOT create a membership. Revoking a token that is already expired or revoked MUST be rejected with `409` and `JOIN_TOKEN_INACTIVE` and MUST leave the token unchanged. A token that does not belong to that project MUST produce `404` and `JOIN_TOKEN_NOT_FOUND` and MUST NOT revoke anything. The system MUST NOT expose an operation that makes a revoked or expired token active again. A caller whose membership role is `MEMBER` MUST be rejected with `403` and `PROJECT_INSUFFICIENT_ROLE`. A missing project, or a project the caller has not joined, MUST produce `404` and `PROJECT_NOT_FOUND`. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Close an active token
+- **WHEN** a membership admin revokes an active join token
+- **THEN** the token remains listed with status `revoked`
+
+#### Scenario: Revoked token cannot join
+- **WHEN** an authenticated user accepts a token that a membership admin has revoked
+- **THEN** the system responds with `409` and `JOIN_TOKEN_INACTIVE` and does not create a membership
+
+#### Scenario: Expired token cannot be closed
+- **WHEN** a membership admin revokes a token whose status is `expired`
+- **THEN** the system responds with `409` and `JOIN_TOKEN_INACTIVE` and the token stays expired
+
+#### Scenario: Member cannot revoke
+- **WHEN** a caller whose membership role is `MEMBER` revokes a join token
+- **THEN** the system responds with `403` and `PROJECT_INSUFFICIENT_ROLE` and the token stays unchanged
+
+### Requirement: Reading a token does not join
+A read of an active token MUST return the project name and MUST NOT create a membership, with or without a session. An expired or revoked token MUST produce `409` and `JOIN_TOKEN_INACTIVE` and MUST NOT return the project. An unknown token MUST produce `404` and `JOIN_TOKEN_NOT_FOUND`. A request without a valid session MUST still return the project name for an active token and MUST NOT create a membership.
+
+#### Scenario: Active token names the project
+- **WHEN** an authenticated user reads an active join token
+- **THEN** the system returns that project's name and the user has no new membership
+
+#### Scenario: Signed-out read names the project
+- **WHEN** a caller without a session reads an active join token
+- **THEN** the system returns that project's name and creates no membership
+
+#### Scenario: Opening the address is not acceptance
+- **WHEN** an authenticated user reads an active join token and does not submit acceptance
+- **THEN** the user is not a member of that project
+
+### Requirement: Authenticated user joins through an active token
+An authenticated user who submits acceptance of an active token MUST gain exactly one membership on that project with role `MEMBER` when they had none. The response MUST include the project slug and the caller's membership role. A user who already has a membership MUST keep that single membership and its existing role, and the response MUST still succeed. An expired or revoked token MUST produce `409` and `JOIN_TOKEN_INACTIVE` and MUST NOT create a membership. An unknown token MUST produce `404` and `JOIN_TOKEN_NOT_FOUND`. A request without a valid session MUST be rejected with `401` and MUST NOT create a membership. Two different users who accept the same active token MUST each receive their own `MEMBER` membership.
+
+#### Scenario: New member
+- **WHEN** an authenticated user who is not a member accepts an active join token
+- **THEN** that user has one membership with role `MEMBER` and the response includes the project slug
+
+#### Scenario: Existing member
+- **WHEN** an authenticated user who is already a member accepts an active join token
+- **THEN** the system succeeds, the user still has one membership, and the role stays the role they had before
+
+#### Scenario: Expired token
+- **WHEN** an authenticated user accepts a token whose expiry is in the past
+- **THEN** the system responds with `409` and `JOIN_TOKEN_INACTIVE` and does not create a membership
+
+#### Scenario: Two people use one token
+- **WHEN** two authenticated users who are not members accept the same active token
+- **THEN** each user has a `MEMBER` membership on that project
+
+### Requirement: Join writes an in-app notification record
+When acceptance creates a new `MEMBER` membership and notifications are enabled, the system MUST write one in-app notification for each user whose membership role on that project is `ADMIN`. The notification type MUST be `project.member_joined`. Its data MUST identify the project by slug and the joined user by id. Its title and body MUST be non-empty English text that includes the project name and the joined user's email. The notification MUST NOT use the email or sms channel. The joined user MUST NOT receive that notification. Acceptance that does not create a membership MUST NOT write a notification. When notifications are disabled, acceptance MUST still succeed and MUST NOT write a notification. When the notification queue rejects the job, acceptance MUST still succeed and the new membership MUST remain. The panel MUST NOT add a notification inbox in this change.
+
+#### Scenario: Admins receive a record
+- **WHEN** a user joins through an active token and notifications are enabled
+- **THEN** each membership admin has an in-app notification of type `project.member_joined` and the joined user has none
+
+#### Scenario: Already a member stays quiet
+- **WHEN** an existing member accepts an active token and notifications are enabled
+- **THEN** no new `project.member_joined` notification is written
+
+#### Scenario: Notifications disabled
+- **WHEN** a user joins through an active token and notifications are disabled
+- **THEN** the membership exists and no notification is written
+
+#### Scenario: Queue failure keeps the membership
+- **WHEN** a user joins through an active token and the notification queue rejects the job
+- **THEN** the accept response succeeds and the membership remains
+
+### Requirement: Panel manages tokens from the project list
+The project list MUST show an action that opens `/projects/:slug/members` on each row whose membership role is `ADMIN`. A row whose membership role is `MEMBER` MUST NOT show that action. The members screen MUST list each member's email and membership role, and MUST list every join token with its join URL, expiry or unlimited state, and status. The join URL MUST contain the raw token and MUST open `/join/:token`. The screen MUST let a membership admin create a token by choosing one of `unlimited`, `30d`, `7d`, `1d`, and `1h`, and MUST let them revoke an active token. The screen MUST let a membership admin change a listed member's role to `ADMIN` or `MEMBER`. The control that starts that change MUST stay busy until it settles. Failure MUST show the translated error for that code, including `PROJECT_LAST_ADMIN`. Success MUST confirm the role change. A signed-in user whose membership role is `MEMBER` who opens the members screen MUST see the translated `PROJECT_INSUFFICIENT_ROLE` message and MUST NOT be offered create or revoke. `PROJECT_NOT_FOUND`, `PROJECT_INSUFFICIENT_ROLE`, `JOIN_TOKEN_NOT_FOUND`, and `JOIN_TOKEN_INACTIVE` MUST be shown with the translated message for that code.
+
+#### Scenario: Admin opens members from the list
+- **WHEN** a signed-in membership admin uses the project list action
+- **THEN** the panel opens `/projects/:slug/members` for that project
+
+#### Scenario: Member row has no members action
+- **WHEN** a signed-in user whose membership role is `MEMBER` views the project list
+- **THEN** that row does not offer the members screen
+
+#### Scenario: Members screen shows people and links
+- **WHEN** a membership admin opens the members screen
+- **THEN** the screen lists member emails and roles, and lists each token's join URL and status
+
+#### Scenario: Admin changes a role from the list
+- **WHEN** a membership admin changes a listed member's role
+- **THEN** the role control stays busy until the change settles and a success message names the role change
+
+#### Scenario: Member cannot manage tokens
+- **WHEN** a signed-in user whose membership role is `MEMBER` opens `/projects/:slug/members`
+- **THEN** the screen shows the translated `PROJECT_INSUFFICIENT_ROLE` message and does not offer create or revoke
+
+### Requirement: Panel joins from the token address
+The panel MUST show `/join/:token`. Loading that screen MUST NOT create a membership. When the token is active and the visitor has a session, the screen MUST show the project name and a join action. When the token is active and the visitor has no session, the screen MUST show the project name, MUST tell them to sign in or sign up, and MUST NOT offer the join action. Submitting the join action for a signed-in user who was not a member MUST open `/projects/:slug` after the membership is created. Submitting it for a signed-in user who was already a member MUST open `/projects/:slug` without a second membership. An expired, revoked, or unknown token MUST show the translated error for that code and MUST NOT offer a join action that succeeds. A visitor without a session who opens `/join/:token` MUST stay on that screen. The panel MUST open sign-in or sign-up only after they choose that action, and both MUST return that visitor to the same `/join/:token` screen.
+
+#### Scenario: Join action creates the membership
+- **WHEN** a signed-in user who is not a member submits the join action on an active token
+- **THEN** the panel opens `/projects/:slug` and that user is a member
+
+#### Scenario: Load does not join
+- **WHEN** a signed-in user opens `/join/:token` for an active token and does not submit the join action
+- **THEN** the screen shows the project name and the user is not a member
+
+#### Scenario: Signed-out visitor stays on the join screen
+- **WHEN** a visitor without a session opens `/join/:token` for an active token
+- **THEN** the panel shows that join screen and the project name, tells them to sign in or sign up, and does not open sign-in
+
+#### Scenario: Sign-in returns to the token
+- **WHEN** a visitor without a session opens `/join/:token`, chooses sign-in, and signs in
+- **THEN** the panel shows that same join screen
+
+#### Scenario: Sign-up returns to the token
+- **WHEN** a visitor without a session opens `/join/:token`, chooses sign-up, and signs up
+- **THEN** the panel shows that same join screen

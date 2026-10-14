@@ -15,6 +15,11 @@ export const queryKeys = {
     all: ["projects"] as const,
     list: ["projects", "list"] as const,
     detail: (slug: string) => ["projects", "detail", slug] as const,
+    members: (slug: string) => ["projects", "members", slug] as const,
+    joinTokens: (slug: string) => ["projects", "join-tokens", slug] as const,
+  },
+  joinTokens: {
+    preview: (token: string) => ["join-tokens", "preview", token] as const,
   },
   timesheet: {
     week: (week: string) => ["timesheet", week] as const,

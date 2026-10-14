@@ -39,10 +39,11 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  refreshTokens RefreshToken[]
-  notifications Notification[]
+  refreshTokens    RefreshToken[]
+  notifications    Notification[]
   memberships      Membership[]
   timesheets       Timesheet[]
+  createdJoinTokens JoinToken[]
 
   @@map("users")
 }
@@ -119,8 +120,25 @@ model Project {
   memberships      Membership[]
   timesheets       Timesheet[]
   timesheetEntries TimesheetEntry[]
+  joinTokens       JoinToken[]
 
   @@map("projects")
+}
+
+model JoinToken {
+  id          String    @id @default(cuid())
+  projectId   String
+  token       String    @unique
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("join_tokens")
 }
 
 model TimesheetEntry {

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { loginSchema } from "@app/contracts";
 import { type FormInst, NButton, NForm, NFormItem, NInput, NText, useMessage } from "naive-ui";
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { useAuthStore } from "@/stores/auth.store";
 
 const { t } = useI18n();
@@ -24,6 +25,12 @@ const model = reactive({
   email: "",
   password: "",
 });
+
+const registerTo = computed(() =>
+  typeof route.query.redirect === "string"
+    ? { name: "register" as const, query: { redirect: route.query.redirect } }
+    : { name: "register" as const },
+);
 
 const rules = {
   email: useZodFieldRule(loginSchema.shape.email, "email"),
@@ -47,8 +54,7 @@ async function onSubmit(): Promise<void> {
   try {
     await auth.login(parsed.data);
     message.success(t("auth.signedIn"));
-    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/";
-    await router.replace(redirect);
+    await router.replace(safeRedirect(route.query.redirect));
   } catch (error) {
     writeError.value = messageFor(error);
   } finally {
@@ -88,7 +94,7 @@ async function onSubmit(): Promise<void> {
 
     <NText depth="3" tag="p">
       {{ t("auth.noAccount") }}
-      <RouterLink :to="{ name: 'register' }">{{ t("common.signUp") }}</RouterLink>
+      <RouterLink :to="registerTo">{{ t("common.signUp") }}</RouterLink>
     </NText>
   </NForm>
 </template>

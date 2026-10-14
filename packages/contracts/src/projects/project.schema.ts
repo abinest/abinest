@@ -7,6 +7,15 @@ export const membershipRoleSchema = z.enum(["ADMIN", "MEMBER"]);
 
 export type MembershipRole = z.infer<typeof membershipRoleSchema>;
 
+/** Changes an existing project membership's role. Does not create or remove one. */
+export const updateMembershipRoleSchema = z
+  .object({
+    role: membershipRoleSchema,
+  })
+  .strict();
+
+export type UpdateMembershipRoleInput = z.infer<typeof updateMembershipRoleSchema>;
+
 export const PROJECT_SORTABLE_FIELDS = ["createdAt", "name"] as const;
 
 export type ProjectSortField = (typeof PROJECT_SORTABLE_FIELDS)[number];
