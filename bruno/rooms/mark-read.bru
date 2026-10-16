@@ -1,0 +1,23 @@
+meta {
+  name: Mark read
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/rooms/{{roomId}}/read
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("sets lastReadAt for the caller", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.lastReadAt).to.not.equal(null);
+  });
+}

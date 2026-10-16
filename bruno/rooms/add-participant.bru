@@ -1,0 +1,29 @@
+meta {
+  name: Add participant
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/rooms/{{roomId}}/participants
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "userId": "{{memberUserId}}"
+  }
+}
+
+tests {
+  test("adds a group member", function () {
+    expect(res.getStatus()).to.be.oneOf([200, 201]);
+    const body = res.getBody();
+    expect(body.kind).to.equal("GROUP");
+  });
+}

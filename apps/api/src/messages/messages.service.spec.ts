@@ -1,0 +1,400 @@
+import {
+  createAnnouncementReplySchema,
+  createAnnouncementRootSchema,
+  createChatMessageSchema,
+  createMessageSchema,
+  ErrorCode,
+  type MessageListQuery,
+} from "@app/contracts";
+
+import { type PrismaService } from "../prisma/prisma.service";
+
+import { MessagesController } from "./messages.controller";
+import { MessagesService } from "./messages.service";
+
+jest.mock("../prisma/prisma.service", () => ({
+  PrismaService: class PrismaService {},
+}));
+
+const createdAt = new Date("2026-01-02T00:00:00.000Z");
+const updatedAt = new Date("2026-01-03T00:00:00.000Z");
+
+function author(id = "user-a") {
+  return { id, email: `${id}@example.com`, name: id };
+}
+
+function announcementRoom() {
+  return {
+    id: "room-announce",
+    workspaceId: "ws-1",
+    name: "Duyurular",
+    slug: "duyurular",
+    kind: "ANNOUNCEMENT" as const,
+    createdAt,
+    updatedAt,
+    workspace: {
+      projectId: "project-1",
+      project: { id: "project-1", slug: "xxx" },
+    },
+  };
+}
+
+function chatRoom() {
+  return {
+    ...announcementRoom(),
+    id: "room-chat",
+    name: "Dev Chat",
+    slug: "dev-chat",
+    kind: "CHAT" as const,
+  };
+}
+
+function privateRoom() {
+  return {
+    id: "priv-1",
+    workspaceId: null,
+    name: "private",
+    slug: "private",
+    kind: "PRIVATE" as const,
+    createdAt,
+    updatedAt,
+    workspace: null,
+  };
+}
+
+function messageRow(overrides: Record<string, unknown> = {}): {
+  id: string;
+  roomId: string;
+  parentId: string | null;
+  title: string | null;
+  body: string;
+  createdAt: Date;
+  updatedAt: Date;
+  author: ReturnType<typeof author>;
+} {
+  return {
+    id: "msg-1",
+    roomId: "room-chat",
+    parentId: null,
+    title: "",
+    body: "merhaba",
+    createdAt,
+    updatedAt,
+    author: author(),
+    ...overrides,
+  };
+}
+
+function listQuery(): MessageListQuery {
+  return { limit: 20, sort: [] };
+}
+
+describe("message body schemas", () => {
+  it("rejects a title or parent on a chat body", () => {
+    expect(createChatMessageSchema.safeParse({ body: "merhaba", title: "Hi" }).success).toBe(false);
+    expect(createChatMessageSchema.safeParse({ body: "merhaba", parentId: "x" }).success).toBe(
+      false,
+    );
+    expect(createChatMessageSchema.safeParse({ body: "merhaba" }).success).toBe(true);
+  });
+
+  it("requires a title on an announcement root and a parent on a reply", () => {
+    expect(
+      createAnnouncementRootSchema.safeParse({ title: "Ogle yemegi", body: "gel" }).success,
+    ).toBe(true);
+    expect(createAnnouncementRootSchema.safeParse({ body: "gel" }).success).toBe(false);
+    expect(
+      createAnnouncementReplySchema.safeParse({ parentId: "root-1", body: "ben de gelirim" })
+        .success,
+    ).toBe(true);
+    expect(createAnnouncementReplySchema.safeParse({ body: "ben de gelirim" }).success).toBe(false);
+  });
+
+  it("accepts a unified create body", () => {
+    expect(createMessageSchema.safeParse({ body: "selam" }).success).toBe(true);
+    expect(createMessageSchema.safeParse({ title: "Ogle yemegi" }).success).toBe(true);
+    expect(createMessageSchema.safeParse({ parentId: "root-1", body: "ok" }).success).toBe(true);
+  });
+});
+
+describe("MessagesService", () => {
+  const prisma = {
+    room: { findUnique: jest.fn() },
+    membership: { findUnique: jest.fn() },
+    roomParticipant: { findUnique: jest.fn() },
+    message: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+    },
+  };
+
+  const service = new MessagesService(prisma as unknown as PrismaService);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  function stubWorkspaceRoom(
+    room: ReturnType<typeof chatRoom> | ReturnType<typeof announcementRoom> = chatRoom(),
+  ) {
+    prisma.room.findUnique.mockResolvedValue(room);
+    prisma.membership.findUnique.mockResolvedValue({
+      role: "MEMBER",
+      projectId: "project-1",
+      userId: "user-a",
+    });
+  }
+
+  function stubPrivate(participant: { id: string; role: "OWNER" | "MEMBER" } | null) {
+    prisma.room.findUnique.mockResolvedValue(privateRoom());
+    prisma.roomParticipant.findUnique.mockResolvedValue(
+      participant
+        ? { id: participant.id, role: participant.role, lastReadAt: null, hiddenAt: null }
+        : null,
+    );
+  }
+
+  it("lists chat messages as a flat newest-first stream", async () => {
+    stubWorkspaceRoom();
+    prisma.message.findMany.mockResolvedValue([
+      messageRow({ id: "m3", body: "üç" }),
+      messageRow({ id: "m2", body: "iki" }),
+      messageRow({ id: "m1", body: "bir" }),
+    ]);
+
+    const page = await service.list("user-a", "room-chat", listQuery());
+
+    expect(page.data).toHaveLength(3);
+    expect(page.data.map((row) => row.parentId)).toEqual([null, null, null]);
+    expect(page.data.map((row) => row.title)).toEqual(["", "", ""]);
+    expect(prisma.message.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { roomId: "room-chat" },
+        orderBy: [{ createdAt: "desc" }],
+        take: 21,
+      }),
+    );
+  });
+
+  it("lists only announcement roots", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.findMany.mockResolvedValue([
+      messageRow({ id: "root-1", roomId: "room-announce", title: "A", body: "" }),
+      messageRow({ id: "root-2", roomId: "room-announce", title: "B", body: "" }),
+    ]);
+
+    const page = await service.list("user-a", "room-announce", listQuery());
+
+    expect(page.data).toHaveLength(2);
+    expect(prisma.message.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { roomId: "room-announce", parentId: null },
+      }),
+    );
+  });
+
+  it("hides a private room from a non-participant", async () => {
+    stubPrivate(null);
+
+    await expect(service.list("user-c", "priv-1", listQuery())).rejects.toMatchObject({
+      code: ErrorCode.ROOM_NOT_FOUND,
+    });
+    expect(prisma.message.findMany).not.toHaveBeenCalled();
+  });
+
+  it("lets a member post a chat message", async () => {
+    stubWorkspaceRoom();
+    prisma.message.create.mockResolvedValue(messageRow());
+
+    const message = await service.create("user-a", "room-chat", { body: "merhaba" });
+
+    expect(message.body).toBe("merhaba");
+    expect(message.title).toBe("");
+    expect(message.parentId).toBeNull();
+    expect(prisma.message.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          roomId: "room-chat",
+          authorId: "user-a",
+          parentId: null,
+          title: "",
+          body: "merhaba",
+        },
+      }),
+    );
+  });
+
+  it("rejects a title on a chat room", async () => {
+    stubWorkspaceRoom();
+
+    await expect(
+      service.create("user-a", "room-chat", { title: "Ogle yemegi", body: "gel" }),
+    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a parent on a chat room", async () => {
+    stubWorkspaceRoom();
+
+    await expect(
+      service.create("user-a", "room-chat", { parentId: "root-1", body: "yanit" }),
+    ).rejects.toMatchObject({ code: ErrorCode.ROOM_KIND_INVALID });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("lets a member post an announcement root", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.create.mockResolvedValue(
+      messageRow({
+        id: "root-1",
+        roomId: "room-announce",
+        title: "Ogle yemegi",
+        body: "saat 12",
+      }),
+    );
+
+    const message = await service.create("user-a", "room-announce", {
+      title: "Ogle yemegi",
+      body: "saat 12",
+    });
+
+    expect(message.title).toBe("Ogle yemegi");
+    expect(message.parentId).toBeNull();
+    expect(prisma.message.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          title: "Ogle yemegi",
+          body: "saat 12",
+          parentId: null,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("stores an empty body for a title-only announcement root", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.create.mockResolvedValue(
+      messageRow({ roomId: "room-announce", title: "Ogle yemegi", body: "" }),
+    );
+
+    await service.create("user-a", "room-announce", { title: "Ogle yemegi" });
+
+    expect(prisma.message.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          title: "Ogle yemegi",
+          body: "",
+          parentId: null,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("lets a member reply to an announcement root", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.findFirst.mockResolvedValue(
+      messageRow({ id: "root-1", roomId: "room-announce", title: "Ogle yemegi", body: "" }),
+    );
+    prisma.message.create.mockResolvedValue(
+      messageRow({
+        id: "reply-1",
+        roomId: "room-announce",
+        parentId: "root-1",
+        title: "",
+        body: "ben de gelirim",
+      }),
+    );
+
+    const message = await service.create("user-a", "room-announce", {
+      parentId: "root-1",
+      body: "ben de gelirim",
+    });
+
+    expect(message.parentId).toBe("root-1");
+    expect(message.title).toBe("");
+  });
+
+  it("rejects a reply to a reply", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.create("user-a", "room-announce", { parentId: "reply-1", body: "nested" }),
+    ).rejects.toMatchObject({ code: ErrorCode.MESSAGE_NOT_FOUND });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("lets a private participant post a chat message", async () => {
+    stubPrivate({ id: "part-a", role: "MEMBER" });
+    prisma.message.create.mockResolvedValue(messageRow({ roomId: "priv-1", body: "selam" }));
+
+    const message = await service.create("user-a", "priv-1", { body: "selam" });
+
+    expect(message.body).toBe("selam");
+    expect(prisma.message.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          roomId: "priv-1",
+          body: "selam",
+          title: "",
+          parentId: null,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("rejects a non-participant posting to a private room", async () => {
+    stubPrivate(null);
+
+    await expect(service.create("user-c", "priv-1", { body: "selam" })).rejects.toMatchObject({
+      code: ErrorCode.ROOM_NOT_FOUND,
+    });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("lists announcement replies oldest first", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.findUnique.mockResolvedValue(
+      messageRow({ id: "root-1", roomId: "room-announce", title: "Ogle yemegi", parentId: null }),
+    );
+    prisma.message.findMany.mockResolvedValue([
+      messageRow({ id: "r1", roomId: "room-announce", parentId: "root-1", body: "a" }),
+      messageRow({ id: "r2", roomId: "room-announce", parentId: "root-1", body: "b" }),
+    ]);
+
+    const page = await service.listReplies("user-a", "root-1", listQuery());
+
+    expect(page.data).toHaveLength(2);
+    expect(prisma.message.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { roomId: "room-announce", parentId: "root-1" },
+        orderBy: [{ createdAt: "asc" }],
+      }),
+    );
+  });
+
+  it("rejects replies for an unknown root", async () => {
+    prisma.message.findUnique.mockResolvedValue(null);
+
+    await expect(service.listReplies("user-a", "missing", listQuery())).rejects.toMatchObject({
+      code: ErrorCode.MESSAGE_NOT_FOUND,
+    });
+  });
+
+  it("rejects listing replies on a chat room", async () => {
+    stubWorkspaceRoom();
+    prisma.message.findUnique.mockResolvedValue(messageRow({ id: "msg-1", roomId: "room-chat" }));
+
+    await expect(service.listReplies("user-a", "msg-1", listQuery())).rejects.toMatchObject({
+      code: ErrorCode.ROOM_KIND_INVALID,
+    });
+  });
+
+  it("does not expose message update or delete", () => {
+    expect(Object.getOwnPropertyNames(MessagesController.prototype)).not.toEqual(
+      expect.arrayContaining(["update", "remove", "delete", "patch"]),
+    );
+  });
+});

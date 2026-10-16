@@ -1,0 +1,36 @@
+meta {
+  name: Update
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/projects/{{projectSlug}}/workspaces/{{workspaceSlug}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "Platform"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 200) {
+    bru.setVar("workspaceSlug", res.getBody().slug);
+  }
+}
+
+tests {
+  test("renames a workspace and regenerates the slug", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.name).to.equal("Platform");
+    expect(body.slug).to.equal("platform");
+  });
+}

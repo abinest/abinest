@@ -1,0 +1,21 @@
+meta {
+  name: Delete room
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/projects/{{projectSlug}}/workspaces/{{workspaceSlug}}/rooms/{{roomSlug}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("deletes the workspace room", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

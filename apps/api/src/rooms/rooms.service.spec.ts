@@ -1,0 +1,499 @@
+import { createGroupRoomSchema, ErrorCode, openPrivateRoomSchema } from "@app/contracts";
+
+import { type PrismaService } from "../prisma/prisma.service";
+
+import { RoomsService } from "./rooms.service";
+
+jest.mock("../prisma/prisma.service", () => ({
+  PrismaService: class PrismaService {},
+}));
+
+const createdAt = new Date("2026-01-02T00:00:00.000Z");
+const updatedAt = new Date("2026-01-03T00:00:00.000Z");
+
+function user(id: string, name = id) {
+  return { id, email: `${id}@example.com`, name };
+}
+
+function participant(
+  userId: string,
+  role: "OWNER" | "MEMBER",
+  extras: { lastReadAt?: Date | null; hiddenAt?: Date | null; id?: string } = {},
+) {
+  return {
+    id: extras.id ?? `part-${userId}`,
+    roomId: "room-1",
+    userId,
+    role,
+    lastReadAt: extras.lastReadAt ?? null,
+    hiddenAt: extras.hiddenAt ?? null,
+    user: user(userId),
+  };
+}
+
+function announcementRoom() {
+  return {
+    id: "room-announce",
+    workspaceId: "ws-1",
+    name: "Duyurular",
+    slug: "duyurular",
+    kind: "ANNOUNCEMENT" as const,
+    createdAt,
+    updatedAt,
+    workspace: {
+      projectId: "project-1",
+      project: { id: "project-1", slug: "xxx" },
+    },
+  };
+}
+
+function chatRoom() {
+  return {
+    ...announcementRoom(),
+    id: "room-chat",
+    name: "Genel Chat",
+    slug: "genel-chat",
+    kind: "CHAT" as const,
+  };
+}
+
+function privateRoomRow() {
+  return {
+    id: "priv-1",
+    workspaceId: null,
+    name: "private",
+    slug: "private",
+    kind: "PRIVATE" as const,
+    createdAt,
+    updatedAt,
+    workspace: null,
+    participants: [participant("user-a", "MEMBER"), participant("user-b", "MEMBER")],
+  };
+}
+
+function groupRoomRow(
+  participants = [
+    participant("user-a", "OWNER"),
+    participant("user-b", "MEMBER"),
+    participant("user-c", "MEMBER"),
+  ],
+) {
+  return {
+    id: "group-1",
+    workspaceId: null,
+    name: "Sprint",
+    slug: "sprint",
+    kind: "GROUP" as const,
+    createdAt,
+    updatedAt,
+    workspace: null,
+    participants,
+  };
+}
+
+describe("private and group body schemas", () => {
+  it("rejects extra fields on a private open", () => {
+    expect(openPrivateRoomSchema.safeParse({ userId: "user-b", name: "Ada" }).success).toBe(false);
+    expect(openPrivateRoomSchema.safeParse({ userId: "user-b", slug: "x" }).success).toBe(false);
+    expect(openPrivateRoomSchema.safeParse({ userId: "user-b", kind: "PRIVATE" }).success).toBe(
+      false,
+    );
+  });
+
+  it("requires two unique other user ids for a group", () => {
+    expect(createGroupRoomSchema.safeParse({ name: "Sprint", userIds: ["b"] }).success).toBe(false);
+    expect(createGroupRoomSchema.safeParse({ name: "Sprint", userIds: ["b", "b"] }).success).toBe(
+      false,
+    );
+    expect(createGroupRoomSchema.safeParse({ name: "Sprint", userIds: ["b", "c"] }).success).toBe(
+      true,
+    );
+    expect(
+      createGroupRoomSchema.safeParse({ name: "Sprint", userIds: ["b", "c"], slug: "sprint" })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("RoomsService", () => {
+  const prisma = {
+    membership: { findMany: jest.fn(), findUnique: jest.fn() },
+    room: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    roomParticipant: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      count: jest.fn(),
+    },
+    user: { findUnique: jest.fn(), findMany: jest.fn() },
+    $transaction: jest.fn(),
+  };
+
+  const service = new RoomsService(prisma as unknown as PrismaService);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
+      fn(prisma),
+    );
+  });
+
+  function stubWorkspaceVisibility(room = announcementRoom()) {
+    prisma.room.findUnique.mockResolvedValue(room);
+    prisma.membership.findUnique.mockResolvedValue({
+      role: "MEMBER",
+      projectId: "project-1",
+      userId: "user-a",
+    });
+  }
+
+  function stubParticipantVisibility(
+    room: ReturnType<typeof privateRoomRow> | ReturnType<typeof groupRoomRow>,
+    mine: ReturnType<typeof participant>,
+  ) {
+    prisma.room.findUnique.mockResolvedValue(room);
+    prisma.roomParticipant.findUnique.mockResolvedValue(mine);
+    prisma.roomParticipant.findMany.mockResolvedValue(room.participants);
+  }
+
+  it("nests membership projects and omits foreign projects", async () => {
+    prisma.membership.findMany.mockResolvedValue([
+      {
+        role: "MEMBER",
+        project: {
+          id: "project-1",
+          name: "XXX",
+          slug: "xxx",
+          workspaces: [
+            {
+              id: "ws-1",
+              name: "Genel",
+              slug: "genel",
+              rooms: [announcementRoom(), chatRoom()],
+            },
+          ],
+        },
+      },
+    ]);
+    prisma.roomParticipant.findMany.mockResolvedValue([]);
+
+    const directory = await service.directory("user-a");
+
+    expect(directory.projects).toHaveLength(1);
+    expect(directory.projects[0]?.name).toBe("XXX");
+    expect(directory.projects[0]?.workspaces[0]?.rooms.map((room) => room.kind)).toEqual([
+      "ANNOUNCEMENT",
+      "CHAT",
+    ]);
+    expect(prisma.membership.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-a" } }),
+    );
+  });
+
+  it("shows the other user for a private room and keeps hidden rooms", async () => {
+    prisma.membership.findMany.mockResolvedValue([]);
+    prisma.roomParticipant.findMany.mockResolvedValue([
+      {
+        hiddenAt: new Date("2026-02-01T00:00:00.000Z"),
+        lastReadAt: null,
+        room: privateRoomRow(),
+      },
+    ]);
+
+    const directory = await service.directory("user-a");
+
+    expect(directory.privateRooms).toHaveLength(1);
+    expect(directory.privateRooms[0]?.kind).toBe("PRIVATE");
+    expect(directory.privateRooms[0]?.otherUser.id).toBe("user-b");
+    expect(directory.privateRooms[0]?.otherUser).not.toMatchObject({ name: "private" });
+    expect(directory.privateRooms[0]?.hiddenAt).toBe("2026-02-01T00:00:00.000Z");
+  });
+
+  it("omits private rooms the caller does not participate in", async () => {
+    prisma.membership.findMany.mockResolvedValue([]);
+    prisma.roomParticipant.findMany.mockResolvedValue([]);
+
+    const directory = await service.directory("user-c");
+
+    expect(directory.privateRooms).toEqual([]);
+    expect(prisma.roomParticipant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-c", room: { kind: { in: ["PRIVATE", "GROUP"] } } },
+      }),
+    );
+  });
+
+  it("creates a private room with two member participants", async () => {
+    prisma.roomParticipant.findMany.mockResolvedValue([]);
+    prisma.user.findUnique.mockResolvedValue(user("user-b"));
+    prisma.room.findMany.mockResolvedValue([]);
+    prisma.room.create.mockResolvedValue(privateRoomRow());
+
+    const room = await service.openPrivate("user-a", { userId: "user-b" });
+
+    expect(room.kind).toBe("PRIVATE");
+    expect(room.participants).toHaveLength(2);
+    expect(prisma.room.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: "private",
+          kind: "PRIVATE",
+          participants: {
+            create: [
+              { userId: "user-a", role: "MEMBER" },
+              { userId: "user-b", role: "MEMBER" },
+            ],
+          },
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("reuses an existing private room instead of adding a third participant", async () => {
+    prisma.roomParticipant.findMany.mockResolvedValue([{ room: privateRoomRow() }]);
+
+    const room = await service.openPrivate("user-b", { userId: "user-a" });
+
+    expect(room.id).toBe("priv-1");
+    expect(prisma.room.create).not.toHaveBeenCalled();
+    expect(prisma.roomParticipant.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects opening a private room with the caller", async () => {
+    await expect(service.openPrivate("user-a", { userId: "user-a" })).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+    });
+    expect(prisma.room.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown private-room target", async () => {
+    prisma.roomParticipant.findMany.mockResolvedValue([]);
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(service.openPrivate("user-a", { userId: "missing" })).rejects.toMatchObject({
+      code: ErrorCode.USER_NOT_FOUND,
+    });
+    expect(prisma.room.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects adding a participant on a private room", async () => {
+    stubParticipantVisibility(privateRoomRow(), participant("user-a", "MEMBER"));
+
+    await expect(
+      service.addParticipant("user-a", "priv-1", { userId: "user-c" }),
+    ).rejects.toMatchObject({ code: ErrorCode.ROOM_KIND_INVALID });
+    expect(prisma.roomParticipant.create).not.toHaveBeenCalled();
+  });
+
+  it("creates a group with the caller as owner", async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: "user-b" }, { id: "user-c" }]);
+    prisma.room.findMany.mockResolvedValue([]);
+    prisma.room.create.mockResolvedValue(groupRoomRow());
+
+    const room = await service.createGroup("user-a", {
+      name: "Sprint",
+      userIds: ["user-b", "user-c"],
+    });
+
+    expect(room.kind).toBe("GROUP");
+    expect(prisma.room.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          kind: "GROUP",
+          participants: {
+            create: [
+              { userId: "user-a", role: "OWNER" },
+              { userId: "user-b", role: "MEMBER" },
+              { userId: "user-c", role: "MEMBER" },
+            ],
+          },
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("allows a second group with the same people", async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: "user-b" }, { id: "user-c" }]);
+    prisma.room.findMany.mockResolvedValue([{ slug: "sprint" }]);
+    prisma.room.create.mockResolvedValue({
+      ...groupRoomRow(),
+      id: "group-2",
+      name: "Yemek",
+      slug: "yemek",
+    });
+
+    const room = await service.createGroup("user-a", {
+      name: "Yemek",
+      userIds: ["user-b", "user-c"],
+    });
+
+    expect(room.id).toBe("group-2");
+    expect(prisma.room.create).toHaveBeenCalled();
+  });
+
+  it("rejects a group that includes the caller", async () => {
+    await expect(
+      service.createGroup("user-a", { name: "Sprint", userIds: ["user-a", "user-b"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    expect(prisma.room.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a group when a listed user is missing", async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: "user-b" }]);
+
+    await expect(
+      service.createGroup("user-a", { name: "Sprint", userIds: ["user-b", "user-c"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.USER_NOT_FOUND });
+    expect(prisma.room.create).not.toHaveBeenCalled();
+  });
+
+  it("lets an owner add a member", async () => {
+    const withD = groupRoomRow([
+      participant("user-a", "OWNER"),
+      participant("user-b", "MEMBER"),
+      participant("user-c", "MEMBER"),
+      participant("user-d", "MEMBER"),
+    ]);
+    stubParticipantVisibility(groupRoomRow(), participant("user-a", "OWNER"));
+    prisma.user.findUnique.mockResolvedValue(user("user-d"));
+    prisma.roomParticipant.create.mockResolvedValue(participant("user-d", "MEMBER"));
+    prisma.room.findUnique.mockResolvedValue(withD);
+    prisma.roomParticipant.findMany.mockResolvedValue(withD.participants);
+
+    const room = await service.addParticipant("user-a", "group-1", { userId: "user-d" });
+
+    expect(room.participants.map((row) => row.userId)).toContain("user-d");
+    expect(prisma.roomParticipant.create).toHaveBeenCalledWith({
+      data: { roomId: "group-1", userId: "user-d", role: "MEMBER" },
+    });
+  });
+
+  it("rejects a member adding someone else", async () => {
+    stubParticipantVisibility(groupRoomRow(), participant("user-b", "MEMBER"));
+
+    await expect(
+      service.addParticipant("user-b", "group-1", { userId: "user-d" }),
+    ).rejects.toMatchObject({ code: ErrorCode.ROOM_INSUFFICIENT_ROLE });
+    expect(prisma.roomParticipant.create).not.toHaveBeenCalled();
+  });
+
+  it("lets a member leave", async () => {
+    stubParticipantVisibility(groupRoomRow(), participant("user-b", "MEMBER"));
+    prisma.roomParticipant.findUnique
+      .mockResolvedValueOnce(participant("user-b", "MEMBER"))
+      .mockResolvedValueOnce(participant("user-b", "MEMBER"));
+
+    await service.removeParticipant("user-b", "group-1", "user-b");
+
+    expect(prisma.roomParticipant.delete).toHaveBeenCalled();
+    expect(prisma.room.update).not.toHaveBeenCalled();
+  });
+
+  it("keeps kind GROUP when two people remain", async () => {
+    stubParticipantVisibility(groupRoomRow(), participant("user-a", "OWNER"));
+    prisma.roomParticipant.findUnique
+      .mockResolvedValueOnce(participant("user-a", "OWNER"))
+      .mockResolvedValueOnce(participant("user-c", "MEMBER"));
+
+    await service.removeParticipant("user-a", "group-1", "user-c");
+
+    expect(prisma.roomParticipant.delete).toHaveBeenCalled();
+    expect(prisma.room.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects removing the last owner", async () => {
+    stubParticipantVisibility(groupRoomRow(), participant("user-a", "OWNER"));
+    prisma.roomParticipant.findUnique
+      .mockResolvedValueOnce(participant("user-a", "OWNER"))
+      .mockResolvedValueOnce(participant("user-a", "OWNER"));
+    prisma.roomParticipant.count.mockResolvedValue(1);
+
+    await expect(service.removeParticipant("user-a", "group-1", "user-a")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_LAST_OWNER,
+    });
+    expect(prisma.roomParticipant.delete).not.toHaveBeenCalled();
+  });
+
+  it("returns ROOM_NOT_FOUND for a workspace room the caller does not belong to", async () => {
+    prisma.room.findUnique.mockResolvedValue(announcementRoom());
+    prisma.membership.findUnique.mockResolvedValue(null);
+
+    await expect(service.get("stranger", "room-announce")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_NOT_FOUND,
+    });
+  });
+
+  it("returns a workspace room for a project member", async () => {
+    stubWorkspaceVisibility();
+
+    const room = await service.get("user-a", "room-announce");
+
+    expect(room.kind).toBe("ANNOUNCEMENT");
+    expect(room.participants).toEqual([]);
+    expect(room.projectSlug).toBe("xxx");
+  });
+
+  it("marks only the caller's lastReadAt", async () => {
+    const readAt = new Date("2026-03-01T00:00:00.000Z");
+    stubParticipantVisibility(privateRoomRow(), participant("user-a", "MEMBER", { id: "part-a" }));
+    prisma.roomParticipant.update.mockResolvedValue(
+      participant("user-a", "MEMBER", { id: "part-a", lastReadAt: readAt }),
+    );
+    prisma.roomParticipant.findMany.mockResolvedValue([
+      participant("user-a", "MEMBER", { lastReadAt: readAt }),
+      participant("user-b", "MEMBER"),
+    ]);
+
+    const room = await service.markRead("user-a", "priv-1");
+
+    expect(prisma.roomParticipant.update).toHaveBeenCalledWith({
+      where: { id: "part-a" },
+      data: { lastReadAt: expect.any(Date) as Date },
+    });
+    expect(room.lastReadAt).toBe(readAt.toISOString());
+    expect(room.participants.find((row) => row.userId === "user-b")).toBeDefined();
+  });
+
+  it("hides a group room without deleting it", async () => {
+    const hiddenAt = new Date("2026-03-02T00:00:00.000Z");
+    stubParticipantVisibility(groupRoomRow(), participant("user-a", "OWNER", { id: "part-a" }));
+    prisma.roomParticipant.update.mockResolvedValue(
+      participant("user-a", "OWNER", { id: "part-a", hiddenAt }),
+    );
+    prisma.roomParticipant.findMany.mockResolvedValue([
+      participant("user-a", "OWNER", { hiddenAt }),
+      participant("user-b", "MEMBER"),
+      participant("user-c", "MEMBER"),
+    ]);
+
+    const room = await service.markHidden("user-a", "group-1", { hidden: true });
+
+    expect(prisma.room.delete).not.toHaveBeenCalled();
+    expect(prisma.roomParticipant.update).toHaveBeenCalledWith({
+      where: { id: "part-a" },
+      data: { hiddenAt: expect.any(Date) as Date },
+    });
+    expect(room.hiddenAt).toBe(hiddenAt.toISOString());
+  });
+
+  it("rejects hide and read on a workspace room", async () => {
+    stubWorkspaceVisibility();
+
+    await expect(
+      service.markHidden("user-a", "room-announce", { hidden: true }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.ROOM_KIND_INVALID,
+    });
+    await expect(service.markRead("user-a", "room-announce")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_KIND_INVALID,
+    });
+  });
+});

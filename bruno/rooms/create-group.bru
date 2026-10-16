@@ -1,0 +1,40 @@
+meta {
+  name: Create group
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/rooms/group
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "Sprint",
+    "userIds": ["{{otherUserId}}", "{{memberUserId}}"]
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 201 || res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.id) {
+      bru.setVar("roomId", body.id);
+    }
+  }
+}
+
+tests {
+  test("creates a group room", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.kind).to.equal("GROUP");
+    expect(body.name).to.equal("Sprint");
+  });
+}

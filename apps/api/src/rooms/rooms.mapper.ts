@@ -1,0 +1,181 @@
+import {
+  type Directory,
+  type DirectoryGroupRoom,
+  type DirectoryPrivateRoom,
+  type MessageAuthor,
+  type Room,
+  type RoomParticipant,
+  type WorkspaceRoom,
+} from "@app/contracts";
+
+import { type Prisma } from "../generated/prisma/client";
+
+export const messageAuthorSelect = {
+  id: true,
+  email: true,
+  name: true,
+} satisfies Prisma.UserSelect;
+
+export const roomDetailInclude = {
+  workspace: { include: { project: { select: { slug: true } } } },
+  participants: { include: { user: { select: messageAuthorSelect } } },
+} satisfies Prisma.RoomInclude;
+
+export type RoomDetail = Prisma.RoomGetPayload<{ include: typeof roomDetailInclude }>;
+
+interface AuthorRow {
+  id: string;
+  email: string;
+  name: string | null;
+}
+
+interface ParticipantRow {
+  userId: string;
+  role: "OWNER" | "MEMBER";
+  lastReadAt: Date | null;
+  hiddenAt: Date | null;
+  user: AuthorRow;
+}
+
+export function toMessageAuthor(user: AuthorRow): MessageAuthor {
+  return { id: user.id, email: user.email, name: user.name };
+}
+
+export function toRoomParticipant(row: ParticipantRow): RoomParticipant {
+  return {
+    userId: row.userId,
+    email: row.user.email,
+    name: row.user.name,
+    role: row.role,
+  };
+}
+
+export function toDirectoryWorkspaceRoom(row: {
+  id: string;
+  name: string;
+  slug: string;
+  kind: "ANNOUNCEMENT" | "CHAT";
+  createdAt: Date;
+  updatedAt: Date;
+}): WorkspaceRoom {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    kind: row.kind,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export function toRoom(
+  room: {
+    id: string;
+    name: string;
+    slug: string;
+    kind: Room["kind"];
+    workspaceId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    workspace?: { project: { slug: string } } | null;
+    participants: ParticipantRow[];
+  },
+  callerId: string,
+): Room {
+  const isDirect = room.kind === "PRIVATE" || room.kind === "GROUP";
+  const mine = room.participants.find((row) => row.userId === callerId);
+  const other = room.participants.find((row) => row.userId !== callerId);
+
+  return {
+    id: room.id,
+    name: room.name,
+    slug: room.slug,
+    kind: room.kind,
+    workspaceId: room.workspaceId,
+    projectSlug: room.workspace?.project.slug ?? null,
+    hiddenAt: isDirect ? (mine?.hiddenAt?.toISOString() ?? null) : null,
+    lastReadAt: isDirect ? (mine?.lastReadAt?.toISOString() ?? null) : null,
+    otherUser: room.kind === "PRIVATE" && other ? toMessageAuthor(other.user) : null,
+    participants: isDirect ? room.participants.map(toRoomParticipant) : [],
+    createdAt: room.createdAt.toISOString(),
+    updatedAt: room.updatedAt.toISOString(),
+  };
+}
+
+export function toDirectoryPrivateRoom(
+  room: { id: string; participants: ParticipantRow[] },
+  mine: { hiddenAt: Date | null; lastReadAt: Date | null },
+  callerId: string,
+): DirectoryPrivateRoom | null {
+  const other = room.participants.find((row) => row.userId !== callerId);
+  if (!other) {
+    return null;
+  }
+
+  return {
+    id: room.id,
+    kind: "PRIVATE",
+    hiddenAt: mine.hiddenAt?.toISOString() ?? null,
+    lastReadAt: mine.lastReadAt?.toISOString() ?? null,
+    otherUser: toMessageAuthor(other.user),
+    participants: room.participants.map((row) => toMessageAuthor(row.user)),
+  };
+}
+
+export function toDirectoryGroupRoom(
+  room: { id: string; name: string; slug: string; participants: ParticipantRow[] },
+  mine: { hiddenAt: Date | null; lastReadAt: Date | null },
+): DirectoryGroupRoom {
+  return {
+    id: room.id,
+    name: room.name,
+    slug: room.slug,
+    kind: "GROUP",
+    hiddenAt: mine.hiddenAt?.toISOString() ?? null,
+    lastReadAt: mine.lastReadAt?.toISOString() ?? null,
+    participants: room.participants.map((row) => toMessageAuthor(row.user)),
+  };
+}
+
+export function toDirectory(input: {
+  projects: {
+    role: "ADMIN" | "MEMBER";
+    project: {
+      id: string;
+      name: string;
+      slug: string;
+      workspaces: {
+        id: string;
+        name: string;
+        slug: string;
+        rooms: {
+          id: string;
+          name: string;
+          slug: string;
+          kind: "ANNOUNCEMENT" | "CHAT";
+          createdAt: Date;
+          updatedAt: Date;
+        }[];
+      }[];
+    };
+  }[];
+  privateRooms: DirectoryPrivateRoom[];
+  groupRooms: DirectoryGroupRoom[];
+}): Directory {
+  return {
+    projects: input.projects.map((row) => ({
+      id: row.project.id,
+      name: row.project.name,
+      slug: row.project.slug,
+      membershipRole: row.role,
+      workspaces: row.project.workspaces.map((workspace) => ({
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
+        rooms: workspace.rooms.map(toDirectoryWorkspaceRoom),
+      })),
+    })),
+    privateRooms: input.privateRooms,
+    groupRooms: input.groupRooms,
+  };
+}

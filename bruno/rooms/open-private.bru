@@ -1,0 +1,39 @@
+meta {
+  name: Open private
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/rooms/private
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "userId": "{{otherUserId}}"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 201 || res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.id) {
+      bru.setVar("roomId", body.id);
+    }
+  }
+}
+
+tests {
+  test("opens or reuses a private room", function () {
+    expect(res.getStatus()).to.be.oneOf([200, 201]);
+    const body = res.getBody();
+    expect(body.kind).to.equal("PRIVATE");
+    expect(body.participants).to.have.lengthOf(2);
+  });
+}

@@ -1,0 +1,44 @@
+meta {
+  name: Create room
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectSlug}}/workspaces/{{workspaceSlug}}/rooms
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "Dev Chat",
+    "kind": "CHAT"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 201 || res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.slug) {
+      bru.setVar("roomSlug", body.slug);
+    }
+    if (body && body.id) {
+      bru.setVar("roomId", body.id);
+    }
+  }
+}
+
+tests {
+  test("creates a workspace chat room", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.name).to.equal("Dev Chat");
+    expect(body.kind).to.equal("CHAT");
+    expect(body.slug).to.equal("dev-chat");
+  });
+}

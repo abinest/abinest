@@ -1,0 +1,369 @@
+import {
+  type AddRoomParticipantInput,
+  type CreateGroupRoomInput,
+  type Directory,
+  type DirectoryGroupRoom,
+  type DirectoryPrivateRoom,
+  ErrorCode,
+  type HideRoomInput,
+  type OpenPrivateRoomInput,
+  type Room,
+} from "@app/contracts";
+import { Injectable } from "@nestjs/common";
+
+import { AppException } from "../common/errors/app.exception";
+import { allocateSlug, isUniqueViolation, slugifyName } from "../common/slug";
+import { type Prisma } from "../generated/prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
+
+import {
+  loadVisibleRoom,
+  PARTICIPANT_ROOM_KINDS,
+  PRIVATE_ROOM_NAME,
+  type VisibleRoom,
+  WORKSPACE_ROOM_KINDS,
+} from "./room-access";
+import {
+  messageAuthorSelect,
+  roomDetailInclude,
+  toDirectory,
+  toDirectoryGroupRoom,
+  toDirectoryPrivateRoom,
+  toRoom,
+} from "./rooms.mapper";
+
+const MAX_SLUG_ATTEMPTS = 20;
+
+type Db = Prisma.TransactionClient | PrismaService;
+
+@Injectable()
+export class RoomsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async directory(userId: string): Promise<Directory> {
+    const memberships = await this.prisma.membership.findMany({
+      where: { userId },
+      orderBy: { project: { name: "asc" } },
+      include: {
+        project: {
+          include: {
+            workspaces: {
+              orderBy: { name: "asc" },
+              include: {
+                rooms: {
+                  where: { kind: { in: WORKSPACE_ROOM_KINDS } },
+                  orderBy: { name: "asc" },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const participations = await this.prisma.roomParticipant.findMany({
+      where: { userId, room: { kind: { in: PARTICIPANT_ROOM_KINDS } } },
+      include: {
+        room: {
+          include: {
+            participants: { include: { user: { select: messageAuthorSelect } } },
+          },
+        },
+      },
+    });
+
+    const privateRooms: DirectoryPrivateRoom[] = [];
+    const groupRooms: DirectoryGroupRoom[] = [];
+    for (const row of participations) {
+      if (row.room.kind === "PRIVATE") {
+        const mapped = toDirectoryPrivateRoom(row.room, row, userId);
+        if (mapped) {
+          privateRooms.push(mapped);
+        }
+      } else if (row.room.kind === "GROUP") {
+        groupRooms.push(toDirectoryGroupRoom(row.room, row));
+      }
+    }
+
+    return toDirectory({
+      projects: memberships.map((row) => ({
+        role: row.role,
+        project: {
+          ...row.project,
+          workspaces: row.project.workspaces.map((workspace) => ({
+            ...workspace,
+            rooms: workspace.rooms.filter(
+              (room): room is typeof room & { kind: "ANNOUNCEMENT" | "CHAT" } =>
+                room.kind === "ANNOUNCEMENT" || room.kind === "CHAT",
+            ),
+          })),
+        },
+      })),
+      privateRooms,
+      groupRooms,
+    });
+  }
+
+  async get(userId: string, roomId: string): Promise<Room> {
+    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    return this.toVisibleRoom(room, userId);
+  }
+
+  async openPrivate(userId: string, input: OpenPrivateRoomInput): Promise<Room> {
+    if (input.userId === userId) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "A private room requires another user.",
+      });
+    }
+
+    const reserved = new Set<string>();
+    for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
+      try {
+        const row = await this.prisma.$transaction(async (tx) => {
+          const existing = await this.findPrivateRoom(tx, userId, input.userId);
+          if (existing) {
+            return existing;
+          }
+
+          const target = await tx.user.findUnique({
+            where: { id: input.userId },
+            select: messageAuthorSelect,
+          });
+          if (!target) {
+            throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
+          }
+
+          const slug = await this.claimIndependentSlug(tx, PRIVATE_ROOM_NAME, reserved);
+          return tx.room.create({
+            data: {
+              name: PRIVATE_ROOM_NAME,
+              slug,
+              kind: "PRIVATE",
+              participants: {
+                create: [
+                  { userId, role: "MEMBER" },
+                  { userId: input.userId, role: "MEMBER" },
+                ],
+              },
+            },
+            include: roomDetailInclude,
+          });
+        });
+        return toRoom(row, userId);
+      } catch (error) {
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+      }
+    }
+
+    throw new AppException(ErrorCode.INTERNAL_ERROR, { detail: "Could not allocate a room slug." });
+  }
+
+  async createGroup(userId: string, input: CreateGroupRoomInput): Promise<Room> {
+    if (input.userIds.includes(userId)) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Group members must be other users.",
+      });
+    }
+
+    const reserved = new Set<string>();
+    for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
+      try {
+        const row = await this.prisma.$transaction(async (tx) => {
+          const users = await tx.user.findMany({
+            where: { id: { in: input.userIds } },
+            select: { id: true },
+          });
+          if (users.length !== input.userIds.length) {
+            throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
+          }
+
+          const slug = await this.claimIndependentSlug(tx, input.name, reserved);
+          return tx.room.create({
+            data: {
+              name: input.name,
+              slug,
+              kind: "GROUP",
+              participants: {
+                create: [
+                  { userId, role: "OWNER" },
+                  ...input.userIds.map((memberId) => ({
+                    userId: memberId,
+                    role: "MEMBER" as const,
+                  })),
+                ],
+              },
+            },
+            include: roomDetailInclude,
+          });
+        });
+        return toRoom(row, userId);
+      } catch (error) {
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+      }
+    }
+
+    throw new AppException(ErrorCode.INTERNAL_ERROR, { detail: "Could not allocate a room slug." });
+  }
+
+  async addParticipant(
+    userId: string,
+    roomId: string,
+    input: AddRoomParticipantInput,
+  ): Promise<Room> {
+    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    this.assertGroup(room);
+    if (room.participant.role !== "OWNER") {
+      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
+        detail: "Group owner role is required.",
+      });
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: input.userId },
+      select: { id: true },
+    });
+    if (!user) {
+      throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
+    }
+
+    try {
+      await this.prisma.roomParticipant.create({
+        data: { roomId: room.id, userId: input.userId, role: "MEMBER" },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new AppException(ErrorCode.ROOM_PARTICIPANT_EXISTS, {
+          detail: "User is already a participant.",
+        });
+      }
+      throw error;
+    }
+
+    return this.get(userId, room.id);
+  }
+
+  async removeParticipant(userId: string, roomId: string, targetUserId: string): Promise<void> {
+    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    this.assertGroup(room);
+
+    const isSelf = targetUserId === userId;
+    if (!isSelf && room.participant.role !== "OWNER") {
+      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
+        detail: "Group owner role is required.",
+      });
+    }
+
+    const target = await this.prisma.roomParticipant.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId: targetUserId } },
+    });
+    if (!target) {
+      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+    }
+    if (!isSelf && target.role !== "MEMBER") {
+      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
+        detail: "Group owner role is required.",
+      });
+    }
+
+    if (target.role === "OWNER") {
+      const owners = await this.prisma.roomParticipant.count({
+        where: { roomId: room.id, role: "OWNER" },
+      });
+      if (owners <= 1) {
+        throw new AppException(ErrorCode.ROOM_LAST_OWNER, {
+          detail: "The last group owner cannot be removed.",
+        });
+      }
+    }
+
+    await this.prisma.roomParticipant.delete({ where: { id: target.id } });
+  }
+
+  async markRead(userId: string, roomId: string): Promise<Room> {
+    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    this.assertDirect(room);
+    await this.prisma.roomParticipant.update({
+      where: { id: room.participant.id },
+      data: { lastReadAt: new Date() },
+    });
+    return this.get(userId, room.id);
+  }
+
+  async markHidden(userId: string, roomId: string, input: HideRoomInput): Promise<Room> {
+    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    this.assertDirect(room);
+    await this.prisma.roomParticipant.update({
+      where: { id: room.participant.id },
+      data: { hiddenAt: input.hidden ? new Date() : null },
+    });
+    return this.get(userId, room.id);
+  }
+
+  private async toVisibleRoom(room: VisibleRoom, userId: string): Promise<Room> {
+    const participants =
+      room.kind === "PRIVATE" || room.kind === "GROUP"
+        ? await this.prisma.roomParticipant.findMany({
+            where: { roomId: room.id },
+            include: { user: { select: messageAuthorSelect } },
+          })
+        : [];
+    return toRoom({ ...room, participants }, userId);
+  }
+
+  private async findPrivateRoom(tx: Db, userId: string, otherUserId: string) {
+    const mine = await tx.roomParticipant.findMany({
+      where: { userId, room: { kind: "PRIVATE" } },
+      include: {
+        room: {
+          include: {
+            participants: { include: { user: { select: messageAuthorSelect } } },
+          },
+        },
+      },
+    });
+
+    const match = mine.find((row) => {
+      const ids = row.room.participants.map((participant) => participant.userId);
+      return ids.length === 2 && ids.includes(otherUserId);
+    });
+    return match?.room ?? null;
+  }
+
+  private async claimIndependentSlug(tx: Db, name: string, reserved: Set<string>): Promise<string> {
+    const base = slugifyName(name, "room");
+    const rows = await tx.room.findMany({
+      where: {
+        workspaceId: null,
+        OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }],
+      },
+      select: { slug: true },
+    });
+    const slug = allocateSlug(base, rows.map((row) => row.slug).concat([...reserved]));
+    reserved.add(slug);
+    return slug;
+  }
+
+  private assertDirect(
+    room: VisibleRoom,
+  ): asserts room is VisibleRoom & { participant: NonNullable<VisibleRoom["participant"]> } {
+    if ((room.kind !== "PRIVATE" && room.kind !== "GROUP") || !room.participant) {
+      throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
+        detail: "This action applies only to private and group rooms.",
+      });
+    }
+  }
+
+  private assertGroup(
+    room: VisibleRoom,
+  ): asserts room is VisibleRoom & { participant: NonNullable<VisibleRoom["participant"]> } {
+    if (room.kind !== "GROUP" || !room.participant) {
+      throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
+        detail: "This action applies only to group rooms.",
+      });
+    }
+  }
+}

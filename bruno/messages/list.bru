@@ -1,0 +1,31 @@
+meta {
+  name: List
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/rooms/{{roomId}}/messages?limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  limit: 20
+  ~cursor:
+  ~sort: createdAt:desc
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns a message page", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("data");
+    expect(body).to.have.property("nextCursor");
+    expect(body).to.have.property("hasMore");
+  });
+}

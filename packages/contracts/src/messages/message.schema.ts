@@ -1,0 +1,67 @@
+import { z } from "zod";
+
+import { createCursorPageSchema, createCursorQuerySchema } from "../pagination/pagination.schema";
+import { messageAuthorSchema } from "../rooms/room.schema";
+
+export const MESSAGE_SORTABLE_FIELDS = ["createdAt"] as const;
+
+export type MessageSortField = (typeof MESSAGE_SORTABLE_FIELDS)[number];
+
+export const messageListQuerySchema = createCursorQuerySchema({
+  sortableFields: MESSAGE_SORTABLE_FIELDS,
+});
+
+export type MessageListQuery = z.infer<typeof messageListQuerySchema>;
+
+export const messageSchema = z.object({
+  id: z.string(),
+  roomId: z.string(),
+  parentId: z.string().nullable(),
+  title: z.string().nullable(),
+  body: z.string(),
+  author: messageAuthorSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type Message = z.infer<typeof messageSchema>;
+
+export const messageListPageSchema = createCursorPageSchema(messageSchema);
+
+export type MessageListPage = z.infer<typeof messageListPageSchema>;
+
+export const createAnnouncementRootSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    body: z.string().trim().max(4000).optional(),
+  })
+  .strict();
+
+export type CreateAnnouncementRootInput = z.infer<typeof createAnnouncementRootSchema>;
+
+export const createChatMessageSchema = z
+  .object({
+    body: z.string().trim().min(1).max(4000),
+  })
+  .strict();
+
+export type CreateChatMessageInput = z.infer<typeof createChatMessageSchema>;
+
+export const createAnnouncementReplySchema = z
+  .object({
+    parentId: z.string().min(1),
+    body: z.string().trim().min(1).max(4000),
+  })
+  .strict();
+
+export type CreateAnnouncementReplyInput = z.infer<typeof createAnnouncementReplySchema>;
+
+export const createMessageSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    body: z.string().trim().max(4000).optional(),
+    parentId: z.string().min(1).optional(),
+  })
+  .strict();
+
+export type CreateMessageInput = z.infer<typeof createMessageSchema>;

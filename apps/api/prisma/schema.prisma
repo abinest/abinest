@@ -39,11 +39,13 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  refreshTokens    RefreshToken[]
-  notifications    Notification[]
-  memberships      Membership[]
-  timesheets       Timesheet[]
+  refreshTokens     RefreshToken[]
+  notifications     Notification[]
+  memberships       Membership[]
+  timesheets        Timesheet[]
   createdJoinTokens JoinToken[]
+  roomParticipants  RoomParticipant[]
+  messages          Message[]
 
   @@map("users")
 }
@@ -121,6 +123,7 @@ model Project {
   timesheets       Timesheet[]
   timesheetEntries TimesheetEntry[]
   joinTokens       JoinToken[]
+  workspaces       Workspace[]
 
   @@map("projects")
 }
@@ -189,4 +192,88 @@ model Membership {
   @@unique([projectId, userId])
   @@index([userId])
   @@map("memberships")
+}
+
+enum RoomKind {
+  ANNOUNCEMENT
+  CHAT
+  PRIVATE
+  GROUP
+}
+
+enum RoomParticipantRole {
+  OWNER
+  MEMBER
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  projectId String
+  name      String
+  slug      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rooms   Room[]
+
+  @@unique([projectId, slug])
+  @@index([projectId])
+  @@map("workspaces")
+}
+
+model Room {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  name        String
+  slug        String
+  kind        RoomKind
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace    Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages     Message[]
+  participants RoomParticipant[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId])
+  @@map("rooms")
+}
+
+model RoomParticipant {
+  id         String               @id @default(cuid())
+  roomId     String
+  userId     String
+  role       RoomParticipantRole  @default(MEMBER)
+  lastReadAt DateTime?
+  hiddenAt   DateTime?
+  createdAt  DateTime             @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+  @@map("room_participants")
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  roomId    String
+  authorId  String
+  parentId  String?
+  title     String?
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  room    Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  Message?  @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Message[] @relation("MessageReplies")
+
+  @@index([roomId, createdAt])
+  @@index([parentId])
+  @@index([authorId])
+  @@map("messages")
 }

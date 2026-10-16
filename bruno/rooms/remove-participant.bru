@@ -1,0 +1,21 @@
+meta {
+  name: Remove participant
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/rooms/{{roomId}}/participants/{{memberUserId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("removes a group participant", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

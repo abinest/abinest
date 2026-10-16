@@ -1,0 +1,162 @@
+import { z } from "zod";
+
+export const roomKindSchema = z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP"]);
+
+export type RoomKind = z.infer<typeof roomKindSchema>;
+
+export const workspaceRoomKindSchema = z.enum(["ANNOUNCEMENT", "CHAT"]);
+
+export type WorkspaceRoomKind = z.infer<typeof workspaceRoomKindSchema>;
+
+export const roomParticipantRoleSchema = z.enum(["OWNER", "MEMBER"]);
+
+export type RoomParticipantRole = z.infer<typeof roomParticipantRoleSchema>;
+
+export const messageAuthorSchema = z.object({
+  id: z.string(),
+  email: z.email(),
+  name: z.string().nullable(),
+});
+
+export type MessageAuthor = z.infer<typeof messageAuthorSchema>;
+
+export const roomParticipantSchema = z.object({
+  userId: z.string(),
+  email: z.email(),
+  name: z.string().nullable(),
+  role: roomParticipantRoleSchema,
+});
+
+export type RoomParticipant = z.infer<typeof roomParticipantSchema>;
+
+export const workspaceRoomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  kind: workspaceRoomKindSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type WorkspaceRoom = z.infer<typeof workspaceRoomSchema>;
+
+export const createWorkspaceRoomSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    kind: workspaceRoomKindSchema,
+  })
+  .strict();
+
+export type CreateWorkspaceRoomInput = z.infer<typeof createWorkspaceRoomSchema>;
+
+export const updateWorkspaceRoomSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();
+
+export type UpdateWorkspaceRoomInput = z.infer<typeof updateWorkspaceRoomSchema>;
+
+export const openPrivateRoomSchema = z
+  .object({
+    userId: z.string().min(1),
+  })
+  .strict();
+
+export type OpenPrivateRoomInput = z.infer<typeof openPrivateRoomSchema>;
+
+export const createGroupRoomSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    userIds: z.array(z.string().min(1)).min(2),
+  })
+  .strict()
+  .refine((value) => new Set(value.userIds).size === value.userIds.length, {
+    message: "userIds must be unique.",
+    path: ["userIds"],
+  });
+
+export type CreateGroupRoomInput = z.infer<typeof createGroupRoomSchema>;
+
+export const addRoomParticipantSchema = z
+  .object({
+    userId: z.string().min(1),
+  })
+  .strict();
+
+export type AddRoomParticipantInput = z.infer<typeof addRoomParticipantSchema>;
+
+export const hideRoomSchema = z
+  .object({
+    hidden: z.boolean(),
+  })
+  .strict();
+
+export type HideRoomInput = z.infer<typeof hideRoomSchema>;
+
+export const directoryWorkspaceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  rooms: z.array(workspaceRoomSchema),
+});
+
+export type DirectoryWorkspace = z.infer<typeof directoryWorkspaceSchema>;
+
+export const directoryProjectSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  membershipRole: z.enum(["ADMIN", "MEMBER"]),
+  workspaces: z.array(directoryWorkspaceSchema),
+});
+
+export type DirectoryProject = z.infer<typeof directoryProjectSchema>;
+
+export const directoryPrivateRoomSchema = z.object({
+  id: z.string(),
+  kind: z.literal("PRIVATE"),
+  hiddenAt: z.string().datetime().nullable(),
+  lastReadAt: z.string().datetime().nullable(),
+  otherUser: messageAuthorSchema,
+  participants: z.array(messageAuthorSchema),
+});
+
+export type DirectoryPrivateRoom = z.infer<typeof directoryPrivateRoomSchema>;
+
+export const directoryGroupRoomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  kind: z.literal("GROUP"),
+  hiddenAt: z.string().datetime().nullable(),
+  lastReadAt: z.string().datetime().nullable(),
+  participants: z.array(messageAuthorSchema),
+});
+
+export type DirectoryGroupRoom = z.infer<typeof directoryGroupRoomSchema>;
+
+export const directorySchema = z.object({
+  projects: z.array(directoryProjectSchema),
+  privateRooms: z.array(directoryPrivateRoomSchema),
+  groupRooms: z.array(directoryGroupRoomSchema),
+});
+
+export type Directory = z.infer<typeof directorySchema>;
+
+export const roomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  kind: roomKindSchema,
+  workspaceId: z.string().nullable(),
+  projectSlug: z.string().nullable(),
+  hiddenAt: z.string().datetime().nullable(),
+  lastReadAt: z.string().datetime().nullable(),
+  otherUser: messageAuthorSchema.nullable(),
+  participants: z.array(roomParticipantSchema),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type Room = z.infer<typeof roomSchema>;

@@ -1,0 +1,64 @@
+import { type AuthUser } from "@app/contracts";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
+
+import { CurrentUser } from "../auth/decorators/current-user.decorator";
+
+import { AddRoomParticipantDto } from "./dto/add-room-participant.dto";
+import { CreateGroupRoomDto } from "./dto/create-group-room.dto";
+import { HideRoomDto } from "./dto/hide-room.dto";
+import { OpenPrivateRoomDto } from "./dto/open-private-room.dto";
+import { RoomsService } from "./rooms.service";
+
+@Controller()
+export class RoomsController {
+  constructor(private readonly rooms: RoomsService) {}
+
+  @Get("directory")
+  directory(@CurrentUser() user: AuthUser) {
+    return this.rooms.directory(user.userId);
+  }
+
+  @Post("rooms/private")
+  openPrivate(@CurrentUser() user: AuthUser, @Body() dto: OpenPrivateRoomDto) {
+    return this.rooms.openPrivate(user.userId, dto);
+  }
+
+  @Post("rooms/group")
+  createGroup(@CurrentUser() user: AuthUser, @Body() dto: CreateGroupRoomDto) {
+    return this.rooms.createGroup(user.userId, dto);
+  }
+
+  @Get("rooms/:id")
+  get(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    return this.rooms.get(user.userId, id);
+  }
+
+  @Post("rooms/:id/participants")
+  addParticipant(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() dto: AddRoomParticipantDto,
+  ) {
+    return this.rooms.addParticipant(user.userId, id, dto);
+  }
+
+  @Delete("rooms/:id/participants/:userId")
+  @HttpCode(204)
+  async removeParticipant(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Param("userId") targetUserId: string,
+  ): Promise<void> {
+    await this.rooms.removeParticipant(user.userId, id, targetUserId);
+  }
+
+  @Patch("rooms/:id/read")
+  markRead(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    return this.rooms.markRead(user.userId, id);
+  }
+
+  @Patch("rooms/:id/hidden")
+  markHidden(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() dto: HideRoomDto) {
+    return this.rooms.markHidden(user.userId, id, dto);
+  }
+}
