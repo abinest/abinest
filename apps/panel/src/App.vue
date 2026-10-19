@@ -28,7 +28,7 @@ const naiveDateLocale = computed(() => (locale.value === "tr" ? dateTrTR : dateE
     :theme="theme"
     :locale="naiveLocale"
     :date-locale="naiveDateLocale"
-    style="height: 100%; position: relative"
+    class="app-provider"
   >
     <NMessageProvider>
       <NDialogProvider>
@@ -37,3 +37,10 @@ const naiveDateLocale = computed(() => (locale.value === "tr" ? dateTrTR : dateE
     </NMessageProvider>
   </NConfigProvider>
 </template>
+
+<style scoped>
+.app-provider {
+  position: relative;
+  height: 100%;
+}
+</style>

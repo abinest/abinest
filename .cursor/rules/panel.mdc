@@ -14,8 +14,10 @@ Pinia + TanStack Query, Vue Router, vue-i18n.
 - SFC block order: `<script>` → `<template>` → `<style>`. Macro order:
   `defineOptions` → `defineProps` → `defineEmits` → `defineSlots`.
 - Type props/emits with the generic form; give defaults via `withDefaults`. Use PascalCase for
-  component tags in templates. Lay screens out with Naive component props. Do not add utility
-  classes or hand-authored visual classes.
+  component tags in templates. Lay screens out with Naive component props and scoped CSS.
+- Inline styles are strictly forbidden. Do not use `style`, `:style`, or style-bearing component
+  props such as `content-style`; use semantic classes in the SFC's `<style scoped>` block instead.
+- Do not add utility classes. Name component-local classes after their role.
 - Extract reusable logic into composables in `src/composables/` named `useXxx.ts`.
 
 ```vue

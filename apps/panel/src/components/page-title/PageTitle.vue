@@ -10,7 +10,15 @@ defineProps<{
 <template>
   <NFlex vertical :size="4">
     <slot name="leading" />
-    <NH1 style="margin: 0; font-size: 1.5rem">{{ title }}</NH1>
+    <NH1 class="page-title">{{ title }}</NH1>
     <NText v-if="description" depth="3">{{ description }}</NText>
   </NFlex>
 </template>
+
+<style scoped>
+.page-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+</style>

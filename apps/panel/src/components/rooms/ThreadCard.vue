@@ -1,0 +1,205 @@
+<script setup lang="ts">
+import {
+  type CreateAnnouncementReplyInput as CreateThreadReplyInput,
+  type Message,
+  type MessageListPage,
+} from "@app/contracts";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/vue-query";
+import { NButton, NCard, NDivider, NFlex, NText, useMessage } from "naive-ui";
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
+
+import { messagesApi } from "@/api/messages.api";
+import { queryKeys } from "@/api/query-keys";
+import { formatMessageTime } from "@/components/rooms/format-message-time";
+import MessageComposer from "@/components/rooms/MessageComposer.vue";
+import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import { useErrorMessage } from "@/composables/useErrorMessage";
+
+const props = defineProps<{
+  roomId: string;
+  thread: Message;
+}>();
+
+const { t, locale } = useI18n();
+const message = useMessage();
+const queryClient = useQueryClient();
+const { messageFor } = useErrorMessage();
+
+const showAll = ref(false);
+const replyOpen = ref(false);
+const body = ref("");
+const writeError = ref<string | null>(null);
+
+const repliesQuery = useInfiniteQuery({
+  queryKey: computed(() => queryKeys.messages.replies(props.thread.id)),
+  queryFn: ({ pageParam }) =>
+    messagesApi.listReplies(props.thread.id, {
+      limit: 20,
+      cursor: pageParam,
+      sort: "createdAt:desc",
+    }),
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+});
+
+const replies = computed(() => {
+  const pages = repliesQuery.data.value?.pages ?? [];
+  return [...pages].reverse().flatMap((page) => [...page.data].reverse());
+});
+const visibleReplies = computed(() => (showAll.value ? replies.value : replies.value.slice(-3)));
+const hasMoreReplies = computed(
+  () => replies.value.length > 3 || repliesQuery.hasNextPage.value === true,
+);
+
+const postedAt = computed(() => formatMessageTime(props.thread.createdAt, locale.value));
+
+const sendReply = useMutation({
+  mutationFn: (input: CreateThreadReplyInput) => messagesApi.createReply(props.roomId, input),
+  onSuccess: (created) => {
+    writeError.value = null;
+    body.value = "";
+    appendReply(created);
+    replyOpen.value = true;
+    message.success(t("rooms.replied"));
+  },
+  onError: (error: unknown) => {
+    writeError.value = messageFor(error);
+  },
+});
+
+function authorLabel(author: { name: string | null; email: string }): string {
+  const name = author.name?.trim() ?? "";
+  if (name.length > 0) {
+    return name;
+  }
+  return author.email;
+}
+
+function appendReply(created: Message): void {
+  queryClient.setQueryData<InfiniteData<MessageListPage>>(
+    queryKeys.messages.replies(props.thread.id),
+    (current) => {
+      if (!current || current.pages.length === 0) {
+        return current;
+      }
+      const [first, ...rest] = current.pages;
+      if (!first) {
+        return current;
+      }
+      return {
+        ...current,
+        pages: [{ ...first, data: [created, ...first.data] }, ...rest],
+      };
+    },
+  );
+}
+
+async function revealAll(): Promise<void> {
+  showAll.value = true;
+  while (repliesQuery.hasNextPage.value) {
+    await repliesQuery.fetchNextPage();
+  }
+}
+
+function onShowAll(): void {
+  void revealAll();
+}
+
+function replyStamp(value: string): string {
+  return formatMessageTime(value, locale.value);
+}
+
+function onSubmit(value: string): void {
+  writeError.value = null;
+  sendReply.mutate({ parentId: props.thread.id, body: value });
+}
+</script>
+
+<template>
+  <NCard size="small">
+    <NFlex vertical :size="8">
+      <NFlex align="center" :size="10" :wrap="false">
+        <PersonAvatar :person="thread.author" />
+        <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
+          <NText strong>{{ authorLabel(thread.author) }}</NText>
+          <NText class="thread-time" depth="3">{{ postedAt }}</NText>
+        </NFlex>
+      </NFlex>
+      <NText strong>{{ thread.title }}</NText>
+      <NText v-if="thread.body">{{ thread.body }}</NText>
+
+      <NDivider
+        v-if="
+          visibleReplies.length > 0 || repliesQuery.isPending.value || repliesQuery.isError.value
+        "
+        class="thread-divider"
+      />
+
+      <NText v-if="repliesQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
+      <NText v-else-if="repliesQuery.isError.value" type="error">
+        {{ messageFor(repliesQuery.error.value) }}
+      </NText>
+      <template v-else>
+        <NButton
+          v-if="!showAll && hasMoreReplies"
+          text
+          :loading="repliesQuery.isFetchingNextPage.value"
+          @click="onShowAll"
+        >
+          {{ t("rooms.showAllReplies") }}
+        </NButton>
+        <NFlex v-if="visibleReplies.length > 0" vertical :size="8">
+          <NFlex
+            v-for="reply in visibleReplies"
+            :key="reply.id"
+            align="start"
+            :size="10"
+            :wrap="false"
+          >
+            <PersonAvatar :person="reply.author" :size="24" />
+            <NFlex class="thread-reply" vertical :size="2">
+              <NFlex justify="space-between" align="baseline" :wrap="false">
+                <NText strong>{{ authorLabel(reply.author) }}</NText>
+                <NText class="thread-time" depth="3">{{ replyStamp(reply.createdAt) }}</NText>
+              </NFlex>
+              <NText>{{ reply.body }}</NText>
+            </NFlex>
+          </NFlex>
+        </NFlex>
+      </template>
+      <NDivider class="thread-divider">
+        <NButton text @click="replyOpen = true">{{ t("rooms.replyToThread") }}</NButton>
+      </NDivider>
+      <MessageComposer
+        v-if="replyOpen"
+        v-model:body="body"
+        :busy="sendReply.isPending.value"
+        :error="writeError"
+        :submit-label="t('rooms.reply')"
+        @submit="onSubmit"
+      />
+    </NFlex>
+  </NCard>
+</template>
+
+<style scoped>
+.thread-author,
+.thread-reply {
+  flex: 1;
+  min-width: 0;
+}
+
+.thread-time {
+  flex-shrink: 0;
+}
+
+.thread-divider {
+  margin: 4px 0;
+}
+</style>

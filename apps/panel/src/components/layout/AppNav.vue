@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ClockIcon, FolderKanbanIcon, HomeIcon, UsersIcon } from "@lucide/vue";
-import { type MenuOption, NFlex, NMenu, NText } from "naive-ui";
+import { type MenuOption, NMenu } from "naive-ui";
 import { storeToRefs } from "pinia";
 import { computed, h, type Component } from "vue";
 import { useI18n } from "vue-i18n";
@@ -59,11 +59,15 @@ const activeKey = computed(() => {
   if (
     route.name === "projects" ||
     route.name === "project-create" ||
-    route.name === "project-detail"
+    route.name === "project-detail" ||
+    route.name === "project-members"
   ) {
     return "projects";
   }
-  return "dashboard";
+  if (route.name === "dashboard") {
+    return "dashboard";
+  }
+  return null;
 });
 
 function onSelect(key: string): void {
@@ -73,8 +77,5 @@ function onSelect(key: string): void {
 </script>
 
 <template>
-  <NFlex vertical style="height: 100%">
-    <NText strong style="padding: 16px 20px">{{ t("common.appName") }}</NText>
-    <NMenu :value="activeKey" :options="options" @update:value="onSelect" />
-  </NFlex>
+  <NMenu :value="activeKey" :options="options" @update:value="onSelect" />
 </template>

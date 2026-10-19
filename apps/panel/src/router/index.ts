@@ -105,6 +105,16 @@ export const router = createRouter({
           meta: { requiresAuth: true },
           component: () => import("@/views/projects/ProjectDetailView.vue"),
         },
+        {
+          path: "rooms/:roomId",
+          name: "rooms",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/rooms/RoomView.vue"),
+        },
+        {
+          path: "rooms/:roomId/messages/:messageId",
+          redirect: (to) => ({ name: "rooms", params: { roomId: String(to.params.roomId) } }),
+        },
       ],
     },
     { path: "/:pathMatch(.*)*", redirect: { name: "dashboard" } },

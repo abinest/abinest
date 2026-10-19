@@ -16,18 +16,19 @@ const roleLabel = computed(() => user.value?.role ?? "");
 </script>
 
 <template>
-  <PageTitle
-    :title="t('dashboard.title')"
-    :description="t('dashboard.welcome', { name: displayName })"
-  />
-
-  <NCard :title="t('dashboard.accountTitle')">
-    <NFlex justify="space-between" align="center">
-      <div>
-        <NText tag="p">{{ displayName }}</NText>
-        <NText depth="3" tag="p">{{ user?.email }}</NText>
-      </div>
-      <NTag>{{ roleLabel }}</NTag>
-    </NFlex>
-  </NCard>
+  <NFlex vertical :size="16">
+    <PageTitle
+      :title="t('dashboard.title')"
+      :description="t('dashboard.welcome', { name: displayName })"
+    />
+    <NCard :title="t('dashboard.accountTitle')">
+      <NFlex justify="space-between" align="center">
+        <div>
+          <NText tag="p">{{ displayName }}</NText>
+          <NText depth="3" tag="p">{{ user?.email }}</NText>
+        </div>
+        <NTag>{{ roleLabel }}</NTag>
+      </NFlex>
+    </NCard>
+  </NFlex>
 </template>

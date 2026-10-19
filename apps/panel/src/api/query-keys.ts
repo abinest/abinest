@@ -29,4 +29,12 @@ export const queryKeys = {
     week: (week: string) => ["timesheet", week] as const,
     entries: (slug: string, q: string) => ["timesheet", "entries", slug, q] as const,
   },
+  directory: ["directory"] as const,
+  rooms: {
+    detail: (id: string) => ["rooms", id] as const,
+    messages: (roomId: string) => ["rooms", roomId, "messages"] as const,
+  },
+  messages: {
+    replies: (messageId: string) => ["messages", messageId, "replies"] as const,
+  },
 } as const;

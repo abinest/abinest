@@ -186,7 +186,7 @@ function formatDate(value: string): string {
         </NButton>
       </NBadge>
     </template>
-    <NFlex vertical :size="8" style="width: 320px">
+    <NFlex class="notification-list" vertical :size="8">
       <NTabs :value="tab" type="line" size="small" @update:value="onTabChange">
         <NTabPane name="unread">
           <template #tab>{{ t("notifications.unread") }}</template>
@@ -206,7 +206,7 @@ function formatDate(value: string): string {
           align="center"
           :wrap="false"
         >
-          <NFlex vertical :size="0" style="min-width: 0; flex: 1">
+          <NFlex class="notification-content" vertical :size="0">
             <NText>{{ rowTitle(row) }}</NText>
             <NText depth="3">{{ formatDate(row.createdAt) }}</NText>
           </NFlex>
@@ -232,3 +232,14 @@ function formatDate(value: string): string {
     </NFlex>
   </NPopover>
 </template>
+
+<style scoped>
+.notification-list {
+  width: 320px;
+}
+
+.notification-content {
+  flex: 1;
+  min-width: 0;
+}
+</style>

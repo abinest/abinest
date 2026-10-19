@@ -438,7 +438,6 @@ onBeforeRouteLeave(() => {
 <template>
   <NFlex vertical :size="20">
     <PageTitle :title="t('time.title')" />
-
     <NText v-if="projectsQuery.isError.value" type="error">
       {{ messageFor(projectsQuery.error.value) }}
     </NText>
@@ -452,13 +451,13 @@ onBeforeRouteLeave(() => {
         <NForm inline label-placement="top" :show-feedback="false">
           <NFormItem :label="t('time.project')" :show-feedback="false">
             <NSelect
+              class="project-select"
               :value="entryProject || null"
               :options="projectOptions"
               :placeholder="t('time.project')"
               :loading="!projectsLoaded && !projectsQuery.isError.value"
               :show="projectMenuOpen"
               filterable
-              style="width: 220px"
               @update:show="onProjectMenu"
               @update:value="onProject"
             />
@@ -467,6 +466,7 @@ onBeforeRouteLeave(() => {
             <NSelect
               :key="entrySelectKey"
               v-model:value="entryPick"
+              class="entry-select"
               remote
               :disabled="!entryProject"
               :options="entryOptions"
@@ -476,7 +476,6 @@ onBeforeRouteLeave(() => {
               filterable
               tag
               clearable
-              style="width: 280px"
               @update:show="onEntryMenu"
               @search="onEntrySearch"
             />
@@ -491,7 +490,7 @@ onBeforeRouteLeave(() => {
           {{ t("projects.empty") }}
         </NText>
       </NGi>
-      <NGi style="display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px">
+      <NGi class="week-controls">
         <NButton
           secondary
           :disabled="!week"
@@ -501,9 +500,9 @@ onBeforeRouteLeave(() => {
           <ChevronLeftIcon :size="18" />
         </NButton>
         <NDatePicker
+          class="week-picker"
           :value="weekValue"
           type="week"
-          style="width: 140px"
           @update:value="onPickWeek"
         />
         <NButton secondary :disabled="!week" :aria-label="t('time.nextWeek')" @click="shift(1)">
@@ -519,27 +518,27 @@ onBeforeRouteLeave(() => {
 
     <template v-else>
       <NCard size="small">
-        <NTable :bordered="false" striped size="small" style="width: 100%; table-layout: fixed">
+        <NTable class="timesheet-table" :bordered="false" striped size="small">
           <thead>
             <tr>
-              <th style="width: 15%">{{ t("time.work") }}</th>
-              <th v-for="column in columns" :key="column.iso" style="width: 6ch">
+              <th class="work-column">{{ t("time.work") }}</th>
+              <th v-for="column in columns" :key="column.iso" class="day-column">
                 <NFlex vertical :size="0">
                   <NText strong>{{ t(`time.days.${column.day}`) }}</NText>
-                  <NText depth="3" style="font-size: 12px">{{ dayLabel(column.day) }}</NText>
+                  <NText class="day-label" depth="3">{{ dayLabel(column.day) }}</NText>
                 </NFlex>
               </th>
-              <th style="width: 5ch">{{ t("time.total") }}</th>
-              <th style="width: 40px" />
+              <th class="total-column">{{ t("time.total") }}</th>
+              <th class="actions-column" />
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in draft" :key="row.key">
               <td>
-                <NFlex vertical :size="0" style="min-width: 0">
-                  <NEllipsis style="min-width: 0">{{ row.title }}</NEllipsis>
-                  <NEllipsis style="min-width: 0">
-                    <NText depth="3" style="font-size: 12px">{{ row.projectName }}</NText>
+                <NFlex class="entry-label" vertical :size="0">
+                  <NEllipsis class="entry-ellipsis">{{ row.title }}</NEllipsis>
+                  <NEllipsis class="entry-ellipsis">
+                    <NText class="project-label" depth="3">{{ row.projectName }}</NText>
                   </NEllipsis>
                 </NFlex>
               </td>
@@ -551,7 +550,6 @@ onBeforeRouteLeave(() => {
                   :step="0.25"
                   :show-button="false"
                   placeholder="-"
-                  style="width: 100%; text-align: center"
                   class="timesheet-input"
                   @update:value="(hours) => setHours(row, column.iso, hours)"
                 />
@@ -597,7 +595,7 @@ onBeforeRouteLeave(() => {
           </tfoot>
         </NTable>
 
-        <NFlex justify="end" align="center" :size="12" style="margin-top: 16px">
+        <NFlex class="save-controls" justify="end" align="center" :size="12">
           <NText v-if="saveError" type="error">{{ saveError }}</NText>
           <NButton
             type="primary"
@@ -614,12 +612,67 @@ onBeforeRouteLeave(() => {
 </template>
 
 <style scoped>
+.project-select {
+  width: 220px;
+}
+
+.entry-select {
+  width: 280px;
+}
+
+.week-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.week-picker {
+  width: 140px;
+}
+
+.timesheet-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.work-column {
+  width: 15%;
+}
+
+.day-column {
+  width: 6ch;
+}
+
+.day-label,
+.project-label {
+  font-size: 12px;
+}
+
+.total-column {
+  width: 5ch;
+}
+
+.actions-column {
+  width: 40px;
+}
+
+.entry-label,
+.entry-ellipsis {
+  min-width: 0;
+}
+
 .timesheet-input {
+  width: 100%;
   text-align: center;
 }
 
 .timesheet-input :deep(.n-input-wrapper) {
   padding-left: 0 !important;
   padding-right: 0 !important ;
+}
+
+.save-controls {
+  margin-top: 16px;
 }
 </style>

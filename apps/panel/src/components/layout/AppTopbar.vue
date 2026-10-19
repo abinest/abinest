@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { MenuIcon } from "@lucide/vue";
-import { NButton, NFlex, NLayoutHeader, NText } from "naive-ui";
+import { NButton, NFlex, NLayoutHeader } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
+import DirectorySearch from "@/components/layout/DirectorySearch.vue";
 import LocaleSwitcher from "@/components/layout/LocaleSwitcher.vue";
 import NotificationBell from "@/components/layout/NotificationBell.vue";
 import ThemeToggle from "@/components/layout/ThemeToggle.vue";
@@ -17,19 +18,19 @@ const { t } = useI18n();
 
 <template>
   <NLayoutHeader bordered>
-    <NFlex align="center" justify="space-between" style="height: 56px; padding: 0 16px">
-      <NFlex align="center">
+    <NFlex class="topbar" align="center">
+      <div class="topbar-side">
         <NButton
           v-if="showMenuButton"
           quaternary
-          :aria-label="t('nav.dashboard')"
+          :aria-label="t('nav.directory')"
           @click="emit('toggleSidebar')"
         >
           <MenuIcon :size="18" />
         </NButton>
-        <NText depth="3">{{ t("common.appName") }}</NText>
-      </NFlex>
-      <NFlex align="center">
+      </div>
+      <DirectorySearch />
+      <NFlex class="topbar-side" align="center" justify="end">
         <LocaleSwitcher />
         <ThemeToggle />
         <NotificationBell />
@@ -38,3 +39,14 @@ const { t } = useI18n();
     </NFlex>
   </NLayoutHeader>
 </template>
+
+<style scoped>
+.topbar {
+  height: 56px;
+  padding: 0 16px;
+}
+
+.topbar-side {
+  flex: 1;
+}
+</style>

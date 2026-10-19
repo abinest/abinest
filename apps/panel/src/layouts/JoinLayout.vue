@@ -11,7 +11,7 @@ const { t } = useI18n();
 <template>
   <NLayout position="absolute">
     <NLayoutHeader bordered>
-      <NFlex align="center" justify="space-between" style="height: 64px; padding: 0 24px">
+      <NFlex class="join-header" align="center" justify="space-between">
         <NText strong>{{ t("common.appName") }}</NText>
         <NFlex align="center">
           <LocaleSwitcher />
@@ -19,12 +19,29 @@ const { t } = useI18n();
         </NFlex>
       </NFlex>
     </NLayoutHeader>
-    <NLayoutContent
-      content-style="display: flex; align-items: center; justify-content: center; padding: 48px 16px"
-    >
-      <div style="width: 100%; max-width: 26rem">
+    <NLayoutContent content-class="join-content">
+      <div class="join-view">
         <RouterView />
       </div>
     </NLayoutContent>
   </NLayout>
 </template>
+
+<style scoped>
+.join-header {
+  height: 64px;
+  padding: 0 24px;
+}
+
+:deep(.join-content) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.join-view {
+  width: 100%;
+  max-width: 26rem;
+}
+</style>

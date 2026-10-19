@@ -24,7 +24,7 @@ const options = computed<DropdownOption[]>(() => [
     render: () =>
       h(
         "div",
-        { style: "padding: 8px 12px" },
+        { class: "user-menu-account" },
         t("auth.loggedInAs", { email: user.value?.email ?? "" }),
       ),
   },
@@ -59,3 +59,9 @@ function onSelect(key: string): void {
     <NButton quaternary :loading="signingOut" :aria-label="label">{{ label }}</NButton>
   </NDropdown>
 </template>
+
+<style scoped>
+.user-menu-account {
+  padding: 8px 12px;
+}
+</style>

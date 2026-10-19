@@ -3,10 +3,11 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { useMediaQuery } from "@vueuse/core";
 import { NDrawer, NDrawerContent, NLayout, NLayoutContent, NLayoutSider } from "naive-ui";
 import { onMounted, ref, watch } from "vue";
+import { RouterView } from "vue-router";
 
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
-import AppSidebar from "@/components/layout/AppSidebar.vue";
+import AppDirectory from "@/components/layout/AppDirectory.vue";
 import AppTopbar from "@/components/layout/AppTopbar.vue";
 
 const isWide = useMediaQuery("(min-width: 1024px)");
@@ -39,19 +40,33 @@ watch(isWide, (wide) => {
 <template>
   <NLayout position="absolute" :has-sider="isWide">
     <NLayoutSider v-if="isWide" bordered :width="240">
-      <AppSidebar />
+      <AppDirectory />
     </NLayoutSider>
-    <NLayout style="height: 100%">
+    <NLayout class="app-layout-main">
       <AppTopbar :show-menu-button="!isWide" @toggle-sidebar="openDrawer" />
-      <NLayoutContent content-style="padding: 24px">
+      <NLayoutContent content-class="app-layout-content">
         <RouterView />
       </NLayoutContent>
     </NLayout>
   </NLayout>
 
   <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="240">
-    <NDrawerContent body-content-style="padding: 0">
-      <AppSidebar @navigate="closeDrawer" />
+    <NDrawerContent body-content-class="app-directory-drawer-content">
+      <AppDirectory @navigate="closeDrawer" />
     </NDrawerContent>
   </NDrawer>
 </template>
+
+<style scoped>
+.app-layout-main {
+  height: 100%;
+}
+
+:deep(.app-layout-content) {
+  padding: 24px;
+}
+
+:deep(.app-directory-drawer-content) {
+  padding: 0;
+}
+</style>

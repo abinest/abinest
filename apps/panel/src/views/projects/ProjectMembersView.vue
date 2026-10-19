@@ -216,10 +216,10 @@ const memberColumns = computed<DataTableColumns<ProjectMember>>(() => [
     key: "role",
     render: (row) =>
       h(NSelect, {
+        class: "member-role-select",
         value: row.role,
         options: roleOptions.value,
         size: "small",
-        style: "min-width: 9rem",
         loading: roleMutation.isPending.value && updatingUserId.value === row.userId,
         "onUpdate:value": (value: string) => {
           changeRole(row.userId, row.role, value);
@@ -302,10 +302,11 @@ function createToken(): void {
 
 <template>
   <NFlex vertical>
-    <NFlex justify="space-between" align="center">
-      <PageTitle :title="t('projects.membersTitle')" />
-      <RouterLink :to="{ name: 'projects' }">{{ t("projects.back") }}</RouterLink>
-    </NFlex>
+    <PageTitle :title="t('projects.membersTitle')">
+      <template #leading>
+        <RouterLink :to="{ name: 'projects' }">{{ t("projects.back") }}</RouterLink>
+      </template>
+    </PageTitle>
 
     <NText v-if="membersQuery.isError.value" type="error">
       {{ messageFor(membersQuery.error.value) }}
@@ -314,7 +315,7 @@ function createToken(): void {
     <template v-else>
       <NForm inline :show-feedback="false" @submit.prevent="createToken">
         <NFormItem :label="t('projects.duration')">
-          <NSelect v-model:value="duration" :options="durationOptions" style="min-width: 12rem" />
+          <NSelect v-model:value="duration" class="duration-select" :options="durationOptions" />
         </NFormItem>
         <NFormItem label=" ">
           <NButton attr-type="submit" type="primary" :loading="createMutation.isPending.value">
@@ -331,9 +332,9 @@ function createToken(): void {
 
       <NModal
         :show="createdLink !== null"
+        class="created-link-modal"
         preset="card"
         :title="t('projects.createdLink')"
-        :style="{ width: '32rem' }"
         @update:show="
           (open: boolean) => {
             if (!open) closeCreatedLink();
@@ -351,9 +352,9 @@ function createToken(): void {
 
       <NModal
         v-model:show="invitesOpen"
+        class="invites-modal"
         preset="card"
         :title="t('projects.invites')"
-        :style="{ width: '60%' }"
       >
         <NFlex vertical>
           <NText v-if="tokensQuery.isError.value" type="error">
@@ -385,3 +386,21 @@ function createToken(): void {
     </template>
   </NFlex>
 </template>
+
+<style scoped>
+.duration-select {
+  min-width: 12rem;
+}
+
+.member-role-select {
+  min-width: 9rem;
+}
+
+:global(.created-link-modal) {
+  width: 32rem;
+}
+
+:global(.invites-modal) {
+  width: 60%;
+}
+</style>

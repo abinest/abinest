@@ -2,7 +2,8 @@ import { type FormItemRule } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import { type ZodType } from "zod";
 
-export type ValidationField = "email" | "password" | "name" | "description";
+export type ValidationField =
+  "email" | "password" | "name" | "description" | "message" | "threadTitle";
 
 /** Maps a contract schema to an n-form rule. Never surfaces Zod's built-in issue text. */
 export function useZodFieldRule(schema: ZodType, field: ValidationField): FormItemRule {

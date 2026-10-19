@@ -11,7 +11,7 @@ const { t } = useI18n();
 <template>
   <NLayout position="absolute">
     <NLayoutHeader bordered>
-      <NFlex align="center" justify="space-between" style="padding: 16px 24px">
+      <NFlex class="auth-header" align="center" justify="space-between">
         <NText strong>{{ t("common.appName") }}</NText>
         <NFlex align="center">
           <LocaleSwitcher />
@@ -19,10 +19,27 @@ const { t } = useI18n();
         </NFlex>
       </NFlex>
     </NLayoutHeader>
-    <NLayoutContent content-style="display: flex; justify-content: center; padding: 24px 16px 64px">
-      <div style="width: 100%; max-width: 28rem">
+    <NLayoutContent content-class="auth-content">
+      <div class="auth-view">
         <RouterView />
       </div>
     </NLayoutContent>
   </NLayout>
 </template>
+
+<style scoped>
+.auth-header {
+  padding: 16px 24px;
+}
+
+:deep(.auth-content) {
+  display: flex;
+  justify-content: center;
+  padding: 24px 16px 64px;
+}
+
+.auth-view {
+  width: 100%;
+  max-width: 28rem;
+}
+</style>

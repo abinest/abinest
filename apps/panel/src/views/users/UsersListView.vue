@@ -109,7 +109,6 @@ function loadMore(): void {
 <template>
   <NFlex vertical>
     <PageTitle :title="t('users.title')" />
-
     <NForm inline :model="filters" :show-feedback="false">
       <NFormItem path="email" :label="t('users.filterEmail')">
         <NInput
@@ -121,10 +120,10 @@ function loadMore(): void {
       <NFormItem path="role" :label="t('users.filterRole')">
         <NSelect
           v-model:value="filters.role"
+          class="role-filter"
           :options="roleFilterOptions"
           clearable
           :placeholder="t('users.allRoles')"
-          style="min-width: 12rem"
         />
       </NFormItem>
     </NForm>
@@ -146,3 +145,9 @@ function loadMore(): void {
     </NButton>
   </NFlex>
 </template>
+
+<style scoped>
+.role-filter {
+  min-width: 12rem;
+}
+</style>
