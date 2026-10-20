@@ -33,6 +33,7 @@ interface ParticipantRow {
   userId: string;
   role: "OWNER" | "MEMBER";
   lastReadAt: Date | null;
+  lastReadSequence: number;
   hiddenAt: Date | null;
   user: AuthorRow;
 }
@@ -50,19 +51,24 @@ export function toRoomParticipant(row: ParticipantRow): RoomParticipant {
   };
 }
 
-export function toDirectoryWorkspaceRoom(row: {
-  id: string;
-  name: string;
-  slug: string;
-  kind: "ANNOUNCEMENT" | "CHAT";
-  createdAt: Date;
-  updatedAt: Date;
-}): WorkspaceRoom {
+export function toDirectoryWorkspaceRoom(
+  row: {
+    id: string;
+    name: string;
+    slug: string;
+    kind: "ANNOUNCEMENT" | "CHAT";
+    createdAt: Date;
+    updatedAt: Date;
+  },
+  cursor: { unreadCount: number; lastReadSequence: number },
+): WorkspaceRoom {
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
     kind: row.kind,
+    unreadCount: cursor.unreadCount,
+    lastReadSequence: cursor.lastReadSequence,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -75,15 +81,16 @@ export function toRoom(
     slug: string;
     kind: Room["kind"];
     workspaceId: string | null;
+    lastMessageSequence: number;
     createdAt: Date;
     updatedAt: Date;
     workspace?: { project: { slug: string } } | null;
     participants: ParticipantRow[];
   },
   callerId: string,
+  cursor: { unreadCount: number; lastReadSequence: number; lastReadAt: Date | null; hiddenAt: Date | null },
 ): Room {
   const isDirect = room.kind === "PRIVATE" || room.kind === "GROUP";
-  const mine = room.participants.find((row) => row.userId === callerId);
   const other = room.participants.find((row) => row.userId !== callerId);
 
   return {
@@ -93,8 +100,11 @@ export function toRoom(
     kind: room.kind,
     workspaceId: room.workspaceId,
     projectSlug: room.workspace?.project.slug ?? null,
-    hiddenAt: isDirect ? (mine?.hiddenAt?.toISOString() ?? null) : null,
-    lastReadAt: isDirect ? (mine?.lastReadAt?.toISOString() ?? null) : null,
+    hiddenAt: isDirect ? (cursor.hiddenAt?.toISOString() ?? null) : null,
+    lastReadAt: isDirect ? (cursor.lastReadAt?.toISOString() ?? null) : null,
+    unreadCount: cursor.unreadCount,
+    lastReadSequence: cursor.lastReadSequence,
+    lastMessageSequence: room.lastMessageSequence,
     otherUser: room.kind === "PRIVATE" && other ? toMessageAuthor(other.user) : null,
     participants: isDirect ? room.participants.map(toRoomParticipant) : [],
     createdAt: room.createdAt.toISOString(),
@@ -104,8 +114,9 @@ export function toRoom(
 
 export function toDirectoryPrivateRoom(
   room: { id: string; participants: ParticipantRow[] },
-  mine: { hiddenAt: Date | null; lastReadAt: Date | null },
+  mine: { hiddenAt: Date | null; lastReadAt: Date | null; lastReadSequence: number },
   callerId: string,
+  unreadCount: number,
 ): DirectoryPrivateRoom | null {
   const other = room.participants.find((row) => row.userId !== callerId);
   if (!other) {
@@ -117,6 +128,8 @@ export function toDirectoryPrivateRoom(
     kind: "PRIVATE",
     hiddenAt: mine.hiddenAt?.toISOString() ?? null,
     lastReadAt: mine.lastReadAt?.toISOString() ?? null,
+    unreadCount,
+    lastReadSequence: mine.lastReadSequence,
     otherUser: toMessageAuthor(other.user),
     participants: room.participants.map((row) => toMessageAuthor(row.user)),
   };
@@ -124,7 +137,8 @@ export function toDirectoryPrivateRoom(
 
 export function toDirectoryGroupRoom(
   room: { id: string; name: string; slug: string; participants: ParticipantRow[] },
-  mine: { hiddenAt: Date | null; lastReadAt: Date | null },
+  mine: { hiddenAt: Date | null; lastReadAt: Date | null; lastReadSequence: number },
+  unreadCount: number,
 ): DirectoryGroupRoom {
   return {
     id: room.id,
@@ -133,6 +147,8 @@ export function toDirectoryGroupRoom(
     kind: "GROUP",
     hiddenAt: mine.hiddenAt?.toISOString() ?? null,
     lastReadAt: mine.lastReadAt?.toISOString() ?? null,
+    unreadCount,
+    lastReadSequence: mine.lastReadSequence,
     participants: room.participants.map((row) => toMessageAuthor(row.user)),
   };
 }
@@ -148,14 +164,7 @@ export function toDirectory(input: {
         id: string;
         name: string;
         slug: string;
-        rooms: {
-          id: string;
-          name: string;
-          slug: string;
-          kind: "ANNOUNCEMENT" | "CHAT";
-          createdAt: Date;
-          updatedAt: Date;
-        }[];
+        rooms: WorkspaceRoom[];
       }[];
     };
   }[];
@@ -172,7 +181,7 @@ export function toDirectory(input: {
         id: workspace.id,
         name: workspace.name,
         slug: workspace.slug,
-        rooms: workspace.rooms.map(toDirectoryWorkspaceRoom),
+        rooms: workspace.rooms,
       })),
     })),
     privateRooms: input.privateRooms,

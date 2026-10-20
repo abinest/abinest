@@ -61,3 +61,26 @@ describe("validateEnv admin bootstrap", () => {
     expect(env.ADMIN_PASSWORD).toBe("password-123");
   });
 });
+
+describe("validateEnv realtime redis", () => {
+  it("defaults realtime redis adapter to off", () => {
+    const env = validateEnv(baseEnv);
+    expect(env.REALTIME_REDIS_ENABLED).toBe(false);
+  });
+
+  it("requires REDIS_URL when realtime redis is enabled", () => {
+    expect(() => validateEnv({ ...baseEnv, REALTIME_REDIS_ENABLED: "true" })).toThrow(
+      /REDIS_URL is required when REALTIME_REDIS_ENABLED=true/,
+    );
+  });
+
+  it("accepts realtime redis with REDIS_URL", () => {
+    const env = validateEnv({
+      ...baseEnv,
+      REALTIME_REDIS_ENABLED: "true",
+      REDIS_URL: "redis://localhost:6379",
+    });
+    expect(env.REALTIME_REDIS_ENABLED).toBe(true);
+    expect(env.REDIS_URL).toBe("redis://localhost:6379");
+  });
+});

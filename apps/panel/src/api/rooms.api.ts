@@ -13,4 +13,12 @@ export const roomsApi = {
     const { data } = await http.get<unknown>(`/rooms/${encodeURIComponent(id)}`);
     return roomSchema.parse(data);
   },
+
+  async markRead(id: string, throughSequence?: number): Promise<Room> {
+    const { data } = await http.patch<unknown>(
+      `/rooms/${encodeURIComponent(id)}/read`,
+      throughSequence === undefined ? {} : { throughSequence },
+    );
+    return roomSchema.parse(data);
+  },
 };

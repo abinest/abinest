@@ -223,13 +223,14 @@ model Workspace {
 }
 
 model Room {
-  id          String   @id @default(cuid())
-  workspaceId String?
-  name        String
-  slug        String
-  kind        RoomKind
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  workspaceId         String?
+  name                String
+  slug                String
+  kind                RoomKind
+  lastMessageSequence Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   workspace    Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   messages     Message[]
@@ -241,13 +242,14 @@ model Room {
 }
 
 model RoomParticipant {
-  id         String               @id @default(cuid())
-  roomId     String
-  userId     String
-  role       RoomParticipantRole  @default(MEMBER)
-  lastReadAt DateTime?
-  hiddenAt   DateTime?
-  createdAt  DateTime             @default(now())
+  id               String              @id @default(cuid())
+  roomId           String
+  userId           String
+  role             RoomParticipantRole @default(MEMBER)
+  lastReadAt       DateTime?
+  lastReadSequence Int                 @default(0)
+  hiddenAt         DateTime?
+  createdAt        DateTime            @default(now())
 
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -258,21 +260,25 @@ model RoomParticipant {
 }
 
 model Message {
-  id        String   @id @default(cuid())
-  roomId    String
-  authorId  String
-  parentId  String?
-  title     String?
-  body      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  roomId         String
+  authorId       String
+  parentId       String?
+  title          String?
+  body           String
+  sequence       Int
+  lastActivityAt DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   room    Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
   author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   parent  Message?  @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies Message[] @relation("MessageReplies")
 
+  @@unique([roomId, sequence])
   @@index([roomId, createdAt])
+  @@index([roomId, lastActivityAt])
   @@index([parentId])
   @@index([authorId])
   @@map("messages")

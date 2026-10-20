@@ -119,6 +119,17 @@ export class AppConfigService {
     return url!;
   }
 
+  get realtimeRedisEnabled(): boolean {
+    return this.config.get("REALTIME_REDIS_ENABLED", { infer: true });
+  }
+
+  /** Redis URL for the Socket.IO adapter; schema already requires it when enabled. */
+  get realtimeRedisUrl(): string {
+    this.assertEnabled(this.realtimeRedisEnabled, "Realtime Redis adapter");
+    const url = this.config.get("REDIS_URL", { infer: true });
+    return url!;
+  }
+
   get mailEnabled(): boolean {
     return this.config.get("MAIL_ENABLED", { infer: true });
   }

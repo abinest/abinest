@@ -15,9 +15,9 @@ auth:bearer {
 }
 
 tests {
-  test("sets lastReadAt for the caller", function () {
+  test("marks the room read through the latest sequence", function () {
     expect(res.getStatus()).to.equal(200);
     const body = res.getBody();
-    expect(body.lastReadAt).to.not.equal(null);
+    expect(body.lastReadSequence).to.be.a("number");
   });
 }

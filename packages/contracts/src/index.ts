@@ -4,6 +4,7 @@ export * from "./messages";
 export * from "./notification";
 export * from "./pagination";
 export * from "./projects";
+export * from "./realtime";
 export * from "./rooms";
 export * from "./timesheet";
 export * from "./users";

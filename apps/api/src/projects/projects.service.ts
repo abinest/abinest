@@ -23,6 +23,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { createWorkspaceParticipantsForMember } from "../rooms/room-unread";
 
 import { expiresAtFor, joinTokenStatus } from "./join-token";
 import { ProjectNotifier } from "./project-notifier";
@@ -363,6 +364,7 @@ export class ProjectsService {
         return { project: row.project, role: raced.role, created: false };
       }
 
+      await createWorkspaceParticipantsForMember(tx, userId, row.projectId);
       return { project: row.project, role: "MEMBER" as const, created: true };
     });
 

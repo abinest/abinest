@@ -30,6 +30,7 @@ function announcementRoom() {
     name: "Duyurular",
     slug: "duyurular",
     kind: "ANNOUNCEMENT" as const,
+    lastMessageSequence: 0,
     createdAt,
     updatedAt,
     workspace: {
@@ -68,6 +69,8 @@ function messageRow(overrides: Record<string, unknown> = {}): {
   parentId: string | null;
   title: string | null;
   body: string;
+  sequence: number;
+  lastActivityAt: Date;
   createdAt: Date;
   updatedAt: Date;
   author: ReturnType<typeof author>;
@@ -78,6 +81,8 @@ function messageRow(overrides: Record<string, unknown> = {}): {
     parentId: null,
     title: "",
     body: "merhaba",
+    sequence: 1,
+    lastActivityAt: createdAt,
     createdAt,
     updatedAt,
     author: author(),
@@ -119,21 +124,34 @@ describe("message body schemas", () => {
 
 describe("MessagesService", () => {
   const prisma = {
-    room: { findUnique: jest.fn() },
+    room: { findUnique: jest.fn(), update: jest.fn() },
     membership: { findUnique: jest.fn() },
-    roomParticipant: { findUnique: jest.fn() },
+    roomParticipant: { findUnique: jest.fn(), findMany: jest.fn() },
     message: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
+      update: jest.fn(),
+      groupBy: jest.fn(),
     },
+    $transaction: jest.fn(),
   };
 
-  const service = new MessagesService(prisma as unknown as PrismaService);
+  const realtime = { emitToUser: jest.fn(), emitMessageCreated: jest.fn() };
+  const service = new MessagesService(
+    prisma as unknown as PrismaService,
+    realtime as never,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
+      fn(prisma),
+    );
+    prisma.room.update.mockResolvedValue({ lastMessageSequence: 1 });
+    prisma.roomParticipant.findMany.mockResolvedValue([]);
+    prisma.message.groupBy.mockResolvedValue([]);
   });
 
   function stubWorkspaceRoom(
@@ -151,7 +169,13 @@ describe("MessagesService", () => {
     prisma.room.findUnique.mockResolvedValue(privateRoom());
     prisma.roomParticipant.findUnique.mockResolvedValue(
       participant
-        ? { id: participant.id, role: participant.role, lastReadAt: null, hiddenAt: null }
+        ? {
+            id: participant.id,
+            role: participant.role,
+            lastReadAt: null,
+            lastReadSequence: 0,
+            hiddenAt: null,
+          }
         : null,
     );
   }
@@ -172,7 +196,7 @@ describe("MessagesService", () => {
     expect(prisma.message.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { roomId: "room-chat" },
-        orderBy: [{ createdAt: "desc" }],
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 21,
       }),
     );
@@ -215,15 +239,17 @@ describe("MessagesService", () => {
     expect(message.parentId).toBeNull();
     expect(prisma.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: {
+        data: expect.objectContaining({
           roomId: "room-chat",
           authorId: "user-a",
           parentId: null,
           title: "",
           body: "merhaba",
-        },
+          sequence: 1,
+        }) as unknown,
       }),
     );
+    expect(realtime.emitMessageCreated).toHaveBeenCalled();
   });
 
   it("rejects a title on a chat room", async () => {
@@ -306,6 +332,15 @@ describe("MessagesService", () => {
         body: "ben de gelirim",
       }),
     );
+    prisma.message.update.mockResolvedValue(
+      messageRow({
+        id: "root-1",
+        roomId: "room-announce",
+        title: "Ogle yemegi",
+        body: "",
+        lastActivityAt: updatedAt,
+      }),
+    );
 
     const message = await service.create("user-a", "room-announce", {
       parentId: "root-1",
@@ -314,6 +349,12 @@ describe("MessagesService", () => {
 
     expect(message.parentId).toBe("root-1");
     expect(message.title).toBe("");
+    expect(prisma.message.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "root-1" },
+        data: { lastActivityAt: expect.any(Date) as Date },
+      }),
+    );
   });
 
   it("rejects a reply to a reply", async () => {
@@ -370,7 +411,7 @@ describe("MessagesService", () => {
     expect(prisma.message.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { roomId: "room-announce", parentId: "root-1" },
-        orderBy: [{ createdAt: "asc" }],
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       }),
     );
   });

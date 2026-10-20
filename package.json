@@ -13,7 +13,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev --filter=@app/api --filter=@app/panel",
     "api:dev": "turbo run dev --filter=@app/api",
-    "api:generate": "turbo run db:generate --filter=@app/api",
+    "db:reset": "pnpm --filter @app/api db:reset",
     "db:generate": "pnpm --filter @app/api db:generate",
     "db:create-migration": "pnpm --filter @app/api db:create-migration",
     "db:migrate": "pnpm --filter @app/api db:migrate",

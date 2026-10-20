@@ -67,8 +67,9 @@ export const envSchema = z
     // Default lifetime for generated presigned upload/download URLs.
     STORAGE_PRESIGN_EXPIRES_SECONDS: z.coerce.number().int().positive().default(900),
 
-    // Redis — BullMQ backend when notifications are enabled.
+    // Redis — BullMQ (notifications) and optional Socket.IO adapter.
     REDIS_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    REALTIME_REDIS_ENABLED: boolFromEnv("false"),
 
     // Mail — SMTP transport. Required when MAIL_ENABLED.
     MAIL_ENABLED: boolFromEnv("false"),
@@ -150,6 +151,14 @@ export const envSchema = z
         code: "custom",
         path: ["REDIS_URL"],
         message: "REDIS_URL is required when NOTIFICATION_ENABLED=true",
+      });
+    }
+
+    if (env.REALTIME_REDIS_ENABLED && !env.REDIS_URL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["REDIS_URL"],
+        message: "REDIS_URL is required when REALTIME_REDIS_ENABLED=true",
       });
     }
 

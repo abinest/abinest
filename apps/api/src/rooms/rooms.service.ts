@@ -6,6 +6,7 @@ import {
   type DirectoryPrivateRoom,
   ErrorCode,
   type HideRoomInput,
+  type MarkRoomReadInput,
   type OpenPrivateRoomInput,
   type Room,
 } from "@app/contracts";
@@ -15,6 +16,7 @@ import { AppException } from "../common/errors/app.exception";
 import { allocateSlug, isUniqueViolation, slugifyName } from "../common/slug";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimePublisher } from "../realtime/realtime.publisher";
 
 import {
   loadVisibleRoom,
@@ -23,12 +25,14 @@ import {
   type VisibleRoom,
   WORKSPACE_ROOM_KINDS,
 } from "./room-access";
+import { countUnreadByRoom } from "./room-unread";
 import {
   messageAuthorSelect,
   roomDetailInclude,
   toDirectory,
   toDirectoryGroupRoom,
   toDirectoryPrivateRoom,
+  toDirectoryWorkspaceRoom,
   toRoom,
 } from "./rooms.mapper";
 
@@ -38,7 +42,10 @@ type Db = Prisma.TransactionClient | PrismaService;
 
 @Injectable()
 export class RoomsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimePublisher,
+  ) {}
 
   async directory(userId: string): Promise<Directory> {
     const memberships = await this.prisma.membership.findMany({
@@ -72,16 +79,47 @@ export class RoomsService {
       },
     });
 
+    const workspaceRooms = memberships.flatMap((row) =>
+      row.project.workspaces.flatMap((workspace) =>
+        workspace.rooms.filter(
+          (room): room is typeof room & { kind: "ANNOUNCEMENT" | "CHAT" } =>
+            room.kind === "ANNOUNCEMENT" || room.kind === "CHAT",
+        ),
+      ),
+    );
+
+    const workspaceIds = workspaceRooms.map((room) => room.id);
+    const workspaceCursors = await this.prisma.roomParticipant.findMany({
+      where: { userId, roomId: { in: workspaceIds } },
+      select: { roomId: true, lastReadSequence: true },
+    });
+    const cursorByRoom = new Map(
+      workspaceCursors.map((row) => [row.roomId, row.lastReadSequence] as const),
+    );
+
+    const unreadRooms = [
+      ...workspaceRooms.map((room) => ({
+        roomId: room.id,
+        lastReadSequence: cursorByRoom.get(room.id) ?? 0,
+      })),
+      ...participations.map((row) => ({
+        roomId: row.roomId,
+        lastReadSequence: row.lastReadSequence,
+      })),
+    ];
+    const unreadByRoom = await countUnreadByRoom(this.prisma, userId, unreadRooms);
+
     const privateRooms: DirectoryPrivateRoom[] = [];
     const groupRooms: DirectoryGroupRoom[] = [];
     for (const row of participations) {
+      const unreadCount = unreadByRoom.get(row.roomId) ?? 0;
       if (row.room.kind === "PRIVATE") {
-        const mapped = toDirectoryPrivateRoom(row.room, row, userId);
+        const mapped = toDirectoryPrivateRoom(row.room, row, userId, unreadCount);
         if (mapped) {
           privateRooms.push(mapped);
         }
       } else if (row.room.kind === "GROUP") {
-        groupRooms.push(toDirectoryGroupRoom(row.room, row));
+        groupRooms.push(toDirectoryGroupRoom(row.room, row, unreadCount));
       }
     }
 
@@ -92,10 +130,17 @@ export class RoomsService {
           ...row.project,
           workspaces: row.project.workspaces.map((workspace) => ({
             ...workspace,
-            rooms: workspace.rooms.filter(
-              (room): room is typeof room & { kind: "ANNOUNCEMENT" | "CHAT" } =>
-                room.kind === "ANNOUNCEMENT" || room.kind === "CHAT",
-            ),
+            rooms: workspace.rooms
+              .filter(
+                (room): room is typeof room & { kind: "ANNOUNCEMENT" | "CHAT" } =>
+                  room.kind === "ANNOUNCEMENT" || room.kind === "CHAT",
+              )
+              .map((room) =>
+                toDirectoryWorkspaceRoom(room, {
+                  unreadCount: unreadByRoom.get(room.id) ?? 0,
+                  lastReadSequence: cursorByRoom.get(room.id) ?? 0,
+                }),
+              ),
           })),
         },
       })),
@@ -119,10 +164,10 @@ export class RoomsService {
     const reserved = new Set<string>();
     for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
       try {
-        const row = await this.prisma.$transaction(async (tx) => {
+        const result = await this.prisma.$transaction(async (tx) => {
           const existing = await this.findPrivateRoom(tx, userId, input.userId);
           if (existing) {
-            return existing;
+            return { row: existing, created: false };
           }
 
           const target = await tx.user.findUnique({
@@ -134,22 +179,26 @@ export class RoomsService {
           }
 
           const slug = await this.claimIndependentSlug(tx, PRIVATE_ROOM_NAME, reserved);
-          return tx.room.create({
+          const row = await tx.room.create({
             data: {
               name: PRIVATE_ROOM_NAME,
               slug,
               kind: "PRIVATE",
               participants: {
                 create: [
-                  { userId, role: "MEMBER" },
-                  { userId: input.userId, role: "MEMBER" },
+                  { userId, role: "MEMBER", lastReadSequence: 0 },
+                  { userId: input.userId, role: "MEMBER", lastReadSequence: 0 },
                 ],
               },
             },
             include: roomDetailInclude,
           });
+          return { row, created: true };
         });
-        return toRoom(row, userId);
+        if (result.created) {
+          this.realtime.emitDirectoryChanged([userId, input.userId], result.row.id);
+        }
+        return this.toMappedRoom(result.row, userId);
       } catch (error) {
         if (!isUniqueViolation(error)) {
           throw error;
@@ -187,10 +236,11 @@ export class RoomsService {
               kind: "GROUP",
               participants: {
                 create: [
-                  { userId, role: "OWNER" },
+                  { userId, role: "OWNER", lastReadSequence: 0 },
                   ...input.userIds.map((memberId) => ({
                     userId: memberId,
                     role: "MEMBER" as const,
+                    lastReadSequence: 0,
                   })),
                 ],
               },
@@ -198,7 +248,8 @@ export class RoomsService {
             include: roomDetailInclude,
           });
         });
-        return toRoom(row, userId);
+        this.realtime.emitDirectoryChanged([userId, ...input.userIds], row.id);
+        return this.toMappedRoom(row, userId);
       } catch (error) {
         if (!isUniqueViolation(error)) {
           throw error;
@@ -232,7 +283,12 @@ export class RoomsService {
 
     try {
       await this.prisma.roomParticipant.create({
-        data: { roomId: room.id, userId: input.userId, role: "MEMBER" },
+        data: {
+          roomId: room.id,
+          userId: input.userId,
+          role: "MEMBER",
+          lastReadSequence: room.lastMessageSequence,
+        },
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -243,6 +299,7 @@ export class RoomsService {
       throw error;
     }
 
+    this.realtime.emitDirectoryChanged([input.userId], room.id);
     return this.get(userId, room.id);
   }
 
@@ -283,14 +340,49 @@ export class RoomsService {
     await this.prisma.roomParticipant.delete({ where: { id: target.id } });
   }
 
-  async markRead(userId: string, roomId: string): Promise<Room> {
+  async markRead(userId: string, roomId: string, input: MarkRoomReadInput = {}): Promise<Room> {
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
-    this.assertDirect(room);
-    await this.prisma.roomParticipant.update({
-      where: { id: room.participant.id },
-      data: { lastReadAt: new Date() },
+    const throughSequence = input.throughSequence ?? room.lastMessageSequence;
+
+    if (throughSequence > room.lastMessageSequence) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "throughSequence cannot exceed the room's latest message sequence.",
+      });
+    }
+
+    const current = room.participant?.lastReadSequence ?? 0;
+    const nextSequence = Math.max(current, throughSequence);
+    const isDirect = room.kind === "PRIVATE" || room.kind === "GROUP";
+    const now = new Date();
+
+    if (room.participant) {
+      await this.prisma.roomParticipant.update({
+        where: { id: room.participant.id },
+        data: {
+          lastReadSequence: nextSequence,
+          ...(isDirect ? { lastReadAt: now } : {}),
+        },
+      });
+    } else {
+      await this.prisma.roomParticipant.create({
+        data: {
+          roomId: room.id,
+          userId,
+          role: "MEMBER",
+          lastReadSequence: nextSequence,
+          ...(isDirect ? { lastReadAt: now } : {}),
+        },
+      });
+    }
+
+    const updated = await this.get(userId, room.id);
+    this.realtime.emitToUser(userId, {
+      type: "room.read.updated",
+      roomId: room.id,
+      lastReadSequence: updated.lastReadSequence,
+      unreadCount: updated.unreadCount,
     });
-    return this.get(userId, room.id);
+    return updated;
   }
 
   async markHidden(userId: string, roomId: string, input: HideRoomInput): Promise<Room> {
@@ -311,7 +403,55 @@ export class RoomsService {
             include: { user: { select: messageAuthorSelect } },
           })
         : [];
-    return toRoom({ ...room, participants }, userId);
+    return this.toMappedRoom({ ...room, participants }, userId);
+  }
+
+  private async toMappedRoom(
+    room: {
+      id: string;
+      name: string;
+      slug: string;
+      kind: Room["kind"];
+      workspaceId: string | null;
+      lastMessageSequence: number;
+      createdAt: Date;
+      updatedAt: Date;
+      workspace?: { project: { slug: string } } | null;
+      participants: {
+        userId: string;
+        role: "OWNER" | "MEMBER";
+        lastReadAt: Date | null;
+        lastReadSequence: number;
+        hiddenAt: Date | null;
+        user: { id: string; email: string; name: string | null };
+      }[];
+    },
+    userId: string,
+  ): Promise<Room> {
+    const mine = room.participants.find((row) => row.userId === userId);
+    const lastReadSequence =
+      mine?.lastReadSequence ??
+      (
+        await this.prisma.roomParticipant.findUnique({
+          where: { roomId_userId: { roomId: room.id, userId } },
+          select: { lastReadSequence: true, lastReadAt: true, hiddenAt: true },
+        })
+      )?.lastReadSequence ??
+      0;
+    const cursorRow =
+      mine ??
+      (await this.prisma.roomParticipant.findUnique({
+        where: { roomId_userId: { roomId: room.id, userId } },
+      }));
+    const unreadByRoom = await countUnreadByRoom(this.prisma, userId, [
+      { roomId: room.id, lastReadSequence },
+    ]);
+    return toRoom(room, userId, {
+      unreadCount: unreadByRoom.get(room.id) ?? 0,
+      lastReadSequence,
+      lastReadAt: cursorRow?.lastReadAt ?? null,
+      hiddenAt: cursorRow?.hiddenAt ?? null,
+    });
   }
 
   private async findPrivateRoom(tx: Db, userId: string, otherUserId: string) {

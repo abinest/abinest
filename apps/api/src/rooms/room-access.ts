@@ -15,14 +15,17 @@ const visibleRoomInclude = {
   },
 } satisfies Prisma.RoomInclude;
 
+export type VisibleRoomParticipant = {
+  id: string;
+  role: "OWNER" | "MEMBER";
+  lastReadAt: Date | null;
+  lastReadSequence: number;
+  hiddenAt: Date | null;
+};
+
 export type VisibleRoom = Prisma.RoomGetPayload<{ include: typeof visibleRoomInclude }> & {
   membershipRole?: "ADMIN" | "MEMBER";
-  participant?: {
-    id: string;
-    role: "OWNER" | "MEMBER";
-    lastReadAt: Date | null;
-    hiddenAt: Date | null;
-  };
+  participant?: VisibleRoomParticipant;
 };
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -50,7 +53,22 @@ export async function loadVisibleRoom(
     if (!membership) {
       throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
     }
-    return { ...room, membershipRole: membership.role };
+    const participant = await db.roomParticipant.findUnique({
+      where: { roomId_userId: { roomId, userId } },
+    });
+    return {
+      ...room,
+      membershipRole: membership.role,
+      participant: participant
+        ? {
+            id: participant.id,
+            role: participant.role,
+            lastReadAt: participant.lastReadAt,
+            lastReadSequence: participant.lastReadSequence,
+            hiddenAt: participant.hiddenAt,
+          }
+        : undefined,
+    };
   }
 
   const participant = await db.roomParticipant.findUnique({
@@ -65,6 +83,7 @@ export async function loadVisibleRoom(
       id: participant.id,
       role: participant.role,
       lastReadAt: participant.lastReadAt,
+      lastReadSequence: participant.lastReadSequence,
       hiddenAt: participant.hiddenAt,
     },
   };

@@ -11,7 +11,7 @@ import {
   useQueryClient,
 } from "@tanstack/vue-query";
 import { NButton, NCard, NDivider, NFlex, NText, useMessage } from "naive-ui";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { messagesApi } from "@/api/messages.api";
@@ -24,6 +24,10 @@ import { useErrorMessage } from "@/composables/useErrorMessage";
 const props = defineProps<{
   roomId: string;
   thread: Message;
+}>();
+
+const emit = defineEmits<{
+  renderedSequence: [sequence: number];
 }>();
 
 const { t, locale } = useI18n();
@@ -50,11 +54,32 @@ const repliesQuery = useInfiniteQuery({
 
 const replies = computed(() => {
   const pages = repliesQuery.data.value?.pages ?? [];
-  return [...pages].reverse().flatMap((page) => [...page.data].reverse());
+  const items = [...pages].reverse().flatMap((page) => [...page.data].reverse());
+  const byId = new Map<string, Message>();
+  for (const item of items) {
+    byId.set(item.id, item);
+  }
+  return [...byId.values()];
 });
 const visibleReplies = computed(() => (showAll.value ? replies.value : replies.value.slice(-3)));
 const hasMoreReplies = computed(
   () => replies.value.length > 3 || repliesQuery.hasNextPage.value === true,
+);
+
+const highestRenderedSequence = computed(() => {
+  let max = props.thread.sequence;
+  for (const reply of visibleReplies.value) {
+    max = Math.max(max, reply.sequence);
+  }
+  return max;
+});
+
+watch(
+  highestRenderedSequence,
+  (sequence) => {
+    emit("renderedSequence", sequence);
+  },
+  { immediate: true },
 );
 
 const postedAt = computed(() => formatMessageTime(props.thread.createdAt, locale.value));
@@ -86,6 +111,9 @@ function appendReply(created: Message): void {
     queryKeys.messages.replies(props.thread.id),
     (current) => {
       if (!current || current.pages.length === 0) {
+        return current;
+      }
+      if (current.pages.some((page) => page.data.some((row) => row.id === created.id))) {
         return current;
       }
       const [first, ...rest] = current.pages;

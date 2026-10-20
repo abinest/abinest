@@ -18,6 +18,17 @@ schema: spec-driven
 #       - Always include a "Non-goals" section
 #     tasks:
 #       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - If the change alters persisted data, name that database work in the proposal and require the delta specs to enumerate every schema and data change.
+    - If the planned implementation needs a diagram to be understood, require that diagram in design.md and do not treat design as optional.
+  specs:
+    - If the change alters the database, the delta specs MUST state every database change as a requirement. Cover Prisma models, fields, enums, relations, indexes, uniqueness, nullability, defaults, cascades, migrations, and data backfills. A schema or data change that appears only in design.md, tasks.md, or code is incomplete.
+  design:
+    - Database changes belong in the delta specs. Design may explain how a migration or backfill runs, but it MUST NOT be the only place those schema or data changes are defined.
+    - When a diagram is needed to understand the implementation (control flow, sequence, state, or how components interact), design.md MUST include a Mermaid diagram of the implementation that will be built. The diagram MUST show the components, data, and control flow that will actually be implemented.
+  tasks:
+    - A task that changes the database MUST implement a requirement already written in the delta specs. Do not add schema, migration, or backfill work that the specs do not describe.
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
@@ -30,3 +41,7 @@ schema: spec-driven
 #     archive:
 #       guidance:
 #         - Summarize the archive outcome before finishing
+operations:
+  apply:
+    guidance:
+      - If implementation changes the database, those schema, migration, and backfill changes MUST already be requirements in the delta specs. If they are missing, stop and add them to the specs before continuing.

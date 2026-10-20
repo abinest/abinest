@@ -1,4 +1,4 @@
-import { type AuthUser } from "@app/contracts";
+import { type AuthUser, markRoomReadSchema } from "@app/contracts";
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
@@ -53,8 +53,12 @@ export class RoomsController {
   }
 
   @Patch("rooms/:id/read")
-  markRead(@CurrentUser() user: AuthUser, @Param("id") id: string) {
-    return this.rooms.markRead(user.userId, id);
+  markRead(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.rooms.markRead(user.userId, id, markRoomReadSchema.parse(body ?? {}));
   }
 
   @Patch("rooms/:id/hidden")

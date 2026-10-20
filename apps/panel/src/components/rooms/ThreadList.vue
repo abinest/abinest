@@ -19,6 +19,7 @@ import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
 import ThreadCard from "@/components/rooms/ThreadCard.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
+import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const props = defineProps<{ roomId: string }>();
@@ -40,13 +41,49 @@ const rootsQuery = useInfiniteQuery({
     messagesApi.list(roomId.value, {
       limit: 20,
       cursor: pageParam,
-      sort: "createdAt:desc",
+      sort: "lastActivityAt:desc",
     }),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 });
 
-const roots = computed(() => rootsQuery.data.value?.pages.flatMap((page) => page.data) ?? []);
+const roots = computed(() => {
+  const items = rootsQuery.data.value?.pages.flatMap((page) => page.data) ?? [];
+  const byId = new Map<string, Message>();
+  for (const item of items) {
+    byId.set(item.id, item);
+  }
+  return [...byId.values()].sort((a, b) => {
+    const byActivity = b.lastActivityAt.localeCompare(a.lastActivityAt);
+    return byActivity !== 0 ? byActivity : b.id.localeCompare(a.id);
+  });
+});
+
+/** Highest sequence rendered across roots and their visible replies. */
+const threadSequences = ref(new Map<string, number>());
+
+const highestSequence = computed(() => {
+  let max = 0;
+  for (const root of roots.value) {
+    max = Math.max(max, root.sequence, threadSequences.value.get(root.id) ?? 0);
+  }
+  return max;
+});
+
+useActiveRoomMarkRead(
+  () => roomId.value,
+  () => highestSequence.value,
+);
+
+function onThreadRenderedSequence(threadId: string, sequence: number): void {
+  const current = threadSequences.value.get(threadId) ?? 0;
+  if (sequence <= current) {
+    return;
+  }
+  const next = new Map(threadSequences.value);
+  next.set(threadId, sequence);
+  threadSequences.value = next;
+}
 
 const postRoot = useMutation({
   mutationFn: (input: CreateThreadInput) => messagesApi.createThread(roomId.value, input),
@@ -68,6 +105,7 @@ watch(roomId, () => {
   title.value = "";
   body.value = "";
   composerOpen.value = false;
+  threadSequences.value = new Map();
 });
 
 function prependRoot(created: Message): void {
@@ -75,6 +113,9 @@ function prependRoot(created: Message): void {
     queryKeys.rooms.messages(roomId.value),
     (current) => {
       if (!current || current.pages.length === 0) {
+        return current;
+      }
+      if (current.pages.some((page) => page.data.some((row) => row.id === created.id))) {
         return current;
       }
       const [first, ...rest] = current.pages;
@@ -130,7 +171,13 @@ function onSubmit(value: { title: string; body?: string }): void {
     </NText>
     <template v-else>
       <NText v-if="roots.length === 0" depth="3">{{ t("rooms.rootsEmpty") }}</NText>
-      <ThreadCard v-for="root in roots" :key="root.id" :room-id="roomId" :thread="root" />
+      <ThreadCard
+        v-for="root in roots"
+        :key="root.id"
+        :room-id="roomId"
+        :thread="root"
+        @rendered-sequence="(sequence) => onThreadRenderedSequence(root.id, sequence)"
+      />
       <NButton
         v-if="rootsQuery.hasNextPage.value"
         quaternary

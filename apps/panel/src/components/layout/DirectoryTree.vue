@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDownIcon, ChevronRightIcon } from "@lucide/vue";
-import { NButton, NFlex, NText } from "naive-ui";
+import { NBadge, NButton, NFlex, NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -167,7 +167,10 @@ function isActive(roomId: string): boolean {
                 :type="isActive(room.id) ? 'primary' : 'default'"
                 @click="openRoom(room.id)"
               >
-                {{ room.name }}
+                <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
+                  <span>{{ room.name }}</span>
+                  <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
+                </NFlex>
               </NButton>
             </NFlex>
           </template>
@@ -185,7 +188,10 @@ function isActive(roomId: string): boolean {
           :type="isActive(room.id) ? 'primary' : 'default'"
           @click="openRoom(room.id)"
         >
-          {{ personLabel(room.otherUser) }}
+          <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
+            <span>{{ personLabel(room.otherUser) }}</span>
+            <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
+          </NFlex>
         </NButton>
       </template>
 
@@ -200,7 +206,10 @@ function isActive(roomId: string): boolean {
           :type="isActive(room.id) ? 'primary' : 'default'"
           @click="openRoom(room.id)"
         >
-          {{ room.name }}
+          <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
+            <span>{{ room.name }}</span>
+            <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
+          </NFlex>
         </NButton>
       </template>
     </template>
@@ -223,6 +232,10 @@ function isActive(roomId: string): boolean {
 
 .directory-room-button {
   justify-content: flex-start;
+}
+
+.directory-room-row {
+  width: 100%;
 }
 
 .directory-section-label {

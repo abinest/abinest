@@ -100,16 +100,20 @@ describe("WorkspacesService", () => {
       update: jest.fn(),
       delete: jest.fn(),
     },
+    membership: { findMany: jest.fn() },
+    roomParticipant: { createMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
-  const service = new WorkspacesService(prisma as unknown as PrismaService);
+  const realtime = { emitDirectoryChanged: jest.fn(), emitToUser: jest.fn() };
+  const service = new WorkspacesService(prisma as unknown as PrismaService, realtime);
 
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
       fn(prisma),
     );
+    prisma.membership.findMany.mockResolvedValue([{ userId: "user-1" }]);
   });
 
   it("creates a workspace with a generated slug and no rooms", async () => {

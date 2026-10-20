@@ -5,6 +5,7 @@ import { PassportModule } from "@nestjs/passport";
 
 import { AppConfigService } from "../config/app-config.service";
 
+import { AccessTokenValidator } from "./access-token.validator";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
@@ -30,9 +31,12 @@ import { TokenService } from "./token.service";
     AuthService,
     TokenService,
     JwtStrategy,
+    AccessTokenValidator,
     // Order: JWT first, then role checks (guards no-op when no metadata is set).
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
+  exports: [JwtModule, AccessTokenValidator],
 })
 export class AuthModule {}
+

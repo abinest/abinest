@@ -13,6 +13,8 @@ import { AppException } from "../common/errors/app.exception";
 import { allocateSlug, isUniqueViolation, slugifyName } from "../common/slug";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimePublisher } from "../realtime/realtime.publisher";
+import { createWorkspaceRoomParticipants } from "../rooms/room-unread";
 
 import { toWorkspace, toWorkspaceRoom } from "./workspaces.mapper";
 
@@ -26,7 +28,10 @@ type WorkspaceDb = Prisma.TransactionClient | PrismaService;
 
 @Injectable()
 export class WorkspacesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimePublisher,
+  ) {}
 
   async create(
     userId: string,
@@ -117,7 +122,7 @@ export class WorkspacesService {
       try {
         const row = await this.prisma.$transaction(async (tx) => {
           const slug = await this.claimRoomSlug(tx, workspace.id, input.name, reserved);
-          return tx.room.create({
+          const created = await tx.room.create({
             data: {
               workspaceId: workspace.id,
               name: input.name,
@@ -125,10 +130,20 @@ export class WorkspacesService {
               kind: input.kind,
             },
           });
+          await createWorkspaceRoomParticipants(tx, created.id, project.id, 0);
+          return created;
         });
         if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
           throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
         }
+        const members = await this.prisma.membership.findMany({
+          where: { projectId: project.id },
+          select: { userId: true },
+        });
+        this.realtime.emitDirectoryChanged(
+          members.map((member) => member.userId),
+          row.id,
+        );
         return toWorkspaceRoom({ ...row, kind: row.kind });
       } catch (error) {
         if (!isUniqueViolation(error)) {
@@ -184,7 +199,15 @@ export class WorkspacesService {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const workspace = await this.requireWorkspace(project.id, workspaceSlug);
     const room = await this.requireWorkspaceRoom(workspace.id, roomSlug);
+    const members = await this.prisma.membership.findMany({
+      where: { projectId: project.id },
+      select: { userId: true },
+    });
     await this.prisma.room.delete({ where: { id: room.id } });
+    this.realtime.emitDirectoryChanged(
+      members.map((member) => member.userId),
+      room.id,
+    );
   }
 
   private async requireProject(

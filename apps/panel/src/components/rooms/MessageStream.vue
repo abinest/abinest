@@ -15,6 +15,7 @@ import { queryKeys } from "@/api/query-keys";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const props = defineProps<{ roomId: string }>();
@@ -46,6 +47,15 @@ const ordered = computed(() => {
   const pages = messagesQuery.data.value?.pages ?? [];
   return [...pages].reverse().flatMap((page) => [...page.data].reverse());
 });
+
+const highestSequence = computed(() =>
+  ordered.value.reduce((max, item) => Math.max(max, item.sequence), 0),
+);
+
+useActiveRoomMarkRead(
+  () => roomId.value,
+  () => highestSequence.value,
+);
 
 const rows = computed(() =>
   ordered.value.map((item, index) => {
@@ -106,6 +116,9 @@ function prependNewest(created: Message): void {
     queryKeys.rooms.messages(roomId.value),
     (current) => {
       if (!current || current.pages.length === 0) {
+        return current;
+      }
+      if (current.pages.some((page) => page.data.some((row) => row.id === created.id))) {
         return current;
       }
       const [first, ...rest] = current.pages;

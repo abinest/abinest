@@ -13,8 +13,21 @@ const apiBaseUrlSchema = z
     "API_BASE_URL must be an absolute URL or a path starting with /",
   );
 
+const wsBaseUrlSchema = z.preprocess(
+  (value) => (value === "" || value === undefined ? undefined : value),
+  z
+    .string()
+    .min(1)
+    .refine(
+      (value) => value.startsWith("/") || URL.canParse(value),
+      "WS_BASE_URL must be an absolute URL or a path starting with /",
+    )
+    .optional(),
+);
+
 const runtimeEnvSchema = z.object({
   API_BASE_URL: apiBaseUrlSchema,
+  WS_BASE_URL: wsBaseUrlSchema,
   APP_ENV: z.enum(["development", "staging", "production"]).default("production"),
 });
 
@@ -24,6 +37,7 @@ function resolveRawEnv(): Record<string, unknown> {
   const injected = window.__ENV__;
   return {
     API_BASE_URL: injected?.API_BASE_URL ?? import.meta.env.VITE_API_BASE_URL ?? "/api/v1",
+    WS_BASE_URL: injected?.WS_BASE_URL ?? import.meta.env.VITE_WS_BASE_URL,
     APP_ENV: injected?.APP_ENV ?? import.meta.env.MODE,
   };
 }

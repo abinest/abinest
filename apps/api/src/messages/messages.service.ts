@@ -11,7 +11,9 @@ import { Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { loadVisibleRoom, type VisibleRoom } from "../rooms/room-access";
+import { countUnreadByRoom } from "../rooms/room-unread";
 import { messageAuthorSelect } from "../rooms/rooms.mapper";
 
 import { toMessage } from "./messages.mapper";
@@ -22,7 +24,10 @@ const messageWithAuthor = {
 
 @Injectable()
 export class MessagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimePublisher,
+  ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
@@ -33,7 +38,7 @@ export class MessagesService {
     const rows = await this.prisma.message.findMany({
       where,
       include: messageWithAuthor,
-      orderBy: this.orderBy(query, "desc"),
+      orderBy: this.orderBy(query, room.kind === "ANNOUNCEMENT" ? "desc" : "desc", room.kind),
       take: query.limit + 1,
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     });
@@ -76,7 +81,7 @@ export class MessagesService {
     const rows = await this.prisma.message.findMany({
       where: { roomId: room.id, parentId: parent.id },
       include: messageWithAuthor,
-      orderBy: this.orderBy(query, "asc"),
+      orderBy: this.orderBy(query, "asc", room.kind),
       take: query.limit + 1,
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     });
@@ -109,17 +114,26 @@ export class MessagesService {
       });
     }
 
-    const row = await this.prisma.message.create({
-      data: {
-        roomId: room.id,
-        authorId: userId,
-        parentId: null,
-        title: "",
-        body: input.body,
-      },
-      include: messageWithAuthor,
+    const row = await this.prisma.$transaction(async (tx) => {
+      const sequence = await this.allocateSequence(tx, room.id);
+      const now = new Date();
+      return tx.message.create({
+        data: {
+          roomId: room.id,
+          authorId: userId,
+          parentId: null,
+          title: "",
+          body: input.body!,
+          sequence,
+          lastActivityAt: now,
+        },
+        include: messageWithAuthor,
+      });
     });
-    return toMessage(row);
+
+    const message = toMessage(row);
+    await this.emitAfterCommit(room, message, null, null);
+    return message;
   }
 
   private async createAnnouncement(
@@ -139,24 +153,43 @@ export class MessagesService {
         });
       }
 
-      const parent = await this.prisma.message.findFirst({
-        where: { id: input.parentId, roomId: room.id, parentId: null },
-      });
-      if (!parent) {
-        throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
-      }
+      const committed = await this.prisma.$transaction(async (tx) => {
+        const parent = await tx.message.findFirst({
+          where: { id: input.parentId, roomId: room.id, parentId: null },
+        });
+        if (!parent) {
+          throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
+        }
 
-      const row = await this.prisma.message.create({
-        data: {
-          roomId: room.id,
-          authorId: userId,
-          parentId: parent.id,
-          title: "",
-          body: input.body,
-        },
-        include: messageWithAuthor,
+        const sequence = await this.allocateSequence(tx, room.id);
+        const now = new Date();
+        const row = await tx.message.create({
+          data: {
+            roomId: room.id,
+            authorId: userId,
+            parentId: parent.id,
+            title: "",
+            body: input.body!,
+            sequence,
+            lastActivityAt: now,
+          },
+          include: messageWithAuthor,
+        });
+        const root = await tx.message.update({
+          where: { id: parent.id },
+          data: { lastActivityAt: now },
+        });
+        return { row, threadLastActivityAt: root.lastActivityAt, threadId: parent.id };
       });
-      return toMessage(row);
+
+      const message = toMessage(committed.row);
+      await this.emitAfterCommit(
+        room,
+        message,
+        committed.threadId,
+        committed.threadLastActivityAt.toISOString(),
+      );
+      return message;
     }
 
     if (!input.title) {
@@ -165,26 +198,101 @@ export class MessagesService {
       });
     }
 
-    const row = await this.prisma.message.create({
-      data: {
-        roomId: room.id,
-        authorId: userId,
-        parentId: null,
-        title: input.title,
-        body: input.body ?? "",
-      },
-      include: messageWithAuthor,
+    const row = await this.prisma.$transaction(async (tx) => {
+      const sequence = await this.allocateSequence(tx, room.id);
+      const now = new Date();
+      return tx.message.create({
+        data: {
+          roomId: room.id,
+          authorId: userId,
+          parentId: null,
+          title: input.title!,
+          body: input.body ?? "",
+          sequence,
+          lastActivityAt: now,
+        },
+        include: messageWithAuthor,
+      });
     });
-    return toMessage(row);
+
+    const message = toMessage(row);
+    await this.emitAfterCommit(room, message, null, null);
+    return message;
+  }
+
+  private async allocateSequence(tx: Prisma.TransactionClient, roomId: string): Promise<number> {
+    const updated = await tx.room.update({
+      where: { id: roomId },
+      data: { lastMessageSequence: { increment: 1 } },
+      select: { lastMessageSequence: true },
+    });
+    return updated.lastMessageSequence;
+  }
+
+  private async emitAfterCommit(
+    room: VisibleRoom,
+    message: Message,
+    threadId: string | null,
+    threadLastActivityAt: string | null,
+  ): Promise<void> {
+    this.realtime.emitMessageCreated({
+      type: "message.created",
+      roomId: room.id,
+      message,
+      threadId,
+      threadLastActivityAt,
+    });
+
+    const recipients = await this.recipientCursors(room);
+    const others = recipients.filter((row) => row.userId !== message.author.id);
+    if (others.length === 0) {
+      return;
+    }
+
+    await Promise.all(
+      others.map(async (row) => {
+        const unreadByRoom = await countUnreadByRoom(this.prisma, row.userId, [
+          { roomId: room.id, lastReadSequence: row.lastReadSequence },
+        ]);
+        this.realtime.emitToUser(row.userId, {
+          type: "room.unread.updated",
+          roomId: room.id,
+          unreadCount: unreadByRoom.get(room.id) ?? 0,
+          lastMessageSequence: message.sequence,
+        });
+      }),
+    );
+  }
+
+  private async recipientCursors(
+    room: VisibleRoom,
+  ): Promise<{ userId: string; lastReadSequence: number }[]> {
+    if (room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") {
+      return this.prisma.roomParticipant.findMany({
+        where: { roomId: room.id },
+        select: { userId: true, lastReadSequence: true },
+      });
+    }
+    return this.prisma.roomParticipant.findMany({
+      where: { roomId: room.id },
+      select: { userId: true, lastReadSequence: true },
+    });
   }
 
   private orderBy(
     query: MessageListQuery,
     fallback: "asc" | "desc",
+    kind: VisibleRoom["kind"],
   ): Prisma.MessageOrderByWithRelationInput[] {
     if (query.sort.length > 0) {
-      return query.sort.map((item) => ({ [item.field]: item.direction }));
+      return [
+        ...query.sort.map((item) => ({ [item.field]: item.direction })),
+        { id: fallback },
+      ];
     }
-    return [{ createdAt: fallback }];
+    if (kind === "ANNOUNCEMENT" && fallback === "desc") {
+      return [{ lastActivityAt: "desc" }, { id: "desc" }];
+    }
+    return [{ createdAt: fallback }, { id: fallback }];
   }
 }

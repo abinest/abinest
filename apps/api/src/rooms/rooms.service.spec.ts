@@ -18,7 +18,12 @@ function user(id: string, name = id) {
 function participant(
   userId: string,
   role: "OWNER" | "MEMBER",
-  extras: { lastReadAt?: Date | null; hiddenAt?: Date | null; id?: string } = {},
+  extras: {
+    lastReadAt?: Date | null;
+    lastReadSequence?: number;
+    hiddenAt?: Date | null;
+    id?: string;
+  } = {},
 ) {
   return {
     id: extras.id ?? `part-${userId}`,
@@ -26,6 +31,7 @@ function participant(
     userId,
     role,
     lastReadAt: extras.lastReadAt ?? null,
+    lastReadSequence: extras.lastReadSequence ?? 0,
     hiddenAt: extras.hiddenAt ?? null,
     user: user(userId),
   };
@@ -38,6 +44,7 @@ function announcementRoom() {
     name: "Duyurular",
     slug: "duyurular",
     kind: "ANNOUNCEMENT" as const,
+    lastMessageSequence: 0,
     createdAt,
     updatedAt,
     workspace: {
@@ -64,6 +71,7 @@ function privateRoomRow() {
     name: "private",
     slug: "private",
     kind: "PRIVATE" as const,
+    lastMessageSequence: 0,
     createdAt,
     updatedAt,
     workspace: null,
@@ -84,6 +92,7 @@ function groupRoomRow(
     name: "Sprint",
     slug: "sprint",
     kind: "GROUP" as const,
+    lastMessageSequence: 0,
     createdAt,
     updatedAt,
     workspace: null,
@@ -133,17 +142,27 @@ describe("RoomsService", () => {
       delete: jest.fn(),
       count: jest.fn(),
     },
+    message: { groupBy: jest.fn() },
     user: { findUnique: jest.fn(), findMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
-  const service = new RoomsService(prisma as unknown as PrismaService);
+  const realtime = {
+    emitToUser: jest.fn(),
+    emitMessageCreated: jest.fn(),
+    emitDirectoryChanged: jest.fn(),
+  };
+  const service = new RoomsService(
+    prisma as unknown as PrismaService,
+    realtime as never,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
       fn(prisma),
     );
+    prisma.message.groupBy.mockResolvedValue([]);
   });
 
   function stubWorkspaceVisibility(room = announcementRoom()) {
@@ -153,6 +172,9 @@ describe("RoomsService", () => {
       projectId: "project-1",
       userId: "user-a",
     });
+    prisma.roomParticipant.findUnique.mockResolvedValue(
+      participant("user-a", "MEMBER", { lastReadSequence: 0 }),
+    );
   }
 
   function stubParticipantVisibility(
@@ -248,8 +270,8 @@ describe("RoomsService", () => {
           kind: "PRIVATE",
           participants: {
             create: [
-              { userId: "user-a", role: "MEMBER" },
-              { userId: "user-b", role: "MEMBER" },
+              { userId: "user-a", role: "MEMBER", lastReadSequence: 0 },
+              { userId: "user-b", role: "MEMBER", lastReadSequence: 0 },
             ],
           },
         }) as unknown,
@@ -310,9 +332,9 @@ describe("RoomsService", () => {
           kind: "GROUP",
           participants: {
             create: [
-              { userId: "user-a", role: "OWNER" },
-              { userId: "user-b", role: "MEMBER" },
-              { userId: "user-c", role: "MEMBER" },
+              { userId: "user-a", role: "OWNER", lastReadSequence: 0 },
+              { userId: "user-b", role: "MEMBER", lastReadSequence: 0 },
+              { userId: "user-c", role: "MEMBER", lastReadSequence: 0 },
             ],
           },
         }) as unknown,
@@ -372,7 +394,12 @@ describe("RoomsService", () => {
 
     expect(room.participants.map((row) => row.userId)).toContain("user-d");
     expect(prisma.roomParticipant.create).toHaveBeenCalledWith({
-      data: { roomId: "group-1", userId: "user-d", role: "MEMBER" },
+      data: {
+        roomId: "group-1",
+        userId: "user-d",
+        role: "MEMBER",
+        lastReadSequence: 0,
+      },
     });
   });
 
@@ -441,14 +468,19 @@ describe("RoomsService", () => {
     expect(room.projectSlug).toBe("xxx");
   });
 
-  it("marks only the caller's lastReadAt", async () => {
+  it("marks only the caller's lastReadAt and lastReadSequence", async () => {
     const readAt = new Date("2026-03-01T00:00:00.000Z");
-    stubParticipantVisibility(privateRoomRow(), participant("user-a", "MEMBER", { id: "part-a" }));
+    const roomRow = { ...privateRoomRow(), lastMessageSequence: 3 };
+    stubParticipantVisibility(roomRow, participant("user-a", "MEMBER", { id: "part-a" }));
     prisma.roomParticipant.update.mockResolvedValue(
-      participant("user-a", "MEMBER", { id: "part-a", lastReadAt: readAt }),
+      participant("user-a", "MEMBER", {
+        id: "part-a",
+        lastReadAt: readAt,
+        lastReadSequence: 3,
+      }),
     );
     prisma.roomParticipant.findMany.mockResolvedValue([
-      participant("user-a", "MEMBER", { lastReadAt: readAt }),
+      participant("user-a", "MEMBER", { lastReadAt: readAt, lastReadSequence: 3 }),
       participant("user-b", "MEMBER"),
     ]);
 
@@ -456,9 +488,13 @@ describe("RoomsService", () => {
 
     expect(prisma.roomParticipant.update).toHaveBeenCalledWith({
       where: { id: "part-a" },
-      data: { lastReadAt: expect.any(Date) as Date },
+      data: {
+        lastReadSequence: 3,
+        lastReadAt: expect.any(Date) as Date,
+      },
     });
     expect(room.lastReadAt).toBe(readAt.toISOString());
+    expect(room.lastReadSequence).toBe(3);
     expect(room.participants.find((row) => row.userId === "user-b")).toBeDefined();
   });
 
@@ -484,16 +520,27 @@ describe("RoomsService", () => {
     expect(room.hiddenAt).toBe(hiddenAt.toISOString());
   });
 
-  it("rejects hide and read on a workspace room", async () => {
-    stubWorkspaceVisibility();
+  it("rejects hide on a workspace room but allows mark-read", async () => {
+    const roomRow = { ...announcementRoom(), lastMessageSequence: 2 };
+    stubWorkspaceVisibility(roomRow);
+    prisma.roomParticipant.update.mockResolvedValue(
+      participant("user-a", "MEMBER", { lastReadSequence: 2 }),
+    );
+    prisma.roomParticipant.findUnique.mockResolvedValue(
+      participant("user-a", "MEMBER", { lastReadSequence: 2 }),
+    );
 
     await expect(
       service.markHidden("user-a", "room-announce", { hidden: true }),
     ).rejects.toMatchObject({
       code: ErrorCode.ROOM_KIND_INVALID,
     });
-    await expect(service.markRead("user-a", "room-announce")).rejects.toMatchObject({
-      code: ErrorCode.ROOM_KIND_INVALID,
+
+    const room = await service.markRead("user-a", "room-announce");
+    expect(prisma.roomParticipant.update).toHaveBeenCalledWith({
+      where: { id: "part-user-a" },
+      data: { lastReadSequence: 2 },
     });
+    expect(room.lastReadSequence).toBe(2);
   });
 });

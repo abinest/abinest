@@ -10,6 +10,7 @@ import { MessagesModule } from "./messages/messages.module";
 import { NotificationModule } from "./notification/notification.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProjectsModule } from "./projects/projects.module";
+import { RealtimeModule } from "./realtime/realtime.module";
 import { RoomsModule } from "./rooms/rooms.module";
 import { SeedModule } from "./seed/seed.module";
 import { StorageModule } from "./storage/storage.module";
@@ -36,6 +37,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     WorkspacesModule,
     RoomsModule,
     MessagesModule,
+    RealtimeModule,
     NotificationModule,
     ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule] : []),
     ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),

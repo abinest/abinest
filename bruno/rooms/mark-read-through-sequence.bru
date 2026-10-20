@@ -1,0 +1,29 @@
+meta {
+  name: Mark read through sequence
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/rooms/{{roomId}}/read
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "throughSequence": 1
+  }
+}
+
+tests {
+  test("marks through the supplied sequence", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.lastReadSequence).to.be.at.least(1);
+  });
+}

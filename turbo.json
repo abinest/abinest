@@ -26,6 +26,9 @@
     },
     "db:generate": {
       "cache": false
+    },
+    "db:reset": {
+      "cache": false
     }
   }
 }

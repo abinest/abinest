@@ -6,6 +6,8 @@ export function toMessage(row: {
   parentId: string | null;
   title: string | null;
   body: string;
+  sequence: number;
+  lastActivityAt: Date;
   createdAt: Date;
   updatedAt: Date;
   author: MessageAuthor;
@@ -16,6 +18,8 @@ export function toMessage(row: {
     parentId: row.parentId,
     title: row.title ?? "",
     body: row.body,
+    sequence: row.sequence,
+    lastActivityAt: row.lastActivityAt.toISOString(),
     author: { id: row.author.id, email: row.author.email, name: row.author.name },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

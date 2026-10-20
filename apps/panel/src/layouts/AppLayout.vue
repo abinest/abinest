@@ -9,10 +9,12 @@ import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
 import AppTopbar from "@/components/layout/AppTopbar.vue";
+import { useRealtimeRooms } from "@/composables/useRealtimeRooms";
 
 const isWide = useMediaQuery("(min-width: 1024px)");
 const drawerOpen = ref(false);
 const queryClient = useQueryClient();
+useRealtimeRooms();
 
 function closeDrawer(): void {
   drawerOpen.value = false;

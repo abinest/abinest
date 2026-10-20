@@ -1,0 +1,78 @@
+import { z } from "zod";
+
+import { messageSchema } from "../messages/message.schema";
+
+export const roomSubscribeSchema = z
+  .object({
+    roomId: z.string().min(1),
+  })
+  .strict();
+
+export type RoomSubscribeInput = z.infer<typeof roomSubscribeSchema>;
+
+export const roomUnsubscribeSchema = roomSubscribeSchema;
+
+export type RoomUnsubscribeInput = z.infer<typeof roomUnsubscribeSchema>;
+
+export const roomSubscribeAckSchema = z
+  .object({
+    roomId: z.string().min(1),
+    ok: z.literal(true),
+  })
+  .strict();
+
+export type RoomSubscribeAck = z.infer<typeof roomSubscribeAckSchema>;
+
+export const roomSubscribeErrorSchema = z
+  .object({
+    roomId: z.string().min(1),
+    code: z.literal("ROOM_NOT_FOUND"),
+  })
+  .strict();
+
+export type RoomSubscribeError = z.infer<typeof roomSubscribeErrorSchema>;
+
+export const messageCreatedEventSchema = z.object({
+  type: z.literal("message.created"),
+  roomId: z.string(),
+  message: messageSchema,
+  threadId: z.string().nullable(),
+  threadLastActivityAt: z.string().datetime().nullable(),
+});
+
+export type MessageCreatedEvent = z.infer<typeof messageCreatedEventSchema>;
+
+export const roomUnreadUpdatedEventSchema = z.object({
+  type: z.literal("room.unread.updated"),
+  roomId: z.string(),
+  unreadCount: z.number().int().nonnegative(),
+  lastMessageSequence: z.number().int().nonnegative(),
+});
+
+export type RoomUnreadUpdatedEvent = z.infer<typeof roomUnreadUpdatedEventSchema>;
+
+export const roomReadUpdatedEventSchema = z.object({
+  type: z.literal("room.read.updated"),
+  roomId: z.string(),
+  lastReadSequence: z.number().int().nonnegative(),
+  unreadCount: z.number().int().nonnegative(),
+});
+
+export type RoomReadUpdatedEvent = z.infer<typeof roomReadUpdatedEventSchema>;
+
+/** Personal signal to refetch the directory after room visibility changes. */
+export const directoryChangedEventSchema = z.object({
+  type: z.literal("directory.changed"),
+  roomId: z.string().optional(),
+});
+
+export type DirectoryChangedEvent = z.infer<typeof directoryChangedEventSchema>;
+
+export const realtimeEventSchema = z.discriminatedUnion("type", [
+  messageCreatedEventSchema,
+  roomUnreadUpdatedEventSchema,
+  roomReadUpdatedEventSchema,
+  directoryChangedEventSchema,
+]);
+
+export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

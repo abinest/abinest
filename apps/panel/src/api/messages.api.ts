@@ -75,7 +75,7 @@ export const messagesApi = {
   async findThreadRoot(roomId: string, messageId: string): Promise<Message> {
     let cursor: string | undefined;
     for (;;) {
-      const page = await this.list(roomId, { limit: 100, cursor, sort: "createdAt:desc" });
+      const page = await this.list(roomId, { limit: 100, cursor, sort: "lastActivityAt:desc" });
       const found = page.data.find((item) => item.id === messageId);
       if (found) {
         return found;
