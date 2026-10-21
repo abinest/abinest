@@ -1,0 +1,453 @@
+<script setup lang="ts">
+import {
+  BoldIcon,
+  CodeIcon,
+  EditIcon,
+  ItalicIcon,
+  LinkIcon,
+  ListIcon,
+  ListOrderedIcon,
+  SquareCodeIcon,
+} from "@lucide/vue";
+import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+import Link from "@tiptap/extension-link";
+import Placeholder from "@tiptap/extension-placeholder";
+import { Markdown } from "@tiptap/markdown";
+import StarterKit from "@tiptap/starter-kit";
+import { EditorContent, useEditor, VueNodeViewRenderer } from "@tiptap/vue-3";
+import { NButton, NFlex, NInput, NPopover } from "naive-ui";
+import { computed, ref, watch, type Component } from "vue";
+import { useI18n } from "vue-i18n";
+
+import CodeBlockView from "@/components/rooms/CodeBlockView.vue";
+import { messageLowlight } from "@/components/rooms/codeHighlight";
+import { isAllowedMessageLink } from "@/components/rooms/renderMessageMarkdown";
+
+const props = withDefaults(
+  defineProps<{
+    density: "compact" | "thread";
+    disabled?: boolean;
+  }>(),
+  { disabled: false },
+);
+
+const emit = defineEmits<{ submit: [] }>();
+
+const model = defineModel<string>({ required: true });
+
+const messageCodeBlock = CodeBlockLowlight.extend({
+  addNodeView() {
+    return VueNodeViewRenderer(CodeBlockView);
+  },
+}).configure({
+  lowlight: messageLowlight,
+});
+
+const { t } = useI18n();
+const revision = ref(0);
+const expanded = ref(false);
+const linkDraft = ref("");
+const savedSelection = ref<{ from: number; to: number } | null>(null);
+
+const mode = computed<"compact" | "thread">(() =>
+  props.density === "thread" || expanded.value ? "thread" : "compact",
+);
+
+let syncing = false;
+
+const editor = useEditor({
+  content: model.value,
+  contentType: "markdown",
+  editable: !props.disabled,
+  extensions: [
+    StarterKit.configure({
+      heading: false,
+      strike: false,
+      blockquote: false,
+      horizontalRule: false,
+      underline: false,
+      link: false,
+      codeBlock: false,
+    }),
+    messageCodeBlock,
+    Link.configure({
+      openOnClick: false,
+      autolink: true,
+      linkOnPaste: true,
+      defaultProtocol: "https",
+      protocols: ["http", "https", "mailto"],
+      isAllowedUri: (url) => isAllowedMessageLink(url),
+    }),
+    Placeholder.configure({
+      placeholder: () => t("rooms.body"),
+    }),
+    Markdown,
+  ],
+  editorProps: {
+    attributes: {
+      "aria-label": t("rooms.body"),
+    },
+    handleKeyDown(_view, event) {
+      return onEditorKeyDown(event);
+    },
+    handlePaste(_view, event) {
+      return ignoreFilePaste(event);
+    },
+    handleDrop(_view, event) {
+      return ignoreFileDrop(event);
+    },
+  },
+  onTransaction: () => {
+    revision.value += 1;
+  },
+  onSelectionUpdate: () => {
+    revision.value += 1;
+  },
+  onUpdate: ({ editor: instance }) => {
+    if (syncing) {
+      return;
+    }
+    const next = instance.getMarkdown();
+    if (next !== model.value) {
+      model.value = next;
+    }
+  },
+});
+
+const linkActive = computed(() => {
+  const _tick = revision.value;
+  return _tick >= 0 && (editor.value?.isActive("link") ?? false);
+});
+
+const formatActions = computed(() => {
+  const _tick = revision.value;
+  const instance = _tick >= 0 ? editor.value : null;
+  return [
+    {
+      id: "bold",
+      label: "rooms.bold" as const,
+      icon: BoldIcon satisfies Component,
+      active: instance?.isActive("bold") ?? false,
+      run: () => instance?.chain().focus().toggleBold().run(),
+    },
+    {
+      id: "italic",
+      label: "rooms.italic" as const,
+      icon: ItalicIcon satisfies Component,
+      active: instance?.isActive("italic") ?? false,
+      run: () => instance?.chain().focus().toggleItalic().run(),
+    },
+    {
+      id: "inlineCode",
+      label: "rooms.inlineCode" as const,
+      icon: CodeIcon satisfies Component,
+      active: instance?.isActive("code") ?? false,
+      run: () => instance?.chain().focus().toggleCode().run(),
+    },
+    {
+      id: "codeBlock",
+      label: "rooms.codeBlock" as const,
+      icon: SquareCodeIcon satisfies Component,
+      active: instance?.isActive("codeBlock") ?? false,
+      run: () => instance?.chain().focus().toggleCodeBlock().run(),
+    },
+    {
+      id: "bulletList",
+      label: "rooms.bulletList" as const,
+      icon: ListIcon satisfies Component,
+      active: instance?.isActive("bulletList") ?? false,
+      run: () => instance?.chain().focus().toggleBulletList().run(),
+    },
+    {
+      id: "orderedList",
+      label: "rooms.orderedList" as const,
+      icon: ListOrderedIcon satisfies Component,
+      active: instance?.isActive("orderedList") ?? false,
+      run: () => instance?.chain().focus().toggleOrderedList().run(),
+    },
+  ];
+});
+
+watch(model, (value) => {
+  const instance = editor.value;
+  if (!instance || instance.getMarkdown() === value) {
+    return;
+  }
+  syncing = true;
+  instance.commands.setContent(value, { contentType: "markdown" });
+  syncing = false;
+});
+
+watch(
+  () => props.disabled,
+  (disabled) => {
+    editor.value?.setEditable(!disabled);
+  },
+);
+
+function onEditorKeyDown(event: KeyboardEvent): boolean {
+  if (event.key !== "Enter" || props.disabled) {
+    return false;
+  }
+  const instance = editor.value;
+  if (!instance) {
+    return false;
+  }
+  if (event.shiftKey) {
+    event.preventDefault();
+    if (instance.isActive("codeBlock")) {
+      instance.commands.command(({ tr }) => {
+        tr.insertText("\n");
+        return true;
+      });
+      return true;
+    }
+    instance.commands.splitBlock();
+    return true;
+  }
+  if (instance.isActive("codeBlock") || mode.value === "thread") {
+    return false;
+  }
+  event.preventDefault();
+  emit("submit");
+  return true;
+}
+
+function ignoreFilePaste(event: ClipboardEvent): boolean {
+  const files = event.clipboardData?.files;
+  if (!files || files.length === 0) {
+    return false;
+  }
+  const text = event.clipboardData.getData("text/plain");
+  if (text.trim().length > 0) {
+    return false;
+  }
+  event.preventDefault();
+  return true;
+}
+
+function ignoreFileDrop(event: DragEvent): boolean {
+  if ((event.dataTransfer?.files.length ?? 0) === 0) {
+    return false;
+  }
+  event.preventDefault();
+  return true;
+}
+
+function rememberSelection(): void {
+  const instance = editor.value;
+  if (!instance) {
+    savedSelection.value = null;
+    return;
+  }
+  const { from, to } = instance.state.selection;
+  savedSelection.value = { from, to };
+  const href: unknown = instance.getAttributes("link").href;
+  linkDraft.value = typeof href === "string" ? href : "";
+}
+
+function applyLink(): void {
+  const instance = editor.value;
+  const url = linkDraft.value.trim();
+  if (!instance || !isAllowedMessageLink(url)) {
+    return;
+  }
+  const chain = instance.chain().focus();
+  const range = savedSelection.value;
+  if (range) {
+    chain.setTextSelection(range);
+  }
+  chain.extendMarkRange("link").setLink({ href: url }).run();
+}
+
+function removeLink(): void {
+  const instance = editor.value;
+  if (!instance) {
+    return;
+  }
+  const chain = instance.chain().focus();
+  const range = savedSelection.value;
+  if (range) {
+    chain.setTextSelection(range);
+  }
+  chain.unsetLink().run();
+  linkDraft.value = "";
+}
+
+function toggleExpanded(): void {
+  expanded.value = !expanded.value;
+}
+
+function buttonType(active: boolean): "primary" | "default" {
+  return active ? "primary" : "default";
+}
+</script>
+
+<template>
+  <div
+    class="rich-message-field"
+    :class="{
+      'rich-message-field--disabled': disabled,
+      'rich-message-field--compact': mode === 'compact',
+      'rich-message-field--thread': mode === 'thread',
+    }"
+  >
+    <div class="rich-message-surface">
+      <EditorContent :editor="editor" />
+      <div class="rich-message-toolbar">
+        <template v-if="mode === 'thread'">
+          <NButton
+            v-for="action in formatActions"
+            :key="action.id"
+            quaternary
+            circle
+            size="medium"
+            :type="buttonType(action.active)"
+            :disabled="disabled"
+            :aria-label="t(action.label)"
+            @mousedown.prevent="action.run()"
+          >
+            <component :is="action.icon" :size="15" />
+          </NButton>
+          <NPopover trigger="click" placement="bottom">
+            <template #trigger>
+              <NButton
+                quaternary
+                circle
+                size="medium"
+                :type="buttonType(linkActive)"
+                :disabled="disabled"
+                :aria-label="t('rooms.link')"
+                @mousedown.prevent="rememberSelection"
+              >
+                <LinkIcon :size="15" />
+              </NButton>
+            </template>
+            <NFlex class="rich-message-link" vertical :size="8">
+              <NInput
+                v-model:value="linkDraft"
+                size="small"
+                :placeholder="t('rooms.linkUrl')"
+                @keydown.enter.prevent="applyLink"
+              />
+              <NFlex :size="8">
+                <NButton size="tiny" type="primary" @mousedown.prevent="applyLink">
+                  {{ t("rooms.link") }}
+                </NButton>
+                <NButton size="tiny" quaternary @mousedown.prevent="removeLink">
+                  {{ t("rooms.removeLink") }}
+                </NButton>
+              </NFlex>
+            </NFlex>
+          </NPopover>
+        </template>
+        <NButton
+          v-if="density === 'compact'"
+          quaternary
+          circle
+          size="medium"
+          :disabled="disabled"
+          :aria-label="t(mode === 'thread' ? 'rooms.compactEditor' : 'rooms.expandEditor')"
+          @mousedown.prevent="toggleExpanded"
+        >
+          <EditIcon :size="15" />
+        </NButton>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.rich-message-field {
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+}
+
+.rich-message-field--disabled {
+  opacity: 0.6;
+}
+
+.rich-message-surface {
+  position: relative;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.rich-message-surface :deep(> :first-child) {
+  width: 100%;
+}
+
+.rich-message-surface :deep(.ProseMirror) {
+  outline: none;
+  min-height: 1.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rich-message-field--compact .rich-message-surface {
+  padding-right: 2.25rem;
+}
+
+.rich-message-field--compact .rich-message-surface :deep(.ProseMirror) {
+  max-height: 8rem;
+  overflow: auto;
+}
+
+.rich-message-field--thread .rich-message-surface :deep(.ProseMirror) {
+  min-height: calc(5 * 1.5rem);
+  padding-top: 2.25rem;
+}
+
+.rich-message-surface :deep(.ProseMirror p) {
+  margin: 0;
+}
+
+.rich-message-surface :deep(.ProseMirror ul),
+.rich-message-surface :deep(.ProseMirror ol) {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.rich-message-surface :deep(.ProseMirror pre) {
+  margin: 0;
+  overflow: auto;
+  background: transparent;
+}
+
+.rich-message-surface :deep(.ProseMirror p.is-editor-empty:first-child::before) {
+  color: color-mix(in srgb, currentColor 45%, transparent);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.rich-message-toolbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.rich-message-field--compact .rich-message-toolbar {
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+}
+
+.rich-message-field--thread .rich-message-toolbar {
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%);
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.rich-message-link {
+  min-width: 180px;
+}
+</style>

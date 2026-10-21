@@ -1,0 +1,138 @@
+.code-block-view,
+.message-code-block {
+  margin: 0.35rem 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+
+.code-block-header,
+.message-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 2rem;
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.message-code-language {
+  display: inline-block;
+  max-width: 12rem;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.code-block-view pre,
+.message-code-block pre {
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  overflow: auto;
+  background: transparent;
+}
+
+.ProseMirror pre code,
+.message-markdown pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #6e7781;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-meta {
+  color: #cf222e;
+}
+
+.hljs-string,
+.hljs-addition {
+  color: #0a3069;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: #0550ae;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-function {
+  color: #8250df;
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-built_in,
+.hljs-type,
+.hljs-class {
+  color: #953800;
+}
+
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: #116329;
+}
+
+html[data-theme="dark"] .hljs-comment,
+html[data-theme="dark"] .hljs-quote {
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .hljs-keyword,
+html[data-theme="dark"] .hljs-selector-tag,
+html[data-theme="dark"] .hljs-meta {
+  color: #ff7b72;
+}
+
+html[data-theme="dark"] .hljs-string,
+html[data-theme="dark"] .hljs-addition {
+  color: #a5d6ff;
+}
+
+html[data-theme="dark"] .hljs-number,
+html[data-theme="dark"] .hljs-literal,
+html[data-theme="dark"] .hljs-symbol,
+html[data-theme="dark"] .hljs-bullet {
+  color: #79c0ff;
+}
+
+html[data-theme="dark"] .hljs-title,
+html[data-theme="dark"] .hljs-section,
+html[data-theme="dark"] .hljs-function {
+  color: #d2a8ff;
+}
+
+html[data-theme="dark"] .hljs-attr,
+html[data-theme="dark"] .hljs-attribute,
+html[data-theme="dark"] .hljs-variable,
+html[data-theme="dark"] .hljs-template-variable,
+html[data-theme="dark"] .hljs-built_in,
+html[data-theme="dark"] .hljs-type,
+html[data-theme="dark"] .hljs-class {
+  color: #ffa657;
+}
+
+html[data-theme="dark"] .hljs-name,
+html[data-theme="dark"] .hljs-selector-id,
+html[data-theme="dark"] .hljs-selector-class {
+  color: #7ee787;
+}

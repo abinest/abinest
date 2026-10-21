@@ -13,10 +13,11 @@ import { useI18n } from "vue-i18n";
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
+import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
-import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 
 const props = defineProps<{ roomId: string }>();
 
@@ -185,7 +186,7 @@ function onSubmit(value: string): void {
                   <NText class="message-time" depth="3">{{ row.time }}</NText>
                 </NFlex>
                 <NFlex justify="space-between" align="baseline" :size="12" :wrap="false">
-                  <NText>{{ row.body }}</NText>
+                  <MessageBody :body="row.body" />
                   <NText v-if="!row.lead" class="message-time" depth="3">{{ row.time }}</NText>
                 </NFlex>
               </NFlex>

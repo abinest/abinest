@@ -5,6 +5,7 @@ import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { z } from "zod";
 
+import RichMessageField from "@/components/rooms/RichMessageField.vue";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
 defineProps<{
@@ -28,6 +29,7 @@ const rules = {
 };
 
 async function onSubmit(): Promise<void> {
+  body.value = body.value.trim();
   try {
     await formRef.value?.validate();
   } catch {
@@ -36,7 +38,7 @@ async function onSubmit(): Promise<void> {
 
   const parsed = createThreadRootSchema.safeParse({
     title: title.value,
-    ...(body.value.trim() ? { body: body.value } : {}),
+    ...(body.value ? { body: body.value } : {}),
   });
   if (!parsed.success) {
     return;
@@ -53,7 +55,7 @@ async function onSubmit(): Promise<void> {
       <NInput v-model:value="title" />
     </NFormItem>
     <NFormItem path="body" :label="t('rooms.body')">
-      <NInput v-model:value="body" type="textarea" :autosize="{ minRows: 2, maxRows: 6 }" />
+      <RichMessageField v-model="body" density="thread" />
     </NFormItem>
     <NFlex justify="end">
       <NButton type="primary" attr-type="submit" :loading="busy" :disabled="busy">

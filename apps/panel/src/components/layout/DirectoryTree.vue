@@ -167,7 +167,12 @@ function isActive(roomId: string): boolean {
                 :type="isActive(room.id) ? 'primary' : 'default'"
                 @click="openRoom(room.id)"
               >
-                <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
+                <NFlex
+                  justify="space-between"
+                  align="center"
+                  :wrap="false"
+                  class="directory-room-row"
+                >
                   <span>{{ room.name }}</span>
                   <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
                 </NFlex>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { createChatMessageSchema } from "@app/contracts";
-import { type FormInst, NButton, NFlex, NForm, NFormItem, NInput, NText } from "naive-ui";
+import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
 
+import RichMessageField from "@/components/rooms/RichMessageField.vue";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
 withDefaults(
@@ -20,13 +20,13 @@ const emit = defineEmits<{ submit: [body: string] }>();
 
 const body = defineModel<string>("body", { required: true });
 
-const { t } = useI18n();
 const formRef = ref<FormInst | null>(null);
 const rules = {
   body: useZodFieldRule(createChatMessageSchema.shape.body, "message"),
 };
 
 async function onSubmit(): Promise<void> {
+  body.value = body.value.trim();
   try {
     await formRef.value?.validate();
   } catch {
@@ -45,31 +45,52 @@ async function onSubmit(): Promise<void> {
 <template>
   <NForm ref="formRef" :model="{ body }" :rules="rules" @submit.prevent="onSubmit">
     <NText v-if="error" type="error" tag="p">{{ error }}</NText>
-    <NFlex align="center" :wrap="false">
-      <NFormItem
-        class="message-composer-field"
-        path="body"
-        :show-label="false"
-        :show-feedback="false"
-      >
-        <NInput
-          v-model:value="body"
-          type="textarea"
+    <NFormItem class="message-composer-field" path="body" :show-label="false">
+      <div class="message-composer-row">
+        <RichMessageField
+          v-model="body"
+          class="message-composer-input"
+          density="compact"
           :disabled="disabled"
-          :placeholder="t('rooms.body')"
-          :autosize="{ minRows: 1, maxRows: 4 }"
+          @submit="onSubmit"
         />
-      </NFormItem>
-      <NButton type="primary" attr-type="submit" :loading="busy" :disabled="busy || disabled">
-        {{ submitLabel }}
-      </NButton>
-    </NFlex>
+        <NButton
+          class="message-composer-send"
+          size="small"
+          type="primary"
+          attr-type="submit"
+          :loading="busy"
+          :disabled="busy || disabled"
+        >
+          {{ submitLabel }}
+        </NButton>
+      </div>
+    </NFormItem>
   </NForm>
 </template>
 
 <style scoped>
 .message-composer-field {
-  flex: 1;
   margin: 0;
+}
+
+.message-composer-field :deep(.n-form-item-blank) {
+  width: 100%;
+}
+
+.message-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.message-composer-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-composer-send {
+  flex-shrink: 0;
 }
 </style>

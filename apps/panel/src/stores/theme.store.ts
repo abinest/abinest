@@ -30,6 +30,7 @@ export const useThemeStore = defineStore("theme", () => {
     mode,
     (next) => {
       localStorage.setItem(THEME_STORAGE_KEY, next);
+      document.documentElement.dataset.theme = next;
     },
     { immediate: true },
   );

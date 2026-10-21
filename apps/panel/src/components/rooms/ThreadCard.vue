@@ -17,6 +17,7 @@ import { useI18n } from "vue-i18n";
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
+import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
@@ -160,7 +161,7 @@ function onSubmit(value: string): void {
         </NFlex>
       </NFlex>
       <NText strong>{{ thread.title }}</NText>
-      <NText v-if="thread.body">{{ thread.body }}</NText>
+      <MessageBody v-if="thread.body" :body="thread.body" />
 
       <NDivider
         v-if="
@@ -196,7 +197,7 @@ function onSubmit(value: string): void {
                 <NText strong>{{ authorLabel(reply.author) }}</NText>
                 <NText class="thread-time" depth="3">{{ replyStamp(reply.createdAt) }}</NText>
               </NFlex>
-              <NText>{{ reply.body }}</NText>
+              <MessageBody :body="reply.body" />
             </NFlex>
           </NFlex>
         </NFlex>

@@ -7,6 +7,7 @@ import { registerQuery } from "@/plugins/query";
 import { router } from "@/router";
 
 import "@/style.css";
+import "@/components/rooms/code-highlight.css";
 
 const app = createApp(App);
 

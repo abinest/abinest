@@ -1,0 +1,112 @@
+# Spec Delta
+
+## Purpose
+
+Sohbet, özel oda, grup ve thread gövdesinde sınırlı markdown yazılmasını ve aynı gövdenin akışta güvenli biçimde basılmasını tanımlar.
+
+## ADDED Requirements
+
+### Requirement: Compact composer submits a limited markdown body
+The composer for a `CHAT`, `PRIVATE`, or `GROUP` room, and the composer that replies to a thread, MUST edit one body and MUST submit that body as markdown. The authoring set MUST be bold, italic, inline code, a fenced code block, a link, a bullet list, an ordered list, and a line break. The member MUST be able to apply each of those constructs without a persistent formatting bar. The composer MUST NOT offer a control that inserts a heading, table, blockquote, image, or raw HTML. The field and the send control MUST stay on one row and MUST align with each other vertically. A persistent formatting bar MUST NOT add a second row.
+
+#### Scenario: Bold is submitted as markdown
+- **WHEN** a member marks a word bold in a chat composer and sends it
+- **THEN** the submitted body contains that word as markdown bold and does not contain an HTML tag
+
+#### Scenario: Compact composer stays on one row
+- **WHEN** the composer is shown for a chat, private, or group room, or for a thread reply
+- **THEN** the field and the send control sit on one row and no persistent formatting bar sits above or below them
+
+### Requirement: Compact Enter sends and Shift+Enter breaks the line
+In the compact composer, Enter MUST submit a valid body and MUST NOT insert a line break, except when the caret is inside a fenced code block. Inside a fenced code block, Enter MUST insert a newline and MUST NOT submit. Shift+Enter MUST insert a line break and MUST NOT submit.
+
+#### Scenario: Enter sends a paragraph
+- **WHEN** a member presses Enter in a compact composer whose caret is in a non-empty paragraph outside a code block
+- **THEN** the body is submitted and no line break is inserted at the caret
+
+#### Scenario: Enter inside a code block inserts a newline
+- **WHEN** a member presses Enter while the caret is inside a fenced code block in the compact composer
+- **THEN** the code block gains a newline and no message is submitted
+
+#### Scenario: Shift+Enter breaks the line
+- **WHEN** a member presses Shift+Enter in the compact composer
+- **THEN** the body gains a line break and no message is submitted
+
+### Requirement: Thread title stays plain and the body uses the same subset
+The thread post form MUST keep its title as a single-line plain text field. The title MUST be required, trimmed, and at most 120 characters. The thread body MUST use the same markdown subset as the compact composer. A formatting control row MUST sit above the thread body. Enter in the thread body MUST insert a line break and MUST NOT submit the form. Inside a fenced code block, Enter MUST insert a newline. The post control MUST be a separate control. A blank title MUST NOT be sent. A body whose trimmed markdown is empty MUST be omitted.
+
+#### Scenario: Title stays a plain field
+- **WHEN** a member opens the thread post form
+- **THEN** the title field is a single-line plain text field and the body field is below a formatting control row
+
+#### Scenario: Enter in the thread body does not post
+- **WHEN** a member presses Enter in the thread body outside a code block
+- **THEN** the body gains a line break and the form is not submitted
+
+#### Scenario: Blank thread body is omitted
+- **WHEN** a member submits a title and a thread body whose trimmed markdown is empty
+- **THEN** the post includes the title and omits the body
+
+### Requirement: Length limits apply to the serialized markdown
+The panel MUST apply the existing body limits to the trimmed markdown string, not to a separate rich-text document. A compact or reply body MUST be from 1 to 4000 characters. A thread body MUST be at most 4000 characters. A compact or reply body that trims to empty, and any body whose trimmed markdown exceeds 4000 characters, MUST NOT be submitted. The field MUST show the existing validation message for that failure.
+
+#### Scenario: Empty compact body is not sent
+- **WHEN** a member submits a compact composer whose trimmed markdown is empty
+- **THEN** the panel does not send a message and the field shows validation
+
+#### Scenario: Over-length markdown is not sent
+- **WHEN** a member submits a body whose trimmed markdown is longer than 4000 characters
+- **THEN** the panel does not send a message and the field shows validation
+
+### Requirement: The same renderer shows the subset everywhere
+The message stream, a thread root body, and a thread reply body MUST render stored markdown with one renderer. A real-time message appended to the open room MUST use that same renderer. The panel MUST NOT mount an editor for each message. Bold, italic, inline code, a fenced code block, an allowed link, a bullet list, an ordered list, and a line break MUST be visible as those constructs. An empty body MUST render nothing. A body with no markdown marks MUST render as that text.
+
+#### Scenario: Stream shows bold
+- **WHEN** a chat message body is `**merhaba**`
+- **THEN** the stream shows merhaba in bold
+
+#### Scenario: Thread reply uses the same rendering
+- **WHEN** a thread reply body is `` `kod` ``
+- **THEN** the reply shows kod as inline code
+
+#### Scenario: A live message uses the same rendering
+- **WHEN** a `message.created` event appends a body of `**merhaba**` to the open room
+- **THEN** that row shows merhaba in bold
+
+#### Scenario: Plain text stays plain
+- **WHEN** a stored body is `merhaba` with no markdown marks
+- **THEN** the screen shows the text merhaba
+
+### Requirement: Rendering rejects structure and HTML outside the subset
+The renderer MUST treat a heading, table, blockquote, thematic break, and image as text. It MUST NOT request the target of image syntax. It MUST NOT execute HTML or script found in a body. A link MUST be activatable only when its URL uses `http`, `https`, or `mailto`. Any other URL MUST NOT be activatable and MUST NOT run script.
+
+#### Scenario: A heading is text
+- **WHEN** a body is `# Baslik`
+- **THEN** the screen shows that text and does not render a heading
+
+#### Scenario: An image is not fetched
+- **WHEN** a body contains image syntax pointing at `https://example.com/a.png`
+- **THEN** the panel does not request that URL and shows the syntax as text
+
+#### Scenario: A script tag is inert
+- **WHEN** a body contains `<script>alert(1)</script>`
+- **THEN** the screen shows that content as text and does not run it
+
+#### Scenario: An https link opens
+- **WHEN** a body contains a markdown link to `https://example.com`
+- **THEN** the screen shows an activatable link to that URL
+
+#### Scenario: A javascript link is not activatable
+- **WHEN** a body contains a markdown link whose URL is `javascript:alert(1)`
+- **THEN** activating that text does not navigate and does not run script
+
+### Requirement: A disabled composer cannot be edited
+When the compact composer is disabled, its field MUST NOT accept edits and its send control MUST NOT submit. While a send is in flight, the send control MUST stay busy until the write settles.
+
+#### Scenario: Disabled field ignores input
+- **WHEN** the compact composer is disabled
+- **THEN** the member cannot change the body and cannot send
+
+#### Scenario: The send control stays busy
+- **WHEN** a member sends a valid body
+- **THEN** the send control stays busy until the write succeeds or fails

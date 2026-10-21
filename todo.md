@@ -1,4 +1,7 @@
 - [ ] membership decorator
 - [ ] timesheet entry report.
 - [ ] user timesheet settings
-- [ ] 
+- [ ] permission based workspace&rooms
+- [ ] mentions
+- [ ] mentions notification
+- [ ] Image upload thumbnail generation
