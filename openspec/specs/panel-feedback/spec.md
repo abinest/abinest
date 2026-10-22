@@ -7,7 +7,7 @@ Kullanıcının başlattığı API yazmalarında işlemin sürdüğünü, başar
 ## Requirements
 
 ### Requirement: A write shows that it is in progress
-While a user-initiated API write is in flight, the control that started it MUST show a busy state. The busy state MUST clear when the write succeeds or fails. A page read that the user did not start as a write MUST keep its existing in-page pending text and MUST NOT use this busy control as its only pending indicator.
+While a user-initiated API write is in flight, the control that started it MUST show a busy state. The busy state MUST clear when the write succeeds or fails. A page read that the user did not start as a write MUST keep its existing in-page pending text and MUST NOT use this busy control as its only pending indicator. Sending a chat, private, or group message, a thread root, or a thread reply MUST NOT put the control that started it into a busy state. That write MUST show its progress on the outgoing row.
 
 #### Scenario: Save stays busy until the write settles
 - **WHEN** a signed-in user submits a project update or a user update
@@ -17,8 +17,12 @@ While a user-initiated API write is in flight, the control that started it MUST 
 - **WHEN** a signed-in user opens a list or a detail screen and the read is still pending
 - **THEN** the screen shows its in-page pending text
 
+#### Scenario: A room send leaves the control available
+- **WHEN** a member submits a valid chat body, thread, or reply
+- **THEN** the control that submitted it does not show a busy state
+
 ### Requirement: A failed write shows the translated error in the page flow
-When a user-initiated API write fails, the panel MUST show the active-locale message for the shared error code in the content flow of the form or list that started the write. The panel MUST NOT show that failure as a floating message or a notification. The panel MUST NOT show the raw server detail string. A later successful retry of that write MUST remove the error from the page. Invalid field input MUST stay on the invalid field, MUST NOT be sent, and MUST NOT appear in the write-error region.
+When a user-initiated API write fails, the panel MUST show the active-locale message for the shared error code in the content flow of the form or list that started the write. The panel MUST NOT show that failure as a floating message or a notification. The panel MUST NOT show the raw server detail string. A later successful retry of that write MUST remove the error from the page. Invalid field input MUST stay on the invalid field, MUST NOT be sent, and MUST NOT appear in the write-error region. A failed chat, private, or group message, thread root, or thread reply MUST show the active-locale message for that code on the outgoing row and MUST NOT show it in the composer. Retry for that write MUST be on the outgoing row.
 
 #### Scenario: Invalid credentials stay on the sign-in form
 - **WHEN** sign-in fails with `AUTH_INVALID_CREDENTIALS`
@@ -40,8 +44,12 @@ When a user-initiated API write fails, the panel MUST show the active-locale mes
 - **WHEN** the user submits a form the client schema rejects
 - **THEN** the invalid field shows its locale validation message, no request is sent, and the write-error region stays empty
 
+#### Scenario: A failed room send stays on the outgoing row
+- **WHEN** a chat, thread, or reply send fails
+- **THEN** the outgoing row shows the active-locale message for that code and the composer shows no write error
+
 ### Requirement: A successful write shows a short-lived acknowledgement
-When a user-initiated API write succeeds, the panel MUST show a short-lived success acknowledgement in the active locale. The text MUST name the completed action. The acknowledgement MUST remain visible when that success changes the route. The panel MUST NOT place this acknowledgement in the form or list content flow. Changing the theme or the locale MUST NOT show a success acknowledgement. A page read completing MUST NOT show a success acknowledgement. Marking an in-app notification read MUST NOT show a success acknowledgement.
+When a user-initiated API write succeeds, the panel MUST show a short-lived success acknowledgement in the active locale. The text MUST name the completed action. The acknowledgement MUST remain visible when that success changes the route. The panel MUST NOT place this acknowledgement in the form or list content flow. Changing the theme or the locale MUST NOT show a success acknowledgement. A page read completing MUST NOT show a success acknowledgement. Marking an in-app notification read MUST NOT show a success acknowledgement. A successful chat, private, or group message, thread root, or thread reply MUST NOT show a success acknowledgement.
 
 #### Scenario: Update on the same screen
 - **WHEN** a project update or a user update succeeds and the screen stays in place
@@ -77,4 +85,8 @@ When a user-initiated API write succeeds, the panel MUST show a short-lived succ
 
 #### Scenario: Marking a notification read stays quiet
 - **WHEN** a signed-in user marks an in-app notification read from the bell
+- **THEN** no success acknowledgement appears
+
+#### Scenario: A room send stays quiet
+- **WHEN** a chat, thread, or reply send succeeds
 - **THEN** no success acknowledgement appears
