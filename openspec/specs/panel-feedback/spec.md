@@ -41,7 +41,7 @@ When a user-initiated API write fails, the panel MUST show the active-locale mes
 - **THEN** the invalid field shows its locale validation message, no request is sent, and the write-error region stays empty
 
 ### Requirement: A successful write shows a short-lived acknowledgement
-When a user-initiated API write succeeds, the panel MUST show a short-lived success acknowledgement in the active locale. The text MUST name the completed action. The acknowledgement MUST remain visible when that success changes the route. The panel MUST NOT place this acknowledgement in the form or list content flow. Changing the theme or the locale MUST NOT show a success acknowledgement. A page read completing MUST NOT show a success acknowledgement.
+When a user-initiated API write succeeds, the panel MUST show a short-lived success acknowledgement in the active locale. The text MUST name the completed action. The acknowledgement MUST remain visible when that success changes the route. The panel MUST NOT place this acknowledgement in the form or list content flow. Changing the theme or the locale MUST NOT show a success acknowledgement. A page read completing MUST NOT show a success acknowledgement. Marking an in-app notification read MUST NOT show a success acknowledgement.
 
 #### Scenario: Update on the same screen
 - **WHEN** a project update or a user update succeeds and the screen stays in place
@@ -74,3 +74,7 @@ When a user-initiated API write succeeds, the panel MUST show a short-lived succ
 #### Scenario: A completed read stays quiet
 - **WHEN** a list or detail read succeeds
 - **THEN** the screen shows the loaded data and no success acknowledgement appears
+
+#### Scenario: Marking a notification read stays quiet
+- **WHEN** a signed-in user marks an in-app notification read from the bell
+- **THEN** no success acknowledgement appears
