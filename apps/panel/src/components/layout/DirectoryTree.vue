@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDownIcon, ChevronRightIcon } from "@lucide/vue";
+import { ChevronDownIcon, ChevronRightIcon, HashIcon, MessagesSquareIcon } from "@lucide/vue";
 import { NBadge, NButton, NFlex, NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -101,6 +101,10 @@ function openRoom(roomId: string): void {
 function isActive(roomId: string): boolean {
   return activeRoomId.value === roomId;
 }
+
+function roomKindLabel(kind: "ANNOUNCEMENT" | "CHAT"): string {
+  return kind === "CHAT" ? t("rooms.chat") : t("rooms.thread");
+}
 </script>
 
 <template>
@@ -173,7 +177,16 @@ function isActive(roomId: string): boolean {
                   :wrap="false"
                   class="directory-room-row"
                 >
-                  <span>{{ room.name }}</span>
+                  <NFlex align="center" :size="6" :wrap="false">
+                    <HashIcon v-if="room.kind === 'CHAT'" :size="16" aria-hidden="true" />
+                    <MessagesSquareIcon
+                      v-else-if="room.kind === 'ANNOUNCEMENT'"
+                      :size="16"
+                      aria-hidden="true"
+                    />
+                    <span class="directory-kind-label">{{ roomKindLabel(room.kind) }}</span>
+                    <span>{{ room.name }}</span>
+                  </NFlex>
                   <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
                 </NFlex>
               </NButton>
@@ -241,6 +254,18 @@ function isActive(roomId: string): boolean {
 
 .directory-room-row {
   width: 100%;
+}
+
+.directory-kind-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .directory-section-label {

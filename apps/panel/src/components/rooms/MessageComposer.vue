@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { createChatMessageSchema } from "@app/contracts";
-import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
+import { type FormInst, NButton, NForm, NFormItem } from "naive-ui";
 import { ref } from "vue";
 
 import RichMessageField from "@/components/rooms/RichMessageField.vue";
@@ -9,8 +9,6 @@ import { useZodFieldRule } from "@/composables/useZodForm";
 withDefaults(
   defineProps<{
     roomId: string;
-    busy: boolean;
-    error: string | null;
     submitLabel: string;
     disabled?: boolean;
   }>(),
@@ -47,7 +45,6 @@ async function onSubmit(): Promise<void> {
 
 <template>
   <NForm ref="formRef" :model="{ body }" :rules="rules" @submit.prevent="onSubmit">
-    <NText v-if="error" type="error" tag="p">{{ error }}</NText>
     <NFormItem class="message-composer-field" path="body" :show-label="false">
       <div class="message-composer-row">
         <RichMessageField
@@ -63,8 +60,7 @@ async function onSubmit(): Promise<void> {
           size="small"
           type="primary"
           attr-type="submit"
-          :loading="busy"
-          :disabled="busy || disabled"
+          :disabled="disabled"
         >
           {{ submitLabel }}
         </NButton>

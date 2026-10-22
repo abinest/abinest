@@ -61,6 +61,10 @@ const emit = defineEmits<{ submit: [id: string] }>();
   composable, and do not render the success text inside the form or list.
   Marking an in-app notification read does not call `useMessage().success`. The eye control
   stays busy until that write settles, and the failure stays in the popover flow as `NText`.
+  Sending a chat, private, or group message, a thread root, or a thread reply does not busy
+  the control, does not show a write error in the composer, and does not call
+  `useMessage().success`. Those writes show loading, success, and failure beside the message
+  time. Failure stays on that row as `errors.<code>` with a retry control.
 - Page reads keep their in-page pending and error text. Field validation stays on the field.
   Theme and locale changes do not show a success message.
 

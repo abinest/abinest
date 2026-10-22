@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import { type CreateChatMessageInput, type Message, type MessageListPage } from "@app/contracts";
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/vue-query";
-import { NButton, NFlex, NText, useMessage } from "naive-ui";
+import { type MessageMentionView } from "@app/contracts";
+import { useInfiniteQuery } from "@tanstack/vue-query";
+import { NButton, NFlex, NText } from "naive-ui";
 import { computed, nextTick, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -15,20 +10,20 @@ import { queryKeys } from "@/api/query-keys";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
+import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
+import { useOutboxStore } from "@/stores/outbox.store";
 
 const props = defineProps<{ roomId: string }>();
 
 const roomId = toRef(props, "roomId");
 const { t, locale } = useI18n();
-const message = useMessage();
-const queryClient = useQueryClient();
+const outbox = useOutboxStore();
 const { messageFor } = useErrorMessage();
 
 const body = ref("");
-const writeError = ref<string | null>(null);
 const scroller = ref<HTMLElement | null>(null);
 const pinToBottom = ref(true);
 
@@ -58,42 +53,49 @@ useActiveRoomMarkRead(
   () => highestSequence.value,
 );
 
-const rows = computed(() =>
-  ordered.value.map((item, index) => {
-    const previous = ordered.value[index - 1];
-    const lead = previous?.author.id !== item.author.id;
-    return {
-      id: item.id,
-      lead,
-      gapBefore: index > 0 && lead,
+const acknowledged = computed(() => new Set(outbox.acknowledgedIds));
+
+const rows = computed(() => {
+  const confirmed = ordered.value.map((item) => ({
+    key: item.id,
+    author: item.author,
+    body: item.body,
+    mentions: item.mentions,
+    time: formatMessageTime(item.createdAt, locale.value),
+    delivery: acknowledged.value.has(item.id) ? ("success" as const) : null,
+    errorCode: null as string | null,
+    clientId: null as string | null,
+  }));
+  const pending = outbox.items
+    .filter((item) => item.roomId === roomId.value && item.kind === "chat")
+    .map((item) => ({
+      key: item.clientId,
       author: item.author,
       body: item.body,
-      mentions: item.mentions,
-      time: formatMessageTime(item.createdAt, locale.value),
-    };
-  }),
-);
+      mentions: [] as MessageMentionView[],
+      time: formatMessageTime(item.enqueuedAt, locale.value),
+      delivery: item.status === "failed" ? ("failed" as const) : ("loading" as const),
+      errorCode: item.errorCode,
+      clientId: item.clientId,
+    }));
 
-const sendMessage = useMutation({
-  mutationFn: (input: CreateChatMessageInput) => messagesApi.createChat(roomId.value, input),
-  onSuccess: (created) => {
-    writeError.value = null;
-    body.value = "";
-    prependNewest(created);
-    pinToBottom.value = true;
-  },
-  onError: (error: unknown) => {
-    writeError.value = messageFor(error);
-  },
+  return [...confirmed, ...pending].map((row, index, all) => {
+    const previous = all[index - 1];
+    const lead = previous?.author.id !== row.author.id;
+    return {
+      ...row,
+      lead,
+      gapBefore: index > 0 && lead,
+    };
+  });
 });
 
 watch(roomId, () => {
-  writeError.value = null;
   body.value = "";
   pinToBottom.value = true;
 });
 
-watch(ordered, async () => {
+watch(rows, async () => {
   if (!pinToBottom.value) {
     return;
   }
@@ -112,28 +114,6 @@ function authorLabel(author: { name: string | null; email: string }): string {
   return author.email;
 }
 
-function prependNewest(created: Message): void {
-  queryClient.setQueryData<InfiniteData<MessageListPage>>(
-    queryKeys.rooms.messages(roomId.value),
-    (current) => {
-      if (!current || current.pages.length === 0) {
-        return current;
-      }
-      if (current.pages.some((page) => page.data.some((row) => row.id === created.id))) {
-        return current;
-      }
-      const [first, ...rest] = current.pages;
-      if (!first) {
-        return current;
-      }
-      return {
-        ...current,
-        pages: [{ ...first, data: [created, ...first.data] }, ...rest],
-      };
-    },
-  );
-}
-
 async function loadOlder(): Promise<void> {
   const element = scroller.value;
   const previousHeight = element?.scrollHeight ?? 0;
@@ -146,8 +126,16 @@ async function loadOlder(): Promise<void> {
 }
 
 function onSubmit(value: string): void {
-  writeError.value = null;
-  sendMessage.mutate({ body: value });
+  outbox.enqueue({ kind: "chat", roomId: roomId.value, body: value });
+  pinToBottom.value = true;
+}
+
+function onRetry(clientId: string | null): void {
+  if (!clientId) {
+    return;
+  }
+  outbox.retry(clientId);
+  pinToBottom.value = true;
 }
 </script>
 
@@ -168,26 +156,60 @@ function onSubmit(value: string): void {
           >
             {{ t("rooms.loadOlder") }}
           </NButton>
-          <NText v-if="ordered.length === 0" depth="3">{{ t("rooms.empty") }}</NText>
+          <NText v-if="rows.length === 0" depth="3">{{ t("rooms.empty") }}</NText>
           <NFlex v-else vertical :size="4">
             <NFlex
               v-for="row in rows"
-              :key="row.id"
+              :key="row.key"
               align="start"
               :size="10"
               :wrap="false"
-              :class="{ 'message-row--separated': row.gapBefore }"
+              :class="['message-row', { 'message-row--separated': row.gapBefore }]"
             >
               <PersonAvatar v-if="row.lead" :person="row.author" />
               <div v-else class="message-avatar-placeholder" />
               <NFlex class="message-body" vertical :size="2">
-                <NFlex v-if="row.lead" justify="space-between" align="baseline" :wrap="false">
-                  <NText strong>{{ authorLabel(row.author) }}</NText>
-                  <NText class="message-time" depth="3">{{ row.time }}</NText>
+                <NFlex
+                  v-if="row.lead"
+                  class="message-headline"
+                  justify="space-between"
+                  align="baseline"
+                  :wrap="false"
+                >
+                  <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
+                  <NFlex class="message-meta" align="center" :size="6" :wrap="false">
+                    <NText class="message-time" depth="3">{{ row.time }}</NText>
+                    <MessageDeliveryMark
+                      v-if="row.delivery"
+                      :status="row.delivery"
+                      :error-code="row.errorCode"
+                      @retry="onRetry(row.clientId)"
+                    />
+                  </NFlex>
                 </NFlex>
-                <NFlex justify="space-between" align="baseline" :size="12" :wrap="false">
+                <NFlex
+                  class="message-line"
+                  justify="space-between"
+                  align="baseline"
+                  :size="12"
+                  :wrap="false"
+                >
                   <MessageBody :body="row.body" :mentions="row.mentions" />
-                  <NText v-if="!row.lead" class="message-time" depth="3">{{ row.time }}</NText>
+                  <NFlex
+                    v-if="!row.lead"
+                    class="message-meta"
+                    align="center"
+                    :size="6"
+                    :wrap="false"
+                  >
+                    <NText class="message-time" depth="3">{{ row.time }}</NText>
+                    <MessageDeliveryMark
+                      v-if="row.delivery"
+                      :status="row.delivery"
+                      :error-code="row.errorCode"
+                      @retry="onRetry(row.clientId)"
+                    />
+                  </NFlex>
                 </NFlex>
               </NFlex>
             </NFlex>
@@ -198,9 +220,7 @@ function onSubmit(value: string): void {
         <MessageComposer
           v-model:body="body"
           :room-id="roomId"
-          :busy="sendMessage.isPending.value"
           :disabled="!messagesQuery.isSuccess.value"
-          :error="writeError"
           :submit-label="t('rooms.send')"
           @submit="onSubmit"
         />
@@ -225,7 +245,22 @@ function onSubmit(value: string): void {
 .message-stream-scroller {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.message-row,
+.message-headline,
+.message-line {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.message-author {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .message-row--separated {
@@ -238,6 +273,7 @@ function onSubmit(value: string): void {
 }
 
 .message-time,
+.message-meta,
 .message-composer {
   flex-shrink: 0;
 }

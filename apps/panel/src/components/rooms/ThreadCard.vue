@@ -1,16 +1,7 @@
 <script setup lang="ts">
-import {
-  type CreateAnnouncementReplyInput as CreateThreadReplyInput,
-  type Message,
-  type MessageListPage,
-} from "@app/contracts";
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/vue-query";
-import { NButton, NCard, NDivider, NFlex, NText, useMessage } from "naive-ui";
+import { type Message } from "@app/contracts";
+import { useInfiniteQuery } from "@tanstack/vue-query";
+import { NButton, NCard, NDivider, NFlex, NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -19,8 +10,10 @@ import { queryKeys } from "@/api/query-keys";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
+import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { useOutboxStore } from "@/stores/outbox.store";
 
 const props = defineProps<{
   roomId: string;
@@ -32,14 +25,12 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
-const message = useMessage();
-const queryClient = useQueryClient();
+const outbox = useOutboxStore();
 const { messageFor } = useErrorMessage();
 
 const showAll = ref(false);
 const replyOpen = ref(false);
 const body = ref("");
-const writeError = ref<string | null>(null);
 
 const repliesQuery = useInfiniteQuery({
   queryKey: computed(() => queryKeys.messages.replies(props.thread.id)),
@@ -66,6 +57,10 @@ const visibleReplies = computed(() => (showAll.value ? replies.value : replies.v
 const hasMoreReplies = computed(
   () => replies.value.length > 3 || repliesQuery.hasNextPage.value === true,
 );
+const pendingReplies = computed(() =>
+  outbox.items.filter((item) => item.kind === "reply" && item.threadId === props.thread.id),
+);
+const acknowledged = computed(() => new Set(outbox.acknowledgedIds));
 
 const highestRenderedSequence = computed(() => {
   let max = props.thread.sequence;
@@ -85,47 +80,12 @@ watch(
 
 const postedAt = computed(() => formatMessageTime(props.thread.createdAt, locale.value));
 
-const sendReply = useMutation({
-  mutationFn: (input: CreateThreadReplyInput) => messagesApi.createReply(props.roomId, input),
-  onSuccess: (created) => {
-    writeError.value = null;
-    body.value = "";
-    appendReply(created);
-    replyOpen.value = true;
-  },
-  onError: (error: unknown) => {
-    writeError.value = messageFor(error);
-  },
-});
-
 function authorLabel(author: { name: string | null; email: string }): string {
   const name = author.name?.trim() ?? "";
   if (name.length > 0) {
     return name;
   }
   return author.email;
-}
-
-function appendReply(created: Message): void {
-  queryClient.setQueryData<InfiniteData<MessageListPage>>(
-    queryKeys.messages.replies(props.thread.id),
-    (current) => {
-      if (!current || current.pages.length === 0) {
-        return current;
-      }
-      if (current.pages.some((page) => page.data.some((row) => row.id === created.id))) {
-        return current;
-      }
-      const [first, ...rest] = current.pages;
-      if (!first) {
-        return current;
-      }
-      return {
-        ...current,
-        pages: [{ ...first, data: [created, ...first.data] }, ...rest],
-      };
-    },
-  );
 }
 
 async function revealAll(): Promise<void> {
@@ -144,8 +104,16 @@ function replyStamp(value: string): string {
 }
 
 function onSubmit(value: string): void {
-  writeError.value = null;
-  sendReply.mutate({ parentId: props.thread.id, body: value });
+  outbox.enqueue({
+    kind: "reply",
+    roomId: props.roomId,
+    threadId: props.thread.id,
+    body: value,
+  });
+}
+
+function onRetry(clientId: string): void {
+  outbox.retry(clientId);
 }
 </script>
 
@@ -156,7 +124,10 @@ function onSubmit(value: string): void {
         <PersonAvatar :person="thread.author" />
         <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
           <NText strong>{{ authorLabel(thread.author) }}</NText>
-          <NText class="thread-time" depth="3">{{ postedAt }}</NText>
+          <NFlex class="thread-meta" align="center" :size="6" :wrap="false">
+            <NText class="thread-time" depth="3">{{ postedAt }}</NText>
+            <MessageDeliveryMark v-if="acknowledged.has(thread.id)" status="success" />
+          </NFlex>
         </NFlex>
       </NFlex>
       <NText strong>{{ thread.title }}</NText>
@@ -164,7 +135,10 @@ function onSubmit(value: string): void {
 
       <NDivider
         v-if="
-          visibleReplies.length > 0 || repliesQuery.isPending.value || repliesQuery.isError.value
+          visibleReplies.length > 0 ||
+          pendingReplies.length > 0 ||
+          repliesQuery.isPending.value ||
+          repliesQuery.isError.value
         "
         class="thread-divider"
       />
@@ -194,13 +168,41 @@ function onSubmit(value: string): void {
             <NFlex class="thread-reply" vertical :size="2">
               <NFlex justify="space-between" align="baseline" :wrap="false">
                 <NText strong>{{ authorLabel(reply.author) }}</NText>
-                <NText class="thread-time" depth="3">{{ replyStamp(reply.createdAt) }}</NText>
+                <NFlex class="thread-meta" align="center" :size="6" :wrap="false">
+                  <NText class="thread-time" depth="3">{{ replyStamp(reply.createdAt) }}</NText>
+                  <MessageDeliveryMark v-if="acknowledged.has(reply.id)" status="success" />
+                </NFlex>
               </NFlex>
               <MessageBody :body="reply.body" :mentions="reply.mentions" />
             </NFlex>
           </NFlex>
         </NFlex>
       </template>
+      <NFlex v-if="pendingReplies.length > 0" vertical :size="8">
+        <NFlex
+          v-for="reply in pendingReplies"
+          :key="reply.clientId"
+          align="start"
+          :size="10"
+          :wrap="false"
+        >
+          <PersonAvatar :person="reply.author" :size="24" />
+          <NFlex class="thread-reply" vertical :size="2">
+            <NFlex justify="space-between" align="baseline" :wrap="false">
+              <NText strong>{{ authorLabel(reply.author) }}</NText>
+              <NFlex class="thread-meta" align="center" :size="6" :wrap="false">
+                <NText class="thread-time" depth="3">{{ replyStamp(reply.enqueuedAt) }}</NText>
+                <MessageDeliveryMark
+                  :status="reply.status === 'failed' ? 'failed' : 'loading'"
+                  :error-code="reply.errorCode"
+                  @retry="onRetry(reply.clientId)"
+                />
+              </NFlex>
+            </NFlex>
+            <MessageBody :body="reply.body" />
+          </NFlex>
+        </NFlex>
+      </NFlex>
       <NDivider class="thread-divider">
         <NButton text @click="replyOpen = true">{{ t("rooms.replyToThread") }}</NButton>
       </NDivider>
@@ -208,8 +210,6 @@ function onSubmit(value: string): void {
         v-if="replyOpen"
         v-model:body="body"
         :room-id="roomId"
-        :busy="sendReply.isPending.value"
-        :error="writeError"
         :submit-label="t('rooms.reply')"
         @submit="onSubmit"
       />
@@ -224,7 +224,8 @@ function onSubmit(value: string): void {
   min-width: 0;
 }
 
-.thread-time {
+.thread-time,
+.thread-meta {
   flex-shrink: 0;
 }
 

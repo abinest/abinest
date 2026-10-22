@@ -8,4 +8,5 @@
 - [ ] reply ve forward message ozelligi ekleyelim. 
 - [ ] user avatar ekle. mentionlarda avatar belli olsun
 - [ ] room participant listesi goruntulenebilsin.
-- [ ] 
+- [ ] mesaj permalink and message navigation.
+- [ ] room, workspace can be archived. archived items should not be displayed as default. User can add archived rooms with settings.

@@ -1,6 +1,5 @@
 import {
   type Directory,
-  type Message,
   type MessageListPage,
   type RealtimeEvent,
   type Room,
@@ -17,25 +16,8 @@ import {
   unsubscribeRoom,
   useRealtimeSocket,
 } from "@/composables/useRealtimeSocket";
-
-function upsertMessage(
-  pages: MessageListPage[],
-  message: Message,
-  mode: "prepend" | "append",
-): MessageListPage[] {
-  if (pages.some((page) => page.data.some((row) => row.id === message.id))) {
-    return pages;
-  }
-  if (pages.length === 0) {
-    return [{ data: [message], nextCursor: null, hasMore: false }];
-  }
-  const [first, ...rest] = pages;
-  if (!first) {
-    return pages;
-  }
-  const data = mode === "prepend" ? [message, ...first.data] : [...first.data, message];
-  return [{ ...first, data }, ...rest];
-}
+import { prependConfirmedMessage } from "@/lib/message-cache";
+import { useOutboxStore } from "@/stores/outbox.store";
 
 export function applyDirectoryEvent(directory: Directory, event: RealtimeEvent): Directory {
   if (event.type !== "room.unread.updated" && event.type !== "room.read.updated") {
@@ -106,6 +88,7 @@ export function useRealtimeRooms(): void {
   useRealtimeSocket();
   const queryClient = useQueryClient();
   const route = useRoute();
+  const outbox = useOutboxStore();
 
   async function reconcileAfterConnect(): Promise<void> {
     await queryClient.invalidateQueries({ queryKey: queryKeys.directory });
@@ -160,14 +143,9 @@ export function useRealtimeRooms(): void {
       const foreground = isForegroundActiveRoom(route, event.roomId);
 
       if (threadId) {
-        queryClient.setQueryData<InfiniteData<MessageListPage>>(
+        queryClient.setQueryData<InfiniteData<MessageListPage, string | undefined>>(
           queryKeys.messages.replies(threadId),
-          (current) => {
-            if (!current) {
-              return current;
-            }
-            return { ...current, pages: upsertMessage(current.pages, message, "prepend") };
-          },
+          (current) => prependConfirmedMessage(current, message),
         );
 
         queryClient.setQueryData<InfiniteData<MessageListPage>>(
@@ -197,21 +175,18 @@ export function useRealtimeRooms(): void {
         if (foreground) {
           markForegroundRoomRead(event.roomId, message.sequence);
         }
+        outbox.acceptCreated(event);
         return;
       }
 
-      queryClient.setQueryData<InfiniteData<MessageListPage>>(
+      queryClient.setQueryData<InfiniteData<MessageListPage, string | undefined>>(
         queryKeys.rooms.messages(event.roomId),
-        (current) => {
-          if (!current) {
-            return current;
-          }
-          return { ...current, pages: upsertMessage(current.pages, message, "prepend") };
-        },
+        (current) => prependConfirmedMessage(current, message),
       );
       if (foreground) {
         markForegroundRoomRead(event.roomId, message.sequence);
       }
+      outbox.acceptCreated(event);
     });
 
     void reconcileAfterConnect();

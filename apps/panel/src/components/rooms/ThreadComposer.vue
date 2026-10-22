@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { createAnnouncementRootSchema as createThreadRootSchema } from "@app/contracts";
-import { type FormInst, NButton, NFlex, NForm, NFormItem, NInput, NText } from "naive-ui";
+import { type FormInst, NButton, NFlex, NForm, NFormItem, NInput } from "naive-ui";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { z } from "zod";
@@ -10,8 +10,6 @@ import { useZodFieldRule } from "@/composables/useZodForm";
 
 defineProps<{
   roomId: string;
-  busy: boolean;
-  error: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -54,7 +52,6 @@ async function onSubmit(): Promise<void> {
 
 <template>
   <NForm ref="formRef" :model="{ title, body }" :rules="rules" @submit.prevent="onSubmit">
-    <NText v-if="error" type="error" tag="p">{{ error }}</NText>
     <NFormItem path="title" :label="t('rooms.title')">
       <NInput v-model:value="title" />
     </NFormItem>
@@ -62,7 +59,7 @@ async function onSubmit(): Promise<void> {
       <RichMessageField v-model="body" density="thread" :room-id="roomId" />
     </NFormItem>
     <NFlex justify="end">
-      <NButton type="primary" attr-type="submit" :loading="busy" :disabled="busy">
+      <NButton type="primary" attr-type="submit">
         {{ t("rooms.post") }}
       </NButton>
     </NFlex>
