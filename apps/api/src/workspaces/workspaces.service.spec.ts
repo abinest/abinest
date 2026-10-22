@@ -106,7 +106,7 @@ describe("WorkspacesService", () => {
   };
 
   const realtime = { emitDirectoryChanged: jest.fn(), emitToUser: jest.fn() };
-  const service = new WorkspacesService(prisma as unknown as PrismaService, realtime);
+  const service = new WorkspacesService(prisma as unknown as PrismaService, realtime as never);
 
   beforeEach(() => {
     jest.clearAllMocks();

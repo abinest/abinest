@@ -1,4 +1,11 @@
-import { type Directory, type Room, directorySchema, roomSchema } from "@app/contracts";
+import {
+  type Directory,
+  type MentionCandidates,
+  type Room,
+  directorySchema,
+  mentionCandidatesSchema,
+  roomSchema,
+} from "@app/contracts";
 
 import { http } from "./http";
 
@@ -12,6 +19,13 @@ export const roomsApi = {
   async get(id: string): Promise<Room> {
     const { data } = await http.get<unknown>(`/rooms/${encodeURIComponent(id)}`);
     return roomSchema.parse(data);
+  },
+
+  async mentionSearch(id: string, q?: string): Promise<MentionCandidates> {
+    const { data } = await http.get<unknown>(`/rooms/${encodeURIComponent(id)}/mention/search`, {
+      params: q && q.trim().length > 0 ? { q: q.trim() } : undefined,
+    });
+    return mentionCandidatesSchema.parse(data);
   },
 
   async markRead(id: string, throughSequence?: number): Promise<Room> {

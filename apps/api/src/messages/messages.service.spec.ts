@@ -16,6 +16,10 @@ jest.mock("../prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
 }));
 
+jest.mock("./mention-notifier", () => ({
+  MentionNotifier: class MentionNotifier {},
+}));
+
 const createdAt = new Date("2026-01-02T00:00:00.000Z");
 const updatedAt = new Date("2026-01-03T00:00:00.000Z");
 
@@ -74,6 +78,7 @@ function messageRow(overrides: Record<string, unknown> = {}): {
   createdAt: Date;
   updatedAt: Date;
   author: ReturnType<typeof author>;
+  mentions: [];
 } {
   return {
     id: "msg-1",
@@ -86,6 +91,7 @@ function messageRow(overrides: Record<string, unknown> = {}): {
     createdAt,
     updatedAt,
     author: author(),
+    mentions: [],
     ...overrides,
   };
 }
@@ -130,18 +136,22 @@ describe("MessagesService", () => {
     message: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       groupBy: jest.fn(),
     },
+    messageMention: { createMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
   const realtime = { emitToUser: jest.fn(), emitMessageCreated: jest.fn() };
+  const mentionNotifier = { messageMentioned: jest.fn().mockResolvedValue(undefined) };
   const service = new MessagesService(
     prisma as unknown as PrismaService,
     realtime as never,
+    mentionNotifier as never,
   );
 
   beforeEach(() => {
@@ -230,13 +240,16 @@ describe("MessagesService", () => {
 
   it("lets a member post a chat message", async () => {
     stubWorkspaceRoom();
-    prisma.message.create.mockResolvedValue(messageRow());
+    const row = messageRow();
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
     const message = await service.create("user-a", "room-chat", { body: "merhaba" });
 
     expect(message.body).toBe("merhaba");
     expect(message.title).toBe("");
     expect(message.parentId).toBeNull();
+    expect(message.mentions).toEqual([]);
     expect(prisma.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -272,14 +285,14 @@ describe("MessagesService", () => {
 
   it("lets a member post an announcement root", async () => {
     stubWorkspaceRoom(announcementRoom());
-    prisma.message.create.mockResolvedValue(
-      messageRow({
-        id: "root-1",
-        roomId: "room-announce",
-        title: "Ogle yemegi",
-        body: "saat 12",
-      }),
-    );
+    const row = messageRow({
+      id: "root-1",
+      roomId: "room-announce",
+      title: "Ogle yemegi",
+      body: "saat 12",
+    });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
     const message = await service.create("user-a", "room-announce", {
       title: "Ogle yemegi",
@@ -301,9 +314,9 @@ describe("MessagesService", () => {
 
   it("stores an empty body for a title-only announcement root", async () => {
     stubWorkspaceRoom(announcementRoom());
-    prisma.message.create.mockResolvedValue(
-      messageRow({ roomId: "room-announce", title: "Ogle yemegi", body: "" }),
-    );
+    const row = messageRow({ roomId: "room-announce", title: "Ogle yemegi", body: "" });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
     await service.create("user-a", "room-announce", { title: "Ogle yemegi" });
 
@@ -323,15 +336,15 @@ describe("MessagesService", () => {
     prisma.message.findFirst.mockResolvedValue(
       messageRow({ id: "root-1", roomId: "room-announce", title: "Ogle yemegi", body: "" }),
     );
-    prisma.message.create.mockResolvedValue(
-      messageRow({
-        id: "reply-1",
-        roomId: "room-announce",
-        parentId: "root-1",
-        title: "",
-        body: "ben de gelirim",
-      }),
-    );
+    const reply = messageRow({
+      id: "reply-1",
+      roomId: "room-announce",
+      parentId: "root-1",
+      title: "",
+      body: "ben de gelirim",
+    });
+    prisma.message.create.mockResolvedValue(reply);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(reply);
     prisma.message.update.mockResolvedValue(
       messageRow({
         id: "root-1",
@@ -369,7 +382,9 @@ describe("MessagesService", () => {
 
   it("lets a private participant post a chat message", async () => {
     stubPrivate({ id: "part-a", role: "MEMBER" });
-    prisma.message.create.mockResolvedValue(messageRow({ roomId: "priv-1", body: "selam" }));
+    const row = messageRow({ roomId: "priv-1", body: "selam" });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
     const message = await service.create("user-a", "priv-1", { body: "selam" });
 

@@ -1,11 +1,12 @@
 import { type AuthUser, markRoomReadSchema } from "@app/contracts";
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
 import { AddRoomParticipantDto } from "./dto/add-room-participant.dto";
 import { CreateGroupRoomDto } from "./dto/create-group-room.dto";
 import { HideRoomDto } from "./dto/hide-room.dto";
+import { ListMentionCandidatesDto } from "./dto/list-mention-candidates.dto";
 import { OpenPrivateRoomDto } from "./dto/open-private-room.dto";
 import { RoomsService } from "./rooms.service";
 
@@ -33,6 +34,15 @@ export class RoomsController {
     return this.rooms.get(user.userId, id);
   }
 
+  @Get("rooms/:id/mention/search")
+  listMentionCandidates(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Query() query: ListMentionCandidatesDto,
+  ) {
+    return this.rooms.listMentionCandidates(user.userId, id, query);
+  }
+
   @Post("rooms/:id/participants")
   addParticipant(
     @CurrentUser() user: AuthUser,
@@ -53,11 +63,7 @@ export class RoomsController {
   }
 
   @Patch("rooms/:id/read")
-  markRead(
-    @CurrentUser() user: AuthUser,
-    @Param("id") id: string,
-    @Body() body: unknown,
-  ) {
+  markRead(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
     return this.rooms.markRead(user.userId, id, markRoomReadSchema.parse(body ?? {}));
   }
 

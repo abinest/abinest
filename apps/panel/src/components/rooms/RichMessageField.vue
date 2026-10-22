@@ -19,13 +19,20 @@ import { NButton, NFlex, NInput, NPopover } from "naive-ui";
 import { computed, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { roomsApi } from "@/api/rooms.api";
 import CodeBlockView from "@/components/rooms/CodeBlockView.vue";
 import { messageLowlight } from "@/components/rooms/codeHighlight";
+import {
+  createMessageMention,
+  EVERYONE_MENTION_ID,
+  type MentionSuggestionItem,
+} from "@/components/rooms/messageMention";
 import { isAllowedMessageLink } from "@/components/rooms/renderMessageMarkdown";
 
 const props = withDefaults(
   defineProps<{
     density: "compact" | "thread";
+    roomId: string;
     disabled?: boolean;
   }>(),
   { disabled: false },
@@ -47,6 +54,7 @@ const { t } = useI18n();
 const revision = ref(0);
 const expanded = ref(false);
 const linkDraft = ref("");
+const mentionMenuOpen = ref(false);
 const savedSelection = ref<{ from: number; to: number } | null>(null);
 
 const mode = computed<"compact" | "thread">(() =>
@@ -54,6 +62,13 @@ const mode = computed<"compact" | "thread">(() =>
 );
 
 let syncing = false;
+
+const messageMention = createMessageMention({
+  onOpenChange: (open) => {
+    mentionMenuOpen.value = open;
+  },
+  items: async ({ query }) => loadMentionItems(query),
+});
 
 const editor = useEditor({
   content: model.value,
@@ -78,6 +93,7 @@ const editor = useEditor({
       protocols: ["http", "https", "mailto"],
       isAllowedUri: (url) => isAllowedMessageLink(url),
     }),
+    messageMention,
     Placeholder.configure({
       placeholder: () => t("rooms.body"),
     }),
@@ -170,7 +186,19 @@ const formatActions = computed(() => {
 
 watch(model, (value) => {
   const instance = editor.value;
-  if (!instance || instance.getMarkdown() === value) {
+  if (!instance) {
+    return;
+  }
+  if (value.trim().length === 0) {
+    if (instance.isEmpty) {
+      return;
+    }
+    syncing = true;
+    instance.commands.clearContent(true);
+    syncing = false;
+    return;
+  }
+  if (instance.getMarkdown() === value) {
     return;
   }
   syncing = true;
@@ -185,7 +213,49 @@ watch(
   },
 );
 
+function everyoneItem(): MentionSuggestionItem {
+  return {
+    kind: "everyone",
+    id: EVERYONE_MENTION_ID,
+    label: "everyone",
+  };
+}
+
+function shouldShowEveryone(query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return (
+    q.length === 0 ||
+    "everyone".startsWith(q) ||
+    t("rooms.mentionEveryone").toLowerCase().includes(q)
+  );
+}
+
+async function loadMentionItems(query: string): Promise<MentionSuggestionItem[]> {
+  const everyone = shouldShowEveryone(query) ? [everyoneItem()] : [];
+  if (!props.roomId) {
+    return everyone;
+  }
+  try {
+    const page = await roomsApi.mentionSearch(props.roomId, query);
+    const users: MentionSuggestionItem[] = page.users.map((user) => {
+      const name = user.name?.trim();
+      return {
+        kind: "user" as const,
+        id: user.id,
+        label: name && name.length > 0 ? name : user.email,
+        email: user.email,
+      };
+    });
+    return [...everyone, ...users];
+  } catch {
+    return everyone;
+  }
+}
+
 function onEditorKeyDown(event: KeyboardEvent): boolean {
+  if (mentionMenuOpen.value) {
+    return false;
+  }
   if (event.key !== "Enter" || props.disabled) {
     return false;
   }
@@ -449,5 +519,12 @@ function buttonType(active: boolean): "primary" | "default" {
 
 .rich-message-link {
   min-width: 180px;
+}
+
+.rich-message-surface :deep(.message-mention) {
+  padding: 0 0.2em;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-weight: 600;
 }
 </style>

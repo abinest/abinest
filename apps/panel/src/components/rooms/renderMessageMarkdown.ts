@@ -1,3 +1,4 @@
+import { EVERYONE_MENTION_TOKEN } from "@app/contracts";
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
 
@@ -19,8 +20,26 @@ const ALLOWED_TAGS = [
   "ol",
   "li",
 ];
-const ALLOWED_ATTR = ["href", "rel", "target", "class"];
+const ALLOWED_ATTR = ["href", "rel", "target", "class", "data-message-mention"];
 const LANGUAGE_NAME = /^[\w+-]+$/;
+
+export interface MessageMentionMeta {
+  kind: "USER" | "EVERYONE";
+  label: string;
+  userId?: string;
+}
+
+export interface RenderedMessageBody {
+  html: string;
+  mentions: MessageMentionMeta[];
+}
+
+export type MentionLabelByUserId = ReadonlyMap<string, string>;
+
+interface MentionRenderEnv {
+  mentions: MessageMentionMeta[];
+  labels: MentionLabelByUserId;
+}
 
 const markdown = new MarkdownIt({
   html: false,
@@ -55,11 +74,72 @@ markdown.renderer.rules.code_block = (tokens, idx) =>
 
 markdown.validateLink = (url) => isAllowedMessageLink(url);
 
+// Mention tokens must win over earlier inline rules.
+markdown.inline.ruler.before("link", "message_mention", (state, silent) => {
+  if (state.src.charCodeAt(state.pos) !== 0x40) {
+    return false;
+  }
+  const slice = state.src.slice(state.pos);
+  const everyone = /^@everyone\b/.exec(slice);
+  if (everyone) {
+    if (!silent) {
+      const token = state.push("message_mention", "span", 0);
+      token.meta = { kind: "EVERYONE", label: EVERYONE_MENTION_TOKEN } satisfies MessageMentionMeta;
+    }
+    state.pos += everyone[0].length;
+    return true;
+  }
+  const user = /^@<user:([^>\s]+)>/.exec(slice);
+  if (!user) {
+    return false;
+  }
+  if (!silent) {
+    const userId = user[1] ?? "";
+    const token = state.push("message_mention", "span", 0);
+    token.meta = {
+      kind: "USER",
+      userId,
+      label: userId,
+    } satisfies MessageMentionMeta;
+  }
+  state.pos += user[0].length;
+  return true;
+});
+
+markdown.renderer.rules.message_mention = (tokens, idx, _options, env) => {
+  const token = tokens[idx];
+  if (!token) {
+    return "";
+  }
+  const meta = token.meta as unknown as MessageMentionMeta | undefined;
+  if (!meta) {
+    return "";
+  }
+  const mentionEnv = env as MentionRenderEnv | undefined;
+  if (!mentionEnv?.mentions) {
+    return "";
+  }
+  const resolved: MessageMentionMeta =
+    meta.kind === "USER" && meta.userId
+      ? {
+          ...meta,
+          label: mentionEnv.labels.get(meta.userId) ?? meta.userId,
+        }
+      : meta;
+  const index = mentionEnv.mentions.length;
+  mentionEnv.mentions.push(resolved);
+  // Non-empty so DOMPurify keeps the slot; Vue replaces contents with NTag.
+  return `<span class="message-mention-slot" data-message-mention="${index}">\u200b</span>`;
+};
+
 const renderLinkOpen = markdown.renderer.rules.link_open;
 markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const token = tokens[idx];
   const rawHref = token?.attrGet("href");
   const href = typeof rawHref === "string" ? rawHref : "";
+  if (href.startsWith("user:")) {
+    token?.attrSet("href", "");
+  }
   if (isHttpLink(href)) {
     token?.attrSet("target", "_blank");
     token?.attrSet("rel", "noopener noreferrer");
@@ -81,16 +161,28 @@ export function isAllowedMessageLink(value: string): boolean {
   return isHttpLink(trimmed);
 }
 
-export function renderMessageMarkdown(source: string): string {
+export function renderMessageBody(
+  source: string,
+  labels: MentionLabelByUserId = new Map(),
+): RenderedMessageBody {
   if (source.trim().length === 0) {
-    return "";
+    return { html: "", mentions: [] };
   }
-  const html = markdown.render(source);
+  const env: MentionRenderEnv = { mentions: [], labels };
+  const html = markdown.render(source, env as unknown as Record<string, unknown>);
   const clean = DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
   });
-  return typeof clean === "string" ? clean : String(clean);
+  return {
+    html: typeof clean === "string" ? clean : String(clean),
+    mentions: env.mentions,
+  };
+}
+
+/** Sanitized HTML only; mention slots stay empty (use `renderMessageBody` + NTag). */
+export function renderMessageMarkdown(source: string): string {
+  return renderMessageBody(source).html;
 }
 
 function renderFence(info: string | undefined, content: string | undefined): string {

@@ -159,6 +159,7 @@ function onSubmit(value: { title: string; body?: string }): void {
       <ThreadComposer
         v-model:title="title"
         v-model:body="body"
+        :room-id="roomId"
         :busy="postRoot.isPending.value"
         :error="writeError"
         @submit="onSubmit"

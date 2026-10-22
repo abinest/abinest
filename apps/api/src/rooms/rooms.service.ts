@@ -7,6 +7,8 @@ import {
   ErrorCode,
   type HideRoomInput,
   type MarkRoomReadInput,
+  type MentionCandidates,
+  type MentionCandidatesQuery,
   type OpenPrivateRoomInput,
   type Room,
 } from "@app/contracts";
@@ -152,6 +154,45 @@ export class RoomsService {
   async get(userId: string, roomId: string): Promise<Room> {
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
     return this.toVisibleRoom(room, userId);
+  }
+
+  async listMentionCandidates(
+    userId: string,
+    roomId: string,
+    query: MentionCandidatesQuery,
+  ): Promise<MentionCandidates> {
+    await loadVisibleRoom(this.prisma, userId, roomId);
+
+    const filter = query.q?.trim() ?? "";
+    const take = filter.length > 0 ? 20 : 5;
+    const where: Prisma.RoomParticipantWhereInput = {
+      roomId,
+      userId: { not: userId },
+      ...(filter.length > 0
+        ? {
+            OR: [
+              { user: { name: { contains: filter, mode: "insensitive" } } },
+              { user: { email: { contains: filter, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const rows = await this.prisma.roomParticipant.findMany({
+      where,
+      include: { user: { select: messageAuthorSelect } },
+      orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
+      take,
+    });
+
+    return {
+      everyone: true,
+      users: rows.map((row) => ({
+        id: row.user.id,
+        email: row.user.email,
+        name: row.user.name,
+      })),
+    };
   }
 
   async openPrivate(userId: string, input: OpenPrivateRoomInput): Promise<Room> {

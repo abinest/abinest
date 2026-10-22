@@ -2,6 +2,10 @@
 - [ ] timesheet entry report.
 - [ ] user timesheet settings
 - [ ] permission based workspace&rooms
-- [ ] mentions
-- [ ] mentions notification
 - [ ] Image upload thumbnail generation
+- [ ] messages should return with replies at response
+- [ ] mesaj gonderdikten sonra inpute birsey yazildiginda succes olunca yazilan geri siliniyor. mesaj gondermeler queue'ya alinsin streamde loading seklinde dursun.
+- [ ] reply ve forward message ozelligi ekleyelim. 
+- [ ] user avatar ekle. mentionlarda avatar belli olsun
+- [ ] room participant listesi goruntulenebilsin.
+- [ ] 

@@ -9,6 +9,7 @@ import RichMessageField from "@/components/rooms/RichMessageField.vue";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
 defineProps<{
+  roomId: string;
   busy: boolean;
   error: string | null;
 }>();
@@ -44,7 +45,10 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
-  emit("submit", parsed.data);
+  const next = parsed.data;
+  title.value = "";
+  body.value = "";
+  emit("submit", next);
 }
 </script>
 
@@ -55,7 +59,7 @@ async function onSubmit(): Promise<void> {
       <NInput v-model:value="title" />
     </NFormItem>
     <NFormItem path="body" :label="t('rooms.body')">
-      <RichMessageField v-model="body" density="thread" />
+      <RichMessageField v-model="body" density="thread" :room-id="roomId" />
     </NFormItem>
     <NFlex justify="end">
       <NButton type="primary" attr-type="submit" :loading="busy" :disabled="busy">

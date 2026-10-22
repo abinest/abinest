@@ -1,16 +1,100 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { type MessageMentionView } from "@app/contracts";
+import { NTag } from "naive-ui";
+import { computed, h, nextTick, onBeforeUnmount, ref, render, watch } from "vue";
 
-import { renderMessageMarkdown } from "@/components/rooms/renderMessageMarkdown";
+import {
+  renderMessageBody,
+  type MessageMentionMeta,
+} from "@/components/rooms/renderMessageMarkdown";
 
-const props = defineProps<{ body: string }>();
+const props = withDefaults(
+  defineProps<{
+    body: string;
+    mentions?: MessageMentionView[];
+  }>(),
+  {
+    mentions: () => [],
+  },
+);
 
-const html = computed(() => renderMessageMarkdown(props.body));
+const root = ref<HTMLElement | null>(null);
+const labelByUserId = computed(() => {
+  const map = new Map<string, string>();
+  for (const mention of props.mentions) {
+    map.set(mention.userId, mention.label);
+  }
+  return map;
+});
+const rendered = computed(() => renderMessageBody(props.body, labelByUserId.value));
+const html = computed(() => rendered.value.html);
+const mountedHosts: HTMLElement[] = [];
+
+async function mountMentionTags(): Promise<void> {
+  for (const el of mountedHosts) {
+    render(null, el);
+  }
+  mountedHosts.length = 0;
+
+  await nextTick();
+  const container = root.value;
+  if (!container || html.value.length === 0) {
+    return;
+  }
+
+  const mentions = rendered.value.mentions;
+  container.querySelectorAll<HTMLElement>("[data-message-mention]").forEach((el) => {
+    const index = Number(el.dataset.messageMention);
+    if (!Number.isFinite(index)) {
+      return;
+    }
+    const mention = mentions[index];
+    if (!mention) {
+      return;
+    }
+    render(createMentionTag(mention), el);
+    mountedHosts.push(el);
+  });
+}
+
+function createMentionTag(mention: MessageMentionMeta) {
+  const label =
+    mention.kind === "EVERYONE"
+      ? mention.label
+      : mention.label.startsWith("@")
+        ? mention.label
+        : `@${mention.label}`;
+  return h(
+    NTag,
+    {
+      size: "small",
+      round: true,
+      bordered: false,
+      type: mention.kind === "EVERYONE" ? "warning" : "primary",
+    },
+    { default: () => label },
+  );
+}
+
+watch(
+  [html, () => rendered.value.mentions],
+  () => {
+    void mountMentionTags();
+  },
+  { flush: "post", immediate: true },
+);
+
+onBeforeUnmount(() => {
+  for (const el of mountedHosts) {
+    render(null, el);
+  }
+  mountedHosts.length = 0;
+});
 </script>
 
 <template>
-  <!-- eslint-disable-next-line vue/no-v-html -- renderMessageMarkdown sanitizes this HTML. -->
-  <div v-if="html" class="message-markdown" v-html="html"></div>
+  <!-- eslint-disable-next-line vue/no-v-html -- renderMessageBody sanitizes this HTML; mentions mount as NTag. -->
+  <div v-if="html" ref="root" class="message-markdown" v-html="html"></div>
 </template>
 
 <style scoped>
@@ -31,5 +115,11 @@ const html = computed(() => renderMessageMarkdown(props.body));
 
 .message-markdown :deep(a) {
   color: inherit;
+}
+
+.message-markdown :deep(.message-mention-slot) {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 0 0.15em;
 }
 </style>

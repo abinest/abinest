@@ -46,6 +46,7 @@ model User {
   createdJoinTokens JoinToken[]
   roomParticipants  RoomParticipant[]
   messages          Message[]
+  messageMentions   MessageMention[]
 
   @@map("users")
 }
@@ -259,6 +260,11 @@ model RoomParticipant {
   @@map("room_participants")
 }
 
+enum MessageMentionKind {
+  USER
+  EVERYONE
+}
+
 model Message {
   id             String   @id @default(cuid())
   roomId         String
@@ -271,10 +277,11 @@ model Message {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  room    Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  parent  Message?  @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies Message[] @relation("MessageReplies")
+  room     Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author   User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   Message?         @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Message[]        @relation("MessageReplies")
+  mentions MessageMention[]
 
   @@unique([roomId, sequence])
   @@index([roomId, createdAt])
@@ -282,4 +289,20 @@ model Message {
   @@index([parentId])
   @@index([authorId])
   @@map("messages")
+}
+
+model MessageMention {
+  id        String             @id @default(cuid())
+  messageId String
+  kind      MessageMentionKind
+  userId    String?
+  createdAt DateTime           @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@index([userId])
+  @@map("message_mentions")
 }

@@ -16,10 +16,20 @@ import { loadVisibleRoom, type VisibleRoom } from "../rooms/room-access";
 import { countUnreadByRoom } from "../rooms/room-unread";
 import { messageAuthorSelect } from "../rooms/rooms.mapper";
 
+import { MentionNotifier } from "./mention-notifier";
+import {
+  buildMentionRows,
+  loadRoomParticipantUserIds,
+  type MentionRowInput,
+} from "./message-mentions";
 import { toMessage } from "./messages.mapper";
 
 const messageWithAuthor = {
   author: { select: messageAuthorSelect },
+  mentions: {
+    include: { user: { select: messageAuthorSelect } },
+    orderBy: { createdAt: "asc" },
+  },
 } satisfies Prisma.MessageInclude;
 
 @Injectable()
@@ -27,6 +37,7 @@ export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimePublisher,
+    private readonly mentionNotifier: MentionNotifier,
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
@@ -114,10 +125,11 @@ export class MessagesService {
       });
     }
 
-    const row = await this.prisma.$transaction(async (tx) => {
+    const committed = await this.prisma.$transaction(async (tx) => {
+      const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, input.body!);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
-      return tx.message.create({
+      const created = await tx.message.create({
         data: {
           roomId: room.id,
           authorId: userId,
@@ -127,12 +139,18 @@ export class MessagesService {
           sequence,
           lastActivityAt: now,
         },
+      });
+      await this.persistMentionRows(tx, created.id, mentionRows);
+      const row = await tx.message.findUniqueOrThrow({
+        where: { id: created.id },
         include: messageWithAuthor,
       });
+      return { row, mentionRows };
     });
 
-    const message = toMessage(row);
+    const message = toMessage(committed.row);
     await this.emitAfterCommit(room, message, null, null);
+    await this.notifyMentions(message, committed.mentionRows);
     return message;
   }
 
@@ -161,9 +179,10 @@ export class MessagesService {
           throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
         }
 
+        const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, input.body!);
         const sequence = await this.allocateSequence(tx, room.id);
         const now = new Date();
-        const row = await tx.message.create({
+        const created = await tx.message.create({
           data: {
             roomId: room.id,
             authorId: userId,
@@ -173,13 +192,22 @@ export class MessagesService {
             sequence,
             lastActivityAt: now,
           },
+        });
+        await this.persistMentionRows(tx, created.id, mentionRows);
+        const row = await tx.message.findUniqueOrThrow({
+          where: { id: created.id },
           include: messageWithAuthor,
         });
         const root = await tx.message.update({
           where: { id: parent.id },
           data: { lastActivityAt: now },
         });
-        return { row, threadLastActivityAt: root.lastActivityAt, threadId: parent.id };
+        return {
+          row,
+          threadLastActivityAt: root.lastActivityAt,
+          threadId: parent.id,
+          mentionRows,
+        };
       });
 
       const message = toMessage(committed.row);
@@ -189,6 +217,7 @@ export class MessagesService {
         committed.threadId,
         committed.threadLastActivityAt.toISOString(),
       );
+      await this.notifyMentions(message, committed.mentionRows);
       return message;
     }
 
@@ -198,26 +227,78 @@ export class MessagesService {
       });
     }
 
-    const row = await this.prisma.$transaction(async (tx) => {
+    const body = input.body ?? "";
+    const committed = await this.prisma.$transaction(async (tx) => {
+      const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, body);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
-      return tx.message.create({
+      const created = await tx.message.create({
         data: {
           roomId: room.id,
           authorId: userId,
           parentId: null,
           title: input.title!,
-          body: input.body ?? "",
+          body,
           sequence,
           lastActivityAt: now,
         },
+      });
+      await this.persistMentionRows(tx, created.id, mentionRows);
+      const row = await tx.message.findUniqueOrThrow({
+        where: { id: created.id },
         include: messageWithAuthor,
       });
+      return { row, mentionRows };
     });
 
-    const message = toMessage(row);
+    const message = toMessage(committed.row);
     await this.emitAfterCommit(room, message, null, null);
+    await this.notifyMentions(message, committed.mentionRows);
     return message;
+  }
+
+  private async mentionRowsForBody(
+    tx: Prisma.TransactionClient,
+    roomId: string,
+    authorId: string,
+    body: string,
+  ): Promise<MentionRowInput[]> {
+    if (body.length === 0) {
+      return [];
+    }
+    const participantIds = await loadRoomParticipantUserIds(tx, roomId);
+    return buildMentionRows(body, participantIds, authorId);
+  }
+
+  private async persistMentionRows(
+    tx: Prisma.TransactionClient,
+    messageId: string,
+    mentionRows: MentionRowInput[],
+  ): Promise<void> {
+    if (mentionRows.length === 0) {
+      return;
+    }
+    await tx.messageMention.createMany({
+      data: mentionRows.map((row) => ({
+        messageId,
+        kind: row.kind,
+        userId: row.userId,
+      })),
+    });
+  }
+
+  private async notifyMentions(message: Message, mentionRows: MentionRowInput[]): Promise<void> {
+    if (mentionRows.length === 0) {
+      return;
+    }
+    const authorName = message.author.name?.trim();
+    await this.mentionNotifier.messageMentioned({
+      messageId: message.id,
+      roomId: message.roomId,
+      authorId: message.author.id,
+      authorLabel: authorName && authorName.length > 0 ? authorName : message.author.email,
+      mentionRows,
+    });
   }
 
   private async allocateSequence(tx: Prisma.TransactionClient, roomId: string): Promise<number> {
@@ -285,10 +366,7 @@ export class MessagesService {
     kind: VisibleRoom["kind"],
   ): Prisma.MessageOrderByWithRelationInput[] {
     if (query.sort.length > 0) {
-      return [
-        ...query.sort.map((item) => ({ [item.field]: item.direction })),
-        { id: fallback },
-      ];
+      return [...query.sort.map((item) => ({ [item.field]: item.direction })), { id: fallback }];
     }
     if (kind === "ANNOUNCEMENT" && fallback === "desc") {
       return [{ lastActivityAt: "desc" }, { id: "desc" }];

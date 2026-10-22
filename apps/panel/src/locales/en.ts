@@ -212,6 +212,9 @@ export default {
     loadMore: "Load more",
     empty: "No messages yet.",
     rootsEmpty: "No threads yet.",
+    mentionEveryone: "\\@everyone",
+    mentionEmpty: "No matches.",
+    mentionHint: "Mention someone",
   },
   validation: {
     required: "This field is required.",
@@ -264,6 +267,7 @@ export default {
     ROOM_INSUFFICIENT_ROLE: "You don't have permission in this room.",
     ROOM_PARTICIPANT_EXISTS: "That person is already in the room.",
     ROOM_LAST_OWNER: "The room must keep at least one owner.",
+    MENTION_INVALID: "That mention is not allowed in this room.",
     WORKSPACE_NOT_FOUND: "Workspace not found.",
     network: "Cannot reach the server. Check your connection.",
     unknown: "An unexpected error occurred.",

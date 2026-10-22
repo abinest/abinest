@@ -8,6 +8,7 @@ import { useZodFieldRule } from "@/composables/useZodForm";
 
 withDefaults(
   defineProps<{
+    roomId: string;
     busy: boolean;
     error: string | null;
     submitLabel: string;
@@ -38,7 +39,9 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
-  emit("submit", parsed.data.body);
+  const next = parsed.data.body;
+  body.value = "";
+  emit("submit", next);
 }
 </script>
 
@@ -51,6 +54,7 @@ async function onSubmit(): Promise<void> {
           v-model="body"
           class="message-composer-input"
           density="compact"
+          :room-id="roomId"
           :disabled="disabled"
           @submit="onSubmit"
         />

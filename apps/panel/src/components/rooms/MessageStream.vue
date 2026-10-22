@@ -68,6 +68,7 @@ const rows = computed(() =>
       gapBefore: index > 0 && lead,
       author: item.author,
       body: item.body,
+      mentions: item.mentions,
       time: formatMessageTime(item.createdAt, locale.value),
     };
   }),
@@ -80,7 +81,6 @@ const sendMessage = useMutation({
     body.value = "";
     prependNewest(created);
     pinToBottom.value = true;
-    message.success(t("rooms.sent"));
   },
   onError: (error: unknown) => {
     writeError.value = messageFor(error);
@@ -186,7 +186,7 @@ function onSubmit(value: string): void {
                   <NText class="message-time" depth="3">{{ row.time }}</NText>
                 </NFlex>
                 <NFlex justify="space-between" align="baseline" :size="12" :wrap="false">
-                  <MessageBody :body="row.body" />
+                  <MessageBody :body="row.body" :mentions="row.mentions" />
                   <NText v-if="!row.lead" class="message-time" depth="3">{{ row.time }}</NText>
                 </NFlex>
               </NFlex>
@@ -197,6 +197,7 @@ function onSubmit(value: string): void {
       <div class="message-composer">
         <MessageComposer
           v-model:body="body"
+          :room-id="roomId"
           :busy="sendMessage.isPending.value"
           :disabled="!messagesQuery.isSuccess.value"
           :error="writeError"

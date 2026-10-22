@@ -1,0 +1,97 @@
+# message-mentions Specification
+
+## Purpose
+
+Oda mesajlarında katılımcı ve `@everyone` mention token’larını kalıcı indexlemek, create’te doğrulamak, aday listesi sunmak ve etiketlenen kullanıcılara in-app bildirim göndermek.
+
+## Requirements
+
+### Requirement: MessageMention schema is persisted
+The Prisma schema MUST include a `MessageMentionKind` enum with values `USER` and `EVERYONE`. The Prisma schema MUST include a `MessageMention` model mapped to table `message_mentions` with: required `id` string primary key defaulting to cuid; required `messageId` string foreign key to `Message.id` with `onDelete: Cascade`; required `kind` of `MessageMentionKind`; optional `userId` string foreign key to `User.id` with `onDelete: Cascade`; required `createdAt` datetime defaulting to now. When `kind` is `USER`, `userId` MUST be non-null. When `kind` is `EVERYONE`, `userId` MUST be null. The database MUST enforce uniqueness of `(messageId, userId)` for rows whose `userId` is non-null. Creating a message MUST persist at most one `MessageMention` row whose `kind` is `EVERYONE` for that message. The database MUST index `MessageMention` by `messageId` and by `userId`. `Message` MUST relate to zero or more `MessageMention` rows. `User` MUST relate to zero or more `MessageMention` rows as the mentioned user. Schema changes MUST be produced only through the API create-only migration script and MUST NOT be hand-edited. This change MUST NOT include a data backfill of existing messages.
+
+#### Scenario: USER row stores the mentioned user
+- **WHEN** a message is created whose body mentions one room participant
+- **THEN** one `MessageMention` row exists with `kind` `USER` and that participant's `userId`
+
+#### Scenario: EVERYONE is a single row without userId
+- **WHEN** a message is created whose body contains `@everyone`
+- **THEN** exactly one `MessageMention` row exists for that message with `kind` `EVERYONE` and null `userId`
+
+#### Scenario: Message delete cascades mentions
+- **WHEN** a room is deleted and its messages are removed
+- **THEN** those messages' `MessageMention` rows are removed by cascade
+
+### Requirement: Mention tokens in the stored body are stable
+A user mention in a stored message `body` MUST use the markdown form `@[Display](user:<id>)` where `<id>` is the mentioned user's id and `Display` is non-empty display text. The only global mention token in V1 MUST be the literal `@everyone`. A body MUST NOT be required to contain any mention. Duplicate user mention tokens for the same `user:<id>` in one body MUST produce a single `USER` `MessageMention` row for that user. Multiple `@everyone` tokens in one body MUST produce a single `EVERYONE` row.
+
+#### Scenario: User mention token shape
+- **WHEN** a member selects participant Ada whose id is `u1` from the mention popover
+- **THEN** the submitted body contains `@[Ada](user:u1)` (or the same id with Ada's display text) and does not rely on plain `@Ada` as the durable id
+
+#### Scenario: Duplicate user tokens collapse in the index
+- **WHEN** a body mentions the same participant user id twice
+- **THEN** exactly one `USER` `MessageMention` row is stored for that message and user
+
+### Requirement: Create rejects invalid mention targets
+When creating a message (chat, private, group, announcement root, or announcement reply), every `user:<id>` mention in the body MUST identify a user who has a `RoomParticipant` row on that room, and MUST NOT identify the message author. Otherwise the system MUST respond with `422` and `MENTION_INVALID` and MUST NOT persist the message or any `MessageMention` row. A body that contains `@everyone` MUST be accepted for indexing when the author can post in that room; fan-out targets are resolved separately. A mention token whose `user:` id is unknown or not a participant MUST be rejected the same way.
+
+#### Scenario: Non-participant user mention is rejected
+- **WHEN** a caller posts a body that includes `@[X](user:<id>)` for a user with no `RoomParticipant` row on that room
+- **THEN** the system responds with `422` and `MENTION_INVALID` and no message row is created
+
+#### Scenario: Self mention is rejected
+- **WHEN** a caller posts a body that mentions their own user id
+- **THEN** the system responds with `422` and `MENTION_INVALID` and no message row is created
+
+#### Scenario: Valid participant mention persists
+- **WHEN** a caller posts a body that mentions another participant of that room
+- **THEN** the message and a matching `USER` `MessageMention` are persisted
+
+### Requirement: Mention rows are written in the message create transaction
+A successful message create whose body contains valid mention tokens MUST insert the corresponding `MessageMention` rows in the same database transaction as the message row. When the create transaction rolls back, those mention rows MUST NOT remain. A successful create with no mention tokens MUST NOT insert `MessageMention` rows.
+
+#### Scenario: Mention and message commit together
+- **WHEN** a valid mentioned body is posted and the create transaction commits
+- **THEN** the message and its `MessageMention` rows are both visible
+
+#### Scenario: Failed create leaves no mentions
+- **WHEN** message create fails or rolls back after parsing mentions
+- **THEN** no `MessageMention` row for that attempt remains
+
+### Requirement: Caller lists mention candidates for a visible room
+A signed-in caller who can see a room MUST be able to list mention candidates for that room. The response MUST include the global candidate `@everyone` and the room's `RoomParticipant` users as public user fields (`id`, `email`, `name`), excluding the caller. When no query filter is given, the user list MUST return at most the first 5 participants by a stable order (name ascending, then id). When a non-empty query string is given, the user list MUST include only participants whose name or email matches the query case-insensitively, still excluding the caller, and MAY return more than 5 matches up to a documented maximum of 20. A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND`. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Initial open shows everyone and five users
+- **WHEN** a participant opens the mention popover in a room that has eight other participants and no query
+- **THEN** the candidates include `@everyone` and at most five of those other participants
+
+#### Scenario: Query filters participants
+- **WHEN** the caller types a query that matches two other participants' names
+- **THEN** those two appear in the user candidates and unmatched participants do not
+
+#### Scenario: Caller is excluded
+- **WHEN** the caller lists mention candidates
+- **THEN** the caller's own user is not in the user candidate list
+
+#### Scenario: Hidden room
+- **WHEN** a signed-in user who cannot see the room lists mention candidates
+- **THEN** the system responds with `404` and `ROOM_NOT_FOUND`
+
+### Requirement: Mentioned users receive an in-app notification
+After a message create that persisted at least one `MessageMention` commits successfully, the system MUST create an in-app notification of type `message.mentioned` for each distinct target user. Target users MUST be: every `userId` from `USER` mention rows for that message, plus—when an `EVERYONE` row exists—every `RoomParticipant.userId` of that room except the author. The author MUST NEVER receive a `message.mentioned` notification for their own message. If the same user appears both via `USER` and via `@everyone` expansion, the system MUST create at most one notification for that user for that message. Each notification's `data` MUST include `messageId`, `roomId`, and `mentionKind` of `USER` or `EVERYONE` (when the user was included only because of `@everyone`, `mentionKind` MUST be `EVERYONE`; when included by a direct user mention, `mentionKind` MUST be `USER` even if `@everyone` is also present). When notifications are disabled, the system MUST still persist `MessageMention` rows and MUST NOT require notification rows. When notification enqueue fails for one recipient, other recipients MUST still be attempted.
+
+#### Scenario: Direct mention notifies the user
+- **WHEN** Alice posts a message that mentions Bob and notifications are enabled
+- **THEN** Bob receives one unread `message.mentioned` notification whose `data` includes that `messageId` and `mentionKind` `USER`
+
+#### Scenario: Everyone expands to other participants
+- **WHEN** Alice posts `@everyone` in a room where Bob and Carol are the other participants
+- **THEN** Bob and Carol each receive one `message.mentioned` notification with `mentionKind` `EVERYONE` and Alice does not
+
+#### Scenario: Overlap dedupes
+- **WHEN** Alice posts a body that both `@`-mentions Bob and includes `@everyone`
+- **THEN** Bob receives exactly one `message.mentioned` notification for that message
+
+#### Scenario: Notifications disabled still indexes
+- **WHEN** notifications are disabled and Alice posts a body that mentions Bob
+- **THEN** the `MessageMention` row for Bob is stored and no notification row is required

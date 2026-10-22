@@ -214,6 +214,9 @@ const tr: MessageSchema = {
     loadMore: "Daha fazla yükle",
     empty: "Henüz mesaj yok.",
     rootsEmpty: "Henüz konu yok.",
+    mentionEveryone: "\\@everyone",
+    mentionEmpty: "Eşleşme yok.",
+    mentionHint: "Birini etiketle",
   },
   validation: {
     required: "Bu alan zorunludur.",
@@ -264,6 +267,7 @@ const tr: MessageSchema = {
     ROOM_INSUFFICIENT_ROLE: "Bu odada bu işlem için yetkin yok.",
     ROOM_PARTICIPANT_EXISTS: "Bu kişi zaten odada.",
     ROOM_LAST_OWNER: "Odada en az bir sahip kalmalı.",
+    MENTION_INVALID: "Bu etiket bu odada kullanılamaz.",
     WORKSPACE_NOT_FOUND: "Çalışma alanı bulunamadı.",
     network: "Sunucuya ulaşılamıyor. Bağlantını kontrol et.",
     unknown: "Beklenmeyen bir hata oluştu.",

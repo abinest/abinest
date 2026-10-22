@@ -92,7 +92,6 @@ const sendReply = useMutation({
     body.value = "";
     appendReply(created);
     replyOpen.value = true;
-    message.success(t("rooms.replied"));
   },
   onError: (error: unknown) => {
     writeError.value = messageFor(error);
@@ -161,7 +160,7 @@ function onSubmit(value: string): void {
         </NFlex>
       </NFlex>
       <NText strong>{{ thread.title }}</NText>
-      <MessageBody v-if="thread.body" :body="thread.body" />
+      <MessageBody v-if="thread.body" :body="thread.body" :mentions="thread.mentions" />
 
       <NDivider
         v-if="
@@ -197,7 +196,7 @@ function onSubmit(value: string): void {
                 <NText strong>{{ authorLabel(reply.author) }}</NText>
                 <NText class="thread-time" depth="3">{{ replyStamp(reply.createdAt) }}</NText>
               </NFlex>
-              <MessageBody :body="reply.body" />
+              <MessageBody :body="reply.body" :mentions="reply.mentions" />
             </NFlex>
           </NFlex>
         </NFlex>
@@ -208,6 +207,7 @@ function onSubmit(value: string): void {
       <MessageComposer
         v-if="replyOpen"
         v-model:body="body"
+        :room-id="roomId"
         :busy="sendReply.isPending.value"
         :error="writeError"
         :submit-label="t('rooms.reply')"

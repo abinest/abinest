@@ -3,6 +3,8 @@ import { z } from "zod";
 import { createCursorPageSchema, createCursorQuerySchema } from "../pagination/pagination.schema";
 import { messageAuthorSchema } from "../rooms/room.schema";
 
+import { messageMentionViewSchema } from "./mention.schema";
+
 export const MESSAGE_SORTABLE_FIELDS = ["createdAt", "lastActivityAt"] as const;
 
 export type MessageSortField = (typeof MESSAGE_SORTABLE_FIELDS)[number];
@@ -22,6 +24,7 @@ export const messageSchema = z.object({
   sequence: z.number().int().positive(),
   lastActivityAt: z.string().datetime(),
   author: messageAuthorSchema,
+  mentions: z.array(messageMentionViewSchema),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
