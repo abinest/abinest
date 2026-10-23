@@ -32,6 +32,7 @@ function workspaceRow(overrides: Record<string, unknown> = {}) {
     projectId: "project-1",
     name: "DEV",
     slug: "dev",
+    position: 0,
     createdAt,
     updatedAt,
     project: { slug: "xxx" },
@@ -46,6 +47,8 @@ function roomRow(overrides: Record<string, unknown> = {}) {
     name: "Dev Chat",
     slug: "dev-chat",
     kind: "CHAT" as const,
+    position: 0,
+    archivedAt: null as Date | null,
     createdAt,
     updatedAt,
     ...overrides,
@@ -60,6 +63,8 @@ describe("defaultStatusForCode workspace codes", () => {
     expect(defaultStatusForCode(ErrorCode.ROOM_INSUFFICIENT_ROLE)).toBe(403);
     expect(defaultStatusForCode(ErrorCode.ROOM_LAST_OWNER)).toBe(409);
     expect(defaultStatusForCode(ErrorCode.ROOM_PARTICIPANT_EXISTS)).toBe(409);
+    expect(defaultStatusForCode(ErrorCode.ROOM_ARCHIVED)).toBe(409);
+    expect(defaultStatusForCode(ErrorCode.ROOM_NOT_ARCHIVED)).toBe(409);
     expect(defaultStatusForCode(ErrorCode.MESSAGE_NOT_FOUND)).toBe(404);
   });
 });
@@ -92,6 +97,7 @@ describe("WorkspacesService", () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      aggregate: jest.fn(),
     },
     room: {
       findFirst: jest.fn(),
@@ -99,6 +105,7 @@ describe("WorkspacesService", () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      aggregate: jest.fn(),
     },
     membership: { findMany: jest.fn() },
     roomParticipant: { createMany: jest.fn() },
@@ -114,20 +121,56 @@ describe("WorkspacesService", () => {
       fn(prisma),
     );
     prisma.membership.findMany.mockResolvedValue([{ userId: "user-1" }]);
+    prisma.workspace.aggregate.mockResolvedValue({ _max: { position: null } });
+    prisma.room.aggregate.mockResolvedValue({ _max: { position: null } });
   });
 
   it("creates a workspace with a generated slug and no rooms", async () => {
     prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
     prisma.workspace.findMany.mockResolvedValue([]);
-    prisma.workspace.create.mockImplementation((args: { data: { slug: string } }) =>
-      workspaceRow({ slug: args.data.slug, name: "DEV" }),
+    prisma.workspace.create.mockImplementation(
+      (args: { data: { slug: string; position: number } }) =>
+        workspaceRow({ slug: args.data.slug, name: "DEV", position: args.data.position }),
     );
 
     const workspace = await service.create("user-1", "xxx", { name: "DEV" });
 
     expect(workspace.slug).toBe("dev");
     expect(workspace.projectSlug).toBe("xxx");
+    expect(workspace.position).toBe(0);
     expect(prisma.room.create).not.toHaveBeenCalled();
+  });
+
+  it("appends a second workspace after the current max position", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findMany.mockResolvedValue([]);
+    prisma.workspace.aggregate.mockResolvedValue({ _max: { position: 0 } });
+    prisma.workspace.create.mockImplementation(
+      (args: { data: { slug: string; position: number } }) =>
+        workspaceRow({
+          id: "ws-2",
+          slug: args.data.slug,
+          name: "Platform",
+          position: args.data.position,
+        }),
+    );
+
+    const workspace = await service.create("user-1", "xxx", { name: "Platform" });
+
+    expect(workspace.position).toBe(1);
+  });
+
+  it("reserves the order workspace slug", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findMany.mockResolvedValue([]);
+    prisma.workspace.create.mockImplementation(
+      (args: { data: { slug: string; position: number } }) =>
+        workspaceRow({ slug: args.data.slug, name: "order", position: args.data.position }),
+    );
+
+    const workspace = await service.create("user-1", "xxx", { name: "order" });
+
+    expect(workspace.slug).toBe("order-2");
   });
 
   it("rejects a member creating a workspace", async () => {
@@ -197,8 +240,14 @@ describe("WorkspacesService", () => {
     prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
     prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
     prisma.room.findMany.mockResolvedValue([]);
-    prisma.room.create.mockImplementation((args: { data: { slug: string; kind: string } }) =>
-      roomRow({ slug: args.data.slug, kind: args.data.kind, name: "Pull Request" }),
+    prisma.room.create.mockImplementation(
+      (args: { data: { slug: string; kind: string; position: number } }) =>
+        roomRow({
+          slug: args.data.slug,
+          kind: args.data.kind,
+          name: "Pull Request",
+          position: args.data.position,
+        }),
     );
 
     const room = await service.createRoom("user-1", "xxx", "dev", {
@@ -208,6 +257,8 @@ describe("WorkspacesService", () => {
 
     expect(room.kind).toBe("ANNOUNCEMENT");
     expect(room.slug).toBe("pull-request");
+    expect(room.position).toBe(0);
+    expect(room.archivedAt).toBeNull();
     expect(prisma.room.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.not.objectContaining({
@@ -221,8 +272,9 @@ describe("WorkspacesService", () => {
     prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
     prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
     prisma.room.findMany.mockResolvedValue([]);
-    prisma.room.create.mockImplementation((args: { data: { slug: string; kind: string } }) =>
-      roomRow({ slug: args.data.slug, kind: args.data.kind }),
+    prisma.room.create.mockImplementation(
+      (args: { data: { slug: string; kind: string; position: number } }) =>
+        roomRow({ slug: args.data.slug, kind: args.data.kind, position: args.data.position }),
     );
 
     const room = await service.createRoom("user-1", "xxx", "dev", {
@@ -292,5 +344,145 @@ describe("WorkspacesService", () => {
     await expect(service.remove("user-1", "xxx", "missing")).rejects.toMatchObject({
       code: ErrorCode.WORKSPACE_NOT_FOUND,
     });
+  });
+
+  it("reorders workspaces into a dense position sequence", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findMany.mockResolvedValue([{ id: "ws-1" }, { id: "ws-2" }]);
+    prisma.workspace.update.mockResolvedValue(workspaceRow());
+
+    await service.reorder("user-1", "xxx", { workspaceIds: ["ws-2", "ws-1"] });
+
+    expect(prisma.workspace.update).toHaveBeenNthCalledWith(1, {
+      where: { id: "ws-2" },
+      data: { position: 0 },
+    });
+    expect(prisma.workspace.update).toHaveBeenNthCalledWith(2, {
+      where: { id: "ws-1" },
+      data: { position: 1 },
+    });
+    expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith(["user-1"], undefined);
+  });
+
+  it("rejects a reorder that omits a sibling", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findMany.mockResolvedValue([{ id: "ws-1" }, { id: "ws-2" }]);
+
+    await expect(service.reorder("user-1", "xxx", { workspaceIds: ["ws-1"] })).rejects.toMatchObject(
+      {
+        code: ErrorCode.VALIDATION_FAILED,
+      },
+    );
+    expect(prisma.workspace.update).not.toHaveBeenCalled();
+    expect(realtime.emitDirectoryChanged).not.toHaveBeenCalled();
+  });
+
+  it("rejects a member reordering workspaces", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("MEMBER"));
+
+    await expect(
+      service.reorder("user-1", "xxx", { workspaceIds: ["ws-1"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.PROJECT_INSUFFICIENT_ROLE });
+  });
+
+  it("reorders active rooms and rejects an archived id", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.room.findMany.mockResolvedValue([{ id: "room-1" }, { id: "room-2" }]);
+    prisma.room.update.mockResolvedValue(roomRow());
+
+    await service.reorderRooms("user-1", "xxx", "dev", { roomIds: ["room-2", "room-1"] });
+
+    expect(prisma.room.update).toHaveBeenCalledTimes(2);
+
+    await expect(
+      service.reorderRooms("user-1", "xxx", "dev", {
+        roomIds: ["room-1", "room-2", "archived-1"],
+      }),
+    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+  });
+
+  it("archives a room, clears position, and renumbers remaining rooms", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.room.findFirst.mockResolvedValue(roomRow({ position: 0 }));
+    prisma.room.update.mockImplementation(
+      (args: { where: { id: string }; data: Record<string, unknown> }) => {
+        if (args.where.id === "room-1") {
+          return roomRow({
+            archivedAt: args.data.archivedAt as Date,
+            position: args.data.position as number | null,
+          });
+        }
+        return roomRow({ id: args.where.id, position: args.data.position as number });
+      },
+    );
+    prisma.room.findMany.mockResolvedValue([{ id: "room-2" }]);
+
+    const room = await service.archiveRoom("user-1", "xxx", "dev", "dev-chat");
+
+    expect(room.archivedAt).not.toBeNull();
+    expect(room.position).toBeNull();
+    expect(prisma.room.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "room-2" },
+        data: { position: 0 },
+      }),
+    );
+    expect(realtime.emitDirectoryChanged).toHaveBeenCalled();
+  });
+
+  it("rejects archiving an already archived room", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.room.findFirst.mockResolvedValue(
+      roomRow({ archivedAt: new Date("2026-01-04T00:00:00.000Z"), position: null }),
+    );
+
+    await expect(service.archiveRoom("user-1", "xxx", "dev", "dev-chat")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_ARCHIVED,
+    });
+  });
+
+  it("restores an archived room to the end of the active list", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.room.findFirst.mockResolvedValue(
+      roomRow({ archivedAt: new Date("2026-01-04T00:00:00.000Z"), position: null }),
+    );
+    prisma.room.aggregate.mockResolvedValue({ _max: { position: 1 } });
+    prisma.room.update.mockImplementation(
+      (args: { data: { archivedAt: Date | null; position: number } }) =>
+        roomRow({ archivedAt: args.data.archivedAt, position: args.data.position }),
+    );
+
+    const room = await service.restoreRoom("user-1", "xxx", "dev", "dev-chat");
+
+    expect(room.archivedAt).toBeNull();
+    expect(room.position).toBe(2);
+  });
+
+  it("rejects restoring a room that is not archived", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.room.findFirst.mockResolvedValue(roomRow());
+
+    await expect(service.restoreRoom("user-1", "xxx", "dev", "dev-chat")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_NOT_ARCHIVED,
+    });
+  });
+
+  it("emits directory.changed after a room rename", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.room.findFirst.mockResolvedValue(roomRow({ name: "Absences", slug: "absences" }));
+    prisma.room.findMany.mockResolvedValue([{ slug: "absences" }]);
+    prisma.room.update.mockImplementation((args: { data: { name: string; slug: string } }) =>
+      roomRow({ name: args.data.name, slug: args.data.slug, kind: "ANNOUNCEMENT" }),
+    );
+
+    await service.updateRoom("user-1", "xxx", "dev", "absences", { name: "Izinler" });
+
+    expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith(["user-1"], "room-1");
   });
 });

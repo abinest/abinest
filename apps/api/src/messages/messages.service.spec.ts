@@ -27,13 +27,15 @@ function author(id = "user-a") {
   return { id, email: `${id}@example.com`, name: id };
 }
 
-function announcementRoom() {
+function announcementRoom(overrides: Record<string, unknown> = {}) {
   return {
     id: "room-announce",
     workspaceId: "ws-1",
     name: "Duyurular",
     slug: "duyurular",
     kind: "ANNOUNCEMENT" as const,
+    position: 0,
+    archivedAt: null as Date | null,
     lastMessageSequence: 0,
     createdAt,
     updatedAt,
@@ -41,16 +43,18 @@ function announcementRoom() {
       projectId: "project-1",
       project: { id: "project-1", slug: "xxx" },
     },
+    ...overrides,
   };
 }
 
-function chatRoom() {
+function chatRoom(overrides: Record<string, unknown> = {}) {
   return {
     ...announcementRoom(),
     id: "room-chat",
     name: "Dev Chat",
     slug: "dev-chat",
     kind: "CHAT" as const,
+    ...overrides,
   };
 }
 
@@ -61,6 +65,9 @@ function privateRoom() {
     name: "private",
     slug: "private",
     kind: "PRIVATE" as const,
+    position: null as number | null,
+    archivedAt: null as Date | null,
+    lastMessageSequence: 0,
     createdAt,
     updatedAt,
     workspace: null,
@@ -280,6 +287,33 @@ describe("MessagesService", () => {
     await expect(
       service.create("user-a", "room-chat", { parentId: "root-1", body: "yanit" }),
     ).rejects.toMatchObject({ code: ErrorCode.ROOM_KIND_INVALID });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a chat post in an archived room", async () => {
+    stubWorkspaceRoom(chatRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }));
+
+    await expect(service.create("user-a", "room-chat", { body: "merhaba" })).rejects.toMatchObject({
+      code: ErrorCode.ROOM_ARCHIVED,
+    });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects an announcement root in an archived room", async () => {
+    stubWorkspaceRoom(announcementRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }));
+
+    await expect(
+      service.create("user-a", "room-announce", { title: "Ogle yemegi" }),
+    ).rejects.toMatchObject({ code: ErrorCode.ROOM_ARCHIVED });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects an announcement reply in an archived room", async () => {
+    stubWorkspaceRoom(announcementRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }));
+
+    await expect(
+      service.create("user-a", "room-announce", { parentId: "root-1", body: "yanit" }),
+    ).rejects.toMatchObject({ code: ErrorCode.ROOM_ARCHIVED });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
 

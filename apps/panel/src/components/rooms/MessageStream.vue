@@ -16,7 +16,9 @@ import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { useOutboxStore } from "@/stores/outbox.store";
 
-const props = defineProps<{ roomId: string }>();
+const props = withDefaults(defineProps<{ roomId: string; readOnly?: boolean }>(), {
+  readOnly: false,
+});
 
 const roomId = toRef(props, "roomId");
 const { t, locale } = useI18n();
@@ -216,7 +218,7 @@ function onRetry(clientId: string | null): void {
           </NFlex>
         </template>
       </div>
-      <div class="message-composer">
+      <div v-if="!readOnly" class="message-composer">
         <MessageComposer
           v-model:body="body"
           :room-id="roomId"

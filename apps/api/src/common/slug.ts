@@ -2,7 +2,7 @@
 export const SLUG_BASE_MAX_LENGTH = 48;
 
 /** Panel create-screen segment. Generated slugs must not take this value. */
-export const RESERVED_SLUGS = new Set(["new"]);
+export const RESERVED_SLUGS = new Set(["new", "order"]);
 
 const TURKISH_LETTERS: Record<string, string> = {
   ç: "c",

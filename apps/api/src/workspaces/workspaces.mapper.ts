@@ -4,6 +4,7 @@ export function toWorkspace(row: {
   id: string;
   name: string;
   slug: string;
+  position: number;
   createdAt: Date;
   updatedAt: Date;
   project: { slug: string };
@@ -13,6 +14,7 @@ export function toWorkspace(row: {
     name: row.name,
     slug: row.slug,
     projectSlug: row.project.slug,
+    position: row.position,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -24,6 +26,8 @@ export function toWorkspaceRoom(
     name: string;
     slug: string;
     kind: "ANNOUNCEMENT" | "CHAT";
+    position: number | null;
+    archivedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -37,6 +41,8 @@ export function toWorkspaceRoom(
     name: row.name,
     slug: row.slug,
     kind: row.kind,
+    position: row.position,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     unreadCount: cursor.unreadCount,
     lastReadSequence: cursor.lastReadSequence,
     createdAt: row.createdAt.toISOString(),

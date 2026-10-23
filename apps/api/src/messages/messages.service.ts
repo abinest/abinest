@@ -63,6 +63,14 @@ export class MessagesService {
 
   async create(userId: string, roomId: string, input: CreateMessageInput): Promise<Message> {
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    if (
+      (room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") &&
+      room.archivedAt !== null
+    ) {
+      throw new AppException(ErrorCode.ROOM_ARCHIVED, {
+        detail: "Archived rooms do not accept new messages.",
+      });
+    }
     if (room.kind === "ANNOUNCEMENT") {
       return this.createAnnouncement(userId, room, input);
     }

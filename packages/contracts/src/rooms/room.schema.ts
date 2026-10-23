@@ -34,6 +34,8 @@ export const workspaceRoomSchema = z.object({
   name: z.string(),
   slug: z.string(),
   kind: workspaceRoomKindSchema,
+  position: z.number().int().nonnegative().nullable(),
+  archivedAt: z.string().datetime().nullable(),
   unreadCount: z.number().int().nonnegative(),
   lastReadSequence: z.number().int().nonnegative(),
   createdAt: z.string().datetime(),
@@ -58,6 +60,18 @@ export const updateWorkspaceRoomSchema = z
   .strict();
 
 export type UpdateWorkspaceRoomInput = z.infer<typeof updateWorkspaceRoomSchema>;
+
+export const reorderWorkspaceRoomsSchema = z
+  .object({
+    roomIds: z.array(z.string().min(1)),
+  })
+  .strict()
+  .refine((value) => new Set(value.roomIds).size === value.roomIds.length, {
+    message: "roomIds must be unique.",
+    path: ["roomIds"],
+  });
+
+export type ReorderWorkspaceRoomsInput = z.infer<typeof reorderWorkspaceRoomsSchema>;
 
 export const openPrivateRoomSchema = z
   .object({
@@ -108,6 +122,7 @@ export const directoryWorkspaceSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
+  position: z.number().int().nonnegative(),
   rooms: z.array(workspaceRoomSchema),
 });
 
@@ -165,6 +180,7 @@ export const roomSchema = z.object({
   kind: roomKindSchema,
   workspaceId: z.string().nullable(),
   projectSlug: z.string().nullable(),
+  archivedAt: z.string().datetime().nullable(),
   hiddenAt: z.string().datetime().nullable(),
   lastReadAt: z.string().datetime().nullable(),
   unreadCount: z.number().int().nonnegative(),

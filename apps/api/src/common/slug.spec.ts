@@ -25,6 +25,10 @@ describe("allocateSlug", () => {
     expect(allocateSlug("new", [])).toBe("new-2");
   });
 
+  it("reserves the order route slug", () => {
+    expect(allocateSlug("order", [])).toBe("order-2");
+  });
+
   it("suffixes when the base is taken", () => {
     expect(allocateSlug("genel", ["genel"])).toBe("genel-2");
   });

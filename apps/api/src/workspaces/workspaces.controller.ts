@@ -1,10 +1,12 @@
 import { type AuthUser } from "@app/contracts";
-import { Body, Controller, Delete, HttpCode, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
 import { CreateWorkspaceRoomDto } from "./dto/create-workspace-room.dto";
 import { CreateWorkspaceDto } from "./dto/create-workspace.dto";
+import { ReorderWorkspaceRoomsDto } from "./dto/reorder-workspace-rooms.dto";
+import { ReorderWorkspacesDto } from "./dto/reorder-workspaces.dto";
 import { UpdateWorkspaceRoomDto } from "./dto/update-workspace-room.dto";
 import { UpdateWorkspaceDto } from "./dto/update-workspace.dto";
 import { WorkspacesService } from "./workspaces.service";
@@ -20,6 +22,16 @@ export class WorkspacesController {
     @Body() dto: CreateWorkspaceDto,
   ) {
     return this.workspaces.create(user.userId, slug, dto);
+  }
+
+  @Put("order")
+  @HttpCode(204)
+  async reorder(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Body() dto: ReorderWorkspacesDto,
+  ): Promise<void> {
+    await this.workspaces.reorder(user.userId, slug, dto);
   }
 
   @Patch(":workspaceSlug")
@@ -52,6 +64,17 @@ export class WorkspacesController {
     return this.workspaces.createRoom(user.userId, slug, workspaceSlug, dto);
   }
 
+  @Put(":workspaceSlug/rooms/order")
+  @HttpCode(204)
+  async reorderRooms(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Param("workspaceSlug") workspaceSlug: string,
+    @Body() dto: ReorderWorkspaceRoomsDto,
+  ): Promise<void> {
+    await this.workspaces.reorderRooms(user.userId, slug, workspaceSlug, dto);
+  }
+
   @Patch(":workspaceSlug/rooms/:roomSlug")
   updateRoom(
     @CurrentUser() user: AuthUser,
@@ -61,6 +84,26 @@ export class WorkspacesController {
     @Body() dto: UpdateWorkspaceRoomDto,
   ) {
     return this.workspaces.updateRoom(user.userId, slug, workspaceSlug, roomSlug, dto);
+  }
+
+  @Post(":workspaceSlug/rooms/:roomSlug/archive")
+  archiveRoom(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Param("workspaceSlug") workspaceSlug: string,
+    @Param("roomSlug") roomSlug: string,
+  ) {
+    return this.workspaces.archiveRoom(user.userId, slug, workspaceSlug, roomSlug);
+  }
+
+  @Post(":workspaceSlug/rooms/:roomSlug/restore")
+  restoreRoom(
+    @CurrentUser() user: AuthUser,
+    @Param("slug") slug: string,
+    @Param("workspaceSlug") workspaceSlug: string,
+    @Param("roomSlug") roomSlug: string,
+  ) {
+    return this.workspaces.restoreRoom(user.userId, slug, workspaceSlug, roomSlug);
   }
 
   @Delete(":workspaceSlug/rooms/:roomSlug")

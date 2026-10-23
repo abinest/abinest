@@ -1,33 +1,41 @@
 <script setup lang="ts">
-import { type Message } from "@app/contracts";
+import {
+  type CreateAnnouncementRootInput as CreateThreadInput,
+  type Message,
+  type MessageListPage,
+} from "@app/contracts";
 import { XIcon } from "@lucide/vue";
-import { useInfiniteQuery } from "@tanstack/vue-query";
-import { NButton, NCard, NFlex, NText } from "naive-ui";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/vue-query";
+import { NButton, NCard, NFlex, NText, useMessage } from "naive-ui";
 import { computed, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
-import { formatMessageTime } from "@/components/rooms/format-message-time";
-import MessageBody from "@/components/rooms/MessageBody.vue";
-import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
-import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import ThreadCard from "@/components/rooms/ThreadCard.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
-import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
-import { useOutboxStore } from "@/stores/outbox.store";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 
-const props = defineProps<{ roomId: string }>();
+const props = withDefaults(defineProps<{ roomId: string; readOnly?: boolean }>(), {
+  readOnly: false,
+});
 
 const roomId = toRef(props, "roomId");
-const { t, locale } = useI18n();
-const outbox = useOutboxStore();
+const { t } = useI18n();
+const message = useMessage();
+const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
 
 const composerOpen = ref(false);
 const title = ref("");
 const body = ref("");
+const writeError = ref<string | null>(null);
 
 const rootsQuery = useInfiniteQuery({
   queryKey: computed(() => queryKeys.rooms.messages(roomId.value)),
@@ -52,13 +60,6 @@ const roots = computed(() => {
     return byActivity !== 0 ? byActivity : b.id.localeCompare(a.id);
   });
 });
-
-const pendingThreads = computed(() =>
-  outbox.items
-    .filter((item) => item.roomId === roomId.value && item.kind === "thread")
-    .slice()
-    .reverse(),
-);
 
 /** Highest sequence rendered across roots and their visible replies. */
 const threadSequences = ref(new Map<string, number>());
@@ -86,12 +87,50 @@ function onThreadRenderedSequence(threadId: string, sequence: number): void {
   threadSequences.value = next;
 }
 
+const postRoot = useMutation({
+  mutationFn: (input: CreateThreadInput) => messagesApi.createThread(roomId.value, input),
+  onSuccess: (created) => {
+    writeError.value = null;
+    title.value = "";
+    body.value = "";
+    composerOpen.value = false;
+    prependRoot(created);
+    message.success(t("rooms.threadPosted"));
+  },
+  onError: (error: unknown) => {
+    writeError.value = messageFor(error);
+  },
+});
+
 watch(roomId, () => {
+  writeError.value = null;
   title.value = "";
   body.value = "";
   composerOpen.value = false;
   threadSequences.value = new Map();
 });
+
+function prependRoot(created: Message): void {
+  queryClient.setQueryData<InfiniteData<MessageListPage>>(
+    queryKeys.rooms.messages(roomId.value),
+    (current) => {
+      if (!current || current.pages.length === 0) {
+        return current;
+      }
+      if (current.pages.some((page) => page.data.some((row) => row.id === created.id))) {
+        return current;
+      }
+      const [first, ...rest] = current.pages;
+      if (!first) {
+        return current;
+      }
+      return {
+        ...current,
+        pages: [{ ...first, data: [created, ...first.data] }, ...rest],
+      };
+    },
+  );
+}
 
 function loadMore(): void {
   void rootsQuery.fetchNextPage();
@@ -102,82 +141,47 @@ function closeComposer(): void {
 }
 
 function onSubmit(value: { title: string; body?: string }): void {
-  outbox.enqueue({
-    kind: "thread",
-    roomId: roomId.value,
-    title: value.title,
-    body: value.body ?? "",
-  });
-  composerOpen.value = false;
-}
-
-function authorLabel(author: { name: string | null; email: string }): string {
-  const name = author.name?.trim() ?? "";
-  if (name.length > 0) {
-    return name;
-  }
-  return author.email;
-}
-
-function onRetry(clientId: string): void {
-  outbox.retry(clientId);
+  writeError.value = null;
+  postRoot.mutate(value);
 }
 </script>
 
 <template>
   <NFlex vertical :size="16">
-    <NButton v-if="!composerOpen" block @click="composerOpen = true">
-      {{ t("rooms.postInChannel") }}
-    </NButton>
-    <NCard v-else size="small">
-      <template #header>{{ t("rooms.postInChannel") }}</template>
-      <template #header-extra>
-        <NButton quaternary circle :aria-label="t('common.close')" @click="closeComposer">
-          <XIcon :size="16" />
-        </NButton>
-      </template>
-      <ThreadComposer
-        v-model:title="title"
-        v-model:body="body"
-        :room-id="roomId"
-        @submit="onSubmit"
-      />
-    </NCard>
-
-    <NCard v-for="item in pendingThreads" :key="item.clientId" size="small">
-      <NFlex vertical :size="8">
-        <NFlex align="center" :size="10" :wrap="false">
-          <PersonAvatar :person="item.author" />
-          <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
-            <NText strong>{{ authorLabel(item.author) }}</NText>
-            <NFlex class="thread-meta" align="center" :size="6" :wrap="false">
-              <NText depth="3">{{ formatMessageTime(item.enqueuedAt, locale) }}</NText>
-              <MessageDeliveryMark
-                :status="item.status === 'failed' ? 'failed' : 'loading'"
-                :error-code="item.errorCode"
-                @retry="onRetry(item.clientId)"
-              />
-            </NFlex>
-          </NFlex>
-        </NFlex>
-        <NText strong>{{ item.title }}</NText>
-        <MessageBody v-if="item.body" :body="item.body" />
-      </NFlex>
-    </NCard>
+    <template v-if="!readOnly">
+      <NButton v-if="!composerOpen" block @click="composerOpen = true">
+        {{ t("rooms.postInChannel") }}
+      </NButton>
+      <NCard v-else size="small">
+        <template #header>{{ t("rooms.postInChannel") }}</template>
+        <template #header-extra>
+          <NButton quaternary circle :aria-label="t('common.close')" @click="closeComposer">
+            <XIcon :size="16" />
+          </NButton>
+        </template>
+        <ThreadComposer
+          v-model:title="title"
+          v-model:body="body"
+          :room-id="roomId"
+          :busy="postRoot.isPending.value"
+          :error="writeError"
+          @submit="onSubmit"
+        />
+      </NCard>
+    </template>
 
     <NText v-if="rootsQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
     <NText v-else-if="rootsQuery.isError.value" type="error">
       {{ messageFor(rootsQuery.error.value) }}
     </NText>
     <template v-else>
-      <NText v-if="roots.length === 0 && pendingThreads.length === 0" depth="3">
-        {{ t("rooms.rootsEmpty") }}
-      </NText>
+      <NText v-if="roots.length === 0" depth="3">{{ t("rooms.rootsEmpty") }}</NText>
       <ThreadCard
         v-for="root in roots"
         :key="root.id"
         :room-id="roomId"
         :thread="root"
+        :read-only="readOnly"
         @rendered-sequence="(sequence) => onThreadRenderedSequence(root.id, sequence)"
       />
       <NButton
@@ -191,14 +195,3 @@ function onRetry(clientId: string): void {
     </template>
   </NFlex>
 </template>
-
-<style scoped>
-.thread-author {
-  flex: 1;
-  min-width: 0;
-}
-
-.thread-meta {
-  flex-shrink: 0;
-}
-</style>

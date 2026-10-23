@@ -57,11 +57,11 @@ export class RoomsService {
         project: {
           include: {
             workspaces: {
-              orderBy: { name: "asc" },
+              orderBy: { position: "asc" },
               include: {
                 rooms: {
                   where: { kind: { in: WORKSPACE_ROOM_KINDS } },
-                  orderBy: { name: "asc" },
+                  orderBy: [{ archivedAt: "asc" }, { position: "asc" }],
                 },
               },
             },
@@ -454,6 +454,7 @@ export class RoomsService {
       slug: string;
       kind: Room["kind"];
       workspaceId: string | null;
+      archivedAt: Date | null;
       lastMessageSequence: number;
       createdAt: Date;
       updatedAt: Date;

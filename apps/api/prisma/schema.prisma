@@ -212,6 +212,7 @@ model Workspace {
   projectId String
   name      String
   slug      String
+  position  Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -220,18 +221,21 @@ model Workspace {
 
   @@unique([projectId, slug])
   @@index([projectId])
+  @@index([projectId, position])
   @@map("workspaces")
 }
 
 model Room {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   workspaceId         String?
   name                String
   slug                String
   kind                RoomKind
-  lastMessageSequence Int      @default(0)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  position            Int?
+  archivedAt          DateTime?
+  lastMessageSequence Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   workspace    Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   messages     Message[]
@@ -239,6 +243,7 @@ model Room {
 
   @@unique([workspaceId, slug])
   @@index([workspaceId])
+  @@index([workspaceId, position])
   @@map("rooms")
 }
 

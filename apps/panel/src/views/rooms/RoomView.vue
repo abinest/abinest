@@ -42,6 +42,8 @@ const isStream = computed(() => {
 
 const isThreadRoom = computed(() => roomQuery.data.value?.kind === "ANNOUNCEMENT");
 
+const isArchived = computed(() => roomQuery.data.value?.archivedAt != null);
+
 function personLabel(person: MessageAuthor | null): string {
   if (!person) {
     return "";
@@ -61,7 +63,7 @@ function personLabel(person: MessageAuthor | null): string {
     <NText v-else-if="roomQuery.isError.value" type="error">
       {{ messageFor(roomQuery.error.value) }}
     </NText>
-    <MessageStream v-else-if="isStream" :room-id="roomId" />
-    <ThreadList v-else-if="isThreadRoom" :room-id="roomId" />
+    <MessageStream v-else-if="isStream" :room-id="roomId" :read-only="isArchived" />
+    <ThreadList v-else-if="isThreadRoom" :room-id="roomId" :read-only="isArchived" />
   </NFlex>
 </template>

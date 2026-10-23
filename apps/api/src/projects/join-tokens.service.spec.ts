@@ -63,6 +63,8 @@ describe("ProjectsService join tokens", () => {
     },
     $queryRaw: jest.fn(),
     user: { findUnique: jest.fn() },
+    room: { findMany: jest.fn() },
+    roomParticipant: { createMany: jest.fn() },
     $transaction: jest.fn(),
   };
   const memberJoined = jest.fn();
@@ -75,6 +77,8 @@ describe("ProjectsService join tokens", () => {
       fn(prisma),
     );
     prisma.project.findUnique.mockResolvedValue(projectRow());
+    prisma.room.findMany.mockResolvedValue([]);
+    prisma.roomParticipant.createMany.mockResolvedValue({ count: 0 });
     memberJoined.mockResolvedValue(undefined);
   });
 

@@ -57,6 +57,8 @@ export function toDirectoryWorkspaceRoom(
     name: string;
     slug: string;
     kind: "ANNOUNCEMENT" | "CHAT";
+    position: number | null;
+    archivedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -67,6 +69,8 @@ export function toDirectoryWorkspaceRoom(
     name: row.name,
     slug: row.slug,
     kind: row.kind,
+    position: row.position,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     unreadCount: cursor.unreadCount,
     lastReadSequence: cursor.lastReadSequence,
     createdAt: row.createdAt.toISOString(),
@@ -81,6 +85,7 @@ export function toRoom(
     slug: string;
     kind: Room["kind"];
     workspaceId: string | null;
+    archivedAt: Date | null;
     lastMessageSequence: number;
     createdAt: Date;
     updatedAt: Date;
@@ -100,6 +105,7 @@ export function toRoom(
     kind: room.kind,
     workspaceId: room.workspaceId,
     projectSlug: room.workspace?.project.slug ?? null,
+    archivedAt: isDirect ? null : (room.archivedAt?.toISOString() ?? null),
     hiddenAt: isDirect ? (cursor.hiddenAt?.toISOString() ?? null) : null,
     lastReadAt: isDirect ? (cursor.lastReadAt?.toISOString() ?? null) : null,
     unreadCount: cursor.unreadCount,
@@ -164,6 +170,7 @@ export function toDirectory(input: {
         id: string;
         name: string;
         slug: string;
+        position: number;
         rooms: WorkspaceRoom[];
       }[];
     };
@@ -181,6 +188,7 @@ export function toDirectory(input: {
         id: workspace.id,
         name: workspace.name,
         slug: workspace.slug,
+        position: workspace.position,
         rooms: workspace.rooms,
       })),
     })),

@@ -2,6 +2,8 @@ import {
   type CreateWorkspaceInput,
   type CreateWorkspaceRoomInput,
   ErrorCode,
+  type ReorderWorkspaceRoomsInput,
+  type ReorderWorkspacesInput,
   type UpdateWorkspaceInput,
   type UpdateWorkspaceRoomInput,
   type Workspace,
@@ -45,8 +47,9 @@ export class WorkspacesService {
       try {
         const row = await this.prisma.$transaction(async (tx) => {
           const slug = await this.claimWorkspaceSlug(tx, project.id, input.name, reserved);
+          const position = await this.nextWorkspacePosition(tx, project.id);
           return tx.workspace.create({
-            data: { projectId: project.id, name: input.name, slug },
+            data: { projectId: project.id, name: input.name, slug, position },
             include: workspaceWithProject,
           });
         });
@@ -89,6 +92,7 @@ export class WorkspacesService {
             include: workspaceWithProject,
           });
         });
+        await this.emitDirectoryChangedForProject(project.id);
         return toWorkspace(row);
       } catch (error) {
         if (!isUniqueViolation(error)) {
@@ -108,6 +112,30 @@ export class WorkspacesService {
     await this.prisma.workspace.delete({ where: { id: workspace.id } });
   }
 
+  async reorder(
+    userId: string,
+    projectSlug: string,
+    input: ReorderWorkspacesInput,
+  ): Promise<void> {
+    const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
+    const siblings = await this.prisma.workspace.findMany({
+      where: { projectId: project.id },
+      select: { id: true },
+      orderBy: { position: "asc" },
+    });
+    this.assertExactIdPermutation(
+      siblings.map((row) => row.id),
+      input.workspaceIds,
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const [position, id] of input.workspaceIds.entries()) {
+        await tx.workspace.update({ where: { id }, data: { position } });
+      }
+    });
+    await this.emitDirectoryChangedForProject(project.id);
+  }
+
   async createRoom(
     userId: string,
     projectSlug: string,
@@ -122,12 +150,15 @@ export class WorkspacesService {
       try {
         const row = await this.prisma.$transaction(async (tx) => {
           const slug = await this.claimRoomSlug(tx, workspace.id, input.name, reserved);
+          const position = await this.nextRoomPosition(tx, workspace.id);
           const created = await tx.room.create({
             data: {
               workspaceId: workspace.id,
               name: input.name,
               slug,
               kind: input.kind,
+              position,
+              archivedAt: null,
             },
           });
           await createWorkspaceRoomParticipants(tx, created.id, project.id, 0);
@@ -136,14 +167,7 @@ export class WorkspacesService {
         if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
           throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
         }
-        const members = await this.prisma.membership.findMany({
-          where: { projectId: project.id },
-          select: { userId: true },
-        });
-        this.realtime.emitDirectoryChanged(
-          members.map((member) => member.userId),
-          row.id,
-        );
+        await this.emitDirectoryChangedForProject(project.id, row.id);
         return toWorkspaceRoom({ ...row, kind: row.kind });
       } catch (error) {
         if (!isUniqueViolation(error)) {
@@ -179,6 +203,7 @@ export class WorkspacesService {
         if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
           throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
         }
+        await this.emitDirectoryChangedForProject(project.id, row.id);
         return toWorkspaceRoom({ ...row, kind: row.kind });
       } catch (error) {
         if (!isUniqueViolation(error)) {
@@ -190,6 +215,91 @@ export class WorkspacesService {
     throw new AppException(ErrorCode.INTERNAL_ERROR, { detail: "Could not allocate a room slug." });
   }
 
+  async reorderRooms(
+    userId: string,
+    projectSlug: string,
+    workspaceSlug: string,
+    input: ReorderWorkspaceRoomsInput,
+  ): Promise<void> {
+    const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
+    const workspace = await this.requireWorkspace(project.id, workspaceSlug);
+    const siblings = await this.prisma.room.findMany({
+      where: {
+        workspaceId: workspace.id,
+        kind: { in: ["ANNOUNCEMENT", "CHAT"] },
+        archivedAt: null,
+      },
+      select: { id: true },
+      orderBy: { position: "asc" },
+    });
+    this.assertExactIdPermutation(
+      siblings.map((row) => row.id),
+      input.roomIds,
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const [position, id] of input.roomIds.entries()) {
+        await tx.room.update({ where: { id }, data: { position } });
+      }
+    });
+    await this.emitDirectoryChangedForProject(project.id);
+  }
+
+  async archiveRoom(
+    userId: string,
+    projectSlug: string,
+    workspaceSlug: string,
+    roomSlug: string,
+  ): Promise<WorkspaceRoom> {
+    const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
+    const workspace = await this.requireWorkspace(project.id, workspaceSlug);
+    const room = await this.requireWorkspaceRoom(workspace.id, roomSlug);
+    if (room.archivedAt) {
+      throw new AppException(ErrorCode.ROOM_ARCHIVED, { detail: "Room is already archived." });
+    }
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.room.update({
+        where: { id: room.id },
+        data: { archivedAt: new Date(), position: null },
+      });
+      await this.renumberActiveRooms(tx, workspace.id);
+      return updated;
+    });
+    if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
+      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+    }
+    await this.emitDirectoryChangedForProject(project.id, row.id);
+    return toWorkspaceRoom({ ...row, kind: row.kind });
+  }
+
+  async restoreRoom(
+    userId: string,
+    projectSlug: string,
+    workspaceSlug: string,
+    roomSlug: string,
+  ): Promise<WorkspaceRoom> {
+    const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
+    const workspace = await this.requireWorkspace(project.id, workspaceSlug);
+    const room = await this.requireWorkspaceRoom(workspace.id, roomSlug);
+    if (!room.archivedAt) {
+      throw new AppException(ErrorCode.ROOM_NOT_ARCHIVED, { detail: "Room is not archived." });
+    }
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      const position = await this.nextRoomPosition(tx, workspace.id);
+      return tx.room.update({
+        where: { id: room.id },
+        data: { archivedAt: null, position },
+      });
+    });
+    if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
+      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+    }
+    await this.emitDirectoryChangedForProject(project.id, row.id);
+    return toWorkspaceRoom({ ...row, kind: row.kind });
+  }
+
   async removeRoom(
     userId: string,
     projectSlug: string,
@@ -199,15 +309,8 @@ export class WorkspacesService {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const workspace = await this.requireWorkspace(project.id, workspaceSlug);
     const room = await this.requireWorkspaceRoom(workspace.id, roomSlug);
-    const members = await this.prisma.membership.findMany({
-      where: { projectId: project.id },
-      select: { userId: true },
-    });
     await this.prisma.room.delete({ where: { id: room.id } });
-    this.realtime.emitDirectoryChanged(
-      members.map((member) => member.userId),
-      room.id,
-    );
+    await this.emitDirectoryChangedForProject(project.id, room.id);
   }
 
   private async requireProject(
@@ -249,6 +352,68 @@ export class WorkspacesService {
       throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
     }
     return room;
+  }
+
+  private async nextWorkspacePosition(tx: WorkspaceDb, projectId: string): Promise<number> {
+    const aggregate = await tx.workspace.aggregate({
+      where: { projectId },
+      _max: { position: true },
+    });
+    return (aggregate._max.position ?? -1) + 1;
+  }
+
+  private async nextRoomPosition(tx: WorkspaceDb, workspaceId: string): Promise<number> {
+    const aggregate = await tx.room.aggregate({
+      where: {
+        workspaceId,
+        kind: { in: ["ANNOUNCEMENT", "CHAT"] },
+        archivedAt: null,
+      },
+      _max: { position: true },
+    });
+    return (aggregate._max.position ?? -1) + 1;
+  }
+
+  private async renumberActiveRooms(tx: WorkspaceDb, workspaceId: string): Promise<void> {
+    const rooms = await tx.room.findMany({
+      where: {
+        workspaceId,
+        kind: { in: ["ANNOUNCEMENT", "CHAT"] },
+        archivedAt: null,
+      },
+      select: { id: true },
+      orderBy: { position: "asc" },
+    });
+    for (const [position, room] of rooms.entries()) {
+      await tx.room.update({ where: { id: room.id }, data: { position } });
+    }
+  }
+
+  private assertExactIdPermutation(expected: string[], received: string[]): void {
+    if (expected.length !== received.length) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Order must include every sibling exactly once.",
+      });
+    }
+    const expectedSet = new Set(expected);
+    for (const id of received) {
+      if (!expectedSet.has(id)) {
+        throw new AppException(ErrorCode.VALIDATION_FAILED, {
+          detail: "Order must include every sibling exactly once.",
+        });
+      }
+    }
+  }
+
+  private async emitDirectoryChangedForProject(projectId: string, roomId?: string): Promise<void> {
+    const members = await this.prisma.membership.findMany({
+      where: { projectId },
+      select: { userId: true },
+    });
+    this.realtime.emitDirectoryChanged(
+      members.map((member) => member.userId),
+      roomId,
+    );
   }
 
   private async claimWorkspaceSlug(
