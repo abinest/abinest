@@ -57,6 +57,12 @@ export const router = createRouter({
           component: () => import("@/views/DashboardView.vue"),
         },
         {
+          path: "profile",
+          name: "profile",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/profile/ProfileView.vue"),
+        },
+        {
           path: "users",
           name: "users",
           meta: { requiresRole: "ADMIN" },
@@ -124,13 +130,8 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
 
-  // Hydrate the user once when a persisted token exists.
-  if (auth.isAuthenticated && !auth.user) {
-    try {
-      await auth.fetchMe();
-    } catch {
-      auth.clearSession();
-    }
+  if (!auth.sessionReady) {
+    await auth.hydrateSession();
   }
 
   const needsAuth = to.matched.some((record) => record.meta.requiresAuth);

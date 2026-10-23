@@ -7,11 +7,15 @@ Panel kabuğunun gezinme, açık/koyu tema ve form doğrulamasını tanımlar. G
 ## Requirements
 
 ### Requirement: Signed-in shell exposes navigation and preferences
-A signed-in user MUST see the application name, navigation for the routes they may open, a theme control, a locale control, and an account menu that can sign them out. The auth screens MUST show the application name, the theme control, and the locale control to a signed-out visitor.
+A signed-in user MUST see the application name, navigation for the routes they may open, a theme control, a locale control, and an account menu that can open the profile page and can sign them out. The auth screens MUST show the application name, the theme control, and the locale control to a signed-out visitor.
 
 #### Scenario: Signed-in shell
 - **WHEN** a signed-in user opens the app shell
 - **THEN** the application name, navigation, theme control, locale control, and account menu are visible
+
+#### Scenario: Account menu reaches profile
+- **WHEN** a signed-in user opens the account menu
+- **THEN** the menu includes a control that navigates to the profile page and a control that signs them out
 
 #### Scenario: Auth screen chrome
 - **WHEN** a signed-out visitor opens the login or register screen
@@ -48,7 +52,7 @@ When the viewport width is below 1024 pixels, the side navigation MUST stay hidd
 - **THEN** the side navigation stays visible beside the content and no overlay is shown
 
 ### Requirement: Forms block invalid contract input with a locale message
-Login, registration, and admin user edit MUST validate the entered values against the shared request schema before sending the request. Each invalid field MUST show a message in the active locale. The schema's built-in English issue text MUST NOT be shown. A valid submission MUST send the parsed contract values. A blank admin user name MUST be sent as null and MUST be accepted by the form.
+Login, registration, admin user edit, profile name edit, and password change MUST validate the entered values against the shared request schema before sending the request. Each invalid field MUST show a message in the active locale. The schema's built-in English issue text MUST NOT be shown. A valid submission MUST send the parsed contract values. A blank admin user name MUST be sent as null and MUST be accepted by the form. A blank profile name MUST be sent as null and MUST be accepted by the profile form.
 
 #### Scenario: Login rejects an invalid email
 - **WHEN** the user submits login with an email the login schema rejects
@@ -65,6 +69,29 @@ Login, registration, and admin user edit MUST validate the entered values agains
 #### Scenario: Blank user name clears the name
 - **WHEN** an admin submits the user edit form with an empty name and a valid role
 - **THEN** the form sends the name as null and the role as selected
+
+#### Scenario: Profile name rejects an overlong value
+- **WHEN** the user submits a profile name longer than the profile update schema allows
+- **THEN** the name field shows a message in the active locale and no profile update request is sent
+
+#### Scenario: Blank profile name clears the name
+- **WHEN** the user submits the profile name form with an empty name
+- **THEN** the form sends the name as null
+
+#### Scenario: Password change rejects a short new password
+- **WHEN** the user submits a password change with a new password shorter than the change-password schema allows
+- **THEN** the new-password field shows a message in the active locale and no password change request is sent
+
+### Requirement: Signed-in state comes from the cookie session
+The panel MUST decide whether a visitor is signed in from the success or failure of `GET /auth/me`. A `401` MUST send the visitor to login when the route requires auth; the panel MUST NOT attempt a token refresh. The account menu sign-out control MUST call logout, MUST clear client session user state, and MUST leave no access token, refresh token, or session id in `localStorage`, `sessionStorage`, or application state.
+
+#### Scenario: Protected route without a session
+- **WHEN** a visitor opens a protected route and `/auth/me` returns `401`
+- **THEN** the panel redirects to login and does not read an access token from storage
+
+#### Scenario: Sign-out clears the client session
+- **WHEN** a signed-in user signs out from the account menu
+- **THEN** the panel returns them to the auth screens and application state has no user and no auth token
 
 ### Requirement: Request failures show the translated error code
 When a panel request fails, the panel MUST show the translated message for the shared error code. It MUST NOT show the raw server detail string.

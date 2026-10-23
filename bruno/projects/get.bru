@@ -7,12 +7,9 @@ meta {
 get {
   url: {{baseUrl}}/projects/{{projectSlug}}
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 tests {
   test("returns one project by slug", function () {

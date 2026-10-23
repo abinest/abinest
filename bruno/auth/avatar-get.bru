@@ -1,0 +1,18 @@
+meta {
+  name: Avatar Get
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/auth/me/avatar?size=sm
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns webp", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeaders()["content-type"]).to.include("image/webp");
+  });
+}

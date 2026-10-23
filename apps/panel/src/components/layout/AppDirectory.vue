@@ -4,7 +4,7 @@ import { NButton, NFlex, NText } from "naive-ui";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-import AppNav from "@/components/layout/AppNav.vue";
+import DirectoryFooter from "@/components/layout/DirectoryFooter.vue";
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
 
 const emit = defineEmits<{ navigate: [] }>();
@@ -38,7 +38,7 @@ function toggleArchived(): void {
     <div class="app-directory-tree">
       <DirectoryTree :show-archived="showArchived" @navigate="onNavigate" />
     </div>
-    <AppNav @navigate="onNavigate" />
+    <DirectoryFooter @navigate="onNavigate" />
   </NFlex>
 </template>
 

@@ -10,6 +10,10 @@ post {
   auth: none
 }
 
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
 body:json {
   {
     "email": "admin@admin.com",
@@ -18,18 +22,23 @@ body:json {
 }
 
 script:post-response {
-  // Persist issued tokens for the protected requests in this collection.
-  if (res.getStatus() === 200) {
-    bru.setEnvVar("accessToken", res.getBody().accessToken);
-    bru.setEnvVar("refreshToken", res.getBody().refreshToken);
+  // Capture rotated CSRF from Set-Cookie for later mutating requests.
+  const header = res.getHeader("set-cookie");
+  const cookies = Array.isArray(header) ? header : header ? [header] : [];
+  for (const cookie of cookies) {
+    const match = String(cookie).match(/(?:^|,\s*)csrf=([^;]+)/);
+    if (match) {
+      bru.setEnvVar("csrfToken", decodeURIComponent(match[1]));
+      break;
+    }
   }
 }
 
 tests {
-  test("returns tokens", function () {
+  test("returns user without tokens", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody()).to.have.property("accessToken");
-    expect(res.getBody()).to.have.property("refreshToken");
     expect(res.getBody()).to.have.property("user");
+    expect(res.getBody()).to.not.have.property("accessToken");
+    expect(res.getBody()).to.not.have.property("refreshToken");
   });
 }

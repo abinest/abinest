@@ -7,16 +7,13 @@ meta {
 get {
   url: {{baseUrl}}/rooms/{{roomId}}/mention/search
   body: none
-  auth: bearer
+  auth: none
 }
 
 params:query {
   ~q:
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 tests {
   test("returns everyone and users", function () {

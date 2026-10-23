@@ -84,3 +84,26 @@ describe("validateEnv realtime redis", () => {
     expect(env.REDIS_URL).toBe("redis://localhost:6379");
   });
 });
+
+describe("validateEnv session and CORS", () => {
+  it("defaults session absolute and idle TTLs", () => {
+    const env = validateEnv(baseEnv);
+    expect(env.SESSION_TTL_DAYS).toBe(7);
+    expect(env.SESSION_IDLE_HOURS).toBe(12);
+  });
+
+  it("rejects production with an empty CORS origin list", () => {
+    expect(() => validateEnv({ ...baseEnv, NODE_ENV: "production", CORS_ORIGINS: "" })).toThrow(
+      /CORS_ORIGINS must list at least one origin when NODE_ENV=production/,
+    );
+  });
+
+  it("accepts production with a CORS allowlist", () => {
+    const env = validateEnv({
+      ...baseEnv,
+      NODE_ENV: "production",
+      CORS_ORIGINS: "https://app.example.com",
+    });
+    expect(env.CORS_ORIGINS).toEqual(["https://app.example.com"]);
+  });
+});

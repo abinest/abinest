@@ -7,12 +7,9 @@ meta {
 get {
   url: {{baseUrl}}/join-tokens/{{joinToken}}
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 tests {
   test("returns the project name without joining", function () {

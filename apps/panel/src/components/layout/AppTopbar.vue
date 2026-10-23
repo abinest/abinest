@@ -7,7 +7,6 @@ import DirectorySearch from "@/components/layout/DirectorySearch.vue";
 import LocaleSwitcher from "@/components/layout/LocaleSwitcher.vue";
 import NotificationBell from "@/components/layout/NotificationBell.vue";
 import ThemeToggle from "@/components/layout/ThemeToggle.vue";
-import UserMenu from "@/components/layout/UserMenu.vue";
 
 defineProps<{ showMenuButton: boolean }>();
 
@@ -34,7 +33,6 @@ const { t } = useI18n();
         <LocaleSwitcher />
         <ThemeToggle />
         <NotificationBell />
-        <UserMenu />
       </NFlex>
     </NFlex>
   </NLayoutHeader>

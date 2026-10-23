@@ -7,12 +7,13 @@ meta {
 delete {
   url: {{baseUrl}}/projects/{{projectSlug}}
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
+headers {
+  X-CSRF-Token: {{csrfToken}}
 }
+
 
 tests {
   test("deletes the project by slug", function () {

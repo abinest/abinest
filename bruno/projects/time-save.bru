@@ -7,16 +7,17 @@ meta {
 put {
   url: {{baseUrl}}/timesheet?week=2026-10-11
   body: json
-  auth: bearer
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
 }
 
 params:query {
   week: 2026-10-11
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 body:json {
   {

@@ -1,22 +1,63 @@
-import { type AuthSession, type AuthTokens, ErrorCode } from "@app/contracts";
-import { Injectable } from "@nestjs/common";
+import { type Readable } from "node:stream";
+
+import {
+  type AuthSession,
+  AVATAR_ALLOWED_MIME_TYPES,
+  AVATAR_MAX_BYTE_SIZE,
+  type AvatarSize,
+  type ChangePasswordInput,
+  ErrorCode,
+  type UpdateProfileInput,
+} from "@app/contracts";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
+import { ImageProcessService } from "../image-process/image-process.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { STORAGE_SERVICE } from "../storage/storage.constants";
+import { type StorageService } from "../storage/storage.types";
 
 import { type LoginDto } from "./dto/login.dto";
 import { type RegisterDto } from "./dto/register.dto";
-import { type TokenMeta, TokenService } from "./token.service";
+import { type SessionMeta, SessionService } from "./session.service";
+
+const AVATAR_MIME = new Set<string>(AVATAR_ALLOWED_MIME_TYPES);
+const AVATAR_PROFILES = ["thumb", "sm"] as const satisfies readonly AvatarSize[];
+
+export interface UploadedAvatarPart {
+  buffer: Buffer;
+  originalname: string;
+  mimetype: string;
+  size: number;
+}
+
+export interface AvatarContentResult {
+  body: Readable;
+  contentType: string;
+  byteSize: number;
+  /** Private browser cache; URL cache-busts via avatarUpdatedAt. */
+  cacheControl: string;
+  /** Weak ETag derived from avatarUpdatedAt for conditional GETs. */
+  etag: string;
+}
+
+/** Login/register result: public user plus the raw sid for Set-Cookie. */
+export interface AuthSessionIssue {
+  session: AuthSession;
+  rawToken: string;
+}
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly tokens: TokenService,
+    private readonly sessions: SessionService,
+    private readonly imageProcess: ImageProcessService,
+    @Optional() @Inject(STORAGE_SERVICE) private readonly storage: StorageService | undefined,
   ) {}
 
-  async register(dto: RegisterDto, meta: TokenMeta): Promise<AuthSession> {
+  async register(dto: RegisterDto, meta: SessionMeta): Promise<AuthSessionIssue> {
     const email = dto.email.toLowerCase();
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
@@ -33,11 +74,11 @@ export class AuthService {
       },
     });
 
-    const tokenBundle = await this.tokens.issueTokens(this.tokens.buildSubject(user), meta);
-    return { user: toPublicUser(user), ...tokenBundle };
+    const { rawToken } = await this.sessions.create(user.id, meta);
+    return { session: { user: toPublicUser(user) }, rawToken };
   }
 
-  async login(dto: LoginDto, meta: TokenMeta): Promise<AuthSession> {
+  async login(dto: LoginDto, meta: SessionMeta): Promise<AuthSessionIssue> {
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
 
@@ -47,26 +88,163 @@ export class AuthService {
       });
     }
 
-    const tokenBundle = await this.tokens.issueTokens(this.tokens.buildSubject(user), meta);
-    return { user: toPublicUser(user), ...tokenBundle };
+    const { rawToken } = await this.sessions.create(user.id, meta);
+    return { session: { user: toPublicUser(user) }, rawToken };
   }
 
-  async refresh(rawToken: string, meta: TokenMeta): Promise<AuthTokens> {
-    return this.tokens.rotate(rawToken, meta);
-  }
-
-  async logout(rawToken: string): Promise<void> {
-    await this.tokens.revoke(rawToken);
+  async logout(rawToken: string | undefined): Promise<void> {
+    await this.sessions.revoke(rawToken);
   }
 
   async me(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    return toPublicUser(await this.requireUser(userId));
+  }
 
+  async updateProfile(userId: string, input: UpdateProfileInput) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { name: input.name },
+    });
+    return toPublicUser(user);
+  }
+
+  async changePassword(
+    userId: string,
+    sessionId: string,
+    input: ChangePasswordInput,
+  ): Promise<void> {
+    if (!sessionId) {
+      throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Missing session." });
+    }
+
+    const user = await this.requireUser(userId);
+
+    if (!(await argon2.verify(user.passwordHash, input.currentPassword))) {
+      throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
+        detail: "Invalid email or password.",
+      });
+    }
+
+    const passwordHash = await argon2.hash(input.newPassword);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+    await this.sessions.revokeOthers(userId, sessionId);
+  }
+
+  async uploadAvatar(userId: string, file: UploadedAvatarPart | undefined) {
+    const storage = this.requireStorage();
+    this.assertAvatarPart(file);
+    const part = file;
+
+    const variants = await this.imageProcess.process(part.buffer, [...AVATAR_PROFILES]);
+    const writtenKeys: string[] = [];
+
+    try {
+      for (const variant of variants) {
+        const key = avatarStorageKey(userId, variant.name as AvatarSize);
+        await storage.putObject({
+          key,
+          body: variant.buffer,
+          contentType: variant.mimeType,
+          contentLength: variant.byteSize,
+        });
+        writtenKeys.push(key);
+      }
+    } catch (error) {
+      await Promise.all(writtenKeys.map((key) => storage.deleteObject(key).catch(() => undefined)));
+      throw error;
+    }
+
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarUpdatedAt: new Date() },
+    });
+    return toPublicUser(user);
+  }
+
+  async getAvatar(userId: string, size: AvatarSize): Promise<AvatarContentResult> {
+    const storage = this.requireStorage();
+    const user = await this.requireUser(userId);
+    if (user.avatarUpdatedAt === null) {
+      throw this.avatarNotFound();
+    }
+
+    const key = avatarStorageKey(userId, size);
+    try {
+      const object = await storage.getObject(key);
+      return {
+        body: object.body,
+        contentType: "image/webp",
+        byteSize: object.metadata.size,
+        // Session cookie auth allows <img src>; version query invalidates on replace.
+        cacheControl: "private, max-age=31536000, immutable",
+        etag: `"${user.avatarUpdatedAt.toISOString()}"`,
+      };
+    } catch (error) {
+      if (error instanceof AppException && error.code === ErrorCode.STORAGE_OBJECT_NOT_FOUND) {
+        throw this.avatarNotFound();
+      }
+      throw error;
+    }
+  }
+
+  async deleteAvatar(userId: string): Promise<void> {
+    const storage = this.requireStorage();
+    const user = await this.requireUser(userId);
+    if (user.avatarUpdatedAt === null) {
+      throw this.avatarNotFound();
+    }
+
+    await Promise.all(
+      AVATAR_PROFILES.map((size) =>
+        storage.deleteObject(avatarStorageKey(userId, size)).catch(() => undefined),
+      ),
+    );
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarUpdatedAt: null },
+    });
+  }
+
+  private async requireUser(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User no longer exists." });
     }
+    return user;
+  }
 
-    return toPublicUser(user);
+  private requireStorage(): StorageService {
+    if (!this.storage) {
+      throw new AppException(ErrorCode.NOT_FOUND, { detail: "Avatar storage is not available." });
+    }
+    return this.storage;
+  }
+
+  private assertAvatarPart(
+    file: UploadedAvatarPart | undefined,
+  ): asserts file is UploadedAvatarPart {
+    if (!file) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "A file part is required.",
+      });
+    }
+    if (file.size > AVATAR_MAX_BYTE_SIZE) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Avatar exceeds the maximum size of 5242880 bytes.",
+      });
+    }
+    if (!AVATAR_MIME.has(file.mimetype)) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Avatar MIME type is not allowed.",
+      });
+    }
+  }
+
+  private avatarNotFound(): AppException {
+    return new AppException(ErrorCode.AVATAR_NOT_FOUND, { detail: "Avatar not found." });
   }
 }
 
@@ -74,4 +252,8 @@ export class AuthService {
 function toPublicUser<T extends { passwordHash: string }>(user: T) {
   const { passwordHash: _passwordHash, ...rest } = user;
   return rest;
+}
+
+function avatarStorageKey(userId: string, size: AvatarSize): string {
+  return `users/${userId}/avatar-${size}.webp`;
 }

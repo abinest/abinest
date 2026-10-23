@@ -1,42 +1,27 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
-import { JwtModule, type JwtSignOptions } from "@nestjs/jwt";
-import { PassportModule } from "@nestjs/passport";
 
-import { AppConfigService } from "../config/app-config.service";
+import { ImageProcessModule } from "../image-process/image-process.module";
 
-import { AccessTokenValidator } from "./access-token.validator";
+import { AuthAvatarController } from "./auth-avatar.controller";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
-import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { CsrfGuard } from "./guards/csrf.guard";
 import { RolesGuard } from "./guards/roles.guard";
-import { JwtStrategy } from "./strategies/jwt.strategy";
-import { TokenService } from "./token.service";
+import { SessionGuard } from "./guards/session.guard";
+import { SessionService } from "./session.service";
 
 @Module({
-  imports: [
-    PassportModule,
-    JwtModule.registerAsync({
-      inject: [AppConfigService],
-      useFactory: (config: AppConfigService) => ({
-        secret: config.jwtAccessSecret,
-        signOptions: {
-          expiresIn: config.jwtAccessTtl as JwtSignOptions["expiresIn"],
-        },
-      }),
-    }),
-  ],
-  controllers: [AuthController],
+  imports: [ImageProcessModule],
+  controllers: [AuthController, AuthAvatarController],
   providers: [
     AuthService,
-    TokenService,
-    JwtStrategy,
-    AccessTokenValidator,
-    // Order: JWT first, then role checks (guards no-op when no metadata is set).
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    SessionService,
+    // Order: CSRF on mutations, then session auth, then roles.
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [JwtModule, AccessTokenValidator],
+  exports: [SessionService],
 })
 export class AuthModule {}
-

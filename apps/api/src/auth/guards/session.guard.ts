@@ -1,0 +1,67 @@
+import { type AuthUser, ErrorCode } from "@app/contracts";
+import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { type Request, type Response } from "express";
+
+import { AppException } from "../../common/errors/app.exception";
+import { AppConfigService } from "../../config/app-config.service";
+import { SID_COOKIE, clearSidCookie, cookieSecureFlag } from "../auth-cookies";
+import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
+import { SessionService } from "../session.service";
+
+type AuthedRequest = Request & {
+  user?: AuthUser;
+  sessionId?: string;
+  cookies?: Record<string, string | undefined>;
+};
+
+/** Global guard: loads the caller from the `sid` cookie unless `@Public()`. */
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly sessions: SessionService,
+    private readonly config: AppConfigService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true;
+    }
+
+    const http = context.switchToHttp();
+    const req = http.getRequest<AuthedRequest>();
+    const res = http.getResponse<Response>();
+    const raw = req.cookies?.[SID_COOKIE];
+
+    try {
+      const session = await this.sessions.authenticate(raw);
+      req.user = {
+        userId: session.userId,
+        email: session.email,
+        role: session.role,
+      };
+      req.sessionId = session.sessionId;
+      return true;
+    } catch (error) {
+      if (raw) {
+        clearSidCookie(
+          res,
+          cookieSecureFlag({
+            isProduction: this.config.isProduction,
+            requestSecure: req.secure,
+          }),
+        );
+      }
+      if (error instanceof AppException) {
+        throw error;
+      }
+      throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Invalid session." });
+    }
+  }
+}

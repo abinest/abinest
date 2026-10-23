@@ -5,7 +5,7 @@ import { z } from "zod";
  *
  * Zod-first: schemas are the single source of truth; the API wraps them with
  * `createZodDto` and the frontend reuses them for form validation and typing.
- * Server-only shapes (JWT payload, request metadata) intentionally stay in the API.
+ * Server-only shapes (request metadata) intentionally stay in the API.
  */
 
 // --- Requests ---
@@ -25,21 +25,46 @@ export const registerSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-export const refreshSchema = z.object({
-  refreshToken: z.string().min(1),
+/** Self-serve profile name update (`name` required; null clears). */
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(120).nullable(),
 });
 
-export type RefreshInput = z.infer<typeof refreshSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+/** Change password; other sessions are revoked server-side from the sid cookie. */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(128),
+});
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+/** Avatar sizes produced and served for the profile-owned avatar. */
+export const avatarSizeSchema = z.enum(["thumb", "sm"]);
+
+export type AvatarSize = z.infer<typeof avatarSizeSchema>;
+
+export const avatarSizeQuerySchema = z.object({
+  size: avatarSizeSchema,
+});
+
+export type AvatarSizeQuery = z.infer<typeof avatarSizeQuerySchema>;
+
+/** MIME types accepted for avatar upload. */
+export const AVATAR_ALLOWED_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+] as const;
+
+export type AvatarAllowedMimeType = (typeof AVATAR_ALLOWED_MIME_TYPES)[number];
+
+/** Max avatar upload size in bytes (5 MiB). */
+export const AVATAR_MAX_BYTE_SIZE = 5_242_880;
 
 // --- Responses / identity ---
-
-/** Access + refresh token pair returned by auth endpoints. */
-export const authTokensSchema = z.object({
-  accessToken: z.string(),
-  refreshToken: z.string(),
-});
-
-export type AuthTokens = z.infer<typeof authTokensSchema>;
 
 /**
  * Platform-level role on the User.
@@ -49,7 +74,7 @@ export const userRoleSchema = z.enum(["USER", "ADMIN"]);
 
 export type UserRole = z.infer<typeof userRoleSchema>;
 
-/** Authenticated caller identity, decoded from the access token. */
+/** Authenticated caller identity, resolved from the server session. */
 export const authUserSchema = z.object({
   userId: z.string(),
   email: z.email(),
@@ -65,14 +90,16 @@ export const publicUserSchema = z.object({
   name: z.string().nullish(),
   role: userRoleSchema,
   emailVerified: z.boolean().optional(),
+  /** Null when the user has no avatar; ISO datetime or Date when set. */
+  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable().optional(),
   createdAt: z.union([z.string(), z.date()]).optional(),
   updatedAt: z.union([z.string(), z.date()]).optional(),
 });
 
 export type PublicUser = z.infer<typeof publicUserSchema>;
 
-/** Successful login/register payload: user + tokens. */
-export const authSessionSchema = authTokensSchema.extend({
+/** Successful login/register payload: public user only (credentials are cookies). */
+export const authSessionSchema = z.object({
   user: publicUserSchema,
 });
 

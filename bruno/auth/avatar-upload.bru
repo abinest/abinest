@@ -1,0 +1,31 @@
+meta {
+  name: Avatar Upload
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/auth/me/avatar
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:multipart-form {
+  file: @file(/tmp/abitrack-sample.png)
+}
+
+docs {
+  Multipart upload of a single `file` part (image). Requires STORAGE_ENABLED=true.
+}
+
+tests {
+  test("uploads avatar", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody()).to.have.property("avatarUpdatedAt");
+    expect(res.getBody()).to.not.have.property("passwordHash");
+  });
+}

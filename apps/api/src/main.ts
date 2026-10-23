@@ -1,6 +1,7 @@
 import { VersioningType } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { type NestExpressApplication } from "@nestjs/platform-express";
+import cookieParser from "cookie-parser";
 import { Logger } from "nestjs-pino";
 import { ZodValidationPipe } from "nestjs-zod";
 
@@ -18,6 +19,9 @@ async function bootstrap() {
   // the Zod query DTO then strips it. List contracts expect `?filter[field]=value`
   // as a nested object.
   app.set("query parser", "extended");
+  // Honor X-Forwarded-Proto so Secure cookies work behind nginx.
+  app.set("trust proxy", 1);
+  app.use(cookieParser());
 
   const config = app.get(AppConfigService);
 

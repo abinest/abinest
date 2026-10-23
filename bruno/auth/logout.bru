@@ -6,22 +6,16 @@ meta {
 
 post {
   url: {{baseUrl}}/auth/logout
-  body: json
-  auth: bearer
+  body: none
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
-
-body:json {
-  {
-    "refreshToken": "{{refreshToken}}"
-  }
+headers {
+  X-CSRF-Token: {{csrfToken}}
 }
 
 tests {
-  test("revokes refresh token", function () {
+  test("clears the session", function () {
     expect(res.getStatus()).to.equal(204);
   });
 }

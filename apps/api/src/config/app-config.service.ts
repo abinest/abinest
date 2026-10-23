@@ -60,16 +60,17 @@ export class AppConfigService {
     return this.config.get("DATABASE_URL", { infer: true });
   }
 
+  /** HMAC secret for signed CSRF cookies. */
   get jwtAccessSecret(): string {
     return this.config.get("JWT_ACCESS_SECRET", { infer: true });
   }
 
-  get jwtAccessTtl(): string {
-    return this.config.get("JWT_ACCESS_TTL", { infer: true });
+  get sessionTtlDays(): number {
+    return this.config.get("SESSION_TTL_DAYS", { infer: true });
   }
 
-  get refreshTokenTtlDays(): number {
-    return this.config.get("REFRESH_TOKEN_TTL_DAYS", { infer: true });
+  get sessionIdleHours(): number {
+    return this.config.get("SESSION_IDLE_HOURS", { infer: true });
   }
 
   get corsOrigins(): string[] {

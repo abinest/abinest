@@ -20,7 +20,8 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import Redis from "ioredis";
 import { type Server, type Socket } from "socket.io";
 
-import { AccessTokenValidator } from "../auth/access-token.validator";
+import { SID_COOKIE } from "../auth/auth-cookies";
+import { SessionService } from "../auth/session.service";
 import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -31,7 +32,6 @@ import { RealtimePublisher } from "./realtime.publisher";
 type AuthedSocket = Socket & {
   data: {
     userId?: string;
-    expiryTimer?: ReturnType<typeof setTimeout>;
   };
 };
 
@@ -47,7 +47,7 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
   server!: Server;
 
   constructor(
-    private readonly tokens: AccessTokenValidator,
+    private readonly sessions: SessionService,
     private readonly prisma: PrismaService,
     private readonly publisher: RealtimePublisher,
     private readonly config: AppConfigService,
@@ -68,28 +68,17 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
 
   async handleConnection(client: AuthedSocket): Promise<void> {
     try {
-      const token = this.extractToken(client);
-      const user = await this.tokens.validate(token);
-      client.data.userId = user.userId;
-      await client.join(this.publisher.userChannel(user.userId));
-
-      if (user.exp) {
-        const ms = user.exp * 1000 - Date.now();
-        if (ms <= 0) {
-          client.disconnect(true);
-          return;
-        }
-        client.data.expiryTimer = setTimeout(() => client.disconnect(true), ms);
-      }
+      const raw = this.extractSid(client);
+      const session = await this.sessions.authenticate(raw);
+      client.data.userId = session.userId;
+      await client.join(this.publisher.userChannel(session.userId));
     } catch {
       client.disconnect(true);
     }
   }
 
-  handleDisconnect(client: AuthedSocket): void {
-    if (client.data.expiryTimer) {
-      clearTimeout(client.data.expiryTimer);
-    }
+  handleDisconnect(_client: AuthedSocket): void {
+    // No expiry timer to clear — session idle is enforced on the next HTTP/WS auth.
   }
 
   @SubscribeMessage("room.subscribe")
@@ -100,7 +89,10 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     const userId = client.data.userId;
     if (!userId) {
       return roomSubscribeErrorSchema.parse({
-        roomId: typeof body === "object" && body && "roomId" in body ? String((body as { roomId: unknown }).roomId) : "",
+        roomId:
+          typeof body === "object" && body && "roomId" in body
+            ? String((body as { roomId: unknown }).roomId)
+            : "",
         code: "ROOM_NOT_FOUND",
       });
     }
@@ -129,14 +121,22 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     return { roomId: input.roomId, ok: true };
   }
 
-  private extractToken(client: Socket): string | undefined {
-    const auth = client.handshake.auth as { token?: unknown } | undefined;
-    if (typeof auth?.token === "string" && auth.token.length > 0) {
-      return auth.token;
+  /** Reads the sid cookie only — ignores handshake.auth.token and Authorization. */
+  private extractSid(client: Socket): string | undefined {
+    const header = client.handshake.headers.cookie;
+    if (typeof header !== "string" || header.length === 0) {
+      return undefined;
     }
-    const header = client.handshake.headers.authorization;
-    if (typeof header === "string" && header.startsWith("Bearer ")) {
-      return header.slice("Bearer ".length);
+    for (const part of header.split(";")) {
+      const trimmed = part.trim();
+      const eq = trimmed.indexOf("=");
+      if (eq <= 0) {
+        continue;
+      }
+      const name = trimmed.slice(0, eq);
+      if (name === SID_COOKIE) {
+        return decodeURIComponent(trimmed.slice(eq + 1));
+      }
     }
     return undefined;
   }

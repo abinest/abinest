@@ -1,22 +1,26 @@
 import {
   type AuthSession,
-  type AuthTokens,
+  type AvatarSize,
+  type ChangePasswordInput,
   type LoginInput,
   type PublicUser,
   type RegisterInput,
+  type UpdateProfileInput,
   authSessionSchema,
-  authTokensSchema,
   publicUserSchema,
 } from "@app/contracts";
-import axios from "axios";
 
 import { API_BASE_URL, http } from "./http";
 
 /**
  * Typed auth endpoints. Responses are validated against the shared contracts so
- * the client never trusts an unverified server shape.
+ * the client never trusts an unverified server shape. Credentials are cookies only.
  */
 export const authApi = {
+  async ensureCsrf(): Promise<void> {
+    await http.get("/auth/csrf");
+  },
+
   async login(input: LoginInput): Promise<AuthSession> {
     const { data } = await http.post<unknown>("/auth/login", input);
     return authSessionSchema.parse(data);
@@ -27,18 +31,46 @@ export const authApi = {
     return authSessionSchema.parse(data);
   },
 
-  // Uses a bare client so it never triggers the refresh interceptor recursively.
-  async refresh(refreshToken: string): Promise<AuthTokens> {
-    const { data } = await axios.post<unknown>(`${API_BASE_URL}/auth/refresh`, { refreshToken });
-    return authTokensSchema.parse(data);
-  },
-
-  async logout(refreshToken: string): Promise<void> {
-    await http.post("/auth/logout", { refreshToken });
+  async logout(): Promise<void> {
+    await http.post("/auth/logout");
   },
 
   async me(): Promise<PublicUser> {
     const { data } = await http.get<unknown>("/auth/me");
     return publicUserSchema.parse(data);
+  },
+
+  async updateProfile(input: UpdateProfileInput): Promise<PublicUser> {
+    const { data } = await http.patch<unknown>("/auth/me", input);
+    return publicUserSchema.parse(data);
+  },
+
+  async changePassword(input: ChangePasswordInput): Promise<void> {
+    await http.post("/auth/change-password", input);
+  },
+
+  async uploadAvatar(file: File): Promise<PublicUser> {
+    const body = new FormData();
+    body.append("file", file);
+    const { data } = await http.post<unknown>("/auth/me/avatar", body);
+    return publicUserSchema.parse(data);
+  },
+
+  /**
+   * Same-origin avatar URL for `<img>` / `NAvatar` `:src`.
+   * Session cookie authenticates the GET; `v` cache-busts after upload/replace.
+   */
+  avatarUrl(size: AvatarSize, avatarUpdatedAt: string | Date): string {
+    const version =
+      avatarUpdatedAt instanceof Date ? avatarUpdatedAt.toISOString() : avatarUpdatedAt;
+    const params = new URLSearchParams({
+      size,
+      v: version,
+    });
+    return `${API_BASE_URL}/auth/me/avatar?${params.toString()}`;
+  },
+
+  async deleteAvatar(): Promise<void> {
+    await http.delete("/auth/me/avatar");
   },
 };

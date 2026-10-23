@@ -7,12 +7,9 @@ meta {
 get {
   url: {{baseUrl}}/projects/{{projectSlug}}/join-tokens
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 tests {
   test("lists join tokens including the raw token", function () {

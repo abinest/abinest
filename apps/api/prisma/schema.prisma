@@ -30,16 +30,18 @@ enum NotificationDeliveryStatus {
 }
 
 model User {
-  id            String   @id @default(cuid())
-  email         String   @unique
-  passwordHash  String
-  name          String?
-  role          UserRole @default(USER)
-  emailVerified Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  name             String?
+  role             UserRole  @default(USER)
+  emailVerified    Boolean   @default(false)
+  /** Null = no avatar; set when profile-owned avatar objects exist. */
+  avatarUpdatedAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  refreshTokens     RefreshToken[]
+  sessions          Session[]
   notifications     Notification[]
   memberships       Membership[]
   timesheets        Timesheet[]
@@ -52,24 +54,24 @@ model User {
   @@map("users")
 }
 
-// Opaque refresh tokens with rotation + reuse detection via `family`.
-// Only the hash is persisted; the raw token is returned to the client once.
-model RefreshToken {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  userId    String
-  family    String
-  expiresAt DateTime
-  revokedAt DateTime?
-  userAgent String?
-  ip        String?
-  createdAt DateTime  @default(now())
+// Opaque browser sessions. Only the SHA-256 hash is persisted; the raw id is
+// set on the HttpOnly `sid` cookie.
+model Session {
+  id            String    @id @default(cuid())
+  tokenHash     String    @unique
+  userId        String
+  expiresAt     DateTime
+  idleExpiresAt DateTime
+  revokedAt     DateTime?
+  userAgent     String?
+  ip            String?
+  createdAt     DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-  @@index([family])
-  @@map("refresh_tokens")
+  @@index([expiresAt])
+  @@map("sessions")
 }
 
 // In-app (and multi-channel) notification record. Deliveries track per-channel status.

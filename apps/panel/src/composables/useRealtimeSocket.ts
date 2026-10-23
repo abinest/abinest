@@ -25,19 +25,18 @@ function wsBaseUrl(): string {
   return "";
 }
 
-function ensureSocket(accessToken: string): Socket {
+function ensureSocket(): Socket {
   if (socket?.connected) {
     return socket;
   }
   if (socket) {
-    socket.auth = { token: accessToken };
     socket.connect();
     return socket;
   }
 
   socket = io(`${wsBaseUrl()}/rooms`, {
     path: "/socket.io",
-    auth: { token: accessToken },
+    withCredentials: true,
     transports: ["websocket", "polling"],
     autoConnect: true,
   });
@@ -102,18 +101,18 @@ export function onRealtimeEvent(listener: (event: RealtimeEvent) => void): () =>
   };
 }
 
-/** Keeps a single app-scope Socket.IO connection tied to the auth session. */
+/** Keeps a single app-scope Socket.IO connection tied to the cookie session. */
 export function useRealtimeSocket(): { isConnected: ComputedRef<boolean> } {
   const auth = useAuthStore();
 
   watch(
-    () => auth.accessToken,
-    (token) => {
-      if (!token) {
+    () => auth.user,
+    (next) => {
+      if (!next) {
         disconnectSocket();
         return;
       }
-      ensureSocket(token);
+      ensureSocket();
     },
     { immediate: true },
   );

@@ -1,13 +1,17 @@
 meta {
   name: Register
   type: http
-  seq: 1
+  seq: 3
 }
 
 post {
   url: {{baseUrl}}/auth/register
   body: json
   auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
 }
 
 body:json {
@@ -19,18 +23,22 @@ body:json {
 }
 
 script:post-response {
-  // Persist issued tokens for the protected requests in this collection.
-  if (res.getStatus() === 201) {
-    bru.setEnvVar("accessToken", res.getBody().accessToken);
-    bru.setEnvVar("refreshToken", res.getBody().refreshToken);
+  const header = res.getHeader("set-cookie");
+  const cookies = Array.isArray(header) ? header : header ? [header] : [];
+  for (const cookie of cookies) {
+    const match = String(cookie).match(/(?:^|,\s*)csrf=([^;]+)/);
+    if (match) {
+      bru.setEnvVar("csrfToken", decodeURIComponent(match[1]));
+      break;
+    }
   }
 }
 
 tests {
-  test("creates user and returns tokens", function () {
-    expect(res.getStatus()).to.equal(201);
-    expect(res.getBody()).to.have.property("accessToken");
-    expect(res.getBody()).to.have.property("refreshToken");
+  test("creates user without tokens in body", function () {
+    expect([200, 201]).to.include(res.getStatus());
     expect(res.getBody()).to.have.property("user");
+    expect(res.getBody()).to.not.have.property("accessToken");
+    expect(res.getBody()).to.not.have.property("refreshToken");
   });
 }

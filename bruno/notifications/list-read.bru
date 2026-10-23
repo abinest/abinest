@@ -7,7 +7,7 @@ meta {
 get {
   url: {{baseUrl}}/notifications?limit=20&filter[unread]=false
   body: none
-  auth: bearer
+  auth: none
 }
 
 params:query {
@@ -17,9 +17,6 @@ params:query {
   ~sort: createdAt:desc
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 docs {
   `filter[unread]=false` returns only notifications whose `readAt` is set.

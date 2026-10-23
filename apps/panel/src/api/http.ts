@@ -1,4 +1,4 @@
-import axios, { type InternalAxiosRequestConfig } from "axios";
+import axios from "axios";
 
 import { runtimeEnv } from "@/config/runtime-env";
 import { useAuthStore } from "@/stores/auth.store";
@@ -6,21 +6,39 @@ import { useAuthStore } from "@/stores/auth.store";
 /** Base URL including the API prefix + version (from runtime `/env.js`). */
 export const API_BASE_URL = runtimeEnv.API_BASE_URL;
 
-type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
+const CSRF_COOKIE = "csrf";
+const CSRF_HEADER = "X-CSRF-Token";
 
-/** Shared, authenticated axios instance. Feature clients build on top of this. */
-export const http = axios.create({ baseURL: API_BASE_URL });
+function readCookie(name: string): string | undefined {
+  if (typeof document === "undefined") {
+    return undefined;
+  }
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return undefined;
+}
+
+/** Shared axios instance: cookies + CSRF header, never Authorization. */
+export const http = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+});
 
 http.interceptors.request.use((config) => {
-  const auth = useAuthStore();
-  if (auth.accessToken) {
-    config.headers.Authorization = `Bearer ${auth.accessToken}`;
+  const method = (config.method ?? "get").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const csrf = readCookie(CSRF_COOKIE);
+    if (csrf) {
+      config.headers.set(CSRF_HEADER, csrf);
+    }
   }
   return config;
 });
-
-// Single-flight refresh: concurrent 401s share one refresh round-trip.
-let refreshInFlight: Promise<string | null> | null = null;
 
 http.interceptors.response.use(
   (response) => response,
@@ -29,28 +47,11 @@ http.interceptors.response.use(
       return Promise.reject(error instanceof Error ? error : new Error("Request failed"));
     }
 
-    const auth = useAuthStore();
-    const original = error.config as RetriableConfig | undefined;
-    const canRetry =
-      error.response.status === 401 && original && !original._retry && Boolean(auth.refreshToken);
-
-    if (!canRetry) {
-      return Promise.reject(error);
-    }
-
-    // Narrowed by `canRetry` (requires a defined `original` config).
-    original._retry = true;
-    refreshInFlight ??= auth.refreshSession();
-    const newAccessToken = await refreshInFlight.finally(() => {
-      refreshInFlight = null;
-    });
-
-    if (!newAccessToken) {
+    if (error.response.status === 401) {
+      const auth = useAuthStore();
       auth.clearSession();
-      return Promise.reject(error);
     }
 
-    original.headers.Authorization = `Bearer ${newAccessToken}`;
-    return http(original);
+    return Promise.reject(error);
   },
 );

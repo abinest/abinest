@@ -7,12 +7,13 @@ meta {
 post {
   url: {{baseUrl}}/join-tokens/{{joinToken}}/accept
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
+headers {
+  X-CSRF-Token: {{csrfToken}}
 }
+
 
 tests {
   test("accepts a join token and returns the project", function () {

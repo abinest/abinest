@@ -7,16 +7,13 @@ meta {
 get {
   url: {{baseUrl}}/timesheet?week=2026-10-11
   body: none
-  auth: bearer
+  auth: none
 }
 
 params:query {
   week: 2026-10-11
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 tests {
   test("returns the caller week grid", function () {

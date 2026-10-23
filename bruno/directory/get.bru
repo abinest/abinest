@@ -7,12 +7,9 @@ meta {
 get {
   url: {{baseUrl}}/directory
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 tests {
   test("returns nested projects, private rooms, and group rooms", function () {

@@ -7,12 +7,9 @@ meta {
 get {
   url: {{baseUrl}}/files/{{fileId}}
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 docs {
   Only the uploader can read metadata. Access policies for sharing live in wrappers.

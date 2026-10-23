@@ -31,15 +31,15 @@ export const envSchema = z
     // Database
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 
-    // Auth / JWT
+    // Auth — HMAC secret for signed CSRF cookies (also historically named for JWT).
     JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
-    JWT_ACCESS_TTL: z.string().min(1).default("15m"),
-    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+    SESSION_TTL_DAYS: z.coerce.number().int().positive().default(7),
+    SESSION_IDLE_HOURS: z.coerce.number().int().positive().default(12),
     // Bootstrap admin. Optional when users already exist; the seed step requires both on an empty table.
     ADMIN_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
     ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).max(128).optional()),
 
-    // CORS — comma-separated list of allowed origins.
+    // CORS — comma-separated list of allowed origins. Required (non-empty) in production.
     CORS_ORIGINS: z
       .string()
       .default("")
@@ -91,6 +91,14 @@ export const envSchema = z
     NOTIFICATION_SMS_ENABLED: boolFromEnv("false"),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === "production" && env.CORS_ORIGINS.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CORS_ORIGINS"],
+        message: "CORS_ORIGINS must list at least one origin when NODE_ENV=production",
+      });
+    }
+
     if (env.ADMIN_EMAIL && !env.ADMIN_PASSWORD) {
       ctx.addIssue({
         code: "custom",

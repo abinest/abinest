@@ -7,12 +7,13 @@ meta {
 delete {
   url: {{baseUrl}}/rooms/{{roomId}}/participants/{{memberUserId}}
   body: none
-  auth: bearer
+  auth: none
 }
 
-auth:bearer {
-  token: {{accessToken}}
+headers {
+  X-CSRF-Token: {{csrfToken}}
 }
+
 
 tests {
   test("removes a group participant", function () {

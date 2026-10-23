@@ -7,7 +7,7 @@ meta {
 get {
   url: {{baseUrl}}/rooms/{{roomId}}/messages?limit=20
   body: none
-  auth: bearer
+  auth: none
 }
 
 params:query {
@@ -16,9 +16,6 @@ params:query {
   ~sort: createdAt:desc
 }
 
-auth:bearer {
-  token: {{accessToken}}
-}
 
 tests {
   test("returns a message page", function () {

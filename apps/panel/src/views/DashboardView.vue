@@ -1,34 +1,51 @@
 <script setup lang="ts">
-import { NCard, NFlex, NTag, NText } from "naive-ui";
-import { storeToRefs } from "pinia";
-import { computed } from "vue";
+import { NText } from "naive-ui";
+import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
-import PageTitle from "@/components/page-title/PageTitle.vue";
-import { useAuthStore } from "@/stores/auth.store";
+import SetupGuide from "@/components/dashboard/SetupGuide.vue";
+import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
+import { useErrorMessage } from "@/composables/useErrorMessage";
+import { firstActiveRoom, setupStep } from "@/lib/panel-landing";
 
 const { t } = useI18n();
-const auth = useAuthStore();
-const { user } = storeToRefs(auth);
+const router = useRouter();
+const { messageFor } = useErrorMessage();
+const directoryQuery = useDirectoryQuery();
 
-const displayName = computed(() => user.value?.name ?? user.value?.email ?? "");
-const roleLabel = computed(() => user.value?.role ?? "");
+const roomId = computed(() => {
+  const directory = directoryQuery.data.value;
+  if (!directory) {
+    return null;
+  }
+  return firstActiveRoom(directory);
+});
+
+const step = computed(() => {
+  const directory = directoryQuery.data.value;
+  if (!directory || roomId.value) {
+    return null;
+  }
+  return setupStep(directory);
+});
+
+watch(
+  roomId,
+  (next) => {
+    if (!next) {
+      return;
+    }
+    void router.replace({ name: "rooms", params: { roomId: next } });
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
-  <NFlex vertical :size="16">
-    <PageTitle
-      :title="t('dashboard.title')"
-      :description="t('dashboard.welcome', { name: displayName })"
-    />
-    <NCard :title="t('dashboard.accountTitle')">
-      <NFlex justify="space-between" align="center">
-        <div>
-          <NText tag="p">{{ displayName }}</NText>
-          <NText depth="3" tag="p">{{ user?.email }}</NText>
-        </div>
-        <NTag>{{ roleLabel }}</NTag>
-      </NFlex>
-    </NCard>
-  </NFlex>
+  <NText v-if="directoryQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
+  <NText v-else-if="directoryQuery.isError.value" type="error">
+    {{ messageFor(directoryQuery.error.value) }}
+  </NText>
+  <SetupGuide v-else-if="step" :step="step" />
 </template>
