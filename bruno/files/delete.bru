@@ -1,0 +1,25 @@
+meta {
+  name: Delete
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/files/{{fileId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Only the uploader can delete. Responds 204.
+}
+
+tests {
+  test("deletes the file", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

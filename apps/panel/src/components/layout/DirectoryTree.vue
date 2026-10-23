@@ -204,7 +204,7 @@ function setupSortables(): void {
     return;
   }
   const project = directory.value.projects.find((row) => row.id === projectId);
-  if (!project || project.membershipRole !== "ADMIN") {
+  if (project?.membershipRole !== "ADMIN") {
     return;
   }
 
@@ -379,6 +379,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
             <NButton
               v-if="project.membershipRole === 'ADMIN'"
               quaternary
+              size="small"
               :type="isEditing(project.id) ? 'primary' : 'default'"
               :title="isEditing(project.id) ? t('directory.doneEditing') : t('directory.edit')"
               :disabled="reorderBusy"
@@ -428,6 +429,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
                   v-if="isEditing(project.id)"
                   quaternary
                   :title="t('directory.rename')"
+                  size="small"
                   @click="openRenameWorkspace(project, workspace)"
                 >
                   <PencilIcon :size="16" />
@@ -488,6 +490,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
                       :wrap="false"
                     >
                       <NButton
+                        size="small"
                         quaternary
                         :title="t('directory.rename')"
                         @click="openRenameRoom(project, workspace, room)"
@@ -496,7 +499,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
                       </NButton>
                       <NButton
                         quaternary
-                        size="tiny"
+                        size="small"
                         :title="t('directory.archive')"
                         :loading="archiveMutation.isPending.value"
                         @click="
@@ -554,7 +557,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
                   >
                     <NButton
                       quaternary
-                      size="tiny"
+                      size="small"
                       :title="t('directory.restore')"
                       :loading="archiveMutation.isPending.value"
                       @click="
@@ -583,6 +586,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
           :key="room.id"
           quaternary
           block
+          size="small"
           class="directory-room-button"
           :type="isActive(room.id) ? 'primary' : 'default'"
           @click="openRoom(room.id)"
@@ -601,6 +605,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
           :key="room.id"
           quaternary
           block
+          size="small"
           class="directory-room-button"
           :type="isActive(room.id) ? 'primary' : 'default'"
           @click="openRoom(room.id)"
@@ -630,6 +635,10 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
 .directory-tree {
   padding: 0 8px 8px;
   min-width: 0;
+}
+
+.directory-tree :deep(svg) {
+  flex-shrink: 0;
 }
 
 .directory-branch {

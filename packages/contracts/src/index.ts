@@ -1,5 +1,6 @@
 export * from "./auth";
 export * from "./errors";
+export * from "./files";
 export * from "./messages";
 export * from "./notification";
 export * from "./pagination";

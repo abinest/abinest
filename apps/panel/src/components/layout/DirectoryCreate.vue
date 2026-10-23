@@ -104,7 +104,7 @@ async function onSubmit(): Promise<void> {
 <template>
   <NPopover v-model:show="open" trigger="click" placement="right">
     <template #trigger>
-      <NButton quaternary :aria-label="label">
+      <NButton quaternary size="small" :aria-label="label">
         <PlusIcon :size="16" />
       </NButton>
     </template>

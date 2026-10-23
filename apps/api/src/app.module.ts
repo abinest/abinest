@@ -12,6 +12,8 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { RealtimeModule } from "./realtime/realtime.module";
 import { RoomsModule } from "./rooms/rooms.module";
+import { FilesModule } from "./files/files.module";
+import { ImageProcessModule } from "./image-process/image-process.module";
 import { SeedModule } from "./seed/seed.module";
 import { StorageModule } from "./storage/storage.module";
 import { TimesheetModule } from "./timesheet/timesheet.module";
@@ -23,6 +25,8 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
  * matching required vars; here we only gate Nest provider registration so
  * clients/transports are never constructed when disabled. Notifications always
  * load; `NotificationService` no-ops when `NOTIFICATION_ENABLED` is false.
+ * Files ride with storage: no FilesModule when STORAGE_ENABLED is false.
+ * ImageProcessModule is always loaded (CPU transform, no external credentials).
  */
 @Module({
   imports: [
@@ -39,7 +43,8 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     MessagesModule,
     RealtimeModule,
     NotificationModule,
-    ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule] : []),
+    ImageProcessModule,
+    ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule, FilesModule] : []),
     ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),
   ],
   controllers: [AppController],

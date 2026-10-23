@@ -15,13 +15,13 @@ const visibleRoomInclude = {
   },
 } satisfies Prisma.RoomInclude;
 
-export type VisibleRoomParticipant = {
+export interface VisibleRoomParticipant {
   id: string;
   role: "OWNER" | "MEMBER";
   lastReadAt: Date | null;
   lastReadSequence: number;
   hiddenAt: Date | null;
-};
+}
 
 export type VisibleRoom = Prisma.RoomGetPayload<{ include: typeof visibleRoomInclude }> & {
   membershipRole?: "ADMIN" | "MEMBER";

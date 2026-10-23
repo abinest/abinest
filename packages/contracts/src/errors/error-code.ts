@@ -54,6 +54,12 @@ export const errorCodeSchema = z.enum([
   "ROOM_NOT_ARCHIVED",
   "MENTION_INVALID",
 
+  // File domain
+  "FILE_NOT_FOUND",
+
+  // Image process domain
+  "IMAGE_PROCESS_FAILED",
+
   // Storage domain
   "STORAGE_OBJECT_NOT_FOUND",
   "STORAGE_OPERATION_FAILED",
@@ -116,6 +122,10 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   ROOM_ARCHIVED: 409,
   ROOM_NOT_ARCHIVED: 409,
   MENTION_INVALID: 422,
+
+  FILE_NOT_FOUND: 404,
+
+  IMAGE_PROCESS_FAILED: 422,
 
   STORAGE_OBJECT_NOT_FOUND: 404,
   STORAGE_OPERATION_FAILED: 502,

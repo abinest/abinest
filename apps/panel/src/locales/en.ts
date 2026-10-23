@@ -276,6 +276,8 @@ export default {
     JOIN_TOKEN_NOT_FOUND: "Join link not found.",
     JOIN_TOKEN_INACTIVE: "This join link is no longer active.",
     AUTH_INSUFFICIENT_ROLE: "You don't have permission for this action.",
+    FILE_NOT_FOUND: "File not found.",
+    IMAGE_PROCESS_FAILED: "Image could not be processed.",
     STORAGE_OBJECT_NOT_FOUND: "File not found.",
     STORAGE_OPERATION_FAILED: "File operation failed. Please try again.",
     MAIL_SEND_FAILED: "Failed to send email. Please try again later.",

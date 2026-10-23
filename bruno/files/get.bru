@@ -1,0 +1,30 @@
+meta {
+  name: Get metadata
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/files/{{fileId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Only the uploader can read metadata. Access policies for sharing live in wrappers.
+}
+
+tests {
+  test("returns file metadata", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("id");
+    expect(body).to.not.have.property("storageKey");
+    expect(body).to.not.have.property("uploadedById");
+    expect(body).to.not.have.property("visibility");
+  });
+}

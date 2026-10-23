@@ -17,6 +17,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { type Request, type Response } from "express";
+import { MulterError } from "multer";
 import { ZodValidationException } from "nestjs-zod";
 
 import { AppException } from "../errors/app.exception";
@@ -59,6 +60,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
         traceId,
         instance,
         errors: extractFieldErrors(exception.getZodError()),
+      };
+    }
+
+    if (exception instanceof MulterError && exception.code === "LIMIT_FILE_SIZE") {
+      return {
+        type: problemType(ErrorCode.VALIDATION_FAILED),
+        title: titleForStatus(HttpStatus.UNPROCESSABLE_ENTITY),
+        status: HttpStatus.UNPROCESSABLE_ENTITY,
+        code: ErrorCode.VALIDATION_FAILED,
+        detail: "File exceeds the maximum size of 10485760 bytes.",
+        traceId,
+        instance,
       };
     }
 

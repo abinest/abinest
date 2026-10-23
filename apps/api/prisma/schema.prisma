@@ -47,6 +47,7 @@ model User {
   roomParticipants  RoomParticipant[]
   messages          Message[]
   messageMentions   MessageMention[]
+  files             File[]
 
   @@map("users")
 }
@@ -245,6 +246,22 @@ model Room {
   @@index([workspaceId])
   @@index([workspaceId, position])
   @@map("rooms")
+}
+
+model File {
+  id           String   @id @default(cuid())
+  uploadedById String
+  originalName String
+  mimeType     String
+  byteSize     Int
+  storageKey   String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy User @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([uploadedById])
+  @@map("files")
 }
 
 model RoomParticipant {

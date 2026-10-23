@@ -27,7 +27,7 @@ function toggleArchived(): void {
     <NFlex class="app-directory-toolbar" align="center" :size="4">
       <NButton
         quaternary
-        size="tiny"
+        size="small"
         :type="showArchived ? 'primary' : 'default'"
         :title="showArchived ? t('directory.hideArchived') : t('directory.showArchived')"
         @click="toggleArchived"
@@ -45,6 +45,10 @@ function toggleArchived(): void {
 <style scoped>
 .app-directory {
   height: 100%;
+}
+
+.app-directory :deep(svg) {
+  flex-shrink: 0;
 }
 
 .app-directory-name {

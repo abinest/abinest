@@ -276,6 +276,8 @@ const tr: MessageSchema = {
     JOIN_TOKEN_NOT_FOUND: "Katılım linki bulunamadı.",
     JOIN_TOKEN_INACTIVE: "Bu katılım linki artık geçerli değil.",
     AUTH_INSUFFICIENT_ROLE: "Bu işlem için yetkin yok.",
+    FILE_NOT_FOUND: "Dosya bulunamadı.",
+    IMAGE_PROCESS_FAILED: "Görüntü işlenemedi.",
     STORAGE_OBJECT_NOT_FOUND: "Dosya bulunamadı.",
     STORAGE_OPERATION_FAILED: "Dosya işlemi başarısız oldu. Lütfen tekrar dene.",
     MAIL_SEND_FAILED: "E-posta gönderilemedi. Lütfen daha sonra tekrar dene.",
