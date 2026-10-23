@@ -363,10 +363,11 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
 
     <template v-else-if="directory">
       <template v-for="project in directory.projects" :key="project.id">
-        <NFlex class="directory-row" align="center" :size="0" :wrap="false">
+        <NFlex class="directory-row" align="center" :wrap="false">
           <NButton
             class="directory-branch-button"
             quaternary
+            size="small"
             @click="toggle(projectKey(project.id))"
           >
             <NFlex align="center" :size="6" :wrap="false">
@@ -405,7 +406,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
             class="directory-workspace-item"
             :data-id="workspace.id"
           >
-            <NFlex class="directory-row" align="center" :size="0" :wrap="false">
+            <NFlex class="directory-row" align="center" :wrap="false">
               <span
                 v-if="isEditing(project.id)"
                 class="directory-drag-handle"
@@ -416,6 +417,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
               <NButton
                 class="directory-branch-button"
                 quaternary
+                size="small"
                 @click="toggle(workspaceKey(workspace.id))"
               >
                 <NFlex align="center" :size="6" :wrap="false">
@@ -464,6 +466,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
                     <NButton
                       quaternary
                       class="directory-room-button"
+                      size="small"
                       :type="isActive(room.id) ? 'primary' : 'default'"
                       @click="onRoomClick(project.id, room.id)"
                     >
@@ -526,6 +529,7 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
                   <NButton
                     quaternary
                     class="directory-room-button directory-room-button--archived"
+                    size="small"
                     :type="isActive(room.id) ? 'primary' : 'default'"
                     @click="openRoom(room.id)"
                   >

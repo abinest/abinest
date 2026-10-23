@@ -27,6 +27,9 @@ export default {
     directory: "Directory",
     pages: "Pages",
     admin: "Admin",
+    account: "Account",
+    work: "Work",
+    preferences: "Preferences",
   },
   theme: {
     toggle: "Toggle theme",

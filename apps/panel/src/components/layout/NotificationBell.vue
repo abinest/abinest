@@ -3,7 +3,7 @@ import { type Notification } from "@app/contracts";
 import { BellIcon, EyeIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { AxiosError } from "axios";
-import { NBadge, NButton, NFlex, NPopover, NTabPane, NTabs, NText } from "naive-ui";
+import { NBadge, NButton, NFlex, NIcon, NPopover, NTabPane, NTabs, NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -178,11 +178,15 @@ function formatDate(value: string): string {
 </script>
 
 <template>
-  <NPopover v-model:show="open" trigger="click" placement="bottom-end">
+  <NPopover v-model:show="open" trigger="click" placement="top-end">
     <template #trigger>
       <NBadge :value="badge ?? 0" :show="badge !== null">
-        <NButton quaternary :aria-label="t('notifications.open')">
-          <BellIcon :size="18" />
+        <NButton quaternary :aria-label="t('notifications.open')" circle>
+          <template #icon>
+            <NIcon>
+              <BellIcon />
+            </NIcon>
+          </template>
         </NButton>
       </NBadge>
     </template>
@@ -220,7 +224,9 @@ function formatDate(value: string): string {
             @click="onMarkRead(row.id)"
           >
             <template #icon>
-              <EyeIcon :size="16" />
+              <NIcon>
+                <EyeIcon />
+              </NIcon>
             </template>
           </NButton>
         </NFlex>

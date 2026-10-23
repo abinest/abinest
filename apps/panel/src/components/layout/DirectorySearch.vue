@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { NInput } from "naive-ui";
-import { ref } from "vue";
+import { SearchIcon } from "@lucide/vue";
+import { NButton, NIcon } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
-const { t } = useI18n();
+import { useShellSearch } from "@/composables/useShellSearch";
 
-// Local only. Typing must not filter, navigate, or send a request.
-const text = ref("");
+const { t } = useI18n();
+const { toggle } = useShellSearch();
 </script>
 
 <template>
-  <NInput v-model:value="text" class="directory-search" :placeholder="t('nav.search')" clearable />
+  <NButton quaternary :aria-label="t('nav.search')" @click="toggle">
+    <template #icon>
+      <NIcon>
+        <SearchIcon />
+      </NIcon>
+    </template>
+  </NButton>
 </template>
-
-<style scoped>
-.directory-search {
-  max-width: 420px;
-}
-</style>

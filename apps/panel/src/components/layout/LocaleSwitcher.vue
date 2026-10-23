@@ -18,6 +18,7 @@ function selectLocale(value: AppLocale): void {
       :key="value"
       :type="locale === value ? 'primary' : 'default'"
       :aria-label="value.toUpperCase()"
+      size="small"
       @click="selectLocale(value)"
     >
       {{ value.toUpperCase() }}

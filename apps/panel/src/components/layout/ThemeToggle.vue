@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MoonIcon, SunIcon } from "@lucide/vue";
-import { NButton } from "naive-ui";
+import { NButton, NIcon } from "naive-ui";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
@@ -13,7 +13,11 @@ const { isDark } = storeToRefs(theme);
 
 <template>
   <NButton quaternary :aria-label="t('theme.toggle')" @click="theme.toggle()">
-    <SunIcon v-if="isDark" :size="18" />
-    <MoonIcon v-else :size="18" />
+    <template #icon>
+      <NIcon>
+        <SunIcon v-if="isDark" />
+        <MoonIcon v-else />
+      </NIcon>
+    </template>
   </NButton>
 </template>

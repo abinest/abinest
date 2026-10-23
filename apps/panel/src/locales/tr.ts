@@ -29,6 +29,9 @@ const tr: MessageSchema = {
     directory: "Dizin",
     pages: "Sayfalar",
     admin: "Yönetim",
+    account: "Hesap",
+    work: "Çalışma",
+    preferences: "Tercihler",
   },
   theme: {
     toggle: "Temayı değiştir",

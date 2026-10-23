@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ArchiveIcon } from "@lucide/vue";
-import { NButton, NFlex, NText } from "naive-ui";
+import { NButton, NFlex, NIcon, NText } from "naive-ui";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import DirectoryFooter from "@/components/layout/DirectoryFooter.vue";
+import DirectorySearch from "@/components/layout/DirectorySearch.vue";
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
 
 const emit = defineEmits<{ navigate: [] }>();
@@ -24,16 +25,26 @@ function toggleArchived(): void {
 <template>
   <NFlex class="app-directory" vertical>
     <NText class="app-directory-name" strong>{{ t("common.appName") }}</NText>
-    <NFlex class="app-directory-toolbar" align="center" :size="4">
+    <NFlex
+      class="app-directory-toolbar"
+      align="center"
+      justify="space-between"
+      :size="4"
+      :wrap="false"
+    >
       <NButton
         quaternary
-        size="small"
         :type="showArchived ? 'primary' : 'default'"
         :title="showArchived ? t('directory.hideArchived') : t('directory.showArchived')"
         @click="toggleArchived"
       >
-        <ArchiveIcon :size="16" />
+        <template #icon>
+          <NIcon>
+            <ArchiveIcon />
+          </NIcon>
+        </template>
       </NButton>
+      <DirectorySearch />
     </NFlex>
     <div class="app-directory-tree">
       <DirectoryTree :show-archived="showArchived" @navigate="onNavigate" />
@@ -56,7 +67,7 @@ function toggleArchived(): void {
 }
 
 .app-directory-toolbar {
-  padding: 0 4px 4px;
+  padding: 0 8px 4px;
 }
 
 .app-directory-tree {

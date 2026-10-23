@@ -1,28 +1,74 @@
 <script setup lang="ts">
+import { MenuIcon } from "@lucide/vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useMediaQuery } from "@vueuse/core";
-import { NDrawer, NDrawerContent, NLayout, NLayoutContent, NLayoutSider } from "naive-ui";
-import { onMounted, ref, watch } from "vue";
+import {
+  NButton,
+  NCard,
+  NDrawer,
+  NDrawerContent,
+  NIcon,
+  NInput,
+  NLayout,
+  NLayoutContent,
+  NLayoutSider,
+  NModal,
+  type InputInst,
+} from "naive-ui";
+import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterView } from "vue-router";
 
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
-import AppTopbar from "@/components/layout/AppTopbar.vue";
 import {
   DIRECTORY_SIDEBAR_MAX_WIDTH,
   DIRECTORY_SIDEBAR_MIN_WIDTH,
   useDirectorySidebarWidth,
 } from "@/composables/useDirectorySidebarWidth";
 import { useRealtimeRooms } from "@/composables/useRealtimeRooms";
+import { useShellSearch } from "@/composables/useShellSearch";
 
 const { t } = useI18n();
 const isWide = useMediaQuery("(min-width: 1024px)");
 const drawerOpen = ref(false);
 const queryClient = useQueryClient();
 const { width: sidebarWidth, startResize, resetWidth } = useDirectorySidebarWidth();
+const { open: searchOpen } = useShellSearch();
+const searchText = ref("");
+const searchField = ref<InputInst | null>(null);
 useRealtimeRooms();
+
+function isEditableShortcutTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable) {
+    return true;
+  }
+  return target.closest("input, textarea, [contenteditable='true']") instanceof HTMLElement;
+}
+
+function onSearchKeydown(event: KeyboardEvent): void {
+  if (event.repeat || event.code !== "KeyK" || event.altKey || event.shiftKey) {
+    return;
+  }
+  if (!event.metaKey && !event.ctrlKey) {
+    return;
+  }
+  if (!searchOpen.value && isEditableShortcutTarget(event.target)) {
+    return;
+  }
+  event.preventDefault();
+  searchOpen.value = !searchOpen.value;
+}
+
+function focusSearch(): void {
+  void nextTick(() => {
+    searchField.value?.focus();
+  });
+}
 
 function closeDrawer(): void {
   drawerOpen.value = false;
@@ -33,6 +79,7 @@ function openDrawer(): void {
 }
 
 onMounted(() => {
+  globalThis.addEventListener("keydown", onSearchKeydown, true);
   void queryClient.prefetchInfiniteQuery({
     queryKey: queryKeys.projects.list,
     queryFn: ({ pageParam }) => projectsApi.list({ limit: 20, cursor: pageParam }),
@@ -44,6 +91,10 @@ watch(isWide, (wide) => {
   if (wide) {
     drawerOpen.value = false;
   }
+});
+
+onUnmounted(() => {
+  globalThis.removeEventListener("keydown", onSearchKeydown, true);
 });
 </script>
 
@@ -66,12 +117,32 @@ watch(isWide, (wide) => {
       </div>
     </NLayoutSider>
     <NLayout class="app-layout-main">
-      <AppTopbar :show-menu-button="!isWide" @toggle-sidebar="openDrawer" />
+      <div v-if="!isWide" class="app-layout-opener">
+        <NButton quaternary :aria-label="t('nav.directory')" @click="openDrawer">
+          <template #icon>
+            <NIcon>
+              <MenuIcon />
+            </NIcon>
+          </template>
+        </NButton>
+      </div>
       <NLayoutContent content-class="app-layout-content">
         <RouterView />
       </NLayoutContent>
     </NLayout>
   </NLayout>
+
+  <NModal v-model:show="searchOpen" @after-enter="focusSearch">
+    <NCard class="shell-search-card" :bordered="false" size="small">
+      <!-- Local only. Typing must not filter, navigate, or send a request. -->
+      <NInput
+        ref="searchField"
+        v-model:value="searchText"
+        :placeholder="t('nav.search')"
+        clearable
+      />
+    </NCard>
+  </NModal>
 
   <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="sidebarWidth">
     <NDrawerContent body-content-class="app-directory-drawer-content">
@@ -110,6 +181,15 @@ watch(isWide, (wide) => {
 
 .app-layout-main {
   height: 100%;
+}
+
+.app-layout-opener {
+  flex: 0 0 auto;
+  padding: 4px 8px 0;
+}
+
+.shell-search-card {
+  width: min(520px, calc(100vw - 32px));
 }
 
 :deep(.app-layout-content) {
