@@ -1,6 +1,7 @@
 import {
   type DirectoryChangedEvent,
   type MessageCreatedEvent,
+  type MessageUpdatedEvent,
   type RoomReadUpdatedEvent,
   type RoomUnreadUpdatedEvent,
 } from "@app/contracts";
@@ -8,9 +9,7 @@ import { Injectable } from "@nestjs/common";
 import { type Server } from "socket.io";
 
 export type PersonalRealtimeEvent =
-  | RoomUnreadUpdatedEvent
-  | RoomReadUpdatedEvent
-  | DirectoryChangedEvent;
+  RoomUnreadUpdatedEvent | RoomReadUpdatedEvent | DirectoryChangedEvent;
 
 /** Fan-out helper used after successful HTTP commits. No-ops until the gateway binds a server. */
 @Injectable()
@@ -22,6 +21,10 @@ export class RealtimePublisher {
   }
 
   emitMessageCreated(event: MessageCreatedEvent): void {
+    this.server?.to(this.roomChannel(event.roomId)).emit("event", event);
+  }
+
+  emitMessageUpdated(event: MessageUpdatedEvent): void {
     this.server?.to(this.roomChannel(event.roomId)).emit("event", event);
   }
 

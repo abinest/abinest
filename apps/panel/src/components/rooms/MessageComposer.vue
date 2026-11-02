@@ -1,21 +1,33 @@
 <script setup lang="ts">
 import { createChatMessageSchema } from "@app/contracts";
-import { type FormInst, NButton, NForm, NFormItem } from "naive-ui";
-import { ref } from "vue";
+import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
+import { computed, ref } from "vue";
 
+import MessageEditBanner from "@/components/rooms/MessageEditBanner.vue";
 import RichMessageField from "@/components/rooms/RichMessageField.vue";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     roomId: string;
     submitLabel: string;
     disabled?: boolean;
+    busy?: boolean;
+    error?: string | null;
+    /** Non-null when the composer is editing an existing message. */
+    editingPreview?: string | null;
+    mentionLabels?: Readonly<Record<string, string>>;
   }>(),
-  { disabled: false },
+  {
+    disabled: false,
+    busy: false,
+    error: null,
+    editingPreview: null,
+    mentionLabels: () => ({}),
+  },
 );
 
-const emit = defineEmits<{ submit: [body: string] }>();
+const emit = defineEmits<{ submit: [body: string]; cancel: [] }>();
 
 const body = defineModel<string>("body", { required: true });
 
@@ -24,7 +36,12 @@ const rules = {
   body: useZodFieldRule(createChatMessageSchema.shape.body, "message"),
 };
 
+const isEditing = computed(() => props.editingPreview != null);
+
 async function onSubmit(): Promise<void> {
+  if (props.busy || props.disabled) {
+    return;
+  }
   body.value = body.value.trim();
   try {
     await formRef.value?.validate();
@@ -38,13 +55,39 @@ async function onSubmit(): Promise<void> {
   }
 
   const next = parsed.data.body;
-  body.value = "";
+  if (!isEditing.value) {
+    body.value = "";
+  }
   emit("submit", next);
+}
+
+function onCancel(): void {
+  emit("cancel");
+}
+
+function onEscape(): void {
+  if (!isEditing.value || props.busy || props.disabled) {
+    return;
+  }
+  onCancel();
 }
 </script>
 
 <template>
-  <NForm ref="formRef" :model="{ body }" :rules="rules" @submit.prevent="onSubmit">
+  <NForm
+    ref="formRef"
+    class="message-composer"
+    :model="{ body }"
+    :rules="rules"
+    @submit.prevent="onSubmit"
+    @keydown.escape="onEscape"
+  >
+    <MessageEditBanner
+      v-if="isEditing && editingPreview != null"
+      :preview="editingPreview"
+      :disabled="busy"
+      @cancel="onCancel"
+    />
     <NFormItem
       class="message-composer-field"
       path="body"
@@ -57,8 +100,10 @@ async function onSubmit(): Promise<void> {
           class="message-composer-input"
           density="compact"
           :room-id="roomId"
-          :disabled="disabled"
+          :disabled="disabled || busy"
+          :mention-labels="mentionLabels"
           @submit="onSubmit"
+          @escape="onEscape"
         />
         <NButton
           class="message-composer-send"
@@ -66,15 +111,23 @@ async function onSubmit(): Promise<void> {
           type="primary"
           attr-type="submit"
           :disabled="disabled"
+          :loading="busy"
         >
           {{ submitLabel }}
         </NButton>
       </div>
     </NFormItem>
+    <NText v-if="error" type="error">{{ error }}</NText>
   </NForm>
 </template>
 
 <style scoped>
+.message-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .message-composer-field {
   margin: 0;
 }

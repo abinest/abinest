@@ -30,3 +30,24 @@ export function prependConfirmedMessage(
     pages: [{ ...first, data: [message, ...first.data] }, ...rest],
   };
 }
+
+/** Replaces a message already present in an infinite list by id; no-op if missing. */
+export function replaceConfirmedMessage(
+  current: InfiniteData<MessageListPage, string | undefined> | undefined,
+  message: Message,
+): InfiniteData<MessageListPage, string | undefined> | undefined {
+  if (!current) {
+    return current;
+  }
+  const hasMessage = current.pages.some((page) => page.data.some((row) => row.id === message.id));
+  if (!hasMessage) {
+    return current;
+  }
+  return {
+    ...current,
+    pages: current.pages.map((page) => ({
+      ...page,
+      data: page.data.map((row) => (row.id === message.id ? message : row)),
+    })),
+  };
+}

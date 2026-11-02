@@ -290,7 +290,7 @@ enum MessageMentionKind {
 }
 
 model Message {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   roomId         String
   authorId       String
   parentId       String?
@@ -298,8 +298,9 @@ model Message {
   body           String
   sequence       Int
   lastActivityAt DateTime
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  editedAt       DateTime?
 
   room     Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
   author   User             @relation(fields: [authorId], references: [id], onDelete: Cascade)

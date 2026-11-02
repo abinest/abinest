@@ -27,6 +27,7 @@ export const messageSchema = z.object({
   mentions: z.array(messageMentionViewSchema),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  editedAt: z.string().datetime().nullable(),
 });
 
 export type Message = z.infer<typeof messageSchema>;
@@ -70,3 +71,23 @@ export const createMessageSchema = z
   .strict();
 
 export type CreateMessageInput = z.infer<typeof createMessageSchema>;
+
+/** PATCH body for a chat, private, group, or announcement-reply message. */
+export const updateChatMessageSchema = createChatMessageSchema;
+
+export type UpdateChatMessageInput = z.infer<typeof updateChatMessageSchema>;
+
+/** PATCH body for an announcement root (title required, body optional). */
+export const updateAnnouncementRootSchema = createAnnouncementRootSchema;
+
+export type UpdateAnnouncementRootInput = z.infer<typeof updateAnnouncementRootSchema>;
+
+/** Loose PATCH envelope; service validates by message kind. */
+export const updateMessageSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    body: z.string().trim().max(4000).optional(),
+  })
+  .strict();
+
+export type UpdateMessageInput = z.infer<typeof updateMessageSchema>;

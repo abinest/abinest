@@ -1,10 +1,11 @@
 import {
   type Directory,
+  type Message,
   type MessageListPage,
   type RealtimeEvent,
   type Room,
 } from "@app/contracts";
-import { type InfiniteData, useQueryClient } from "@tanstack/vue-query";
+import { type InfiniteData, type QueryClient, useQueryClient } from "@tanstack/vue-query";
 import { onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 
@@ -16,9 +17,44 @@ import {
   unsubscribeRoom,
   useRealtimeSocket,
 } from "@/composables/useRealtimeSocket";
-import { prependConfirmedMessage } from "@/lib/message-cache";
+import { prependConfirmedMessage, replaceConfirmedMessage } from "@/lib/message-cache";
 import { isRoomRouteName } from "@/router";
 import { useOutboxStore } from "@/stores/outbox.store";
+
+/** Apply a patched message to every message cache that may hold that id. */
+export function applyMessageUpdated(queryClient: QueryClient, message: Message): void {
+  const patchList = (key: readonly unknown[]): void => {
+    queryClient.setQueryData<InfiniteData<MessageListPage, string | undefined>>(key, (current) =>
+      replaceConfirmedMessage(current, message),
+    );
+  };
+
+  patchList(queryKeys.rooms.messages(message.roomId));
+  patchList(queryKeys.messages.older(message.roomId, message.id));
+  patchList(queryKeys.messages.newer(message.roomId, message.id));
+  if (message.parentId) {
+    patchList(queryKeys.messages.replies(message.parentId));
+  }
+  queryClient.setQueryData<Message>(queryKeys.messages.detail(message.id), (current) =>
+    current?.id === message.id ? message : current,
+  );
+
+  // Around windows keyed by another focus id may still hold this message.
+  for (const query of queryClient.getQueriesData<InfiniteData<MessageListPage, string | undefined>>(
+    {
+      queryKey: ["messages", message.roomId],
+    },
+  )) {
+    const [key, data] = query;
+    if (!data) {
+      continue;
+    }
+    const next = replaceConfirmedMessage(data, message);
+    if (next !== data) {
+      queryClient.setQueryData(key, next);
+    }
+  }
+}
 
 export function applyDirectoryEvent(directory: Directory, event: RealtimeEvent): Directory {
   if (event.type !== "room.unread.updated" && event.type !== "room.read.updated") {
@@ -97,6 +133,7 @@ export function useRealtimeRooms(): void {
     if (roomId) {
       await subscribeRoom(roomId);
       await queryClient.invalidateQueries({ queryKey: queryKeys.rooms.messages(roomId) });
+      await queryClient.invalidateQueries({ queryKey: ["messages"] });
     }
   }
 
@@ -136,6 +173,12 @@ export function useRealtimeRooms(): void {
         return;
       }
 
+      if (event.type === "message.updated") {
+        applyMessageUpdated(queryClient, event.message);
+        return;
+      }
+
+      // Remaining realtime room payload is message.created.
       const { message, threadId, threadLastActivityAt } = event;
       const foreground = isForegroundActiveRoom(route, event.roomId);
 

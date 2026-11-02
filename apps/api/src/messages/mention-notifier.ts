@@ -18,6 +18,8 @@ export interface MessageMentionedNotice {
   authorId: string;
   authorLabel: string;
   mentionRows: MentionRowInput[];
+  /** When set (message edit), only targets not already covered by these rows are notified. */
+  previousMentionRows?: MentionRowInput[];
 }
 
 interface NotifyTarget {
@@ -25,7 +27,7 @@ interface NotifyTarget {
   mentionKind: MessageMentionKind;
 }
 
-/** Fan-out in-app notifications for message mentions after create commits. */
+/** Fan-out in-app notifications for message mentions after create or content-edit commits. */
 @Injectable()
 export class MentionNotifier {
   private readonly logger = new Logger(MentionNotifier.name);
@@ -40,8 +42,16 @@ export class MentionNotifier {
       return;
     }
 
-    const targets = await this.resolveTargets(notice);
-    for (const target of targets) {
+    const targets = await this.resolveTargets(notice.roomId, notice.authorId, notice.mentionRows);
+    const previous = notice.previousMentionRows;
+    let toNotify = targets;
+    if (previous) {
+      const oldTargets = await this.resolveTargets(notice.roomId, notice.authorId, previous);
+      const oldIds = new Set(oldTargets.map((row) => row.userId));
+      toNotify = targets.filter((row) => !oldIds.has(row.userId));
+    }
+
+    for (const target of toNotify) {
       try {
         await this.notifications.notify({
           userId: target.userId,
@@ -65,23 +75,27 @@ export class MentionNotifier {
     }
   }
 
-  private async resolveTargets(notice: MessageMentionedNotice): Promise<NotifyTarget[]> {
+  private async resolveTargets(
+    roomId: string,
+    authorId: string,
+    mentionRows: MentionRowInput[],
+  ): Promise<NotifyTarget[]> {
     const byUser = new Map<string, MessageMentionKind>();
 
-    for (const row of notice.mentionRows) {
+    for (const row of mentionRows) {
       if (row.kind === "USER" && row.userId) {
         byUser.set(row.userId, "USER");
       }
     }
 
-    const hasEveryone = notice.mentionRows.some((row) => row.kind === "EVERYONE");
+    const hasEveryone = mentionRows.some((row) => row.kind === "EVERYONE");
     if (hasEveryone) {
       const participants = await this.prisma.roomParticipant.findMany({
-        where: { roomId: notice.roomId },
+        where: { roomId },
         select: { userId: true },
       });
       for (const row of participants) {
-        if (row.userId === notice.authorId) {
+        if (row.userId === authorId) {
           continue;
         }
         if (!byUser.has(row.userId)) {
@@ -90,7 +104,7 @@ export class MentionNotifier {
       }
     }
 
-    byUser.delete(notice.authorId);
+    byUser.delete(authorId);
 
     return [...byUser.entries()].map(([userId, mentionKind]) => ({ userId, mentionKind }));
   }

@@ -7,7 +7,7 @@ Giriş yapmış kullanıcının yetkili olduğu odada duyuru kökü, duyuru ceva
 ## Requirements
 
 ### Requirement: Authorized caller lists messages in a room
-A signed-in caller who can see a room MUST be able to list its messages as a cursor page (`data`, `nextCursor`, `hasMore`). For kind `ANNOUNCEMENT` the page MUST include only messages whose `parentId` is empty (roots), and the default order when no sort is given MUST be `lastActivityAt` descending. For kind `CHAT`, `PRIVATE`, and `GROUP` the page MUST include every message in that room, the default order when no sort is given MUST be `createdAt` descending, and those kinds MUST NOT persist a non-empty `parentId`. Each item MUST include id, room id, `parentId`, `title`, `body`, room-local `sequence`, `lastActivityAt`, `createdAt`, `updatedAt`, and the author's public user (`id`, `email`, `name`). A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND`. A request without a valid session MUST be rejected with `401`.
+A signed-in caller who can see a room MUST be able to list its messages as a cursor page (`data`, `nextCursor`, `hasMore`). For kind `ANNOUNCEMENT` the page MUST include only messages whose `parentId` is empty (roots), and the default order when no sort is given MUST be `lastActivityAt` descending. For kind `CHAT`, `PRIVATE`, and `GROUP` the page MUST include every message in that room, the default order when no sort is given MUST be `createdAt` descending, and those kinds MUST NOT persist a non-empty `parentId`. Each item MUST include id, room id, `parentId`, `title`, `body`, room-local `sequence`, `lastActivityAt`, `createdAt`, `updatedAt`, `editedAt`, and the author's public user (`id`, `email`, `name`). `editedAt` MUST be the last content-edit time, or null when the message has never been content-edited. A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND`. A request without a valid session MUST be rejected with `401`.
 
 #### Scenario: Chat page is a flat stream
 - **WHEN** a project member lists messages in a `CHAT` room that has three messages
@@ -20,6 +20,10 @@ A signed-in caller who can see a room MUST be able to list its messages as a cur
 #### Scenario: Private room hides from non-participants
 - **WHEN** a signed-in user who is not a participant lists messages in a `PRIVATE` room
 - **THEN** the system responds with `404` and `ROOM_NOT_FOUND`
+
+#### Scenario: Edited item exposes editedAt
+- **WHEN** a project member lists a room that contains a message whose body was patched
+- **THEN** that item's `editedAt` is the patch time and an unpatched item's `editedAt` is null
 
 ### Requirement: Authorized caller lists replies under an announcement
 A signed-in caller who can see an `ANNOUNCEMENT` room MUST be able to list replies of one root in that room as a cursor page, default `createdAt` ascending when no sort is given. Each reply MUST have that root's id as `parentId`, empty `title`, and the author's public user. A `parentId` that is not a root in that room, or a root in another room, MUST produce `404` and `MESSAGE_NOT_FOUND`. Listing replies for a message in a `CHAT`, `PRIVATE`, or `GROUP` room MUST produce `409` and `ROOM_KIND_INVALID`. A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND`.
@@ -95,13 +99,6 @@ A caller who has a `RoomParticipant` row on a `PRIVATE` or `GROUP` room MUST be 
 #### Scenario: Non-participant cannot post
 - **WHEN** a signed-in user who is not a participant posts to that private room
 - **THEN** the system responds with `404` and `ROOM_NOT_FOUND` and no message is persisted
-
-### Requirement: Messages are not edited or deleted
-The system MUST NOT expose an operation that changes a stored message's `title`, `body`, or `parentId` after create, and MUST NOT expose an operation that deletes a message except by deleting its room or workspace. A client that sends a patch or delete for a message id MUST NOT change that row.
-
-#### Scenario: No message update
-- **WHEN** a client looks for an operation that edits a message body
-- **THEN** no such operation exists and the stored body is unchanged
 
 ### Requirement: Room and message sequence columns are persisted
 The Prisma `Room` model MUST include a required `lastMessageSequence` integer field with default `0`. The Prisma `Message` model MUST include a required `sequence` integer field and a required `lastActivityAt` datetime field with no nullability. The database MUST enforce uniqueness of `(roomId, sequence)` on messages. The database MUST index messages by `(roomId, createdAt)` and by `(roomId, lastActivityAt)`. Existing message indexes on `parentId` and `authorId` and room indexes on `workspaceId` MUST remain. Creating a message MUST atomically increment that room's `lastMessageSequence` and store the resulting value as the message `sequence` inside the same transaction.
@@ -190,7 +187,7 @@ Every successful message create path (chat, private, group, announcement root wi
 - **THEN** the root is persisted and no `MessageMention` row is created for it
 
 ### Requirement: Authorized caller reads one message by id
-A signed-in caller MUST be able to read one message by id. A successful response MUST be that message in the same shape as a list item (`id`, `roomId`, `parentId`, `title`, `body`, `sequence`, `lastActivityAt`, `createdAt`, `updatedAt`, author, mentions). The caller MUST be able to see the message's room under the same visibility rules as a room read. An unknown id MUST produce `404` and `MESSAGE_NOT_FOUND`. A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND` and MUST NOT receive the message body. A request without a valid session MUST be rejected with `401`. This read MUST NOT change stored rows.
+A signed-in caller MUST be able to read one message by id. A successful response MUST be that message in the same shape as a list item (`id`, `roomId`, `parentId`, `title`, `body`, `sequence`, `lastActivityAt`, `createdAt`, `updatedAt`, `editedAt`, author, mentions). The caller MUST be able to see the message's room under the same visibility rules as a room read. An unknown id MUST produce `404` and `MESSAGE_NOT_FOUND`. A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND` and MUST NOT receive the message body. A request without a valid session MUST be rejected with `401`. This read MUST NOT change stored rows.
 
 #### Scenario: Member reads a chat message
 - **WHEN** a project member requests a message that exists in a `CHAT` room they can see
@@ -211,3 +208,75 @@ A signed-in caller MUST be able to read one message by id. A successful response
 #### Scenario: No session
 - **WHEN** a request reads a message without a valid session
 - **THEN** the system responds with `401`
+
+#### Scenario: Edited message includes editedAt
+- **WHEN** a project member reads a message that has been content-patched
+- **THEN** the response `editedAt` is that patch time
+
+### Requirement: Message editedAt is persisted
+The Prisma `Message` model MUST include an optional `editedAt` datetime field that MAY be null. The field MUST have no default. Existing message rows MUST remain with null `editedAt`. The database MUST NOT require `editedAt` and MUST NOT backfill it. Schema changes for `editedAt` MUST be produced only through the API create-only migration script and MUST NOT be hand-edited. This change MUST NOT include a data backfill of existing messages. `id`, `roomId`, `authorId`, `parentId`, `sequence`, `lastActivityAt`, and `createdAt` MUST remain required with their current nullability, uniqueness, indexes, and cascades. `updatedAt` MUST remain.
+
+#### Scenario: Schema stores nullable editedAt
+- **WHEN** the Prisma schema for this change is generated
+- **THEN** `Message.editedAt` is an optional datetime with no default, and existing unique `(roomId, sequence)` and indexes remain
+
+#### Scenario: Existing rows stay unedited
+- **WHEN** the migration is applied to a database that already has messages
+- **THEN** those rows have null `editedAt` and no backfill job runs
+
+#### Scenario: Migration is create-only
+- **WHEN** the schema migration for `editedAt` is produced
+- **THEN** it is generated by the create-only script and is not hand-edited
+
+### Requirement: Author patches their own message
+A signed-in caller MUST be able to patch a message they authored when they can currently see that message's room and that room's `archivedAt` is null. There MUST be no time limit after create. For a message in a `CHAT`, `PRIVATE`, or `GROUP` room, and for an announcement reply, the body MUST include a trimmed `body` of 1 to 4000 characters and MUST NOT include `title` or `parentId`. For an announcement root, the body MUST include a trimmed `title` of 1 to 120 characters and MAY include a trimmed `body` of at most 4000 characters; an omitted or blank body MUST be stored as an empty string. A successful patch whose trimmed `title` and `body` differ from the stored values MUST persist those fields, MUST set `editedAt` to the commit time, MUST return the message in the same shape as a list item including `editedAt`, and MUST leave `id`, `roomId`, `authorId`, `parentId`, `sequence`, `lastActivityAt`, and `createdAt` unchanged. A successful patch whose trimmed `title` and `body` equal the stored values MUST return the current message, MUST NOT change `editedAt` or any stored field, and MUST NOT emit a real-time event. A missing, blank, or over-length field MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change the row. A caller who can see the room but did not author the message MUST receive `404` and `MESSAGE_NOT_FOUND` and MUST NOT change the row. An unknown id MUST produce `404` and `MESSAGE_NOT_FOUND`. A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND`. A patch to a room whose `archivedAt` is set MUST be rejected with `409` and `ROOM_ARCHIVED` and MUST NOT change the row. A request without a valid session MUST be rejected with `401`. Mention validation and index rewrite on patch MUST follow the `message-mentions` capability.
+
+#### Scenario: Author edits a chat body
+- **WHEN** the author of a `CHAT` message submits a different trimmed body of 1 to 4000 characters
+- **THEN** the stored body is the new text, `editedAt` is set, `sequence` is unchanged, and the response includes the new body and `editedAt`
+
+#### Scenario: Author edits an announcement root title
+- **WHEN** the author of an announcement root submits a different trimmed title and the same body
+- **THEN** the stored title changes, `editedAt` is set, and `parentId` stays empty
+
+#### Scenario: Identical patch is a no-op
+- **WHEN** the author submits a body that trims to the stored body and, for a root, a title that trims to the stored title
+- **THEN** the response is the current message, `editedAt` stays as it was, and no real-time event is emitted
+
+#### Scenario: Other member cannot patch
+- **WHEN** a signed-in member who can see the room patches a message they did not author
+- **THEN** the system responds with `404` and `MESSAGE_NOT_FOUND` and the stored body is unchanged
+
+#### Scenario: Archived room rejects a patch
+- **WHEN** the author patches their message in a room whose `archivedAt` is set
+- **THEN** the system responds with `409` and `ROOM_ARCHIVED` and the stored body is unchanged
+
+#### Scenario: Hidden room rejects a patch
+- **WHEN** a signed-in user who cannot see a `PRIVATE` room patches a message they authored there
+- **THEN** the system responds with `404` and `ROOM_NOT_FOUND` and the stored body is unchanged
+
+#### Scenario: Blank chat body is rejected
+- **WHEN** the author submits a blank body for a `CHAT` message
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and the stored body is unchanged
+
+### Requirement: A patch does not change identity, sequence, or unread
+A successful content patch MUST NOT change the message `id`, `roomId`, `authorId`, `parentId`, `sequence`, or `createdAt`. It MUST NOT change that room's `lastMessageSequence`. It MUST NOT change any announcement root's `lastActivityAt`, including when the patched message is that root or a reply under it. It MUST NOT emit `room.unread.updated`. After the patch transaction commits successfully, the system MUST emit `message.updated` for that message. When the patch transaction fails, rolls back, or is a no-op identical patch, the system MUST NOT emit `message.updated`. Missed `message.updated` events MUST be recoverable through reconnect and message HTTP reads.
+
+#### Scenario: Sequence and thread order stay
+- **WHEN** the author patches a reply under an announcement root
+- **THEN** that reply's `sequence` is unchanged and the root's `lastActivityAt` is unchanged
+
+#### Scenario: Unread is not emitted
+- **WHEN** a content patch commits
+- **THEN** no `room.unread.updated` event is emitted for that patch
+
+#### Scenario: Failed patch emits nothing
+- **WHEN** a patch transaction rolls back
+- **THEN** no `message.updated` event is emitted
+
+### Requirement: Messages are not deleted
+The system MUST NOT expose an operation that deletes a message except by deleting its room or workspace. A client that sends a delete for a message id MUST NOT change that row.
+
+#### Scenario: No message delete
+- **WHEN** a client looks for an operation that deletes a message without deleting its room
+- **THEN** no such operation exists and the stored row is unchanged

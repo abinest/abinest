@@ -5,6 +5,7 @@ import {
   type Message,
   type MessageListPage,
   type MessageListQuery,
+  type UpdateMessageInput,
 } from "@app/contracts";
 import { Injectable } from "@nestjs/common";
 
@@ -84,6 +85,72 @@ export class MessagesService {
     }
     await loadVisibleRoom(this.prisma, userId, row.roomId);
     return toMessage(row);
+  }
+
+  async update(userId: string, messageId: string, input: UpdateMessageInput): Promise<Message> {
+    const existing = await this.prisma.message.findUnique({
+      where: { id: messageId },
+      include: {
+        mentions: { select: { kind: true, userId: true } },
+      },
+    });
+    if (!existing) {
+      throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
+    }
+
+    const room = await loadVisibleRoom(this.prisma, userId, existing.roomId);
+    if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
+      throw new AppException(ErrorCode.ROOM_ARCHIVED, {
+        detail: "Archived rooms do not accept message edits.",
+      });
+    }
+    if (existing.authorId !== userId) {
+      throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
+    }
+
+    const next = this.nextContentForUpdate(room, existing, input);
+    const storedTitle = existing.title ?? "";
+    if (next.title === storedTitle && next.body === existing.body) {
+      const row = await this.prisma.message.findUniqueOrThrow({
+        where: { id: existing.id },
+        include: messageWithAuthor,
+      });
+      return toMessage(row);
+    }
+
+    const previousMentionRows: MentionRowInput[] = existing.mentions.map((row) => ({
+      kind: row.kind,
+      userId: row.userId,
+    }));
+
+    const committed = await this.prisma.$transaction(async (tx) => {
+      const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, next.body);
+      const now = new Date();
+      await tx.message.update({
+        where: { id: existing.id },
+        data: {
+          title: next.title,
+          body: next.body,
+          editedAt: now,
+        },
+      });
+      await tx.messageMention.deleteMany({ where: { messageId: existing.id } });
+      await this.persistMentionRows(tx, existing.id, mentionRows);
+      const row = await tx.message.findUniqueOrThrow({
+        where: { id: existing.id },
+        include: messageWithAuthor,
+      });
+      return { row, mentionRows };
+    });
+
+    const message = toMessage(committed.row);
+    this.realtime.emitMessageUpdated({
+      type: "message.updated",
+      roomId: room.id,
+      message,
+    });
+    await this.notifyMentions(message, committed.mentionRows, previousMentionRows);
+    return message;
   }
 
   async listReplies(
@@ -304,7 +371,40 @@ export class MessagesService {
     });
   }
 
-  private async notifyMentions(message: Message, mentionRows: MentionRowInput[]): Promise<void> {
+  private nextContentForUpdate(
+    room: VisibleRoom,
+    existing: { parentId: string | null; title: string | null; body: string },
+    input: UpdateMessageInput,
+  ): { title: string; body: string } {
+    const isAnnouncementRoot = room.kind === "ANNOUNCEMENT" && existing.parentId === null;
+
+    if (isAnnouncementRoot) {
+      if (input.title === undefined) {
+        throw new AppException(ErrorCode.VALIDATION_FAILED, {
+          detail: "Announcement roots require a title.",
+        });
+      }
+      return { title: input.title, body: input.body ?? "" };
+    }
+
+    if (input.title !== undefined) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Only announcement roots can include a title.",
+      });
+    }
+    if (!input.body) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Message body is required.",
+      });
+    }
+    return { title: existing.title ?? "", body: input.body };
+  }
+
+  private async notifyMentions(
+    message: Message,
+    mentionRows: MentionRowInput[],
+    previousMentionRows?: MentionRowInput[],
+  ): Promise<void> {
     if (mentionRows.length === 0) {
       return;
     }
@@ -315,6 +415,7 @@ export class MessagesService {
       authorId: message.author.id,
       authorLabel: authorName && authorName.length > 0 ? authorName : message.author.email,
       mentionRows,
+      ...(previousMentionRows ? { previousMentionRows } : {}),
     });
   }
 

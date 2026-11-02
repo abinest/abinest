@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { type Message, type MessageMentionView } from "@app/contracts";
-import { useInfiniteQuery, useQuery } from "@tanstack/vue-query";
+import { PencilIcon } from "@lucide/vue";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NText } from "naive-ui";
 import { computed, nextTick, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -14,7 +15,9 @@ import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
-import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
+import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
+import { firstLineMessagePreview } from "@/lib/message-preview";
+import { useAuthStore } from "@/stores/auth.store";
 import { useOutboxStore } from "@/stores/outbox.store";
 
 const props = withDefaults(
@@ -29,13 +32,46 @@ const AROUND_PAGE = 10;
 
 const roomId = toRef(props, "roomId");
 const { t, locale } = useI18n();
+const queryClient = useQueryClient();
+const auth = useAuthStore();
 const outbox = useOutboxStore();
 const { messageFor } = useErrorMessage();
 
 const body = ref("");
+const editingId = ref<string | null>(null);
+const editingPreview = ref<string | null>(null);
+const editBody = ref("");
+const editMentionLabels = ref<Record<string, string>>({});
+const stashBody = ref("");
+const editError = ref<string | null>(null);
 const scroller = ref<HTMLElement | null>(null);
 const pinToBottom = ref(true);
 const scrolledFocusId = ref<string | null>(null);
+
+const callerId = computed(() => auth.user?.id ?? null);
+const composerBody = computed({
+  get: () => (editingId.value ? editBody.value : body.value),
+  set: (value: string) => {
+    if (editingId.value) {
+      editBody.value = value;
+      return;
+    }
+    body.value = value;
+  },
+});
+
+const saveEdit = useMutation({
+  mutationFn: (input: { id: string; body: string }) =>
+    messagesApi.update(input.id, { body: input.body }),
+  onSuccess: (message) => {
+    editError.value = null;
+    applyMessageUpdated(queryClient, message);
+    leaveEdit(true);
+  },
+  onError: (error: unknown) => {
+    editError.value = messageFor(error);
+  },
+});
 
 const focusId = computed(() => props.focusMessageId);
 const focused = computed(() => focusId.value != null && focusId.value.length > 0);
@@ -44,7 +80,7 @@ const messagesQuery = useInfiniteQuery({
   queryKey: computed(() => queryKeys.rooms.messages(roomId.value)),
   queryFn: ({ pageParam }) =>
     messagesApi.list(roomId.value, {
-      limit: 20,
+      limit: 50,
       cursor: pageParam,
       sort: "createdAt:desc",
     }),
@@ -235,6 +271,9 @@ interface StreamRow {
   body: string;
   mentions: MessageMentionView[];
   time: string;
+  edited: boolean;
+  canEdit: boolean;
+  editing: boolean;
   delivery: "success" | "loading" | "failed" | null;
   errorCode: string | null;
   clientId: string | null;
@@ -244,6 +283,7 @@ interface StreamRow {
 }
 
 function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
+  const own = callerId.value != null && item.author.id === callerId.value;
   return {
     key: item.id,
     messageId: item.id,
@@ -251,6 +291,9 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
     body: item.body,
     mentions: item.mentions,
     time: formatMessageTime(item.createdAt, locale.value),
+    edited: item.editedAt != null,
+    canEdit: own && !props.readOnly,
+    editing: editingId.value === item.id,
     delivery: acknowledged.value.has(item.id) ? ("success" as const) : null,
     errorCode: null,
     clientId: null,
@@ -283,6 +326,9 @@ const tailRows = computed(() => {
       body: item.body,
       mentions: [] as MessageMentionView[],
       time: formatMessageTime(item.enqueuedAt, locale.value),
+      edited: false,
+      canEdit: false,
+      editing: false,
       delivery: item.status === "failed" ? ("failed" as const) : ("loading" as const),
       errorCode: item.errorCode,
       clientId: item.clientId,
@@ -305,6 +351,7 @@ const empty = computed(() => aroundRows.value.length === 0 && tailRows.value.len
 
 watch(roomId, () => {
   body.value = "";
+  leaveEdit(false);
   pinToBottom.value = !focused.value;
   scrolledFocusId.value = null;
 });
@@ -366,7 +413,50 @@ async function loadNewer(): Promise<void> {
   await newerQuery.fetchNextPage();
 }
 
+function mentionLabelMap(mentions: MessageMentionView[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const mention of mentions) {
+    map[mention.userId] = mention.label;
+  }
+  return map;
+}
+
+function leaveEdit(restoreStash: boolean): void {
+  editingId.value = null;
+  editingPreview.value = null;
+  editBody.value = "";
+  editMentionLabels.value = {};
+  editError.value = null;
+  if (restoreStash) {
+    body.value = stashBody.value;
+  }
+  stashBody.value = "";
+}
+
+function startEdit(message: Message): void {
+  if (props.readOnly || message.author.id !== callerId.value) {
+    return;
+  }
+  if (editingId.value == null) {
+    stashBody.value = body.value;
+  }
+  editingId.value = message.id;
+  editMentionLabels.value = mentionLabelMap(message.mentions);
+  editingPreview.value = firstLineMessagePreview(message.body, editMentionLabels.value);
+  editBody.value = message.body;
+  editError.value = null;
+}
+
+function onCancelEdit(): void {
+  leaveEdit(true);
+}
+
 function onSubmit(value: string): void {
+  if (editingId.value) {
+    editError.value = null;
+    saveEdit.mutate({ id: editingId.value, body: value });
+    return;
+  }
   outbox.enqueue({ kind: "chat", roomId: roomId.value, body: value });
   pinToBottom.value = true;
 }
@@ -377,6 +467,30 @@ function onRetry(clientId: string | null): void {
   }
   outbox.retry(clientId);
   pinToBottom.value = true;
+}
+
+function findConfirmed(messageId: string): Message | null {
+  for (const item of aroundOrdered.value) {
+    if (item.id === messageId) {
+      return item;
+    }
+  }
+  for (const item of liveOrdered.value) {
+    if (item.id === messageId) {
+      return item;
+    }
+  }
+  return null;
+}
+
+function onEditClick(messageId: string | null): void {
+  if (!messageId) {
+    return;
+  }
+  const message = findConfirmed(messageId);
+  if (message) {
+    startEdit(message);
+  }
 }
 </script>
 
@@ -410,6 +524,7 @@ function onRetry(clientId: string | null): void {
                 {
                   'message-row--separated': row.gapBefore,
                   'message-row--focused': row.focused,
+                  'message-row--editing': row.editing,
                 },
               ]"
             >
@@ -447,19 +562,30 @@ function onRetry(clientId: string | null): void {
                   :size="12"
                   :wrap="false"
                 >
-                  <MessageBody :body="row.body" :mentions="row.mentions" />
-                  <NFlex
-                    v-if="!row.lead && row.delivery"
-                    class="message-meta"
-                    align="center"
-                    :size="6"
-                    :wrap="false"
-                  >
+                  <NFlex class="message-content" align="baseline" :size="6" :wrap="false">
+                    <MessageBody :body="row.body" :mentions="row.mentions" />
+                    <NText v-if="row.edited" class="message-edited" depth="3">
+                      {{ t("rooms.edited") }}
+                    </NText>
+                  </NFlex>
+                  <NFlex class="message-meta" align="center" :size="6" :wrap="false">
                     <MessageDeliveryMark
+                      v-if="!row.lead && row.delivery"
                       :status="row.delivery"
                       :error-code="row.errorCode"
                       @retry="onRetry(row.clientId)"
                     />
+                    <NButton
+                      v-if="row.canEdit"
+                      class="message-edit"
+                      quaternary
+                      circle
+                      size="tiny"
+                      :aria-label="t('rooms.editMessage')"
+                      @click="onEditClick(row.messageId)"
+                    >
+                      <PencilIcon :size="14" />
+                    </NButton>
                   </NFlex>
                 </NFlex>
               </NFlex>
@@ -480,7 +606,13 @@ function onRetry(clientId: string | null): void {
               :size="10"
               :wrap="false"
               :data-message-id="row.messageId ?? undefined"
-              :class="['message-row', { 'message-row--separated': row.gapBefore }]"
+              :class="[
+                'message-row',
+                {
+                  'message-row--separated': row.gapBefore,
+                  'message-row--editing': row.editing,
+                },
+              ]"
             >
               <PersonAvatar v-if="row.lead" :person="row.author" />
               <div v-else class="message-avatar-placeholder" />
@@ -516,19 +648,30 @@ function onRetry(clientId: string | null): void {
                   :size="12"
                   :wrap="false"
                 >
-                  <MessageBody :body="row.body" :mentions="row.mentions" />
-                  <NFlex
-                    v-if="!row.lead && row.delivery"
-                    class="message-meta"
-                    align="center"
-                    :size="6"
-                    :wrap="false"
-                  >
+                  <NFlex class="message-content" align="baseline" :size="6" :wrap="false">
+                    <MessageBody :body="row.body" :mentions="row.mentions" />
+                    <NText v-if="row.edited" class="message-edited" depth="3">
+                      {{ t("rooms.edited") }}
+                    </NText>
+                  </NFlex>
+                  <NFlex class="message-meta" align="center" :size="6" :wrap="false">
                     <MessageDeliveryMark
+                      v-if="!row.lead && row.delivery"
                       :status="row.delivery"
                       :error-code="row.errorCode"
                       @retry="onRetry(row.clientId)"
                     />
+                    <NButton
+                      v-if="row.canEdit"
+                      class="message-edit"
+                      quaternary
+                      circle
+                      size="tiny"
+                      :aria-label="t('rooms.editMessage')"
+                      @click="onEditClick(row.messageId)"
+                    >
+                      <PencilIcon :size="14" />
+                    </NButton>
                   </NFlex>
                 </NFlex>
               </NFlex>
@@ -538,11 +681,16 @@ function onRetry(clientId: string | null): void {
       </div>
       <div v-if="!readOnly" class="message-composer">
         <MessageComposer
-          v-model:body="body"
+          v-model:body="composerBody"
           :room-id="roomId"
-          :disabled="!aroundReady"
-          :submit-label="t('rooms.send')"
+          :disabled="!aroundReady || saveEdit.isPending.value"
+          :busy="saveEdit.isPending.value"
+          :error="editError"
+          :editing-preview="editingPreview"
+          :mention-labels="editMentionLabels"
+          :submit-label="editingId ? t('rooms.saveEdit') : t('rooms.send')"
           @submit="onSubmit"
+          @cancel="onCancelEdit"
         />
       </div>
     </div>
@@ -591,6 +739,11 @@ function onRetry(clientId: string | null): void {
   max-width: 100%;
 }
 
+.message-row:hover {
+  background-color: color-mix(in srgb, var(--primary-color) 4%, transparent);
+  border-radius: 8px;
+}
+
 .message-author {
   min-width: 0;
   overflow: hidden;
@@ -607,9 +760,48 @@ function onRetry(clientId: string | null): void {
   animation: permalink-focus-flash 5s ease-out;
 }
 
+.message-row--editing {
+  margin-inline: -6px;
+  padding: 6px 6px 6px 8px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
+
 .message-avatar-placeholder {
   width: 32px;
   flex-shrink: 0;
+}
+
+.message-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.message-edited {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-style: italic;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
+}
+
+.message-edit {
+  flex-shrink: 0;
+  color: var(--n-text-color-3, currentColor);
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.message-row:hover .message-edit,
+.message-row--editing .message-edit {
+  opacity: 1;
+}
+
+.message-edit:hover {
+  color: var(--primary-color);
 }
 
 .message-time,

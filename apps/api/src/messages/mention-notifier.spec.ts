@@ -131,4 +131,50 @@ describe("MentionNotifier", () => {
 
     expect(notifications.notify).toHaveBeenCalledTimes(2);
   });
+
+  it("notifies only targets added since previousMentionRows", async () => {
+    await notifier.messageMentioned({
+      messageId: "msg-1",
+      roomId: "room-1",
+      authorId: "alice",
+      authorLabel: "alice@example.com",
+      mentionRows: [
+        { kind: "USER", userId: "bob" },
+        { kind: "USER", userId: "carol" },
+      ],
+      previousMentionRows: [{ kind: "USER", userId: "bob" }],
+    });
+
+    const calls = notifyCalls();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.userId).toBe("carol");
+  });
+
+  it("notifies new everyone expansion targets on edit", async () => {
+    await notifier.messageMentioned({
+      messageId: "msg-1",
+      roomId: "room-1",
+      authorId: "alice",
+      authorLabel: "alice@example.com",
+      mentionRows: [{ kind: "EVERYONE", userId: null }],
+      previousMentionRows: [{ kind: "USER", userId: "bob" }],
+    });
+
+    const calls = notifyCalls();
+    expect(calls.map((call) => call.userId).sort()).toEqual(["carol"]);
+    expect(calls[0]?.data?.mentionKind).toBe("EVERYONE");
+  });
+
+  it("does not notify when edit mention set is unchanged", async () => {
+    await notifier.messageMentioned({
+      messageId: "msg-1",
+      roomId: "room-1",
+      authorId: "alice",
+      authorLabel: "alice@example.com",
+      mentionRows: [{ kind: "USER", userId: "bob" }],
+      previousMentionRows: [{ kind: "USER", userId: "bob" }],
+    });
+
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
 });

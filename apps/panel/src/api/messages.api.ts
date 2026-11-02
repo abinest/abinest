@@ -6,6 +6,7 @@ import {
   type MessageListPage,
   messageListPageSchema,
   messageSchema,
+  type UpdateMessageInput,
 } from "@app/contracts";
 
 import { http } from "./http";
@@ -72,6 +73,11 @@ export const messagesApi = {
 
   async get(messageId: string): Promise<Message> {
     const { data } = await http.get<unknown>(`/messages/${encodeURIComponent(messageId)}`);
+    return messageSchema.parse(data);
+  },
+
+  async update(messageId: string, input: UpdateMessageInput): Promise<Message> {
+    const { data } = await http.patch<unknown>(`/messages/${encodeURIComponent(messageId)}`, input);
     return messageSchema.parse(data);
   },
 };

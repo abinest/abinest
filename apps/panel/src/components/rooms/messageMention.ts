@@ -20,6 +20,8 @@ interface MentionListRef {
 interface SuggestionApi {
   items: (props: { query: string }) => Promise<MentionSuggestionItem[]>;
   onOpenChange?: (open: boolean) => void;
+  /** Resolve display label when parsing `@<user:id>` from stored markdown. */
+  resolveLabel?: (userId: string) => string | undefined;
 }
 
 /** TipTap mention atom that serializes to `@<user:id>` / `@everyone`. */
@@ -71,12 +73,13 @@ export function createMessageMention(suggestion: SuggestionApi) {
             return undefined;
           }
           const id = user[1] ?? "";
+          const label = suggestion.resolveLabel?.(id) ?? id;
           return {
             type: "mention",
             raw: user[0],
             attributes: {
               id,
-              label: id,
+              label,
               mentionKind: "USER",
             },
           };

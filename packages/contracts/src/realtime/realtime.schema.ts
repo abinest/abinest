@@ -42,6 +42,14 @@ export const messageCreatedEventSchema = z.object({
 
 export type MessageCreatedEvent = z.infer<typeof messageCreatedEventSchema>;
 
+export const messageUpdatedEventSchema = z.object({
+  type: z.literal("message.updated"),
+  roomId: z.string(),
+  message: messageSchema,
+});
+
+export type MessageUpdatedEvent = z.infer<typeof messageUpdatedEventSchema>;
+
 export const roomUnreadUpdatedEventSchema = z.object({
   type: z.literal("room.unread.updated"),
   roomId: z.string(),
@@ -70,6 +78,7 @@ export type DirectoryChangedEvent = z.infer<typeof directoryChangedEventSchema>;
 
 export const realtimeEventSchema = z.discriminatedUnion("type", [
   messageCreatedEventSchema,
+  messageUpdatedEventSchema,
   roomUnreadUpdatedEventSchema,
   roomReadUpdatedEventSchema,
   directoryChangedEventSchema,

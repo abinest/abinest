@@ -1,10 +1,11 @@
 import { type AuthUser } from "@app/contracts";
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
 import { CreateMessageDto } from "./dto/create-message.dto";
 import { ListMessagesDto } from "./dto/list-messages.dto";
+import { UpdateMessageDto } from "./dto/update-message.dto";
 import { MessagesService } from "./messages.service";
 
 @Controller()
@@ -33,5 +34,10 @@ export class MessagesController {
   @Get("messages/:id")
   get(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     return this.messages.get(user.userId, id);
+  }
+
+  @Patch("messages/:id")
+  update(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() dto: UpdateMessageDto) {
+    return this.messages.update(user.userId, id, dto);
   }
 }

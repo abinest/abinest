@@ -47,6 +47,7 @@ export function toMessage(row: {
   lastActivityAt: Date;
   createdAt: Date;
   updatedAt: Date;
+  editedAt: Date | null;
   author: MessageAuthor;
   mentions?: MentionRow[];
 }): Message {
@@ -62,5 +63,6 @@ export function toMessage(row: {
     mentions: toMessageMentions(row.mentions),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    editedAt: row.editedAt ? row.editedAt.toISOString() : null,
   };
 }

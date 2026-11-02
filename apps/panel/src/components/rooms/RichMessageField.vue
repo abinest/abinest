@@ -34,11 +34,13 @@ const props = withDefaults(
     density: "compact" | "thread";
     roomId: string;
     disabled?: boolean;
+    /** userId → label map used when parsing stored `@<user:id>` tokens into the editor. */
+    mentionLabels?: Readonly<Record<string, string>>;
   }>(),
-  { disabled: false },
+  { disabled: false, mentionLabels: () => ({}) },
 );
 
-const emit = defineEmits<{ submit: [] }>();
+const emit = defineEmits<{ submit: []; escape: [] }>();
 
 const model = defineModel<string>({ required: true });
 
@@ -68,6 +70,7 @@ const messageMention = createMessageMention({
     mentionMenuOpen.value = open;
   },
   items: async ({ query }) => loadMentionItems(query),
+  resolveLabel: (userId) => props.mentionLabels[userId],
 });
 
 const editor = useEditor({
@@ -184,7 +187,7 @@ const formatActions = computed(() => {
   ];
 });
 
-watch(model, (value) => {
+function applyMarkdown(value: string): void {
   const instance = editor.value;
   if (!instance) {
     return;
@@ -198,13 +201,52 @@ watch(model, (value) => {
     syncing = false;
     return;
   }
-  if (instance.getMarkdown() === value) {
-    return;
-  }
   syncing = true;
   instance.commands.setContent(value, { contentType: "markdown" });
   syncing = false;
+}
+
+watch(model, (value) => {
+  const instance = editor.value;
+  if (!instance) {
+    return;
+  }
+  if (value.trim().length === 0) {
+    applyMarkdown(value);
+    return;
+  }
+  if (instance.getMarkdown() === value) {
+    return;
+  }
+  applyMarkdown(value);
 });
+
+watch(
+  () => props.mentionLabels,
+  (labels) => {
+    const instance = editor.value;
+    if (!instance || model.value.trim().length === 0 || Object.keys(labels).length === 0) {
+      return;
+    }
+    let needsRelabel = false;
+    instance.state.doc.descendants((node) => {
+      if (needsRelabel || node.type.name !== "mention") {
+        return;
+      }
+      if (node.attrs.mentionKind === "EVERYONE") {
+        return;
+      }
+      const id = typeof node.attrs.id === "string" ? node.attrs.id : "";
+      const expected = labels[id];
+      if (expected && node.attrs.label !== expected) {
+        needsRelabel = true;
+      }
+    });
+    if (needsRelabel) {
+      applyMarkdown(model.value);
+    }
+  },
+);
 
 watch(
   () => props.disabled,
@@ -255,6 +297,10 @@ async function loadMentionItems(query: string): Promise<MentionSuggestionItem[]>
 function onEditorKeyDown(event: KeyboardEvent): boolean {
   if (mentionMenuOpen.value) {
     return false;
+  }
+  if (event.key === "Escape") {
+    emit("escape");
+    return true;
   }
   if (event.key !== "Enter" || props.disabled) {
     return false;

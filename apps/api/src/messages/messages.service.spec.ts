@@ -77,6 +77,7 @@ function privateRoom() {
 function messageRow(overrides: Record<string, unknown> = {}): {
   id: string;
   roomId: string;
+  authorId: string;
   parentId: string | null;
   title: string | null;
   body: string;
@@ -84,12 +85,14 @@ function messageRow(overrides: Record<string, unknown> = {}): {
   lastActivityAt: Date;
   createdAt: Date;
   updatedAt: Date;
+  editedAt: Date | null;
   author: ReturnType<typeof author>;
   mentions: [];
 } {
   return {
     id: "msg-1",
     roomId: "room-chat",
+    authorId: "user-a",
     parentId: null,
     title: "",
     body: "merhaba",
@@ -97,6 +100,7 @@ function messageRow(overrides: Record<string, unknown> = {}): {
     lastActivityAt: createdAt,
     createdAt,
     updatedAt,
+    editedAt: null,
     author: author(),
     mentions: [],
     ...overrides,
@@ -149,11 +153,15 @@ describe("MessagesService", () => {
       update: jest.fn(),
       groupBy: jest.fn(),
     },
-    messageMention: { createMany: jest.fn() },
+    messageMention: { createMany: jest.fn(), deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
-  const realtime = { emitToUser: jest.fn(), emitMessageCreated: jest.fn() };
+  const realtime = {
+    emitToUser: jest.fn(),
+    emitMessageCreated: jest.fn(),
+    emitMessageUpdated: jest.fn(),
+  };
   const mentionNotifier = { messageMentioned: jest.fn().mockResolvedValue(undefined) };
   const service = new MessagesService(
     prisma as unknown as PrismaService,
@@ -530,12 +538,187 @@ describe("MessagesService", () => {
     });
   });
 
-  it("does not expose message update or delete", () => {
+  it("exposes patch but not delete", () => {
     expect(Object.getOwnPropertyNames(MessagesController.prototype)).toEqual(
-      expect.arrayContaining(["get", "list", "listReplies", "create"]),
+      expect.arrayContaining(["get", "list", "listReplies", "create", "update"]),
     );
     expect(Object.getOwnPropertyNames(MessagesController.prototype)).not.toEqual(
-      expect.arrayContaining(["update", "remove", "delete", "patch"]),
+      expect.arrayContaining(["remove", "delete"]),
     );
+  });
+
+  it("lets the author patch a chat body", async () => {
+    stubWorkspaceRoom();
+    const existing = messageRow();
+    const updated = messageRow({
+      body: "merhaba duzeltildi",
+      editedAt: new Date("2026-01-04T00:00:00.000Z"),
+    });
+    prisma.message.findUnique.mockResolvedValueOnce(existing);
+    prisma.message.update.mockResolvedValue(updated);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
+
+    const message = await service.update("user-a", "msg-1", { body: "merhaba duzeltildi" });
+
+    expect(message.body).toBe("merhaba duzeltildi");
+    expect(message.editedAt).toBe("2026-01-04T00:00:00.000Z");
+    expect(message.sequence).toBe(1);
+    expect(prisma.message.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "msg-1" },
+        data: expect.objectContaining({
+          body: "merhaba duzeltildi",
+          title: "",
+          editedAt: expect.any(Date) as Date,
+        }) as unknown,
+      }),
+    );
+    expect(prisma.messageMention.deleteMany).toHaveBeenCalledWith({
+      where: { messageId: "msg-1" },
+    });
+    expect(realtime.emitMessageUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "message.updated", roomId: "room-chat" }),
+    );
+    expect(realtime.emitToUser).not.toHaveBeenCalled();
+  });
+
+  it("lets the author patch an announcement root title", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    const existing = messageRow({
+      id: "root-1",
+      roomId: "room-announce",
+      title: "Eski",
+      body: "govde",
+    });
+    const updated = messageRow({
+      id: "root-1",
+      roomId: "room-announce",
+      title: "Yeni",
+      body: "govde",
+      editedAt: new Date("2026-01-04T00:00:00.000Z"),
+    });
+    prisma.message.findUnique.mockResolvedValueOnce(existing);
+    prisma.message.update.mockResolvedValue(updated);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
+
+    const message = await service.update("user-a", "root-1", { title: "Yeni", body: "govde" });
+
+    expect(message.title).toBe("Yeni");
+    expect(message.body).toBe("govde");
+    expect(message.editedAt).toBe("2026-01-04T00:00:00.000Z");
+    expect(prisma.message.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ title: "Yeni", body: "govde" }) as unknown,
+      }),
+    );
+  });
+
+  it("no-ops an identical chat patch", async () => {
+    stubWorkspaceRoom();
+    const existing = messageRow();
+    prisma.message.findUnique.mockResolvedValueOnce(existing);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(existing);
+
+    const message = await service.update("user-a", "msg-1", { body: "merhaba" });
+
+    expect(message.body).toBe("merhaba");
+    expect(message.editedAt).toBeNull();
+    expect(prisma.message.update).not.toHaveBeenCalled();
+    expect(prisma.messageMention.deleteMany).not.toHaveBeenCalled();
+    expect(realtime.emitMessageUpdated).not.toHaveBeenCalled();
+    expect(mentionNotifier.messageMentioned).not.toHaveBeenCalled();
+  });
+
+  it("rejects a patch from a non-author", async () => {
+    stubWorkspaceRoom();
+    prisma.message.findUnique.mockResolvedValueOnce(messageRow({ authorId: "user-b" }));
+
+    await expect(service.update("user-a", "msg-1", { body: "hack" })).rejects.toMatchObject({
+      code: ErrorCode.MESSAGE_NOT_FOUND,
+    });
+    expect(prisma.message.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a patch in an archived room", async () => {
+    stubWorkspaceRoom(chatRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }));
+    prisma.message.findUnique.mockResolvedValueOnce(messageRow());
+
+    await expect(service.update("user-a", "msg-1", { body: "merhaba" })).rejects.toMatchObject({
+      code: ErrorCode.ROOM_ARCHIVED,
+    });
+    expect(prisma.message.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a blank chat body on patch", async () => {
+    stubWorkspaceRoom();
+    prisma.message.findUnique.mockResolvedValueOnce(messageRow());
+
+    await expect(service.update("user-a", "msg-1", { body: "" })).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+    });
+    expect(prisma.message.update).not.toHaveBeenCalled();
+  });
+
+  it("notifies only newly added mention targets on patch", async () => {
+    stubWorkspaceRoom();
+    const existing = messageRow({
+      body: "@<user:bob>",
+      mentions: [{ kind: "USER", userId: "bob" }],
+    });
+    const updated = messageRow({
+      body: "@<user:bob> @<user:carol>",
+      editedAt: new Date("2026-01-04T00:00:00.000Z"),
+    });
+    prisma.message.findUnique.mockResolvedValueOnce(existing);
+    prisma.roomParticipant.findMany.mockResolvedValue([
+      { userId: "user-a" },
+      { userId: "bob" },
+      { userId: "carol" },
+    ]);
+    prisma.message.update.mockResolvedValue(updated);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
+
+    await service.update("user-a", "msg-1", {
+      body: "@<user:bob> @<user:carol>",
+    });
+
+    expect(mentionNotifier.messageMentioned).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mentionRows: expect.arrayContaining([
+          { kind: "USER", userId: "bob" },
+          { kind: "USER", userId: "carol" },
+        ]) as unknown,
+        previousMentionRows: [{ kind: "USER", userId: "bob" }],
+      }),
+    );
+  });
+
+  it("clears mention rows when an announcement root body becomes empty", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    const existing = messageRow({
+      id: "root-1",
+      roomId: "room-announce",
+      title: "Baslik",
+      body: "@<user:bob>",
+      mentions: [{ kind: "USER", userId: "bob" }],
+    });
+    const updated = messageRow({
+      id: "root-1",
+      roomId: "room-announce",
+      title: "Baslik",
+      body: "",
+      editedAt: new Date("2026-01-04T00:00:00.000Z"),
+    });
+    prisma.message.findUnique.mockResolvedValueOnce(existing);
+    prisma.message.update.mockResolvedValue(updated);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
+
+    await service.update("user-a", "root-1", { title: "Baslik" });
+
+    expect(prisma.messageMention.deleteMany).toHaveBeenCalledWith({
+      where: { messageId: "root-1" },
+    });
+    expect(prisma.messageMention.createMany).not.toHaveBeenCalled();
+    expect(mentionNotifier.messageMentioned).not.toHaveBeenCalled();
   });
 });

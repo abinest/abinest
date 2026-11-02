@@ -3,7 +3,9 @@ import {
   type CreateAnnouncementReplyInput as CreateThreadReplyInput,
   type Message,
   type MessageListPage,
+  type MessageMentionView,
 } from "@app/contracts";
+import { PencilIcon } from "@lucide/vue";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -21,7 +23,11 @@ import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { applyMessageUpdated } from "@/composables/useRealtimeRooms";
+import { firstLineMessagePreview } from "@/lib/message-preview";
+import { useAuthStore } from "@/stores/auth.store";
 
 const props = withDefaults(
   defineProps<{
@@ -40,12 +46,42 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n();
 const queryClient = useQueryClient();
+const auth = useAuthStore();
 const { messageFor } = useErrorMessage();
 
 const showAll = ref(false);
 const replyOpen = ref(false);
 const body = ref("");
 const writeError = ref<string | null>(null);
+
+type EditTarget = { kind: "root"; id: string } | { kind: "reply"; id: string };
+
+const editTarget = ref<EditTarget | null>(null);
+const editTitle = ref("");
+const editBody = ref("");
+const editPreview = ref<string | null>(null);
+const editMentionLabels = ref<Record<string, string>>({});
+const editError = ref<string | null>(null);
+const stashReplyBody = ref("");
+const stashReplyOpen = ref(false);
+
+const callerId = computed(() => auth.user?.id ?? null);
+const editingRoot = computed(
+  () => editTarget.value?.kind === "root" && editTarget.value.id === props.thread.id,
+);
+const editingReplyId = computed(() =>
+  editTarget.value?.kind === "reply" ? editTarget.value.id : null,
+);
+const replyComposerBody = computed({
+  get: () => (editTarget.value?.kind === "reply" ? editBody.value : body.value),
+  set: (value: string) => {
+    if (editTarget.value?.kind === "reply") {
+      editBody.value = value;
+      return;
+    }
+    body.value = value;
+  },
+});
 
 const repliesQuery = useInfiniteQuery({
   queryKey: computed(() => queryKeys.messages.replies(props.thread.id)),
@@ -100,6 +136,13 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => props.roomId,
+  () => {
+    leaveEdit(false);
+  },
+);
+
 async function revealFocusedReply(replyId: string): Promise<void> {
   showAll.value = true;
   while (
@@ -130,12 +173,93 @@ const sendReply = useMutation({
   },
 });
 
+const saveEdit = useMutation({
+  mutationFn: (input: { id: string; title?: string; body?: string }) =>
+    messagesApi.update(input.id, {
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.body !== undefined ? { body: input.body } : {}),
+    }),
+  onSuccess: (message) => {
+    editError.value = null;
+    applyMessageUpdated(queryClient, message);
+    leaveEdit(true);
+  },
+  onError: (error: unknown) => {
+    editError.value = messageFor(error);
+  },
+});
+
 function authorLabel(author: { name: string | null; email: string }): string {
   const name = author.name?.trim() ?? "";
   if (name.length > 0) {
     return name;
   }
   return author.email;
+}
+
+function mentionLabelMap(mentions: MessageMentionView[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const mention of mentions) {
+    map[mention.userId] = mention.label;
+  }
+  return map;
+}
+
+function canEdit(message: Message): boolean {
+  return !props.readOnly && callerId.value != null && message.author.id === callerId.value;
+}
+
+function leaveEdit(restoreStash: boolean): void {
+  editTarget.value = null;
+  editTitle.value = "";
+  editBody.value = "";
+  editPreview.value = null;
+  editMentionLabels.value = {};
+  editError.value = null;
+  if (restoreStash) {
+    body.value = stashReplyBody.value;
+    replyOpen.value = stashReplyOpen.value;
+  } else {
+    replyOpen.value = false;
+  }
+  stashReplyBody.value = "";
+  stashReplyOpen.value = false;
+}
+
+function startRootEdit(): void {
+  if (!canEdit(props.thread)) {
+    return;
+  }
+  if (editTarget.value == null) {
+    stashReplyBody.value = body.value;
+    stashReplyOpen.value = replyOpen.value;
+  }
+  editTarget.value = { kind: "root", id: props.thread.id };
+  editTitle.value = props.thread.title ?? "";
+  editMentionLabels.value = mentionLabelMap(props.thread.mentions);
+  editBody.value = props.thread.body;
+  editPreview.value = firstLineMessagePreview(
+    props.thread.title ?? props.thread.body,
+    editMentionLabels.value,
+  );
+  editError.value = null;
+}
+
+function startReplyEdit(reply: Message): void {
+  if (!canEdit(reply)) {
+    return;
+  }
+  if (editTarget.value == null) {
+    stashReplyBody.value = body.value;
+    stashReplyOpen.value = replyOpen.value;
+  }
+  editTarget.value = { kind: "reply", id: reply.id };
+  editTitle.value = "";
+  editMentionLabels.value = mentionLabelMap(reply.mentions);
+  editBody.value = reply.body;
+  editPreview.value = firstLineMessagePreview(reply.body, editMentionLabels.value);
+  editError.value = null;
+  replyOpen.value = true;
 }
 
 function appendReply(created: Message): void {
@@ -176,8 +300,25 @@ function replyStamp(value: string): string {
 }
 
 function onSubmit(value: string): void {
+  if (editTarget.value?.kind === "reply") {
+    editError.value = null;
+    saveEdit.mutate({ id: editTarget.value.id, body: value });
+    return;
+  }
   writeError.value = null;
   sendReply.mutate({ parentId: props.thread.id, body: value });
+}
+
+function onRootEditSubmit(value: { title: string; body?: string }): void {
+  if (editTarget.value?.kind !== "root") {
+    return;
+  }
+  editError.value = null;
+  saveEdit.mutate({
+    id: editTarget.value.id,
+    title: value.title,
+    body: value.body ?? "",
+  });
 }
 </script>
 
@@ -185,7 +326,10 @@ function onSubmit(value: string): void {
   <div
     :data-thread-id="thread.id"
     :data-message-id="thread.id"
-    :class="{ 'thread-card--focused': focusRoot }"
+    :class="{
+      'thread-card--focused': focusRoot,
+      'thread-card--editing': editingRoot,
+    }"
   >
     <NCard size="small">
       <NFlex vertical :size="8">
@@ -193,16 +337,53 @@ function onSubmit(value: string): void {
           <PersonAvatar :person="thread.author" />
           <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
             <NText strong>{{ authorLabel(thread.author) }}</NText>
-            <MessagePermalinkTime
-              class="thread-time"
-              :room-id="roomId"
-              :message-id="thread.id"
-              :label="postedAt"
-            />
+            <NFlex align="center" :size="6" :wrap="false">
+              <MessagePermalinkTime
+                class="thread-time"
+                :room-id="roomId"
+                :message-id="thread.id"
+                :label="postedAt"
+              />
+              <NButton
+                v-if="canEdit(thread)"
+                class="message-edit"
+                quaternary
+                circle
+                size="tiny"
+                :aria-label="t('rooms.editMessage')"
+                @click="startRootEdit"
+              >
+                <PencilIcon :size="14" />
+              </NButton>
+            </NFlex>
           </NFlex>
         </NFlex>
-        <NText strong>{{ thread.title }}</NText>
-        <MessageBody v-if="thread.body" :body="thread.body" :mentions="thread.mentions" />
+        <ThreadComposer
+          v-if="editingRoot"
+          v-model:title="editTitle"
+          v-model:body="editBody"
+          :room-id="roomId"
+          :busy="saveEdit.isPending.value"
+          :error="editError"
+          :editing-preview="editPreview"
+          :mention-labels="editMentionLabels"
+          @submit="onRootEditSubmit"
+          @cancel="leaveEdit(true)"
+        />
+        <div v-else class="thread-root-body">
+          <NFlex align="baseline" :size="6" :wrap="false">
+            <NText strong>{{ thread.title }}</NText>
+            <NText v-if="thread.editedAt && !thread.body" class="message-edited" depth="3">
+              {{ t("rooms.edited") }}
+            </NText>
+          </NFlex>
+          <NFlex v-if="thread.body" align="baseline" :size="6" :wrap="false">
+            <MessageBody :body="thread.body" :mentions="thread.mentions" />
+            <NText v-if="thread.editedAt" class="message-edited" depth="3">
+              {{ t("rooms.edited") }}
+            </NText>
+          </NFlex>
+        </div>
 
         <NDivider
           v-if="
@@ -215,7 +396,7 @@ function onSubmit(value: string): void {
         <NText v-else-if="repliesQuery.isError.value" type="error">
           {{ messageFor(repliesQuery.error.value) }}
         </NText>
-        <template v-else>
+        <div v-else class="thread-replies">
           <NButton
             v-if="!showAll && hasMoreReplies"
             text
@@ -232,38 +413,65 @@ function onSubmit(value: string): void {
               :size="10"
               :wrap="false"
               :data-message-id="reply.id"
-              :class="{ 'thread-reply-row--focused': focusReplyId === reply.id }"
+              :class="[
+                'thread-reply-row',
+                {
+                  'thread-reply-row--focused': focusReplyId === reply.id,
+                  'thread-reply-row--editing': editingReplyId === reply.id,
+                },
+              ]"
             >
               <PersonAvatar :person="reply.author" :size="24" />
               <NFlex class="thread-reply" vertical :size="2">
                 <NFlex justify="space-between" align="baseline" :wrap="false">
                   <NText strong>{{ authorLabel(reply.author) }}</NText>
-                  <MessagePermalinkTime
-                    class="thread-time"
-                    :room-id="roomId"
-                    :message-id="reply.id"
-                    :label="replyStamp(reply.createdAt)"
-                  />
+                  <NFlex align="center" :size="6" :wrap="false">
+                    <MessagePermalinkTime
+                      class="thread-time"
+                      :room-id="roomId"
+                      :message-id="reply.id"
+                      :label="replyStamp(reply.createdAt)"
+                    />
+                    <NButton
+                      v-if="canEdit(reply)"
+                      class="message-edit"
+                      quaternary
+                      circle
+                      size="tiny"
+                      :aria-label="t('rooms.editMessage')"
+                      @click="startReplyEdit(reply)"
+                    >
+                      <PencilIcon :size="14" />
+                    </NButton>
+                  </NFlex>
                 </NFlex>
-                <MessageBody :body="reply.body" :mentions="reply.mentions" />
+                <NFlex align="baseline" :size="6" :wrap="false">
+                  <MessageBody :body="reply.body" :mentions="reply.mentions" />
+                  <NText v-if="reply.editedAt" class="message-edited" depth="3">
+                    {{ t("rooms.edited") }}
+                  </NText>
+                </NFlex>
               </NFlex>
             </NFlex>
           </NFlex>
-        </template>
-        <template v-if="!readOnly">
+        </div>
+        <div v-if="!readOnly && !editingRoot" class="thread-reply-footer">
           <NDivider class="thread-divider">
             <NButton text @click="replyOpen = true">{{ t("rooms.replyToThread") }}</NButton>
           </NDivider>
           <MessageComposer
-            v-if="replyOpen"
-            v-model:body="body"
+            v-if="replyOpen || editingReplyId"
+            v-model:body="replyComposerBody"
             :room-id="roomId"
-            :busy="sendReply.isPending.value"
-            :error="writeError"
-            :submit-label="t('rooms.reply')"
+            :busy="editingReplyId ? saveEdit.isPending.value : sendReply.isPending.value"
+            :error="editingReplyId ? editError : writeError"
+            :editing-preview="editingReplyId ? editPreview : null"
+            :mention-labels="editMentionLabels"
+            :submit-label="editingReplyId ? t('rooms.saveEdit') : t('rooms.reply')"
             @submit="onSubmit"
+            @cancel="leaveEdit(true)"
           />
-        </template>
+        </div>
       </NFlex>
     </NCard>
   </div>
@@ -276,6 +484,15 @@ function onSubmit(value: string): void {
   min-width: 0;
 }
 
+.thread-root-body,
+.thread-replies,
+.thread-reply-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 .thread-time {
   flex-shrink: 0;
 }
@@ -284,18 +501,57 @@ function onSubmit(value: string): void {
   margin: 4px 0;
 }
 
+.message-edited {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-style: italic;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
+}
+
+.message-edit {
+  flex-shrink: 0;
+  opacity: 0;
+  color: var(--n-text-color-3, currentColor);
+  transition:
+    opacity 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.thread-card--editing .message-edit,
+.thread-reply-row:hover .message-edit,
+.thread-reply-row--editing .message-edit,
+:deep(.n-card):hover .message-edit {
+  opacity: 1;
+}
+
+.message-edit:hover {
+  color: var(--primary-color);
+}
+
 .thread-card--focused :deep(.n-card) {
-  animation: permalink-focus-flash 5s ease-out;
+  animation: permalink-focus-flash 2s ease-out;
+}
+
+.thread-reply-row--focused,
+.thread-reply-row--editing {
+  border-radius: 10px;
 }
 
 .thread-reply-row--focused {
-  border-radius: 8px;
-  animation: permalink-focus-flash 5s ease-out;
+  animation: permalink-focus-flash 2s ease-out;
+}
+
+.thread-reply-row--editing {
+  margin-inline: -4px;
+  padding: 6px 4px 6px 8px;
+  background-color: color-mix(in srgb, var(--primary-color) 8%, transparent);
 }
 
 @keyframes permalink-focus-flash {
   from {
-    background-color: color-mix(in srgb, var(--primary-color) 42%, transparent);
+    background-color: color-mix(in srgb, var(--primary-color) 22%, transparent);
   }
 }
 </style>
