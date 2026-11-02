@@ -1,14 +1,23 @@
 <script setup lang="ts">
 import { NAvatar } from "naive-ui";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+
+import { usersApi } from "@/api/users.api";
 
 const props = withDefaults(
   defineProps<{
-    person: { name: string | null; email: string };
+    person: {
+      id?: string;
+      name: string | null;
+      email: string;
+      avatarUpdatedAt?: string | Date | null;
+    };
     size?: number;
   }>(),
   { size: 32 },
 );
+
+const imageFailed = ref(false);
 
 const initials = computed(() => {
   const name = props.person.name?.trim() ?? "";
@@ -18,10 +27,42 @@ const initials = computed(() => {
   const second = parts[1]?.charAt(0) ?? parts[0]?.charAt(1) ?? "";
   return `${first}${second}`.toUpperCase();
 });
+
+const avatarSrc = computed(() => {
+  const id = props.person.id;
+  const stamp = props.person.avatarUpdatedAt;
+  if (!id || stamp == null || imageFailed.value) {
+    return undefined;
+  }
+  return usersApi.avatarUrl(id, "thumb", stamp);
+});
+
+watch(
+  () => [props.person.id, props.person.avatarUpdatedAt] as const,
+  () => {
+    imageFailed.value = false;
+  },
+);
+
+function onError(): void {
+  imageFailed.value = true;
+}
 </script>
 
 <template>
-  <NAvatar class="person-avatar" round :size="size" aria-hidden="true">{{ initials }}</NAvatar>
+  <!-- Default slot with children suppresses `src` in Naive Avatar; use #fallback. -->
+  <NAvatar
+    class="person-avatar"
+    round
+    :size="size"
+    :src="avatarSrc"
+    object-fit="cover"
+    aria-hidden="true"
+    @error="onError"
+  >
+    <template v-if="!avatarSrc">{{ initials }}</template>
+    <template #fallback>{{ initials }}</template>
+  </NAvatar>
 </template>
 
 <style scoped>

@@ -16,6 +16,8 @@ export const messageAuthorSchema = z.object({
   id: z.string(),
   email: z.email(),
   name: z.string().nullable(),
+  /** Null when the author has no avatar; ISO datetime or Date when set. */
+  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
 });
 
 export type MessageAuthor = z.infer<typeof messageAuthorSchema>;

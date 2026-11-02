@@ -23,8 +23,8 @@ jest.mock("./mention-notifier", () => ({
 const createdAt = new Date("2026-01-02T00:00:00.000Z");
 const updatedAt = new Date("2026-01-03T00:00:00.000Z");
 
-function author(id = "user-a") {
-  return { id, email: `${id}@example.com`, name: id };
+function author(id = "user-a", avatarUpdatedAt: Date | string | null = null) {
+  return { id, email: `${id}@example.com`, name: id, avatarUpdatedAt };
 }
 
 function announcementRoom(overrides: Record<string, unknown> = {}) {
@@ -218,6 +218,7 @@ describe("MessagesService", () => {
     expect(page.data).toHaveLength(3);
     expect(page.data.map((row) => row.parentId)).toEqual([null, null, null]);
     expect(page.data.map((row) => row.title)).toEqual(["", "", ""]);
+    expect(page.data.every((row) => row.author.avatarUpdatedAt === null)).toBe(true);
     expect(prisma.message.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { roomId: "room-chat" },
@@ -225,6 +226,18 @@ describe("MessagesService", () => {
         take: 21,
       }),
     );
+  });
+
+  it("includes author avatarUpdatedAt when the stamp is set", async () => {
+    stubWorkspaceRoom();
+    const stamp = new Date("2026-04-01T00:00:00.000Z");
+    prisma.message.findMany.mockResolvedValue([
+      messageRow({ id: "m1", author: author("user-b", stamp) }),
+    ]);
+
+    const page = await service.list("user-a", "room-chat", listQuery());
+
+    expect(page.data[0]?.author.avatarUpdatedAt).toBe("2026-04-01T00:00:00.000Z");
   });
 
   it("lists only announcement roots", async () => {

@@ -12,7 +12,7 @@ const createdAt = new Date("2026-01-02T00:00:00.000Z");
 const updatedAt = new Date("2026-01-03T00:00:00.000Z");
 
 function user(id: string, name = id) {
-  return { id, email: `${id}@example.com`, name };
+  return { id, email: `${id}@example.com`, name, avatarUpdatedAt: null as Date | null };
 }
 
 function participant(

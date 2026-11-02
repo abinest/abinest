@@ -14,6 +14,7 @@ export const messageAuthorSelect = {
   id: true,
   email: true,
   name: true,
+  avatarUpdatedAt: true,
 } satisfies Prisma.UserSelect;
 
 export const roomDetailInclude = {
@@ -27,6 +28,7 @@ interface AuthorRow {
   id: string;
   email: string;
   name: string | null;
+  avatarUpdatedAt: Date | null;
 }
 
 interface ParticipantRow {
@@ -39,7 +41,12 @@ interface ParticipantRow {
 }
 
 export function toMessageAuthor(user: AuthorRow): MessageAuthor {
-  return { id: user.id, email: user.email, name: user.name };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    avatarUpdatedAt: user.avatarUpdatedAt?.toISOString() ?? null,
+  };
 }
 
 export function toRoomParticipant(row: ParticipantRow): RoomParticipant {
@@ -93,7 +100,12 @@ export function toRoom(
     participants: ParticipantRow[];
   },
   callerId: string,
-  cursor: { unreadCount: number; lastReadSequence: number; lastReadAt: Date | null; hiddenAt: Date | null },
+  cursor: {
+    unreadCount: number;
+    lastReadSequence: number;
+    lastReadAt: Date | null;
+    hiddenAt: Date | null;
+  },
 ): Room {
   const isDirect = room.kind === "PRIVATE" || room.kind === "GROUP";
   const other = room.participants.find((row) => row.userId !== callerId);

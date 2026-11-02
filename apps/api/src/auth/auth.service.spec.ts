@@ -339,6 +339,76 @@ describe("AuthService avatar", () => {
     });
   });
 
+  it("getUserAvatar reads another user's thumb", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...userRow,
+      id: "user-2",
+      avatarUpdatedAt: new Date("2026-03-01T00:00:00.000Z"),
+    });
+    storage.getObject.mockResolvedValue({
+      body: Readable.from([Buffer.from("webp")]),
+      metadata: {
+        key: "users/user-2/avatar-thumb.webp",
+        size: 4,
+        metadata: {},
+      },
+    });
+
+    const result = await service.getUserAvatar("user-2", "thumb");
+
+    expect(result.contentType).toBe("image/webp");
+    expect(storage.getObject).toHaveBeenCalledWith("users/user-2/avatar-thumb.webp");
+  });
+
+  it("getUserAvatar reads own sm by user id", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...userRow,
+      avatarUpdatedAt: new Date("2026-03-01T00:00:00.000Z"),
+    });
+    storage.getObject.mockResolvedValue({
+      body: Readable.from([Buffer.from("webp")]),
+      metadata: {
+        key: "users/user-1/avatar-sm.webp",
+        size: 4,
+        metadata: {},
+      },
+    });
+
+    const result = await service.getUserAvatar("user-1", "sm");
+
+    expect(result.byteSize).toBe(4);
+    expect(storage.getObject).toHaveBeenCalledWith("users/user-1/avatar-sm.webp");
+  });
+
+  it("getUserAvatar maps missing stamp to AVATAR_NOT_FOUND", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow);
+
+    await expect(service.getUserAvatar("user-2", "thumb")).rejects.toMatchObject({
+      code: ErrorCode.AVATAR_NOT_FOUND,
+    });
+  });
+
+  it("getUserAvatar maps unknown user to AVATAR_NOT_FOUND", async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(service.getUserAvatar("missing", "thumb")).rejects.toMatchObject({
+      code: ErrorCode.AVATAR_NOT_FOUND,
+    });
+  });
+
+  it("getUserAvatar fails when storage is unavailable", async () => {
+    const withoutStorage = new AuthService(
+      prisma as unknown as PrismaService,
+      sessions as unknown as SessionService,
+      imageProcess as unknown as ImageProcessService,
+      undefined,
+    );
+
+    await expect(withoutStorage.getUserAvatar("user-1", "thumb")).rejects.toMatchObject({
+      code: ErrorCode.NOT_FOUND,
+    });
+  });
+
   it("deletes avatar objects and clears stamp", async () => {
     prisma.user.findUnique.mockResolvedValue({
       ...userRow,

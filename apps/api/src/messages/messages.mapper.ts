@@ -59,7 +59,15 @@ export function toMessage(row: {
     body: row.body,
     sequence: row.sequence,
     lastActivityAt: row.lastActivityAt.toISOString(),
-    author: { id: row.author.id, email: row.author.email, name: row.author.name },
+    author: {
+      id: row.author.id,
+      email: row.author.email,
+      name: row.author.name,
+      avatarUpdatedAt:
+        row.author.avatarUpdatedAt instanceof Date
+          ? row.author.avatarUpdatedAt.toISOString()
+          : row.author.avatarUpdatedAt,
+    },
     mentions: toMessageMentions(row.mentions),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

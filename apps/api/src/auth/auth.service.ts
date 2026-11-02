@@ -190,6 +190,21 @@ export class AuthService {
     }
   }
 
+  /**
+   * Same bytes as getAvatar, but unknown users map to AVATAR_NOT_FOUND so
+   * existence is not distinguishable from a missing avatar on public reads.
+   */
+  async getUserAvatar(userId: string, size: AvatarSize): Promise<AvatarContentResult> {
+    try {
+      return await this.getAvatar(userId, size);
+    } catch (error) {
+      if (error instanceof AppException && error.code === ErrorCode.USER_NOT_FOUND) {
+        throw this.avatarNotFound();
+      }
+      throw error;
+    }
+  }
+
   async deleteAvatar(userId: string): Promise<void> {
     const storage = this.requireStorage();
     const user = await this.requireUser(userId);

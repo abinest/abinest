@@ -19,6 +19,7 @@ export interface OutboxAuthor {
   id: string;
   email: string;
   name: string | null;
+  avatarUpdatedAt: string | Date | null;
 }
 
 export interface OutboxItem {
@@ -49,7 +50,11 @@ function isOutboxKind(value: unknown): value is OutboxKind {
   return value === "chat" || value === "thread" || value === "reply";
 }
 
-function parseFailedItems(value: unknown, userId: string): OutboxItem[] {
+function parseFailedItems(
+  value: unknown,
+  userId: string,
+  avatarUpdatedAt: string | Date | null,
+): OutboxItem[] {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -99,7 +104,7 @@ function parseFailedItems(value: unknown, userId: string): OutboxItem[] {
       threadId: item.kind === "reply" ? threadId : null,
       title: item.kind === "thread" ? title : null,
       body: item.body,
-      author: { id: userId, email: authorRow.email, name },
+      author: { id: userId, email: authorRow.email, name, avatarUpdatedAt },
       enqueuedAt: item.enqueuedAt,
       status: "failed",
       errorCode,
@@ -108,13 +113,13 @@ function parseFailedItems(value: unknown, userId: string): OutboxItem[] {
   return parsed;
 }
 
-function readFailed(userId: string): OutboxItem[] {
+function readFailed(userId: string, avatarUpdatedAt: string | Date | null): OutboxItem[] {
   try {
     const raw = localStorage.getItem(failedStorageKey(userId));
     if (!raw) {
       return [];
     }
-    return parseFailedItems(JSON.parse(raw) as unknown, userId);
+    return parseFailedItems(JSON.parse(raw) as unknown, userId, avatarUpdatedAt);
   } catch {
     return [];
   }
@@ -139,7 +144,8 @@ export const useOutboxStore = defineStore("outbox", () => {
 
   function restoreFailed(userId: string): void {
     persistedUserId.value = userId;
-    const saved = readFailed(userId);
+    const stamp = auth.user?.avatarUpdatedAt ?? null;
+    const saved = readFailed(userId, stamp);
     if (saved.length === 0) {
       return;
     }
@@ -200,7 +206,12 @@ export const useOutboxStore = defineStore("outbox", () => {
       threadId: draft.kind === "reply" ? draft.threadId : null,
       title: draft.kind === "thread" ? draft.title : null,
       body: draft.body,
-      author: { id: user.id, email: user.email, name: user.name ?? null },
+      author: {
+        id: user.id,
+        email: user.email,
+        name: user.name ?? null,
+        avatarUpdatedAt: user.avatarUpdatedAt ?? null,
+      },
       enqueuedAt: new Date().toISOString(),
       status: "queued",
       errorCode: null,

@@ -465,7 +465,7 @@ export class RoomsService {
         lastReadAt: Date | null;
         lastReadSequence: number;
         hiddenAt: Date | null;
-        user: { id: string; email: string; name: string | null };
+        user: { id: string; email: string; name: string | null; avatarUpdatedAt: Date | null };
       }[];
     },
     userId: string,

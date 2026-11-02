@@ -267,7 +267,12 @@ const acknowledged = computed(() => new Set(outbox.acknowledgedIds));
 interface StreamRow {
   key: string;
   messageId: string | null;
-  author: { id: string; email: string; name: string | null };
+  author: {
+    id: string;
+    email: string;
+    name: string | null;
+    avatarUpdatedAt: string | Date | null;
+  };
   body: string;
   mentions: MessageMentionView[];
   time: string;

@@ -1,13 +1,14 @@
 import {
   type AdminUser,
   type AdminUserListPage,
+  type AvatarSize,
   type UpdateAdminUserInput,
   type UserRole,
   adminUserListPageSchema,
   adminUserSchema,
 } from "@app/contracts";
 
-import { http } from "./http";
+import { API_BASE_URL, http } from "./http";
 
 export interface ListUsersParams {
   limit?: number;
@@ -49,5 +50,19 @@ export const usersApi = {
   async update(id: string, input: UpdateAdminUserInput): Promise<AdminUser> {
     const { data } = await http.patch<unknown>(`/users/${encodeURIComponent(id)}`, input);
     return adminUserSchema.parse(data);
+  },
+
+  /**
+   * Same-origin avatar URL for `<img>` / `NAvatar` `:src`.
+   * Session cookie authenticates the GET; `v` cache-busts after replace.
+   */
+  avatarUrl(userId: string, size: AvatarSize, avatarUpdatedAt: string | Date): string {
+    const version =
+      avatarUpdatedAt instanceof Date ? avatarUpdatedAt.toISOString() : avatarUpdatedAt;
+    const params = new URLSearchParams({
+      size,
+      v: version,
+    });
+    return `${API_BASE_URL}/users/${encodeURIComponent(userId)}/avatar?${params.toString()}`;
   },
 };
