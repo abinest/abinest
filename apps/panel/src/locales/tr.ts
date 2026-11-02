@@ -192,6 +192,12 @@ const tr: MessageSchema = {
     unsavedConfirm: "Kaydedilmemiş değişiklikler var. Vazgeçilsin mi?",
     discard: "Vazgeç",
   },
+  mentions: {
+    open: "Bahsetmeler",
+    empty: "Bahsetme yok.",
+    more: "Daha fazla bahsetme",
+    roomMissing: "Oda yok",
+  },
   notifications: {
     open: "Bildirimler",
     unread: "Okunmamış",

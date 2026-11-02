@@ -1,4 +1,9 @@
-import { ErrorCode, type NotificationListQuery } from "@app/contracts";
+import {
+  ErrorCode,
+  MESSAGE_MENTIONED_NOTIFICATION_TYPE,
+  type NotificationListQuery,
+  notificationListQuerySchema,
+} from "@app/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type AppConfigService } from "../config/app-config.service";
@@ -35,12 +40,19 @@ function notificationRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function listQuery(unread?: boolean): NotificationListQuery {
-  return {
-    limit: 10,
-    sort: [],
-    ...(unread === undefined ? {} : { filter: { unread } }),
+function listQuery(
+  unread?: boolean,
+  typeFilter?: { type?: string; excludeType?: string },
+): NotificationListQuery {
+  if (unread === undefined && typeFilter === undefined) {
+    return { limit: 10, sort: [] };
+  }
+  const filter: NonNullable<NotificationListQuery["filter"]> = {
+    unread,
+    type: typeFilter?.type,
+    excludeType: typeFilter?.excludeType,
   };
+  return { limit: 10, sort: [], filter };
 }
 
 describe("NotificationService", () => {
@@ -95,6 +107,64 @@ describe("NotificationService", () => {
         orderBy: [{ createdAt: "desc" }],
       }),
     );
+  });
+
+  it("lists one notification type", async () => {
+    await service.listForUser(
+      "user-1",
+      listQuery(undefined, { type: MESSAGE_MENTIONED_NOTIFICATION_TYPE }),
+    );
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", type: MESSAGE_MENTIONED_NOTIFICATION_TYPE },
+      }),
+    );
+  });
+
+  it("excludes one notification type", async () => {
+    await service.listForUser(
+      "user-1",
+      listQuery(undefined, { excludeType: MESSAGE_MENTIONED_NOTIFICATION_TYPE }),
+    );
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", type: { not: MESSAGE_MENTIONED_NOTIFICATION_TYPE } },
+      }),
+    );
+  });
+
+  it("applies unread and type together", async () => {
+    await service.listForUser(
+      "user-1",
+      listQuery(true, { type: MESSAGE_MENTIONED_NOTIFICATION_TYPE }),
+    );
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: "user-1",
+          readAt: null,
+          type: MESSAGE_MENTIONED_NOTIFICATION_TYPE,
+        },
+      }),
+    );
+  });
+
+  it("rejects both type filters and an empty type", () => {
+    const both = notificationListQuerySchema.safeParse({
+      filter: {
+        type: MESSAGE_MENTIONED_NOTIFICATION_TYPE,
+        excludeType: "project.member_joined",
+      },
+    });
+    const empty = notificationListQuerySchema.safeParse({
+      filter: { type: "" },
+    });
+
+    expect(both.success).toBe(false);
+    expect(empty.success).toBe(false);
   });
 
   it("sets readAt when the notification is unread", async () => {

@@ -104,12 +104,18 @@ export class NotificationService {
       return { data: [], nextCursor: null, hasMore: false };
     }
 
+    const filter = query.filter;
     const where: Prisma.NotificationWhereInput = {
       userId,
-      ...(query.filter?.unread === true
+      ...(filter?.unread === true
         ? { readAt: null }
-        : query.filter?.unread === false
+        : filter?.unread === false
           ? { readAt: { not: null } }
+          : {}),
+      ...(filter?.type !== undefined
+        ? { type: filter.type }
+        : filter?.excludeType !== undefined
+          ? { type: { not: filter.excludeType } }
           : {}),
     };
 

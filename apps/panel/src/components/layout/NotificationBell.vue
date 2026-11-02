@@ -6,20 +6,16 @@ import { AxiosError } from "axios";
 import { NBadge, NButton, NFlex, NIcon, NPopover, NTabPane, NTabs, NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 
 import { notificationsApi } from "@/api/notifications.api";
 import { queryKeys } from "@/api/query-keys";
 import { useErrorMessage } from "@/composables/useErrorMessage";
-import { useNotificationNavError } from "@/composables/useNotificationNavError";
 
 const PAGE_SIZE = 10;
 
 const { t, locale } = useI18n();
-const router = useRouter();
 const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
-const { navError } = useNotificationNavError();
 
 const open = ref(false);
 const tab = ref("unread");
@@ -35,7 +31,12 @@ function isUnavailableList(error: unknown): boolean {
 
 async function listPage(unread: boolean, cursor: string | undefined) {
   try {
-    return await notificationsApi.list({ limit: PAGE_SIZE, cursor, unread });
+    return await notificationsApi.list({
+      limit: PAGE_SIZE,
+      cursor,
+      unread,
+      excludeType: MESSAGE_MENTIONED_NOTIFICATION_TYPE,
+    });
   } catch (error) {
     if (isUnavailableList(error)) {
       return { data: [], nextCursor: null, hasMore: false };
@@ -45,7 +46,7 @@ async function listPage(unread: boolean, cursor: string | undefined) {
 }
 
 const unreadQuery = useInfiniteQuery({
-  queryKey: queryKeys.notifications.unread,
+  queryKey: queryKeys.notifications.bell.unread,
   queryFn: ({ pageParam }) => listPage(true, pageParam),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -53,7 +54,7 @@ const unreadQuery = useInfiniteQuery({
 });
 
 const readQuery = useInfiniteQuery({
-  queryKey: queryKeys.notifications.read,
+  queryKey: queryKeys.notifications.bell.read,
   queryFn: ({ pageParam }) => listPage(false, pageParam),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -133,8 +134,7 @@ const markRead = useMutation({
     markError.value = null;
   },
   onSuccess: () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unread });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.read });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
   },
   onError: (error) => {
     markError.value = messageFor(error);
@@ -156,43 +156,6 @@ function onMarkRead(id: string): void {
 
 function loadMore(): void {
   void activeQuery.value.fetchNextPage();
-}
-
-function mentionPermalink(row: Notification): { roomId: string; messageId: string } | null {
-  if (row.type !== MESSAGE_MENTIONED_NOTIFICATION_TYPE) {
-    return null;
-  }
-  const roomId = row.data?.roomId;
-  const messageId = row.data?.messageId;
-  if (typeof roomId !== "string" || roomId.length === 0) {
-    return null;
-  }
-  if (typeof messageId !== "string" || messageId.length === 0) {
-    return null;
-  }
-  return { roomId, messageId };
-}
-
-async function onRowActivate(row: Notification): Promise<void> {
-  const permalink = mentionPermalink(row);
-  if (!permalink) {
-    return;
-  }
-  open.value = false;
-  navError.value = null;
-  if (row.readAt == null) {
-    try {
-      await notificationsApi.markRead(row.id);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unread });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.read });
-    } catch (error) {
-      navError.value = messageFor(error);
-    }
-  }
-  void router.push({
-    name: "room-message",
-    params: { roomId: permalink.roomId, messageId: permalink.messageId },
-  });
 }
 
 function rowTitle(row: Notification): string {
@@ -250,8 +213,6 @@ function formatDate(value: string): string {
           justify="space-between"
           align="center"
           :wrap="false"
-          :class="{ 'notification-row--link': mentionPermalink(row) != null }"
-          @click="void onRowActivate(row)"
         >
           <NFlex class="notification-content" vertical :size="0">
             <NText>{{ rowTitle(row) }}</NText>
@@ -290,9 +251,5 @@ function formatDate(value: string): string {
 .notification-content {
   flex: 1;
   min-width: 0;
-}
-
-.notification-row--link {
-  cursor: pointer;
 }
 </style>

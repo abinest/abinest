@@ -190,6 +190,12 @@ export default {
     unsavedConfirm: "You have unsaved changes. Discard them?",
     discard: "Discard",
   },
+  mentions: {
+    open: "Mentions",
+    empty: "No mentions.",
+    more: "More mentions",
+    roomMissing: "Room unavailable",
+  },
   notifications: {
     open: "Notifications",
     unread: "Unread",

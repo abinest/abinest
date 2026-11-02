@@ -15,12 +15,18 @@ params:query {
   ~cursor:
   ~sort: createdAt:desc
   ~filter[unread]: true
+  ~filter[type]: message.mentioned
+  ~filter[excludeType]: message.mentioned
 }
 
 
 docs {
   Omitting `filter[unread]` returns both read and unread notifications.
   `filter[unread]=true` returns unread only.
+  `filter[type]` keeps one exact type. `filter[excludeType]` drops that type.
+  Send only one of those two. Together the request is `422` `VALIDATION_FAILED`.
+  Omitting both type filters returns every type. An empty type value is rejected.
+  The unchecked request above stays unfiltered.
 }
 
 tests {

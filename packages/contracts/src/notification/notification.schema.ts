@@ -61,17 +61,33 @@ export const NOTIFICATION_SORTABLE_FIELDS = ["createdAt"] as const;
 
 export type NotificationSortField = (typeof NOTIFICATION_SORTABLE_FIELDS)[number];
 
-export const notificationListFilterSchema = z.object({
-  /**
-   * `true` returns only rows whose `readAt` is empty.
-   * `false` returns only rows whose `readAt` is set.
-   * Omit the field to return both.
-   */
-  unread: z
-    .enum(["true", "false"])
-    .optional()
-    .transform((value) => (value === undefined ? undefined : value === "true")),
-});
+const notificationTypeFilterSchema = z.string().min(1).max(120);
+
+export const notificationListFilterSchema = z
+  .object({
+    /**
+     * `true` returns only rows whose `readAt` is empty.
+     * `false` returns only rows whose `readAt` is set.
+     * Omit the field to return both.
+     */
+    unread: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => (value === undefined ? undefined : value === "true")),
+    /** Exact `Notification.type`. Mutually exclusive with `excludeType`. */
+    type: notificationTypeFilterSchema.optional(),
+    /** Every type except this value. Mutually exclusive with `type`. */
+    excludeType: notificationTypeFilterSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.type !== undefined && value.excludeType !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Set only one of filter[type] and filter[excludeType].",
+        path: ["excludeType"],
+      });
+    }
+  });
 
 export type NotificationListFilter = z.infer<typeof notificationListFilterSchema>;
 

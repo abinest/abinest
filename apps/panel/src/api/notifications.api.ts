@@ -10,20 +10,29 @@ import { http } from "./http";
 export interface ListNotificationsParams {
   limit?: number;
   cursor?: string;
-  unread: boolean;
+  unread?: boolean;
+  type?: string;
+  excludeType?: string;
 }
 
 /** In-app notification endpoints. Responses are checked against the shared contracts. */
 export const notificationsApi = {
   async list(params: ListNotificationsParams): Promise<NotificationListPage> {
-    const query: Record<string, string | number> = {
-      "filter[unread]": params.unread ? "true" : "false",
-    };
+    const query: Record<string, string | number> = {};
     if (params.limit !== undefined) {
       query.limit = params.limit;
     }
     if (params.cursor) {
       query.cursor = params.cursor;
+    }
+    if (params.unread !== undefined) {
+      query["filter[unread]"] = params.unread ? "true" : "false";
+    }
+    if (params.type !== undefined) {
+      query["filter[type]"] = params.type;
+    }
+    if (params.excludeType !== undefined) {
+      query["filter[excludeType]"] = params.excludeType;
     }
 
     const { data } = await http.get<unknown>("/notifications", { params: query });

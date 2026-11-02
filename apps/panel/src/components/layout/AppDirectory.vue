@@ -7,6 +7,7 @@ import { useI18n } from "vue-i18n";
 import DirectoryFooter from "@/components/layout/DirectoryFooter.vue";
 import DirectorySearch from "@/components/layout/DirectorySearch.vue";
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
+import MentionInbox from "@/components/layout/MentionInbox.vue";
 
 const emit = defineEmits<{ navigate: [] }>();
 
@@ -44,7 +45,10 @@ function toggleArchived(): void {
           </NIcon>
         </template>
       </NButton>
-      <DirectorySearch />
+      <NFlex align="center" :size="4" :wrap="false">
+        <MentionInbox @navigate="onNavigate" />
+        <DirectorySearch />
+      </NFlex>
     </NFlex>
     <div class="app-directory-tree">
       <DirectoryTree :show-archived="showArchived" @navigate="onNavigate" />

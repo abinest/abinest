@@ -22,8 +22,15 @@ export const queryKeys = {
     preview: (token: string) => ["join-tokens", "preview", token] as const,
   },
   notifications: {
-    unread: ["notifications", "unread"] as const,
-    read: ["notifications", "read"] as const,
+    all: ["notifications"] as const,
+    bell: {
+      unread: ["notifications", "bell", "unread"] as const,
+      read: ["notifications", "bell", "read"] as const,
+    },
+    mentions: {
+      list: ["notifications", "mentions"] as const,
+      unread: ["notifications", "mentions", "unread"] as const,
+    },
   },
   timesheet: {
     week: (week: string) => ["timesheet", week] as const,
