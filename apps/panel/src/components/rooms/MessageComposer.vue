@@ -45,7 +45,12 @@ async function onSubmit(): Promise<void> {
 
 <template>
   <NForm ref="formRef" :model="{ body }" :rules="rules" @submit.prevent="onSubmit">
-    <NFormItem class="message-composer-field" path="body" :show-label="false">
+    <NFormItem
+      class="message-composer-field"
+      path="body"
+      :show-label="false"
+      :show-feedback="false"
+    >
       <div class="message-composer-row">
         <RichMessageField
           v-model="body"

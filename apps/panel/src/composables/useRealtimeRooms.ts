@@ -17,6 +17,7 @@ import {
   useRealtimeSocket,
 } from "@/composables/useRealtimeSocket";
 import { prependConfirmedMessage } from "@/lib/message-cache";
+import { isRoomRouteName } from "@/router";
 import { useOutboxStore } from "@/stores/outbox.store";
 
 export function applyDirectoryEvent(directory: Directory, event: RealtimeEvent): Directory {
@@ -55,7 +56,7 @@ export function applyDirectoryEvent(directory: Directory, event: RealtimeEvent):
 }
 
 function routeActiveRoomId(route: ReturnType<typeof useRoute>): string | null {
-  return route.name === "rooms" ? String(route.params.roomId) : null;
+  return isRoomRouteName(route.name) ? String(route.params.roomId) : null;
 }
 
 function isForegroundActiveRoom(route: ReturnType<typeof useRoute>, roomId: string): boolean {
@@ -132,10 +133,6 @@ export function useRealtimeRooms(): void {
         queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
           current ? applyDirectoryEvent(current, event) : current,
         );
-        return;
-      }
-
-      if (event.type !== "message.created") {
         return;
       }
 

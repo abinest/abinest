@@ -15,9 +15,9 @@ import {
   NModal,
   type InputInst,
 } from "naive-ui";
-import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterView } from "vue-router";
+import { RouterView, useRoute, type RouteLocationNormalizedLoaded } from "vue-router";
 
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
@@ -29,8 +29,10 @@ import {
 } from "@/composables/useDirectorySidebarWidth";
 import { useRealtimeRooms } from "@/composables/useRealtimeRooms";
 import { useShellSearch } from "@/composables/useShellSearch";
+import { isRoomRouteName } from "@/router";
 
 const { t } = useI18n();
+const route = useRoute();
 const isWide = useMediaQuery("(min-width: 1024px)");
 const drawerOpen = ref(false);
 const queryClient = useQueryClient();
@@ -39,6 +41,16 @@ const { open: searchOpen } = useShellSearch();
 const searchText = ref("");
 const searchField = ref<InputInst | null>(null);
 useRealtimeRooms();
+
+function roomViewKey(viewRoute: RouteLocationNormalizedLoaded): string | undefined {
+  return isRoomRouteName(viewRoute.name) ? String(viewRoute.params.roomId) : undefined;
+}
+
+const isRoomView = computed(() => isRoomRouteName(route.name));
+
+const layoutContentClass = computed(() =>
+  isRoomView.value ? "app-layout-content app-layout-content--fill" : "app-layout-content",
+);
 
 function isEditableShortcutTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -116,7 +128,7 @@ onUnmounted(() => {
         />
       </div>
     </NLayoutSider>
-    <NLayout class="app-layout-main">
+    <NLayout class="app-layout-main" :class="{ 'app-layout-main--fill': isRoomView }">
       <div v-if="!isWide" class="app-layout-opener">
         <NButton quaternary :aria-label="t('nav.directory')" @click="openDrawer">
           <template #icon>
@@ -126,8 +138,10 @@ onUnmounted(() => {
           </template>
         </NButton>
       </div>
-      <NLayoutContent content-class="app-layout-content">
-        <RouterView />
+      <NLayoutContent :content-class="layoutContentClass">
+        <RouterView v-slot="{ Component, route: viewRoute }">
+          <component :is="Component" :key="roomViewKey(viewRoute)" />
+        </RouterView>
       </NLayoutContent>
     </NLayout>
   </NLayout>
@@ -183,6 +197,25 @@ onUnmounted(() => {
   height: 100%;
 }
 
+.app-layout-main--fill {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-layout-main--fill :deep(.n-layout-scroll-container) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-layout-main--fill :deep(.n-layout-content) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .app-layout-opener {
   flex: 0 0 auto;
   padding: 4px 8px 0;
@@ -194,6 +227,20 @@ onUnmounted(() => {
 
 :deep(.app-layout-content) {
   padding: 24px;
+}
+
+:deep(.app-layout-content--fill) {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:deep(.app-layout-content--fill) > * {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 :deep(.app-directory-drawer-content) {

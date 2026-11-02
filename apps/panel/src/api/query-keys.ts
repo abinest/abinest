@@ -33,10 +33,12 @@ export const queryKeys = {
   rooms: {
     detail: (id: string) => ["rooms", id] as const,
     messages: (roomId: string) => ["rooms", roomId, "messages"] as const,
-    mentionSearch: (roomId: string, q: string) =>
-      ["rooms", roomId, "mention-search", q] as const,
+    mentionSearch: (roomId: string, q: string) => ["rooms", roomId, "mention-search", q] as const,
   },
   messages: {
+    detail: (messageId: string) => ["messages", messageId] as const,
+    older: (roomId: string, messageId: string) => ["messages", roomId, messageId, "older"] as const,
+    newer: (roomId: string, messageId: string) => ["messages", roomId, messageId, "newer"] as const,
     replies: (messageId: string) => ["messages", messageId, "replies"] as const,
   },
 } as const;

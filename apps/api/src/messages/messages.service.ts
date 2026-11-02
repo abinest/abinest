@@ -63,10 +63,7 @@ export class MessagesService {
 
   async create(userId: string, roomId: string, input: CreateMessageInput): Promise<Message> {
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
-    if (
-      (room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") &&
-      room.archivedAt !== null
-    ) {
+    if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, {
         detail: "Archived rooms do not accept new messages.",
       });
@@ -75,6 +72,18 @@ export class MessagesService {
       return this.createAnnouncement(userId, room, input);
     }
     return this.createChat(userId, room, input);
+  }
+
+  async get(userId: string, messageId: string): Promise<Message> {
+    const row = await this.prisma.message.findUnique({
+      where: { id: messageId },
+      include: messageWithAuthor,
+    });
+    if (!row) {
+      throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
+    }
+    await loadVisibleRoom(this.prisma, userId, row.roomId);
+    return toMessage(row);
   }
 
   async listReplies(

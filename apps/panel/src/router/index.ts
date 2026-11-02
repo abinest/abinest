@@ -14,6 +14,10 @@ declare module "vue-router" {
   }
 }
 
+export function isRoomRouteName(name: unknown): boolean {
+  return name === "rooms" || name === "room-message";
+}
+
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -119,7 +123,9 @@ export const router = createRouter({
         },
         {
           path: "rooms/:roomId/messages/:messageId",
-          redirect: (to) => ({ name: "rooms", params: { roomId: String(to.params.roomId) } }),
+          name: "room-message",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/rooms/RoomView.vue"),
         },
       ],
     },

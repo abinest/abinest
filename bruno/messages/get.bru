@@ -1,0 +1,23 @@
+meta {
+  name: Get
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/messages/{{messageId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns one message", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("id");
+    expect(body).to.have.property("roomId");
+    expect(body).to.have.property("parentId");
+    expect(body).to.have.property("sequence");
+    expect(body).to.have.property("author");
+  });
+}

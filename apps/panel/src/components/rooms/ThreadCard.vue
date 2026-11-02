@@ -10,8 +10,8 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/vue-query";
-import { NButton, NCard, NDivider, NFlex, NText, useMessage } from "naive-ui";
-import { computed, ref, watch } from "vue";
+import { NButton, NCard, NDivider, NFlex, NText } from "naive-ui";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { messagesApi } from "@/api/messages.api";
@@ -19,6 +19,7 @@ import { queryKeys } from "@/api/query-keys";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
+import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
@@ -27,8 +28,10 @@ const props = withDefaults(
     roomId: string;
     thread: Message;
     readOnly?: boolean;
+    focusRoot?: boolean;
+    focusReplyId?: string | null;
   }>(),
-  { readOnly: false },
+  { readOnly: false, focusRoot: false, focusReplyId: null },
 );
 
 const emit = defineEmits<{
@@ -36,7 +39,6 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
-const message = useMessage();
 const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
 
@@ -86,6 +88,32 @@ watch(
   },
   { immediate: true },
 );
+
+watch(
+  () => props.focusReplyId,
+  (replyId) => {
+    if (!replyId) {
+      return;
+    }
+    void revealFocusedReply(replyId);
+  },
+  { immediate: true },
+);
+
+async function revealFocusedReply(replyId: string): Promise<void> {
+  showAll.value = true;
+  while (
+    repliesQuery.hasNextPage.value === true &&
+    !replies.value.some((reply) => reply.id === replyId)
+  ) {
+    await repliesQuery.fetchNextPage();
+  }
+  await nextTick();
+  const element = globalThis.document.querySelector(`[data-message-id="${CSS.escape(replyId)}"]`);
+  if (element instanceof HTMLElement) {
+    element.scrollIntoView({ block: "center" });
+  }
+}
 
 const postedAt = computed(() => formatMessageTime(props.thread.createdAt, locale.value));
 
@@ -154,73 +182,91 @@ function onSubmit(value: string): void {
 </script>
 
 <template>
-  <NCard size="small">
-    <NFlex vertical :size="8">
-      <NFlex align="center" :size="10" :wrap="false">
-        <PersonAvatar :person="thread.author" />
-        <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
-          <NText strong>{{ authorLabel(thread.author) }}</NText>
-          <NText class="thread-time" depth="3">{{ postedAt }}</NText>
-        </NFlex>
-      </NFlex>
-      <NText strong>{{ thread.title }}</NText>
-      <MessageBody v-if="thread.body" :body="thread.body" :mentions="thread.mentions" />
-
-      <NDivider
-        v-if="
-          visibleReplies.length > 0 || repliesQuery.isPending.value || repliesQuery.isError.value
-        "
-        class="thread-divider"
-      />
-
-      <NText v-if="repliesQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
-      <NText v-else-if="repliesQuery.isError.value" type="error">
-        {{ messageFor(repliesQuery.error.value) }}
-      </NText>
-      <template v-else>
-        <NButton
-          v-if="!showAll && hasMoreReplies"
-          text
-          :loading="repliesQuery.isFetchingNextPage.value"
-          @click="onShowAll"
-        >
-          {{ t("rooms.showAllReplies") }}
-        </NButton>
-        <NFlex v-if="visibleReplies.length > 0" vertical :size="8">
-          <NFlex
-            v-for="reply in visibleReplies"
-            :key="reply.id"
-            align="start"
-            :size="10"
-            :wrap="false"
-          >
-            <PersonAvatar :person="reply.author" :size="24" />
-            <NFlex class="thread-reply" vertical :size="2">
-              <NFlex justify="space-between" align="baseline" :wrap="false">
-                <NText strong>{{ authorLabel(reply.author) }}</NText>
-                <NText class="thread-time" depth="3">{{ replyStamp(reply.createdAt) }}</NText>
-              </NFlex>
-              <MessageBody :body="reply.body" :mentions="reply.mentions" />
-            </NFlex>
+  <div
+    :data-thread-id="thread.id"
+    :data-message-id="thread.id"
+    :class="{ 'thread-card--focused': focusRoot }"
+  >
+    <NCard size="small">
+      <NFlex vertical :size="8">
+        <NFlex align="center" :size="10" :wrap="false">
+          <PersonAvatar :person="thread.author" />
+          <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
+            <NText strong>{{ authorLabel(thread.author) }}</NText>
+            <MessagePermalinkTime
+              class="thread-time"
+              :room-id="roomId"
+              :message-id="thread.id"
+              :label="postedAt"
+            />
           </NFlex>
         </NFlex>
-      </template>
-      <template v-if="!readOnly">
-        <NDivider class="thread-divider">
-          <NButton text @click="replyOpen = true">{{ t("rooms.replyToThread") }}</NButton>
-        </NDivider>
-        <MessageComposer
-          v-if="replyOpen"
-          v-model:body="body"
-          :room-id="roomId"
-          :busy="sendReply.isPending.value"
-          :error="writeError"
-          :submit-label="t('rooms.reply')"
-          @submit="onSubmit"
+        <NText strong>{{ thread.title }}</NText>
+        <MessageBody v-if="thread.body" :body="thread.body" :mentions="thread.mentions" />
+
+        <NDivider
+          v-if="
+            visibleReplies.length > 0 || repliesQuery.isPending.value || repliesQuery.isError.value
+          "
+          class="thread-divider"
         />
-      </template>
-    </NFlex>
-  </NCard>
+
+        <NText v-if="repliesQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
+        <NText v-else-if="repliesQuery.isError.value" type="error">
+          {{ messageFor(repliesQuery.error.value) }}
+        </NText>
+        <template v-else>
+          <NButton
+            v-if="!showAll && hasMoreReplies"
+            text
+            :loading="repliesQuery.isFetchingNextPage.value"
+            @click="onShowAll"
+          >
+            {{ t("rooms.showAllReplies") }}
+          </NButton>
+          <NFlex v-if="visibleReplies.length > 0" vertical :size="8">
+            <NFlex
+              v-for="reply in visibleReplies"
+              :key="reply.id"
+              align="start"
+              :size="10"
+              :wrap="false"
+              :data-message-id="reply.id"
+              :class="{ 'thread-reply-row--focused': focusReplyId === reply.id }"
+            >
+              <PersonAvatar :person="reply.author" :size="24" />
+              <NFlex class="thread-reply" vertical :size="2">
+                <NFlex justify="space-between" align="baseline" :wrap="false">
+                  <NText strong>{{ authorLabel(reply.author) }}</NText>
+                  <MessagePermalinkTime
+                    class="thread-time"
+                    :room-id="roomId"
+                    :message-id="reply.id"
+                    :label="replyStamp(reply.createdAt)"
+                  />
+                </NFlex>
+                <MessageBody :body="reply.body" :mentions="reply.mentions" />
+              </NFlex>
+            </NFlex>
+          </NFlex>
+        </template>
+        <template v-if="!readOnly">
+          <NDivider class="thread-divider">
+            <NButton text @click="replyOpen = true">{{ t("rooms.replyToThread") }}</NButton>
+          </NDivider>
+          <MessageComposer
+            v-if="replyOpen"
+            v-model:body="body"
+            :room-id="roomId"
+            :busy="sendReply.isPending.value"
+            :error="writeError"
+            :submit-label="t('rooms.reply')"
+            @submit="onSubmit"
+          />
+        </template>
+      </NFlex>
+    </NCard>
+  </div>
 </template>
 
 <style scoped>
@@ -236,5 +282,20 @@ function onSubmit(value: string): void {
 
 .thread-divider {
   margin: 4px 0;
+}
+
+.thread-card--focused :deep(.n-card) {
+  animation: permalink-focus-flash 5s ease-out;
+}
+
+.thread-reply-row--focused {
+  border-radius: 8px;
+  animation: permalink-focus-flash 5s ease-out;
+}
+
+@keyframes permalink-focus-flash {
+  from {
+    background-color: color-mix(in srgb, var(--primary-color) 42%, transparent);
+  }
 }
 </style>

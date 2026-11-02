@@ -482,7 +482,58 @@ describe("MessagesService", () => {
     });
   });
 
+  it("reads a chat message by id", async () => {
+    stubWorkspaceRoom();
+    prisma.message.findUnique.mockResolvedValue(messageRow());
+
+    const message = await service.get("user-a", "msg-1");
+
+    expect(message.id).toBe("msg-1");
+    expect(message.roomId).toBe("room-chat");
+    expect(message.parentId).toBeNull();
+    expect(message.body).toBe("merhaba");
+  });
+
+  it("reads a thread reply by id", async () => {
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.findUnique.mockResolvedValue(
+      messageRow({
+        id: "reply-1",
+        roomId: "room-announce",
+        parentId: "root-1",
+        body: "ben de gelirim",
+      }),
+    );
+
+    const message = await service.get("user-a", "reply-1");
+
+    expect(message.id).toBe("reply-1");
+    expect(message.roomId).toBe("room-announce");
+    expect(message.parentId).toBe("root-1");
+  });
+
+  it("rejects an unknown message id", async () => {
+    prisma.message.findUnique.mockResolvedValue(null);
+
+    await expect(service.get("user-a", "missing")).rejects.toMatchObject({
+      code: ErrorCode.MESSAGE_NOT_FOUND,
+    });
+    expect(prisma.room.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("hides a private-room message from a non-participant", async () => {
+    prisma.message.findUnique.mockResolvedValue(messageRow({ id: "priv-msg", roomId: "priv-1" }));
+    stubPrivate(null);
+
+    await expect(service.get("user-c", "priv-msg")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_NOT_FOUND,
+    });
+  });
+
   it("does not expose message update or delete", () => {
+    expect(Object.getOwnPropertyNames(MessagesController.prototype)).toEqual(
+      expect.arrayContaining(["get", "list", "listReplies", "create"]),
+    );
     expect(Object.getOwnPropertyNames(MessagesController.prototype)).not.toEqual(
       expect.arrayContaining(["update", "remove", "delete", "patch"]),
     );

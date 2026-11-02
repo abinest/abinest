@@ -29,4 +29,9 @@ export class MessagesController {
   ) {
     return this.messages.listReplies(user.userId, id, query);
   }
+
+  @Get("messages/:id")
+  get(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    return this.messages.get(user.userId, id);
+  }
 }

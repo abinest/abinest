@@ -28,6 +28,7 @@ import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
 import DirectoryRenameDialog from "@/components/layout/DirectoryRenameDialog.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { isRoomRouteName } from "@/router";
 
 const props = defineProps<{
   showArchived: boolean;
@@ -78,7 +79,7 @@ const isEmpty = computed(
 );
 
 const activeRoomId = computed(() => {
-  if (route.name !== "rooms") {
+  if (!isRoomRouteName(route.name)) {
     return null;
   }
   return String(route.params.roomId);

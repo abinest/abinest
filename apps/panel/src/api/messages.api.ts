@@ -7,7 +7,6 @@ import {
   messageListPageSchema,
   messageSchema,
 } from "@app/contracts";
-import { AxiosError, AxiosHeaders } from "axios";
 
 import { http } from "./http";
 
@@ -71,36 +70,8 @@ export const messagesApi = {
     return messageListPageSchema.parse(data);
   },
 
-  /** Walks thread roots until `messageId` is found. There is no single-message read. */
-  async findThreadRoot(roomId: string, messageId: string): Promise<Message> {
-    let cursor: string | undefined;
-    for (;;) {
-      const page = await this.list(roomId, { limit: 100, cursor, sort: "lastActivityAt:desc" });
-      const found = page.data.find((item) => item.id === messageId);
-      if (found) {
-        return found;
-      }
-      if (!page.hasMore || !page.nextCursor || page.nextCursor === cursor) {
-        throw messageNotFound();
-      }
-      cursor = page.nextCursor;
-    }
+  async get(messageId: string): Promise<Message> {
+    const { data } = await http.get<unknown>(`/messages/${encodeURIComponent(messageId)}`);
+    return messageSchema.parse(data);
   },
 };
-
-function messageNotFound(): AxiosError {
-  return new AxiosError("Message not found", AxiosError.ERR_BAD_REQUEST, undefined, undefined, {
-    data: {
-      type: "about:blank",
-      title: "Not Found",
-      status: 404,
-      detail: "Message not found.",
-      code: "MESSAGE_NOT_FOUND",
-      traceId: "client",
-    },
-    status: 404,
-    statusText: "Not Found",
-    headers: {},
-    config: { headers: new AxiosHeaders() },
-  });
-}
