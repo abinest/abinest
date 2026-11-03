@@ -5,6 +5,7 @@ import {
   createMessageSchema,
   ErrorCode,
   type MessageListQuery,
+  updateChatMessageSchema,
 } from "@app/contracts";
 
 import { type PrismaService } from "../prisma/prisma.service";
@@ -74,35 +75,26 @@ function privateRoom() {
   };
 }
 
-function messageRow(overrides: Record<string, unknown> = {}): {
-  id: string;
-  roomId: string;
-  authorId: string;
-  parentId: string | null;
-  title: string | null;
-  body: string;
-  sequence: number;
-  lastActivityAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  editedAt: Date | null;
-  author: ReturnType<typeof author>;
-  mentions: [];
-} {
+function messageRow(overrides: Record<string, unknown> = {}) {
   return {
     id: "msg-1",
     roomId: "room-chat",
     authorId: "user-a",
-    parentId: null,
-    title: "",
+    parentId: null as string | null,
+    title: "" as string | null,
     body: "merhaba",
     sequence: 1,
     lastActivityAt: createdAt,
     createdAt,
     updatedAt,
-    editedAt: null,
+    editedAt: null as Date | null,
     author: author(),
-    mentions: [],
+    mentions: [] as [],
+    parent: null as {
+      id: string;
+      body: string;
+      author: ReturnType<typeof author>;
+    } | null,
     ...overrides,
   };
 }
@@ -112,12 +104,19 @@ function listQuery(): MessageListQuery {
 }
 
 describe("message body schemas", () => {
-  it("rejects a title or parent on a chat body", () => {
+  it("accepts an optional parent on a chat body and rejects a title", () => {
     expect(createChatMessageSchema.safeParse({ body: "merhaba", title: "Hi" }).success).toBe(false);
     expect(createChatMessageSchema.safeParse({ body: "merhaba", parentId: "x" }).success).toBe(
-      false,
+      true,
     );
     expect(createChatMessageSchema.safeParse({ body: "merhaba" }).success).toBe(true);
+  });
+
+  it("rejects parentId on a chat patch body", () => {
+    expect(updateChatMessageSchema.safeParse({ body: "merhaba" }).success).toBe(true);
+    expect(updateChatMessageSchema.safeParse({ body: "merhaba", parentId: "x" }).success).toBe(
+      false,
+    );
   });
 
   it("requires a title on an announcement root and a parent on a reply", () => {
@@ -302,13 +301,128 @@ describe("MessagesService", () => {
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
 
-  it("rejects a parent on a chat room", async () => {
+  it("lets a member quote another chat message", async () => {
     stubWorkspaceRoom();
+    const parent = messageRow({ id: "parent-1", body: "bak su bug" });
+    prisma.message.findFirst.mockResolvedValue(parent);
+    const quoted = messageRow({
+      id: "quote-1",
+      parentId: "parent-1",
+      body: "hangi dosya?",
+      parent,
+    });
+    prisma.message.create.mockResolvedValue(quoted);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(quoted);
+
+    const message = await service.create("user-a", "room-chat", {
+      parentId: "parent-1",
+      body: "hangi dosya?",
+    });
+
+    expect(message.parentId).toBe("parent-1");
+    expect(message.replyTo?.id).toBe("parent-1");
+    expect(message.replyTo?.author.id).toBe("user-a");
+    expect(message.replyTo?.bodyPreview).toBe("bak su bug");
+    expect(prisma.message.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ parentId: "parent-1", body: "hangi dosya?" }) as unknown,
+      }),
+    );
+    expect(prisma.message.update).not.toHaveBeenCalled();
+    expect(realtime.emitMessageCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ threadId: null, threadLastActivityAt: null }),
+    );
+  });
+
+  it("lets a member quote a quoted chat message", async () => {
+    stubWorkspaceRoom();
+    const parent = messageRow({
+      id: "quote-1",
+      parentId: "parent-1",
+      body: "hangi dosya?",
+    });
+    prisma.message.findFirst.mockResolvedValue(parent);
+    const nested = messageRow({
+      id: "quote-2",
+      parentId: "quote-1",
+      body: "login.ts",
+      parent,
+    });
+    prisma.message.create.mockResolvedValue(nested);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(nested);
+
+    const message = await service.create("user-a", "room-chat", {
+      parentId: "quote-1",
+      body: "login.ts",
+    });
+
+    expect(message.parentId).toBe("quote-1");
+    expect(message.replyTo?.id).toBe("quote-1");
+    expect(message.replyTo?.bodyPreview).toBe("hangi dosya?");
+  });
+
+  it("lets a member quote their own chat message", async () => {
+    stubWorkspaceRoom();
+    const parent = messageRow({ id: "own-1", authorId: "user-a", body: "merhaba" });
+    prisma.message.findFirst.mockResolvedValue(parent);
+    const quoted = messageRow({
+      id: "own-quote",
+      parentId: "own-1",
+      body: "tekrar",
+      parent,
+    });
+    prisma.message.create.mockResolvedValue(quoted);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(quoted);
+
+    const message = await service.create("user-a", "room-chat", {
+      parentId: "own-1",
+      body: "tekrar",
+    });
+
+    expect(message.parentId).toBe("own-1");
+    expect(message.replyTo?.id).toBe("own-1");
+  });
+
+  it("rejects an unknown chat quote parent", async () => {
+    stubWorkspaceRoom();
+    prisma.message.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.create("user-a", "room-chat", { parentId: "root-1", body: "yanit" }),
-    ).rejects.toMatchObject({ code: ErrorCode.ROOM_KIND_INVALID });
+      service.create("user-a", "room-chat", { parentId: "missing", body: "yanit" }),
+    ).rejects.toMatchObject({ code: ErrorCode.MESSAGE_NOT_FOUND });
     expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a chat quote parent from another room", async () => {
+    stubWorkspaceRoom();
+    prisma.message.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.create("user-a", "room-chat", { parentId: "other-room-msg", body: "yanit" }),
+    ).rejects.toMatchObject({ code: ErrorCode.MESSAGE_NOT_FOUND });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("truncates a long replyTo bodyPreview", async () => {
+    stubWorkspaceRoom();
+    const longLine = `${"a".repeat(90)}\nsecond`;
+    const parent = messageRow({ id: "parent-long", body: longLine });
+    prisma.message.findFirst.mockResolvedValue(parent);
+    const quoted = messageRow({
+      id: "quote-long",
+      parentId: "parent-long",
+      body: "ok",
+      parent,
+    });
+    prisma.message.create.mockResolvedValue(quoted);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(quoted);
+
+    const message = await service.create("user-a", "room-chat", {
+      parentId: "parent-long",
+      body: "ok",
+    });
+
+    expect(message.replyTo?.bodyPreview).toBe(`${"a".repeat(80)}…`);
   });
 
   it("rejects a chat post in an archived room", async () => {
@@ -417,6 +531,7 @@ describe("MessagesService", () => {
 
     expect(message.parentId).toBe("root-1");
     expect(message.title).toBe("");
+    expect(message.replyTo).toBeNull();
     expect(prisma.message.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "root-1" },
@@ -512,7 +627,27 @@ describe("MessagesService", () => {
     expect(message.id).toBe("msg-1");
     expect(message.roomId).toBe("room-chat");
     expect(message.parentId).toBeNull();
+    expect(message.replyTo).toBeNull();
     expect(message.body).toBe("merhaba");
+  });
+
+  it("reads a quoted chat message by id", async () => {
+    stubWorkspaceRoom();
+    const parent = messageRow({ id: "parent-1", body: "bak su bug" });
+    prisma.message.findUnique.mockResolvedValue(
+      messageRow({
+        id: "quote-1",
+        parentId: "parent-1",
+        body: "hangi dosya?",
+        parent,
+      }),
+    );
+
+    const message = await service.get("user-a", "quote-1");
+
+    expect(message.parentId).toBe("parent-1");
+    expect(message.replyTo?.id).toBe("parent-1");
+    expect(message.replyTo?.bodyPreview).toBe("bak su bug");
   });
 
   it("reads a thread reply by id", async () => {
@@ -531,6 +666,7 @@ describe("MessagesService", () => {
     expect(message.id).toBe("reply-1");
     expect(message.roomId).toBe("room-announce");
     expect(message.parentId).toBe("root-1");
+    expect(message.replyTo).toBeNull();
   });
 
   it("rejects an unknown message id", async () => {

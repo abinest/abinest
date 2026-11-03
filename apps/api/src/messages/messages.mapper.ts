@@ -1,4 +1,10 @@
-import { type Message, type MessageAuthor, type MessageMentionView } from "@app/contracts";
+import {
+  type Message,
+  type MessageAuthor,
+  type MessageMentionView,
+  type MessageReplyTo,
+  type RoomKind,
+} from "@app/contracts";
 
 interface MentionUserRow {
   id: string;
@@ -10,6 +16,19 @@ interface MentionRow {
   kind: "USER" | "EVERYONE";
   userId: string | null;
   user: MentionUserRow | null;
+}
+
+interface ParentAuthorRow {
+  id: string;
+  email: string;
+  name: string | null;
+  avatarUpdatedAt: Date | string | null;
+}
+
+interface ParentRow {
+  id: string;
+  body: string;
+  author: ParentAuthorRow;
 }
 
 export function mentionLabel(user: { email: string; name: string | null }): string {
@@ -37,20 +56,56 @@ export function toMessageMentions(rows: MentionRow[] | undefined): MessageMentio
   return views;
 }
 
-export function toMessage(row: {
-  id: string;
-  roomId: string;
-  parentId: string | null;
-  title: string | null;
-  body: string;
-  sequence: number;
-  lastActivityAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  editedAt: Date | null;
-  author: MessageAuthor;
-  mentions?: MentionRow[];
-}): Message {
+/** First line of a stored body for quote previews; max 80 chars with ellipsis. */
+export function bodyPreview(value: string): string {
+  const line = value.trim().split(/\r?\n/, 1)[0] ?? "";
+  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+}
+
+function toAuthor(author: MessageAuthor | ParentAuthorRow): MessageAuthor {
+  return {
+    id: author.id,
+    email: author.email,
+    name: author.name,
+    avatarUpdatedAt:
+      author.avatarUpdatedAt instanceof Date
+        ? author.avatarUpdatedAt.toISOString()
+        : author.avatarUpdatedAt,
+  };
+}
+
+function toReplyTo(
+  parent: ParentRow | null | undefined,
+  roomKind: RoomKind,
+): MessageReplyTo | null {
+  if (roomKind === "ANNOUNCEMENT" || !parent) {
+    return null;
+  }
+  return {
+    id: parent.id,
+    author: toAuthor(parent.author),
+    bodyPreview: bodyPreview(parent.body),
+  };
+}
+
+export function toMessage(
+  row: {
+    id: string;
+    roomId: string;
+    parentId: string | null;
+    title: string | null;
+    body: string;
+    sequence: number;
+    lastActivityAt: Date;
+    createdAt: Date;
+    updatedAt: Date;
+    editedAt: Date | null;
+    author: MessageAuthor;
+    mentions?: MentionRow[];
+    parent?: ParentRow | null;
+  },
+  roomKind: RoomKind,
+): Message {
   return {
     id: row.id,
     roomId: row.roomId,
@@ -59,16 +114,9 @@ export function toMessage(row: {
     body: row.body,
     sequence: row.sequence,
     lastActivityAt: row.lastActivityAt.toISOString(),
-    author: {
-      id: row.author.id,
-      email: row.author.email,
-      name: row.author.name,
-      avatarUpdatedAt:
-        row.author.avatarUpdatedAt instanceof Date
-          ? row.author.avatarUpdatedAt.toISOString()
-          : row.author.avatarUpdatedAt,
-    },
+    author: toAuthor(row.author),
     mentions: toMessageMentions(row.mentions),
+    replyTo: toReplyTo(row.parent, roomKind),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     editedAt: row.editedAt ? row.editedAt.toISOString() : null,

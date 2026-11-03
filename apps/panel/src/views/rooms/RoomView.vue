@@ -71,26 +71,23 @@ const isThreadRoom = computed(() => roomQuery.data.value?.kind === "ANNOUNCEMENT
 
 const isArchived = computed(() => roomQuery.data.value?.archivedAt != null);
 
-const pagePending = computed(
-  () => roomQuery.isPending.value || (focusMessageId.value != null && focusedQuery.isPending.value),
-);
+const pagePending = computed(() => roomQuery.isPending.value);
 
 const pageError = computed(() => {
   if (roomQuery.isError.value) {
     return messageFor(roomQuery.error.value);
   }
-  if (focusMessageId.value != null && focusedQuery.isError.value) {
-    return messageFor(focusedQuery.error.value);
-  }
   return null;
 });
 
-const showRoom = computed(
-  () =>
-    !pagePending.value &&
-    pageError.value == null &&
-    (focusMessageId.value == null || focusedQuery.isSuccess.value),
-);
+const focusError = computed(() => {
+  if (focusMessageId.value == null || !focusedQuery.isError.value) {
+    return null;
+  }
+  return messageFor(focusedQuery.error.value);
+});
+
+const showRoom = computed(() => !pagePending.value && pageError.value == null);
 
 function personLabel(person: MessageAuthor | null): string {
   if (!person) {
@@ -110,15 +107,16 @@ function personLabel(person: MessageAuthor | null): string {
     <NText v-if="pagePending" depth="3">{{ t("common.loading") }}</NText>
     <NText v-else-if="pageError" type="error">{{ pageError }}</NText>
     <NText v-if="navError" type="error">{{ navError }}</NText>
+    <NText v-if="focusError" type="error">{{ focusError }}</NText>
     <MessageStream
-      v-if="showRoom && isStream"
+      v-if="showRoom && isStream && !focusError"
       class="room-view-stream"
       :room-id="roomId"
       :read-only="isArchived"
       :focus-message-id="focusMessageId"
     />
     <ThreadList
-      v-else-if="showRoom && isThreadRoom"
+      v-else-if="showRoom && isThreadRoom && !focusError"
       class="room-view-threads"
       :room-id="roomId"
       :read-only="isArchived"

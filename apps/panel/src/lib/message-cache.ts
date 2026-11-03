@@ -51,3 +51,39 @@ export function replaceConfirmedMessage(
     })),
   };
 }
+
+/** Refresh quote previews on rows that quote the updated parent. */
+export function patchReplyToForParent(
+  current: InfiniteData<MessageListPage, string | undefined> | undefined,
+  parent: Message,
+): InfiniteData<MessageListPage, string | undefined> | undefined {
+  if (!current) {
+    return current;
+  }
+  const preview = bodyPreviewFromMessage(parent.body);
+  const pages = current.pages.map((page) => {
+    const data = page.data.map((row) => {
+      if (row.parentId !== parent.id || row.replyTo == null) {
+        return row;
+      }
+      return {
+        ...row,
+        replyTo: {
+          id: parent.id,
+          author: parent.author,
+          bodyPreview: preview,
+        },
+      };
+    });
+    return data.some((row, index) => row !== page.data[index]) ? { ...page, data } : page;
+  });
+  if (pages.every((page, index) => page === current.pages[index])) {
+    return current;
+  }
+  return { ...current, pages };
+}
+
+function bodyPreviewFromMessage(value: string): string {
+  const line = value.trim().split(/\r?\n/, 1)[0] ?? "";
+  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+}

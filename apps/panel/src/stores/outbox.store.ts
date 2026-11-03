@@ -27,6 +27,9 @@ export interface OutboxItem {
   roomId: string;
   kind: OutboxKind;
   threadId: string | null;
+  parentId: string | null;
+  quoteAuthorLabel: string | null;
+  quoteBodyPreview: string | null;
   title: string | null;
   body: string;
   author: OutboxAuthor;
@@ -36,7 +39,14 @@ export interface OutboxItem {
 }
 
 export type OutboxDraft =
-  | { kind: "chat"; roomId: string; body: string }
+  | {
+      kind: "chat";
+      roomId: string;
+      body: string;
+      parentId?: string;
+      quoteAuthorLabel?: string;
+      quoteBodyPreview?: string;
+    }
   | { kind: "thread"; roomId: string; title: string; body: string }
   | { kind: "reply"; roomId: string; threadId: string; body: string };
 
@@ -82,11 +92,19 @@ function parseFailedItems(
       continue;
     }
     const threadId = typeof item.threadId === "string" ? item.threadId : null;
+    const parentId = typeof item.parentId === "string" ? item.parentId : null;
+    const quoteAuthorLabel =
+      typeof item.quoteAuthorLabel === "string" ? item.quoteAuthorLabel : null;
+    const quoteBodyPreview =
+      typeof item.quoteBodyPreview === "string" ? item.quoteBodyPreview : null;
     const title = typeof item.title === "string" ? item.title : null;
     if (item.kind === "reply" && !threadId) {
       continue;
     }
     if (item.kind === "thread" && !title) {
+      continue;
+    }
+    if (item.kind === "chat" && parentId && (!quoteAuthorLabel || quoteBodyPreview === null)) {
       continue;
     }
     const name = authorRow.name;
@@ -102,6 +120,9 @@ function parseFailedItems(
       roomId: item.roomId,
       kind: item.kind,
       threadId: item.kind === "reply" ? threadId : null,
+      parentId: item.kind === "chat" ? parentId : null,
+      quoteAuthorLabel: item.kind === "chat" ? quoteAuthorLabel : null,
+      quoteBodyPreview: item.kind === "chat" ? quoteBodyPreview : null,
       title: item.kind === "thread" ? title : null,
       body: item.body,
       author: { id: userId, email: authorRow.email, name, avatarUpdatedAt },
@@ -204,6 +225,9 @@ export const useOutboxStore = defineStore("outbox", () => {
       roomId: draft.roomId,
       kind: draft.kind,
       threadId: draft.kind === "reply" ? draft.threadId : null,
+      parentId: draft.kind === "chat" ? (draft.parentId ?? null) : null,
+      quoteAuthorLabel: draft.kind === "chat" ? (draft.quoteAuthorLabel ?? null) : null,
+      quoteBodyPreview: draft.kind === "chat" ? (draft.quoteBodyPreview ?? null) : null,
       title: draft.kind === "thread" ? draft.title : null,
       body: draft.body,
       author: {
@@ -251,22 +275,29 @@ export const useOutboxStore = defineStore("outbox", () => {
     acknowledgedIds.value = [...acknowledgedIds.value, id];
   }
 
-  function writeConfirmed(message: Message): void {
-    const key = message.parentId
-      ? queryKeys.messages.replies(message.parentId)
-      : queryKeys.rooms.messages(message.roomId);
+  function writeConfirmed(message: Message, kind: OutboxKind, threadId: string | null): void {
+    const key =
+      kind === "reply"
+        ? queryKeys.messages.replies(threadId ?? message.parentId ?? "")
+        : queryKeys.rooms.messages(message.roomId);
     queryClient.setQueryData<InfiniteData<MessageListPage, string | undefined>>(key, (current) =>
       prependConfirmedMessage(current, message),
     );
   }
 
-  function settleSuccess(clientId: string, created: Message, userId: string): void {
+  function settleSuccess(
+    clientId: string,
+    created: Message,
+    userId: string,
+    kind: OutboxKind,
+    threadId: string | null,
+  ): void {
     if (auth.user?.id !== userId) {
       return;
     }
     items.value = items.value.filter((item) => item.clientId !== clientId);
     acknowledge(created.id);
-    writeConfirmed(created);
+    writeConfirmed(created, kind, threadId);
   }
 
   function settleFailure(clientId: string, error: unknown, userId: string): void {
@@ -285,7 +316,10 @@ export const useOutboxStore = defineStore("outbox", () => {
 
   async function send(item: OutboxItem): Promise<Message> {
     if (item.kind === "chat") {
-      return messagesApi.createChat(item.roomId, { body: item.body });
+      return messagesApi.createChat(item.roomId, {
+        body: item.body,
+        ...(item.parentId ? { parentId: item.parentId } : {}),
+      });
     }
     if (item.kind === "reply") {
       return messagesApi.createReply(item.roomId, {
@@ -316,7 +350,7 @@ export const useOutboxStore = defineStore("outbox", () => {
 
     try {
       const created = await send(next);
-      settleSuccess(next.clientId, created, userId);
+      settleSuccess(next.clientId, created, userId, next.kind, next.threadId);
     } catch (error: unknown) {
       settleFailure(next.clientId, error, userId);
     }

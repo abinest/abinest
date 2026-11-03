@@ -5,6 +5,7 @@ interface InFlightCandidate {
   roomId: string;
   kind: "chat" | "thread" | "reply";
   threadId: string | null;
+  parentId: string | null;
   title: string | null;
   body: string;
 }
@@ -37,5 +38,9 @@ export function matchesInFlight(
     );
   }
 
-  return event.threadId === null && event.message.parentId === null && event.message.title === "";
+  return (
+    event.threadId === null &&
+    event.message.title === "" &&
+    (event.message.parentId ?? null) === (item.parentId ?? null)
+  );
 }

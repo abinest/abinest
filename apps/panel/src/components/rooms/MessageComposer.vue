@@ -4,6 +4,7 @@ import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
 import { computed, ref } from "vue";
 
 import MessageEditBanner from "@/components/rooms/MessageEditBanner.vue";
+import MessageQuoteBanner from "@/components/rooms/MessageQuoteBanner.vue";
 import RichMessageField from "@/components/rooms/RichMessageField.vue";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
@@ -16,6 +17,8 @@ const props = withDefaults(
     error?: string | null;
     /** Non-null when the composer is editing an existing message. */
     editingPreview?: string | null;
+    quoteAuthorLabel?: string | null;
+    quotePreview?: string | null;
     mentionLabels?: Readonly<Record<string, string>>;
   }>(),
   {
@@ -23,6 +26,8 @@ const props = withDefaults(
     busy: false,
     error: null,
     editingPreview: null,
+    quoteAuthorLabel: null,
+    quotePreview: null,
     mentionLabels: () => ({}),
   },
 );
@@ -37,6 +42,9 @@ const rules = {
 };
 
 const isEditing = computed(() => props.editingPreview != null);
+const isQuoting = computed(
+  () => !isEditing.value && props.quoteAuthorLabel != null && props.quotePreview != null,
+);
 
 async function onSubmit(): Promise<void> {
   if (props.busy || props.disabled) {
@@ -66,7 +74,7 @@ function onCancel(): void {
 }
 
 function onEscape(): void {
-  if (!isEditing.value || props.busy || props.disabled) {
+  if ((!isEditing.value && !isQuoting.value) || props.busy || props.disabled) {
     return;
   }
   onCancel();
@@ -85,6 +93,13 @@ function onEscape(): void {
     <MessageEditBanner
       v-if="isEditing && editingPreview != null"
       :preview="editingPreview"
+      :disabled="busy"
+      @cancel="onCancel"
+    />
+    <MessageQuoteBanner
+      v-else-if="isQuoting && quoteAuthorLabel != null && quotePreview != null"
+      :author-label="quoteAuthorLabel"
+      :preview="quotePreview"
       :disabled="busy"
       @cancel="onCancel"
     />

@@ -15,6 +15,14 @@ export const messageListQuerySchema = createCursorQuerySchema({
 
 export type MessageListQuery = z.infer<typeof messageListQuerySchema>;
 
+export const messageReplyToSchema = z.object({
+  id: z.string(),
+  author: messageAuthorSchema,
+  bodyPreview: z.string(),
+});
+
+export type MessageReplyTo = z.infer<typeof messageReplyToSchema>;
+
 export const messageSchema = z.object({
   id: z.string(),
   roomId: z.string(),
@@ -25,6 +33,7 @@ export const messageSchema = z.object({
   lastActivityAt: z.string().datetime(),
   author: messageAuthorSchema,
   mentions: z.array(messageMentionViewSchema),
+  replyTo: messageReplyToSchema.nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   editedAt: z.string().datetime().nullable(),
@@ -48,6 +57,7 @@ export type CreateAnnouncementRootInput = z.infer<typeof createAnnouncementRootS
 export const createChatMessageSchema = z
   .object({
     body: z.string().trim().min(1).max(4000),
+    parentId: z.string().min(1).optional(),
   })
   .strict();
 
@@ -72,8 +82,12 @@ export const createMessageSchema = z
 
 export type CreateMessageInput = z.infer<typeof createMessageSchema>;
 
-/** PATCH body for a chat, private, group, or announcement-reply message. */
-export const updateChatMessageSchema = createChatMessageSchema;
+/** PATCH body for a chat, private, group, or announcement-reply message (no parentId). */
+export const updateChatMessageSchema = z
+  .object({
+    body: z.string().trim().min(1).max(4000),
+  })
+  .strict();
 
 export type UpdateChatMessageInput = z.infer<typeof updateChatMessageSchema>;
 

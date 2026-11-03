@@ -17,16 +17,21 @@ import {
   unsubscribeRoom,
   useRealtimeSocket,
 } from "@/composables/useRealtimeSocket";
-import { prependConfirmedMessage, replaceConfirmedMessage } from "@/lib/message-cache";
+import {
+  patchReplyToForParent,
+  prependConfirmedMessage,
+  replaceConfirmedMessage,
+} from "@/lib/message-cache";
 import { isRoomRouteName } from "@/router";
 import { useOutboxStore } from "@/stores/outbox.store";
 
 /** Apply a patched message to every message cache that may hold that id. */
 export function applyMessageUpdated(queryClient: QueryClient, message: Message): void {
   const patchList = (key: readonly unknown[]): void => {
-    queryClient.setQueryData<InfiniteData<MessageListPage, string | undefined>>(key, (current) =>
-      replaceConfirmedMessage(current, message),
-    );
+    queryClient.setQueryData<InfiniteData<MessageListPage, string | undefined>>(key, (current) => {
+      const replaced = replaceConfirmedMessage(current, message);
+      return patchReplyToForParent(replaced, message);
+    });
   };
 
   patchList(queryKeys.rooms.messages(message.roomId));
@@ -49,7 +54,8 @@ export function applyMessageUpdated(queryClient: QueryClient, message: Message):
     if (!data) {
       continue;
     }
-    const next = replaceConfirmedMessage(data, message);
+    const replaced = replaceConfirmedMessage(data, message);
+    const next = patchReplyToForParent(replaced, message);
     if (next !== data) {
       queryClient.setQueryData(key, next);
     }

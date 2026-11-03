@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { type Message, type MessageMentionView } from "@app/contracts";
-import { PencilIcon } from "@lucide/vue";
+import { type Message, type MessageMentionView, type MessageReplyTo } from "@app/contracts";
+import { PencilIcon, ReplyIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NText } from "naive-ui";
 import { computed, nextTick, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
@@ -13,6 +14,7 @@ import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
+import MessageQuoteBar from "@/components/rooms/MessageQuoteBar.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
@@ -32,6 +34,7 @@ const AROUND_PAGE = 10;
 
 const roomId = toRef(props, "roomId");
 const { t, locale } = useI18n();
+const router = useRouter();
 const queryClient = useQueryClient();
 const auth = useAuthStore();
 const outbox = useOutboxStore();
@@ -44,6 +47,11 @@ const editBody = ref("");
 const editMentionLabels = ref<Record<string, string>>({});
 const stashBody = ref("");
 const editError = ref<string | null>(null);
+const quoteTarget = ref<{
+  id: string;
+  authorLabel: string;
+  bodyPreview: string;
+} | null>(null);
 const scroller = ref<HTMLElement | null>(null);
 const pinToBottom = ref(true);
 const scrolledFocusId = ref<string | null>(null);
@@ -59,6 +67,12 @@ const composerBody = computed({
     body.value = value;
   },
 });
+const quoteAuthorLabel = computed(() =>
+  editingId.value ? null : (quoteTarget.value?.authorLabel ?? null),
+);
+const quotePreview = computed(() =>
+  editingId.value ? null : (quoteTarget.value?.bodyPreview ?? null),
+);
 
 const saveEdit = useMutation({
   mutationFn: (input: { id: string; body: string }) =>
@@ -88,10 +102,28 @@ const messagesQuery = useInfiniteQuery({
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 });
 
+const streamOrdered = computed(() => {
+  const pages = messagesQuery.data.value?.pages ?? [];
+  return [...pages].reverse().flatMap((page) => [...page.data].reverse());
+});
+
+/** Focused id already present in the loaded newest-page stream — scroll only, no around fetch. */
+const focusInStream = computed(
+  () =>
+    focused.value &&
+    messagesQuery.isSuccess.value &&
+    streamOrdered.value.some((item) => item.id === focusId.value),
+);
+
+/** Permalink target is outside the loaded stream — open the around window. */
+const useAroundFocus = computed(
+  () => focused.value && messagesQuery.isSuccess.value && !focusInStream.value,
+);
+
 const targetQuery = useQuery({
   queryKey: computed(() => queryKeys.messages.detail(focusId.value ?? "")),
   queryFn: () => messagesApi.get(focusId.value ?? ""),
-  enabled: focused,
+  enabled: useAroundFocus,
 });
 
 const olderQuery = useInfiniteQuery({
@@ -104,7 +136,7 @@ const olderQuery = useInfiniteQuery({
     }),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  enabled: focused,
+  enabled: useAroundFocus,
 });
 
 const newerQuery = useInfiniteQuery({
@@ -117,12 +149,7 @@ const newerQuery = useInfiniteQuery({
     }),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  enabled: focused,
-});
-
-const streamOrdered = computed(() => {
-  const pages = messagesQuery.data.value?.pages ?? [];
-  return [...pages].reverse().flatMap((page) => [...page.data].reverse());
+  enabled: useAroundFocus,
 });
 
 const olderOrdered = computed(() => {
@@ -135,10 +162,12 @@ const newerOrdered = computed(() => {
   return pages.flatMap((page) => page.data);
 });
 
-const pinnedMessage = computed(() => (focused.value ? (targetQuery.data.value ?? null) : null));
+const pinnedMessage = computed(() =>
+  useAroundFocus.value ? (targetQuery.data.value ?? null) : null,
+);
 
 const aroundOrdered = computed(() => {
-  if (!focused.value) {
+  if (!useAroundFocus.value) {
     return streamOrdered.value;
   }
   const seen = new Set<string>();
@@ -174,7 +203,7 @@ const aroundMaxSequence = computed(() => {
 });
 
 const liveOrdered = computed(() => {
-  if (!focused.value) {
+  if (!useAroundFocus.value) {
     return [] as Message[];
   }
   const aroundIds = new Set(aroundOrdered.value.map((item) => item.id));
@@ -188,7 +217,7 @@ const liveMinSequence = computed(() => {
 });
 
 const aroundReady = computed(() => {
-  if (!focused.value) {
+  if (!useAroundFocus.value) {
     return messagesQuery.isSuccess.value;
   }
   return (
@@ -200,7 +229,7 @@ const aroundReady = computed(() => {
 });
 
 const pagePending = computed(() => {
-  if (!focused.value) {
+  if (!useAroundFocus.value) {
     return messagesQuery.isPending.value;
   }
   return (
@@ -215,7 +244,7 @@ const pageError = computed(() => {
   if (messagesQuery.isError.value) {
     return messagesQuery.error.value;
   }
-  if (!focused.value) {
+  if (!useAroundFocus.value) {
     return null;
   }
   if (targetQuery.isError.value) {
@@ -231,15 +260,19 @@ const pageError = computed(() => {
 });
 
 const hasOlder = computed(() =>
-  focused.value ? olderQuery.hasNextPage.value === true : messagesQuery.hasNextPage.value === true,
+  useAroundFocus.value
+    ? olderQuery.hasNextPage.value === true
+    : messagesQuery.hasNextPage.value === true,
 );
 
 const olderLoading = computed(() =>
-  focused.value ? olderQuery.isFetchingNextPage.value : messagesQuery.isFetchingNextPage.value,
+  useAroundFocus.value
+    ? olderQuery.isFetchingNextPage.value
+    : messagesQuery.isFetchingNextPage.value,
 );
 
 const hasNewer = computed(() => {
-  if (!focused.value || newerQuery.hasNextPage.value !== true) {
+  if (!useAroundFocus.value || newerQuery.hasNextPage.value !== true) {
     return false;
   }
   const liveMin = liveMinSequence.value;
@@ -264,6 +297,12 @@ useActiveRoomMarkRead(
 
 const acknowledged = computed(() => new Set(outbox.acknowledgedIds));
 
+interface StreamQuote {
+  id: string;
+  authorLabel: string;
+  bodyPreview: string;
+}
+
 interface StreamRow {
   key: string;
   messageId: string | null;
@@ -275,9 +314,11 @@ interface StreamRow {
   };
   body: string;
   mentions: MessageMentionView[];
+  quote: StreamQuote | null;
   time: string;
   edited: boolean;
   canEdit: boolean;
+  canReply: boolean;
   editing: boolean;
   delivery: "success" | "loading" | "failed" | null;
   errorCode: string | null;
@@ -285,6 +326,17 @@ interface StreamRow {
   focused: boolean;
   lead: boolean;
   gapBefore: boolean;
+}
+
+function quoteFromReplyTo(replyTo: MessageReplyTo | null): StreamQuote | null {
+  if (!replyTo) {
+    return null;
+  }
+  return {
+    id: replyTo.id,
+    authorLabel: authorLabel(replyTo.author),
+    bodyPreview: replyTo.bodyPreview,
+  };
 }
 
 function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
@@ -295,9 +347,11 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
     author: item.author,
     body: item.body,
     mentions: item.mentions,
+    quote: quoteFromReplyTo(item.replyTo),
     time: formatMessageTime(item.createdAt, locale.value),
     edited: item.editedAt != null,
     canEdit: own && !props.readOnly,
+    canReply: !props.readOnly,
     editing: editingId.value === item.id,
     delivery: acknowledged.value.has(item.id) ? ("success" as const) : null,
     errorCode: null,
@@ -309,7 +363,7 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
 function decorate(items: Omit<StreamRow, "lead" | "gapBefore">[]): StreamRow[] {
   return items.map((row, index, all) => {
     const previous = all[index - 1];
-    const lead = previous?.author.id !== row.author.id;
+    const lead = row.quote != null || previous?.author.id !== row.author.id;
     return {
       ...row,
       lead,
@@ -330,9 +384,18 @@ const tailRows = computed(() => {
       author: item.author,
       body: item.body,
       mentions: [] as MessageMentionView[],
+      quote:
+        item.parentId && item.quoteAuthorLabel && item.quoteBodyPreview != null
+          ? {
+              id: item.parentId,
+              authorLabel: item.quoteAuthorLabel,
+              bodyPreview: item.quoteBodyPreview,
+            }
+          : null,
       time: formatMessageTime(item.enqueuedAt, locale.value),
       edited: false,
       canEdit: false,
+      canReply: false,
       editing: false,
       delivery: item.status === "failed" ? ("failed" as const) : ("loading" as const),
       errorCode: item.errorCode,
@@ -348,7 +411,7 @@ const tailRows = computed(() => {
   if (!first) {
     return decorated;
   }
-  const lead = lastAround?.author.id !== first.author.id;
+  const lead = first.quote != null || lastAround?.author.id !== first.author.id;
   return [{ ...first, lead, gapBefore: Boolean(lastAround) && lead }, ...rest];
 });
 
@@ -357,6 +420,7 @@ const empty = computed(() => aroundRows.value.length === 0 && tailRows.value.len
 watch(roomId, () => {
   body.value = "";
   leaveEdit(false);
+  clearQuote();
   pinToBottom.value = !focused.value;
   scrolledFocusId.value = null;
 });
@@ -402,7 +466,7 @@ async function loadOlder(): Promise<void> {
   const element = scroller.value;
   const previousHeight = element?.scrollHeight ?? 0;
   pinToBottom.value = false;
-  if (focused.value) {
+  if (useAroundFocus.value) {
     await olderQuery.fetchNextPage();
   } else {
     await messagesQuery.fetchNextPage();
@@ -426,6 +490,10 @@ function mentionLabelMap(mentions: MessageMentionView[]): Record<string, string>
   return map;
 }
 
+function clearQuote(): void {
+  quoteTarget.value = null;
+}
+
 function leaveEdit(restoreStash: boolean): void {
   editingId.value = null;
   editingPreview.value = null;
@@ -442,6 +510,7 @@ function startEdit(message: Message): void {
   if (props.readOnly || message.author.id !== callerId.value) {
     return;
   }
+  clearQuote();
   if (editingId.value == null) {
     stashBody.value = body.value;
   }
@@ -452,8 +521,26 @@ function startEdit(message: Message): void {
   editError.value = null;
 }
 
-function onCancelEdit(): void {
-  leaveEdit(true);
+function startQuote(message: Message): void {
+  if (props.readOnly) {
+    return;
+  }
+  if (editingId.value != null) {
+    leaveEdit(true);
+  }
+  quoteTarget.value = {
+    id: message.id,
+    authorLabel: authorLabel(message.author),
+    bodyPreview: firstLineMessagePreview(message.body, mentionLabelMap(message.mentions)),
+  };
+}
+
+function onCancelComposer(): void {
+  if (editingId.value) {
+    leaveEdit(true);
+    return;
+  }
+  clearQuote();
 }
 
 function onSubmit(value: string): void {
@@ -462,7 +549,20 @@ function onSubmit(value: string): void {
     saveEdit.mutate({ id: editingId.value, body: value });
     return;
   }
-  outbox.enqueue({ kind: "chat", roomId: roomId.value, body: value });
+  const quote = quoteTarget.value;
+  outbox.enqueue({
+    kind: "chat",
+    roomId: roomId.value,
+    body: value,
+    ...(quote
+      ? {
+          parentId: quote.id,
+          quoteAuthorLabel: quote.authorLabel,
+          quoteBodyPreview: quote.bodyPreview,
+        }
+      : {}),
+  });
+  clearQuote();
   pinToBottom.value = true;
 }
 
@@ -496,6 +596,23 @@ function onEditClick(messageId: string | null): void {
   if (message) {
     startEdit(message);
   }
+}
+
+function onReplyClick(messageId: string | null): void {
+  if (!messageId) {
+    return;
+  }
+  const message = findConfirmed(messageId);
+  if (message) {
+    startQuote(message);
+  }
+}
+
+function openQuotePermalink(parentId: string): void {
+  void router.push({
+    name: "room-message",
+    params: { roomId: roomId.value, messageId: parentId },
+  });
 }
 </script>
 
@@ -560,6 +677,12 @@ function onEditClick(messageId: string | null): void {
                     />
                   </NFlex>
                 </NFlex>
+                <MessageQuoteBar
+                  v-if="row.quote"
+                  :author-label="row.quote.authorLabel"
+                  :preview="row.quote.bodyPreview"
+                  @activate="openQuotePermalink(row.quote.id)"
+                />
                 <NFlex
                   class="message-line"
                   justify="space-between"
@@ -580,6 +703,17 @@ function onEditClick(messageId: string | null): void {
                       :error-code="row.errorCode"
                       @retry="onRetry(row.clientId)"
                     />
+                    <NButton
+                      v-if="row.canReply"
+                      class="message-reply"
+                      quaternary
+                      circle
+                      size="tiny"
+                      :aria-label="t('rooms.replyToMessage')"
+                      @click="onReplyClick(row.messageId)"
+                    >
+                      <ReplyIcon :size="14" />
+                    </NButton>
                     <NButton
                       v-if="row.canEdit"
                       class="message-edit"
@@ -646,6 +780,12 @@ function onEditClick(messageId: string | null): void {
                     />
                   </NFlex>
                 </NFlex>
+                <MessageQuoteBar
+                  v-if="row.quote"
+                  :author-label="row.quote.authorLabel"
+                  :preview="row.quote.bodyPreview"
+                  @activate="openQuotePermalink(row.quote.id)"
+                />
                 <NFlex
                   class="message-line"
                   justify="space-between"
@@ -666,6 +806,17 @@ function onEditClick(messageId: string | null): void {
                       :error-code="row.errorCode"
                       @retry="onRetry(row.clientId)"
                     />
+                    <NButton
+                      v-if="row.canReply"
+                      class="message-reply"
+                      quaternary
+                      circle
+                      size="tiny"
+                      :aria-label="t('rooms.replyToMessage')"
+                      @click="onReplyClick(row.messageId)"
+                    >
+                      <ReplyIcon :size="14" />
+                    </NButton>
                     <NButton
                       v-if="row.canEdit"
                       class="message-edit"
@@ -692,10 +843,12 @@ function onEditClick(messageId: string | null): void {
           :busy="saveEdit.isPending.value"
           :error="editError"
           :editing-preview="editingPreview"
+          :quote-author-label="quoteAuthorLabel"
+          :quote-preview="quotePreview"
           :mention-labels="editMentionLabels"
           :submit-label="editingId ? t('rooms.saveEdit') : t('rooms.send')"
           @submit="onSubmit"
-          @cancel="onCancelEdit"
+          @cancel="onCancelComposer"
         />
       </div>
     </div>
@@ -790,7 +943,8 @@ function onEditClick(messageId: string | null): void {
   opacity: 0.78;
 }
 
-.message-edit {
+.message-edit,
+.message-reply {
   flex-shrink: 0;
   color: var(--n-text-color-3, currentColor);
   opacity: 0;
@@ -801,11 +955,13 @@ function onEditClick(messageId: string | null): void {
 }
 
 .message-row:hover .message-edit,
+.message-row:hover .message-reply,
 .message-row--editing .message-edit {
   opacity: 1;
 }
 
-.message-edit:hover {
+.message-edit:hover,
+.message-reply:hover {
   color: var(--primary-color);
 }
 

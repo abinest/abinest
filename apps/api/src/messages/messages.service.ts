@@ -27,6 +27,7 @@ import { toMessage } from "./messages.mapper";
 
 const messageWithAuthor = {
   author: { select: messageAuthorSelect },
+  parent: { include: { author: { select: messageAuthorSelect } } },
   mentions: {
     include: { user: { select: messageAuthorSelect } },
     orderBy: { createdAt: "asc" },
@@ -56,7 +57,7 @@ export class MessagesService {
     });
     const page = buildCursorPage(rows, query.limit, (row) => row.id);
     return {
-      data: page.data.map(toMessage),
+      data: page.data.map((row) => toMessage(row, room.kind)),
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
     };
@@ -83,8 +84,8 @@ export class MessagesService {
     if (!row) {
       throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
     }
-    await loadVisibleRoom(this.prisma, userId, row.roomId);
-    return toMessage(row);
+    const room = await loadVisibleRoom(this.prisma, userId, row.roomId);
+    return toMessage(row, room.kind);
   }
 
   async update(userId: string, messageId: string, input: UpdateMessageInput): Promise<Message> {
@@ -115,7 +116,7 @@ export class MessagesService {
         where: { id: existing.id },
         include: messageWithAuthor,
       });
-      return toMessage(row);
+      return toMessage(row, room.kind);
     }
 
     const previousMentionRows: MentionRowInput[] = existing.mentions.map((row) => ({
@@ -143,7 +144,7 @@ export class MessagesService {
       return { row, mentionRows };
     });
 
-    const message = toMessage(committed.row);
+    const message = toMessage(committed.row, room.kind);
     this.realtime.emitMessageUpdated({
       type: "message.updated",
       roomId: room.id,
@@ -182,7 +183,7 @@ export class MessagesService {
     });
     const page = buildCursorPage(rows, query.limit, (row) => row.id);
     return {
-      data: page.data.map(toMessage),
+      data: page.data.map((row) => toMessage(row, room.kind)),
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
     };
@@ -198,11 +199,6 @@ export class MessagesService {
         detail: "Chat messages cannot include a title.",
       });
     }
-    if (input.parentId !== undefined) {
-      throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
-        detail: "Chat messages cannot include a parent.",
-      });
-    }
     if (!input.body) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "Chat messages require a body.",
@@ -210,6 +206,17 @@ export class MessagesService {
     }
 
     const committed = await this.prisma.$transaction(async (tx) => {
+      let parentId: string | null = null;
+      if (input.parentId !== undefined) {
+        const parent = await tx.message.findFirst({
+          where: { id: input.parentId, roomId: room.id },
+        });
+        if (!parent) {
+          throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
+        }
+        parentId = parent.id;
+      }
+
       const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, input.body!);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
@@ -217,7 +224,7 @@ export class MessagesService {
         data: {
           roomId: room.id,
           authorId: userId,
-          parentId: null,
+          parentId,
           title: "",
           body: input.body!,
           sequence,
@@ -232,7 +239,7 @@ export class MessagesService {
       return { row, mentionRows };
     });
 
-    const message = toMessage(committed.row);
+    const message = toMessage(committed.row, room.kind);
     await this.emitAfterCommit(room, message, null, null);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
@@ -294,7 +301,7 @@ export class MessagesService {
         };
       });
 
-      const message = toMessage(committed.row);
+      const message = toMessage(committed.row, room.kind);
       await this.emitAfterCommit(
         room,
         message,
@@ -335,7 +342,7 @@ export class MessagesService {
       return { row, mentionRows };
     });
 
-    const message = toMessage(committed.row);
+    const message = toMessage(committed.row, room.kind);
     await this.emitAfterCommit(room, message, null, null);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
