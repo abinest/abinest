@@ -584,24 +584,22 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
         </div>
       </template>
 
-      <template v-if="privateRooms.length > 0">
-        <NText class="directory-section-label" depth="3">{{ t("directory.direct") }}</NText>
-        <NButton
-          v-for="room in privateRooms"
-          :key="room.id"
-          quaternary
-          block
-          size="small"
-          class="directory-room-button"
-          :type="isActive(room.id) ? 'primary' : 'default'"
-          @click="openRoom(room.id)"
-        >
-          <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
-            <span>{{ personLabel(room.otherUser) }}</span>
-            <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
-          </NFlex>
-        </NButton>
-      </template>
+      <NText class="directory-section-label" depth="3">{{ t("directory.direct") }}</NText>
+      <NButton
+        v-for="room in privateRooms"
+        :key="room.id"
+        quaternary
+        block
+        size="small"
+        class="directory-room-button"
+        :type="isActive(room.id) ? 'primary' : 'default'"
+        @click="openRoom(room.id)"
+      >
+        <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
+          <span>{{ personLabel(room.otherUser) }}</span>
+          <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
+        </NFlex>
+      </NButton>
 
       <template v-if="groupRooms.length > 0">
         <NText class="directory-section-label" depth="3">{{ t("directory.groups") }}</NText>
