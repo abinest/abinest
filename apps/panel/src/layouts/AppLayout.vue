@@ -225,10 +225,6 @@ onUnmounted(() => {
   width: min(520px, calc(100vw - 32px));
 }
 
-:deep(.app-layout-content) {
-  padding: 24px;
-}
-
 :deep(.app-layout-content--fill) {
   box-sizing: border-box;
   display: flex;

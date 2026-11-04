@@ -34,10 +34,12 @@ const props = withDefaults(
     density: "compact" | "thread";
     roomId: string;
     disabled?: boolean;
+    /** When false, `@` stays ordinary text (private-room composers). */
+    mentionsEnabled?: boolean;
     /** userId → label map used when parsing stored `@<user:id>` tokens into the editor. */
     mentionLabels?: Readonly<Record<string, string>>;
   }>(),
-  { disabled: false, mentionLabels: () => ({}) },
+  { disabled: false, mentionsEnabled: true, mentionLabels: () => ({}) },
 );
 
 const emit = defineEmits<{ submit: []; escape: [] }>();
@@ -69,6 +71,7 @@ const messageMention = createMessageMention({
   onOpenChange: (open) => {
     mentionMenuOpen.value = open;
   },
+  isEnabled: () => props.mentionsEnabled,
   items: async ({ query }) => loadMentionItems(query),
   resolveLabel: (userId) => props.mentionLabels[userId],
 });
@@ -273,6 +276,9 @@ function shouldShowEveryone(query: string): boolean {
 }
 
 async function loadMentionItems(query: string): Promise<MentionSuggestionItem[]> {
+  if (!props.mentionsEnabled) {
+    return [];
+  }
   const everyone = shouldShowEveryone(query) ? [everyoneItem()] : [];
   if (!props.roomId) {
     return everyone;
@@ -295,7 +301,7 @@ async function loadMentionItems(query: string): Promise<MentionSuggestionItem[]>
 }
 
 function onEditorKeyDown(event: KeyboardEvent): boolean {
-  if (mentionMenuOpen.value) {
+  if (props.mentionsEnabled && mentionMenuOpen.value) {
     return false;
   }
   if (event.key === "Escape") {

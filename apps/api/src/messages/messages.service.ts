@@ -232,14 +232,31 @@ export class MessagesService {
         },
       });
       await this.persistMentionRows(tx, created.id, mentionRows);
+
+      let privateParticipantUserIds: string[] | null = null;
+      if (room.kind === "PRIVATE") {
+        const participants = await tx.roomParticipant.findMany({
+          where: { roomId: room.id },
+          select: { userId: true },
+        });
+        await tx.roomParticipant.updateMany({
+          where: { roomId: room.id },
+          data: { hiddenAt: null },
+        });
+        privateParticipantUserIds = participants.map((row) => row.userId);
+      }
+
       const row = await tx.message.findUniqueOrThrow({
         where: { id: created.id },
         include: messageWithAuthor,
       });
-      return { row, mentionRows };
+      return { row, mentionRows, privateParticipantUserIds };
     });
 
     const message = toMessage(committed.row, room.kind);
+    if (committed.privateParticipantUserIds) {
+      this.realtime.emitDirectoryChanged(committed.privateParticipantUserIds, room.id);
+    }
     await this.emitAfterCommit(room, message, null, null);
     await this.notifyMentions(message, committed.mentionRows);
     return message;

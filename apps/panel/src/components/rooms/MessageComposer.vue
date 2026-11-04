@@ -19,6 +19,7 @@ const props = withDefaults(
     editingPreview?: string | null;
     quoteAuthorLabel?: string | null;
     quotePreview?: string | null;
+    mentionsEnabled?: boolean;
     mentionLabels?: Readonly<Record<string, string>>;
   }>(),
   {
@@ -28,6 +29,7 @@ const props = withDefaults(
     editingPreview: null,
     quoteAuthorLabel: null,
     quotePreview: null,
+    mentionsEnabled: true,
     mentionLabels: () => ({}),
   },
 );
@@ -116,6 +118,7 @@ function onEscape(): void {
           density="compact"
           :room-id="roomId"
           :disabled="disabled || busy"
+          :mentions-enabled="mentionsEnabled"
           :mention-labels="mentionLabels"
           @submit="onSubmit"
           @escape="onEscape"

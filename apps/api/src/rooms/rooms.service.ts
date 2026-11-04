@@ -9,7 +9,8 @@ import {
   type MarkRoomReadInput,
   type MentionCandidates,
   type MentionCandidatesQuery,
-  type OpenPrivateRoomInput,
+  type PrivateUserSearchQuery,
+  type PrivateUserSearchResponse,
   type Room,
 } from "@app/contracts";
 import { Injectable } from "@nestjs/common";
@@ -39,8 +40,11 @@ import {
 } from "./rooms.mapper";
 
 const MAX_SLUG_ATTEMPTS = 20;
+const PRIVATE_USER_SEARCH_LIMIT = 20;
 
 type Db = Prisma.TransactionClient | PrismaService;
+
+type PrivateRoomDetail = Prisma.RoomGetPayload<{ include: typeof roomDetailInclude }>;
 
 @Injectable()
 export class RoomsService {
@@ -111,19 +115,32 @@ export class RoomsService {
     ];
     const unreadByRoom = await countUnreadByRoom(this.prisma, userId, unreadRooms);
 
-    const privateRooms: DirectoryPrivateRoom[] = [];
+    const privateEntries: { room: DirectoryPrivateRoom; updatedAt: Date; id: string }[] = [];
     const groupRooms: DirectoryGroupRoom[] = [];
     for (const row of participations) {
       const unreadCount = unreadByRoom.get(row.roomId) ?? 0;
       if (row.room.kind === "PRIVATE") {
         const mapped = toDirectoryPrivateRoom(row.room, row, userId, unreadCount);
         if (mapped) {
-          privateRooms.push(mapped);
+          privateEntries.push({
+            room: mapped,
+            updatedAt: row.room.updatedAt,
+            id: row.room.id,
+          });
         }
       } else if (row.room.kind === "GROUP") {
         groupRooms.push(toDirectoryGroupRoom(row.room, row, unreadCount));
       }
     }
+
+    privateEntries.sort((left, right) => {
+      const byUpdated = right.updatedAt.getTime() - left.updatedAt.getTime();
+      if (byUpdated !== 0) {
+        return byUpdated;
+      }
+      return right.id.localeCompare(left.id);
+    });
+    const privateRooms = privateEntries.map((entry) => entry.room);
 
     return toDirectory({
       projects: memberships.map((row) => ({
@@ -195,30 +212,95 @@ export class RoomsService {
     };
   }
 
-  async openPrivate(userId: string, input: OpenPrivateRoomInput): Promise<Room> {
-    if (input.userId === userId) {
+  async searchPrivateUsers(
+    callerId: string,
+    query: PrivateUserSearchQuery,
+  ): Promise<PrivateUserSearchResponse> {
+    const search = query.search.trim();
+    const exact = await this.prisma.user.findFirst({
+      where: { id: search, NOT: { id: callerId } },
+      select: messageAuthorSelect,
+    });
+
+    const users = exact
+      ? [exact]
+      : await this.prisma.user.findMany({
+          where: {
+            id: { not: callerId },
+            OR: [
+              { name: { contains: search, mode: "insensitive" } },
+              { email: { contains: search, mode: "insensitive" } },
+            ],
+          },
+          select: messageAuthorSelect,
+          orderBy: [{ name: { sort: "asc", nulls: "last" } }, { email: "asc" }, { id: "asc" }],
+          take: PRIVATE_USER_SEARCH_LIMIT,
+        });
+
+    if (users.length === 0) {
+      return { data: [] };
+    }
+
+    const peerIds = users.map((user) => user.id);
+    const roomsByPeer = await this.loadPrivateRoomsForPeers(this.prisma, callerId, peerIds);
+    const data = await Promise.all(
+      users.map(async (user) => {
+        const room = roomsByPeer.get(user.id) ?? null;
+        return {
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            avatarUpdatedAt: user.avatarUpdatedAt?.toISOString() ?? null,
+          },
+          room: room ? await this.toMappedRoom(room, callerId) : null,
+        };
+      }),
+    );
+    return { data };
+  }
+
+  async openPrivate(callerId: string, targetUserId: string): Promise<Room> {
+    if (targetUserId === callerId) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "A private room requires another user.",
       });
+    }
+
+    const targetExists = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true },
+    });
+    if (!targetExists) {
+      throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
     }
 
     const reserved = new Set<string>();
     for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
       try {
         const result = await this.prisma.$transaction(async (tx) => {
-          const existing = await this.findPrivateRoom(tx, userId, input.userId);
+          await this.lockUsersForPrivatePair(tx, callerId, targetUserId);
+
+          const existing = await this.findPrivateRoom(tx, callerId, targetUserId);
           if (existing) {
-            return { row: existing, created: false };
+            const mine = existing.participants.find((row) => row.userId === callerId);
+            let restored = false;
+            if (mine?.hiddenAt) {
+              await tx.roomParticipant.update({
+                where: { id: mine.id },
+                data: { hiddenAt: null },
+              });
+              restored = true;
+              const refreshed = await tx.room.findUniqueOrThrow({
+                where: { id: existing.id },
+                include: roomDetailInclude,
+              });
+              return { row: refreshed, created: false, restored };
+            }
+            return { row: existing, created: false, restored };
           }
 
-          const target = await tx.user.findUnique({
-            where: { id: input.userId },
-            select: messageAuthorSelect,
-          });
-          if (!target) {
-            throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
-          }
-
+          const now = new Date();
           const slug = await this.claimIndependentSlug(tx, PRIVATE_ROOM_NAME, reserved);
           const row = await tx.room.create({
             data: {
@@ -227,19 +309,25 @@ export class RoomsService {
               kind: "PRIVATE",
               participants: {
                 create: [
-                  { userId, role: "MEMBER", lastReadSequence: 0 },
-                  { userId: input.userId, role: "MEMBER", lastReadSequence: 0 },
+                  { userId: callerId, role: "MEMBER", lastReadSequence: 0, hiddenAt: null },
+                  {
+                    userId: targetUserId,
+                    role: "MEMBER",
+                    lastReadSequence: 0,
+                    hiddenAt: now,
+                  },
                 ],
               },
             },
             include: roomDetailInclude,
           });
-          return { row, created: true };
+          return { row, created: true, restored: false };
         });
-        if (result.created) {
-          this.realtime.emitDirectoryChanged([userId, input.userId], result.row.id);
+
+        if (result.created || result.restored) {
+          this.realtime.emitDirectoryChanged([callerId], result.row.id);
         }
-        return this.toMappedRoom(result.row, userId);
+        return this.toMappedRoom(result.row, callerId);
       } catch (error) {
         if (!isUniqueViolation(error)) {
           throw error;
@@ -496,23 +584,75 @@ export class RoomsService {
     });
   }
 
-  private async findPrivateRoom(tx: Db, userId: string, otherUserId: string) {
-    const mine = await tx.roomParticipant.findMany({
-      where: { userId, room: { kind: "PRIVATE" } },
+  private async lockUsersForPrivatePair(
+    tx: Prisma.TransactionClient,
+    callerId: string,
+    targetUserId: string,
+  ): Promise<void> {
+    const [first, second] = [callerId, targetUserId].sort();
+    // Lock in canonical order so concurrent A→B and B→A opens serialize.
+    await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${first} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${second} FOR UPDATE`;
+  }
+
+  private async loadPrivateRoomsForPeers(
+    db: Db,
+    callerId: string,
+    peerIds: string[],
+  ): Promise<Map<string, PrivateRoomDetail>> {
+    if (peerIds.length === 0) {
+      return new Map();
+    }
+
+    const mine = await db.roomParticipant.findMany({
+      where: {
+        userId: callerId,
+        room: { kind: "PRIVATE" },
+      },
       include: {
         room: {
-          include: {
-            participants: { include: { user: { select: messageAuthorSelect } } },
-          },
+          include: roomDetailInclude,
         },
       },
     });
 
-    const match = mine.find((row) => {
-      const ids = row.room.participants.map((participant) => participant.userId);
-      return ids.length === 2 && ids.includes(otherUserId);
-    });
-    return match?.room ?? null;
+    const peerSet = new Set(peerIds);
+    const byPeer = new Map<string, PrivateRoomDetail>();
+    for (const row of mine) {
+      const participants = row.room.participants;
+      if (participants.length !== 2) {
+        continue;
+      }
+      const peer = participants.find((participant) => participant.userId !== callerId);
+      if (!peer || !peerSet.has(peer.userId)) {
+        continue;
+      }
+      const previous = byPeer.get(peer.userId);
+      if (!previous || this.isPreferredPrivateRoom(row.room, previous)) {
+        byPeer.set(peer.userId, row.room);
+      }
+    }
+    return byPeer;
+  }
+
+  private isPreferredPrivateRoom(
+    candidate: { id: string; updatedAt: Date },
+    current: { id: string; updatedAt: Date },
+  ): boolean {
+    const byUpdated = candidate.updatedAt.getTime() - current.updatedAt.getTime();
+    if (byUpdated !== 0) {
+      return byUpdated > 0;
+    }
+    return candidate.id.localeCompare(current.id) > 0;
+  }
+
+  private async findPrivateRoom(
+    tx: Db,
+    userId: string,
+    otherUserId: string,
+  ): Promise<PrivateRoomDetail | null> {
+    const rooms = await this.loadPrivateRoomsForPeers(tx, userId, [otherUserId]);
+    return rooms.get(otherUserId) ?? null;
   }
 
   private async claimIndependentSlug(tx: Db, name: string, reserved: Set<string>): Promise<string> {

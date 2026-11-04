@@ -1,24 +1,17 @@
 meta {
   name: Open private
   type: http
-  seq: 1
+  seq: 2
 }
 
-post {
-  url: {{baseUrl}}/rooms/private
-  body: json
+put {
+  url: {{baseUrl}}/rooms/private/{{otherUserId}}
+  body: none
   auth: none
 }
 
 headers {
   X-CSRF-Token: {{csrfToken}}
-}
-
-
-body:json {
-  {
-    "userId": "{{otherUserId}}"
-  }
 }
 
 script:post-res {

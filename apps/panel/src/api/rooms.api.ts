@@ -1,9 +1,11 @@
 import {
   type Directory,
   type MentionCandidates,
+  type PrivateUserSearchResponse,
   type Room,
   directorySchema,
   mentionCandidatesSchema,
+  privateUserSearchResponseSchema,
   roomSchema,
 } from "@app/contracts";
 
@@ -18,6 +20,18 @@ export const roomsApi = {
 
   async get(id: string): Promise<Room> {
     const { data } = await http.get<unknown>(`/rooms/${encodeURIComponent(id)}`);
+    return roomSchema.parse(data);
+  },
+
+  async searchPrivateUsers(search: string): Promise<PrivateUserSearchResponse> {
+    const { data } = await http.get<unknown>("/rooms/private", {
+      params: { search },
+    });
+    return privateUserSearchResponseSchema.parse(data);
+  },
+
+  async openPrivate(userId: string): Promise<Room> {
+    const { data } = await http.put<unknown>(`/rooms/private/${encodeURIComponent(userId)}`);
     return roomSchema.parse(data);
   },
 

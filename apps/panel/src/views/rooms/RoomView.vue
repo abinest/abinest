@@ -11,6 +11,7 @@ import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
+import RoomHeader from "@/components/rooms/RoomHeader.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
@@ -67,6 +68,8 @@ const isStream = computed(() => {
   return kind === "CHAT" || kind === "PRIVATE" || kind === "GROUP";
 });
 
+const mentionsEnabled = computed(() => roomQuery.data.value?.kind !== "PRIVATE");
+
 const isThreadRoom = computed(() => roomQuery.data.value?.kind === "ANNOUNCEMENT");
 
 const isArchived = computed(() => roomQuery.data.value?.archivedAt != null);
@@ -89,6 +92,8 @@ const focusError = computed(() => {
 
 const showRoom = computed(() => !pagePending.value && pageError.value == null);
 
+const room = computed(() => roomQuery.data.value ?? null);
+
 function personLabel(person: MessageAuthor | null): string {
   if (!person) {
     return "";
@@ -103,7 +108,8 @@ function personLabel(person: MessageAuthor | null): string {
 
 <template>
   <div class="room-view">
-    <PageTitle v-if="headerTitle" :title="headerTitle" />
+    <RoomHeader v-if="room" :room="room" />
+    <PageTitle v-else-if="headerTitle" :title="headerTitle" />
     <NText v-if="pagePending" depth="3">{{ t("common.loading") }}</NText>
     <NText v-else-if="pageError" type="error">{{ pageError }}</NText>
     <NText v-if="navError" type="error">{{ navError }}</NText>
@@ -114,6 +120,7 @@ function personLabel(person: MessageAuthor | null): string {
       :room-id="roomId"
       :read-only="isArchived"
       :focus-message-id="focusMessageId"
+      :mentions-enabled="mentionsEnabled"
     />
     <ThreadList
       v-else-if="showRoom && isThreadRoom && !focusError"
@@ -138,6 +145,7 @@ function personLabel(person: MessageAuthor | null): string {
 .room-view-threads {
   flex: 1;
   min-height: 0;
+  padding: 0 16px;
 }
 
 .room-view-stream {
@@ -146,5 +154,6 @@ function personLabel(person: MessageAuthor | null): string {
 
 .room-view-threads {
   overflow: auto;
+  padding: 0 16px;
 }
 </style>

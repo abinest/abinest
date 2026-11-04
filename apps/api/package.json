@@ -19,9 +19,11 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:cov": "jest --coverage",
+    "test": "jest --testPathIgnorePatterns=\\.integration\\.spec\\.ts$ && NODE_OPTIONS='--experimental-vm-modules' jest --runInBand --testPathPatterns=\\.integration\\.spec\\.ts$",
+    "test:unit": "jest --testPathIgnorePatterns=\\.integration\\.spec\\.ts$",
+    "test:integration": "NODE_OPTIONS='--experimental-vm-modules' jest --runInBand --testPathPatterns=\\.integration\\.spec\\.ts$",
+    "test:watch": "jest --watch --testPathIgnorePatterns=\\.integration\\.spec\\.ts$",
+    "test:cov": "jest --coverage --testPathIgnorePatterns=\\.integration\\.spec\\.ts$",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "clean": "rm -rf dist",
     "db:generate": "prisma generate",
@@ -111,6 +113,9 @@
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s"

@@ -34,7 +34,9 @@ const avatarSrc = computed(() => {
   if (!id || stamp == null || imageFailed.value) {
     return undefined;
   }
-  return usersApi.avatarUrl(id, "thumb", stamp);
+  // Prefer the larger asset when the rendered face is header-sized.
+  const size = props.size >= 36 ? "sm" : "thumb";
+  return usersApi.avatarUrl(id, size, stamp);
 });
 
 watch(

@@ -142,7 +142,11 @@ describe("MessagesService", () => {
   const prisma = {
     room: { findUnique: jest.fn(), update: jest.fn() },
     membership: { findUnique: jest.fn() },
-    roomParticipant: { findUnique: jest.fn(), findMany: jest.fn() },
+    roomParticipant: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
     message: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -160,6 +164,7 @@ describe("MessagesService", () => {
     emitToUser: jest.fn(),
     emitMessageCreated: jest.fn(),
     emitMessageUpdated: jest.fn(),
+    emitDirectoryChanged: jest.fn(),
   };
   const mentionNotifier = { messageMentioned: jest.fn().mockResolvedValue(undefined) };
   const service = new MessagesService(
@@ -555,6 +560,8 @@ describe("MessagesService", () => {
     const row = messageRow({ roomId: "priv-1", body: "selam" });
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+    prisma.roomParticipant.findMany.mockResolvedValue([{ userId: "user-a" }, { userId: "user-b" }]);
+    prisma.roomParticipant.updateMany.mockResolvedValue({ count: 2 });
 
     const message = await service.create("user-a", "priv-1", { body: "selam" });
 
@@ -569,6 +576,15 @@ describe("MessagesService", () => {
         }) as unknown,
       }),
     );
+    expect(prisma.roomParticipant.updateMany).toHaveBeenCalledWith({
+      where: { roomId: "priv-1" },
+      data: { hiddenAt: null },
+    });
+    expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith(["user-a", "user-b"], "priv-1");
+    expect(realtime.emitMessageCreated).toHaveBeenCalled();
+    expect(realtime.emitDirectoryChanged.mock.invocationCallOrder[0]).toBeLessThan(
+      realtime.emitMessageCreated.mock.invocationCallOrder[0],
+    );
   });
 
   it("rejects a non-participant posting to a private room", async () => {
@@ -578,6 +594,43 @@ describe("MessagesService", () => {
       code: ErrorCode.ROOM_NOT_FOUND,
     });
     expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("does not clear hidden state for group messages", async () => {
+    prisma.room.findUnique.mockResolvedValue({
+      ...privateRoom(),
+      id: "group-1",
+      kind: "GROUP" as const,
+      name: "Sprint",
+      slug: "sprint",
+    });
+    prisma.roomParticipant.findUnique.mockResolvedValue({
+      id: "part-a",
+      role: "MEMBER",
+      lastReadAt: null,
+      lastReadSequence: 0,
+      hiddenAt: null,
+    });
+    const row = messageRow({ roomId: "group-1", body: "selam" });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+
+    await service.create("user-a", "group-1", { body: "selam" });
+
+    expect(prisma.roomParticipant.updateMany).not.toHaveBeenCalled();
+    expect(realtime.emitDirectoryChanged).not.toHaveBeenCalled();
+  });
+
+  it("keeps private hidden state when message create fails", async () => {
+    stubPrivate({ id: "part-a", role: "MEMBER" });
+    prisma.message.create.mockRejectedValue(new Error("write failed"));
+
+    await expect(service.create("user-a", "priv-1", { body: "selam" })).rejects.toThrow(
+      "write failed",
+    );
+    expect(prisma.roomParticipant.updateMany).not.toHaveBeenCalled();
+    expect(realtime.emitDirectoryChanged).not.toHaveBeenCalled();
+    expect(realtime.emitMessageCreated).not.toHaveBeenCalled();
   });
 
   it("lists announcement replies oldest first", async () => {

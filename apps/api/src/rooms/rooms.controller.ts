@@ -1,5 +1,16 @@
 import { type AuthUser, markRoomReadSchema } from "@app/contracts";
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from "@nestjs/common";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
@@ -7,7 +18,8 @@ import { AddRoomParticipantDto } from "./dto/add-room-participant.dto";
 import { CreateGroupRoomDto } from "./dto/create-group-room.dto";
 import { HideRoomDto } from "./dto/hide-room.dto";
 import { ListMentionCandidatesDto } from "./dto/list-mention-candidates.dto";
-import { OpenPrivateRoomDto } from "./dto/open-private-room.dto";
+import { OpenPrivateRoomParamsDto } from "./dto/open-private-room.dto";
+import { PrivateUserSearchDto } from "./dto/private-user-search.dto";
 import { RoomsService } from "./rooms.service";
 
 @Controller()
@@ -19,9 +31,14 @@ export class RoomsController {
     return this.rooms.directory(user.userId);
   }
 
-  @Post("rooms/private")
-  openPrivate(@CurrentUser() user: AuthUser, @Body() dto: OpenPrivateRoomDto) {
-    return this.rooms.openPrivate(user.userId, dto);
+  @Get("rooms/private")
+  searchPrivate(@CurrentUser() user: AuthUser, @Query() query: PrivateUserSearchDto) {
+    return this.rooms.searchPrivateUsers(user.userId, query);
+  }
+
+  @Put("rooms/private/:userId")
+  openPrivate(@CurrentUser() user: AuthUser, @Param() params: OpenPrivateRoomParamsDto) {
+    return this.rooms.openPrivate(user.userId, params.userId);
   }
 
   @Post("rooms/group")

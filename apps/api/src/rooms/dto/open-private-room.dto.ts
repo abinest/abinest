@@ -1,4 +1,4 @@
-import { openPrivateRoomSchema } from "@app/contracts";
+import { openPrivateRoomParamsSchema } from "@app/contracts";
 import { createZodDto } from "nestjs-zod";
 
-export class OpenPrivateRoomDto extends createZodDto(openPrivateRoomSchema) {}
+export class OpenPrivateRoomParamsDto extends createZodDto(openPrivateRoomParamsSchema) {}

@@ -26,6 +26,7 @@ import { queryKeys } from "@/api/query-keys";
 import { workspacesApi } from "@/api/workspaces.api";
 import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
 import DirectoryRenameDialog from "@/components/layout/DirectoryRenameDialog.vue";
+import DirectPrivateSearch from "@/components/layout/DirectPrivateSearch.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { isRoomRouteName } from "@/router";
@@ -70,7 +71,7 @@ const groupRooms = computed(() =>
   (directory.value?.groupRooms ?? []).filter((room) => room.hiddenAt === null),
 );
 
-const isEmpty = computed(
+const showProjectsEmptyHint = computed(
   () =>
     directoryQuery.isSuccess.value &&
     (directory.value?.projects.length ?? 0) === 0 &&
@@ -360,9 +361,9 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
     <NText v-else-if="directoryQuery.isError.value" type="error">
       {{ messageFor(directoryQuery.error.value) }}
     </NText>
-    <NText v-else-if="isEmpty" depth="3">{{ t("directory.empty") }}</NText>
 
     <template v-else-if="directory">
+      <NText v-if="showProjectsEmptyHint" depth="3">{{ t("directory.empty") }}</NText>
       <template v-for="project in directory.projects" :key="project.id">
         <NFlex class="directory-row" align="center" :wrap="false">
           <NButton
@@ -584,41 +585,65 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
         </div>
       </template>
 
-      <NText class="directory-section-label" depth="3">{{ t("directory.direct") }}</NText>
-      <NButton
-        v-for="room in privateRooms"
-        :key="room.id"
-        quaternary
-        block
-        size="small"
-        class="directory-room-button"
-        :type="isActive(room.id) ? 'primary' : 'default'"
-        @click="openRoom(room.id)"
-      >
-        <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
-          <span>{{ personLabel(room.otherUser) }}</span>
-          <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
-        </NFlex>
-      </NButton>
-
-      <template v-if="groupRooms.length > 0">
-        <NText class="directory-section-label" depth="3">{{ t("directory.groups") }}</NText>
-        <NButton
-          v-for="room in groupRooms"
-          :key="room.id"
-          quaternary
-          block
-          size="small"
-          class="directory-room-button"
-          :type="isActive(room.id) ? 'primary' : 'default'"
-          @click="openRoom(room.id)"
+      <section class="directory-private">
+        <NFlex
+          class="directory-private-header"
+          align="center"
+          justify="space-between"
+          :wrap="false"
         >
-          <NFlex justify="space-between" align="center" :wrap="false" class="directory-room-row">
-            <span>{{ room.name }}</span>
-            <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
-          </NFlex>
-        </NButton>
-      </template>
+          <NText class="directory-section-label" depth="3">{{ t("directory.direct") }}</NText>
+          <DirectPrivateSearch @navigate="emit('navigate')" />
+        </NFlex>
+        <div class="directory-private-list">
+          <NButton
+            v-for="room in privateRooms"
+            :key="room.id"
+            quaternary
+            block
+            size="small"
+            class="directory-private-button"
+            :type="isActive(room.id) ? 'primary' : 'default'"
+            @click="openRoom(room.id)"
+          >
+            <NFlex
+              justify="space-between"
+              align="center"
+              :wrap="false"
+              class="directory-private-row"
+            >
+              <span class="directory-label">{{ personLabel(room.otherUser) }}</span>
+              <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
+            </NFlex>
+          </NButton>
+        </div>
+      </section>
+
+      <section v-if="groupRooms.length > 0" class="directory-groups">
+        <NText class="directory-section-label" depth="3">{{ t("directory.groups") }}</NText>
+        <div class="directory-groups-list">
+          <NButton
+            v-for="room in groupRooms"
+            :key="room.id"
+            quaternary
+            block
+            size="small"
+            class="directory-groups-button"
+            :type="isActive(room.id) ? 'primary' : 'default'"
+            @click="openRoom(room.id)"
+          >
+            <NFlex
+              justify="space-between"
+              align="center"
+              :wrap="false"
+              class="directory-groups-row"
+            >
+              <span class="directory-label">{{ room.name }}</span>
+              <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
+            </NFlex>
+          </NButton>
+        </div>
+      </section>
     </template>
 
     <DirectoryRenameDialog
@@ -660,12 +685,47 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
   min-width: 0;
 }
 
-.directory-branch-button,
-.directory-room-button {
+/* Only row children: vertical private/group buttons must not inherit flex collapse. */
+.directory-row > .directory-branch-button,
+.directory-row > .directory-room-button {
   flex: 1 1 0;
   min-width: 0;
   justify-content: flex-start;
   overflow: hidden;
+}
+
+.directory-private,
+.directory-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.directory-private-header {
+  width: 100%;
+  min-width: 0;
+}
+
+.directory-private-list,
+.directory-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.directory-private-button,
+.directory-groups-button {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.directory-private-row,
+.directory-groups-row {
+  width: 100%;
+  min-width: 0;
 }
 
 .directory-row-actions {

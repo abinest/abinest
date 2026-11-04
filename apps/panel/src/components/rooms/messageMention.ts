@@ -20,6 +20,8 @@ interface MentionListRef {
 interface SuggestionApi {
   items: (props: { query: string }) => Promise<MentionSuggestionItem[]>;
   onOpenChange?: (open: boolean) => void;
+  /** When false, `@` stays plain text and no candidate search runs. */
+  isEnabled?: () => boolean;
   /** Resolve display label when parsing `@<user:id>` from stored markdown. */
   resolveLabel?: (userId: string) => string | undefined;
 }
@@ -119,7 +121,13 @@ export function createMessageMention(suggestion: SuggestionApi) {
       char: "@",
       pluginKey: new PluginKey("messageMention"),
       allowSpaces: false,
-      items: async ({ query }) => suggestion.items({ query }),
+      allow: () => suggestion.isEnabled?.() ?? true,
+      items: async ({ query }) => {
+        if (!(suggestion.isEnabled?.() ?? true)) {
+          return [];
+        }
+        return suggestion.items({ query });
+      },
       command: ({ editor, range, props }) => {
         const item = props as MentionSuggestionItem;
         const nodeAttrs =

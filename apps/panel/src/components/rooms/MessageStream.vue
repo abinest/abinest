@@ -23,10 +23,16 @@ import { useAuthStore } from "@/stores/auth.store";
 import { useOutboxStore } from "@/stores/outbox.store";
 
 const props = withDefaults(
-  defineProps<{ roomId: string; readOnly?: boolean; focusMessageId?: string | null }>(),
+  defineProps<{
+    roomId: string;
+    readOnly?: boolean;
+    focusMessageId?: string | null;
+    mentionsEnabled?: boolean;
+  }>(),
   {
     readOnly: false,
     focusMessageId: null,
+    mentionsEnabled: true,
   },
 );
 
@@ -845,6 +851,7 @@ function openQuotePermalink(parentId: string): void {
           :editing-preview="editingPreview"
           :quote-author-label="quoteAuthorLabel"
           :quote-preview="quotePreview"
+          :mentions-enabled="mentionsEnabled"
           :mention-labels="editMentionLabels"
           :submit-label="editingId ? t('rooms.saveEdit') : t('rooms.send')"
           @submit="onSubmit"

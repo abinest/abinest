@@ -75,13 +75,33 @@ export const reorderWorkspaceRoomsSchema = z
 
 export type ReorderWorkspaceRoomsInput = z.infer<typeof reorderWorkspaceRoomsSchema>;
 
-export const openPrivateRoomSchema = z
+/** Path params for idempotent `PUT /rooms/private/:userId` (no request body). */
+export const openPrivateRoomParamsSchema = z
   .object({
     userId: z.string().min(1),
   })
   .strict();
 
-export type OpenPrivateRoomInput = z.infer<typeof openPrivateRoomSchema>;
+export type OpenPrivateRoomParams = z.infer<typeof openPrivateRoomParamsSchema>;
+
+/** Query for `GET /rooms/private?search=` — trimmed, 2–120 characters. */
+export const privateUserSearchQuerySchema = z
+  .object({
+    search: z.string().trim().min(2).max(120),
+  })
+  .strict();
+
+export type PrivateUserSearchQuery = z.infer<typeof privateUserSearchQuerySchema>;
+
+/** Public user fields returned next to optional private-room context. */
+export const privateUserSearchUserSchema = z.object({
+  id: z.string(),
+  email: z.email(),
+  name: z.string().nullable(),
+  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
+});
+
+export type PrivateUserSearchUser = z.infer<typeof privateUserSearchUserSchema>;
 
 export const createGroupRoomSchema = z
   .object({
@@ -195,3 +215,16 @@ export const roomSchema = z.object({
 });
 
 export type Room = z.infer<typeof roomSchema>;
+
+export const privateUserSearchItemSchema = z.object({
+  user: privateUserSearchUserSchema,
+  room: roomSchema.nullable(),
+});
+
+export type PrivateUserSearchItem = z.infer<typeof privateUserSearchItemSchema>;
+
+export const privateUserSearchResponseSchema = z.object({
+  data: z.array(privateUserSearchItemSchema),
+});
+
+export type PrivateUserSearchResponse = z.infer<typeof privateUserSearchResponseSchema>;
