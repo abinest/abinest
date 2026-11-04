@@ -47,7 +47,7 @@ rounded:
 
 abitrack is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, tables, and time entry.
 
-The shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, room identity header, rich message editor, message focus states, and responsive shell behavior.
+The shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, shell Spotlight search, room identity header, rich message editor, message focus states, and responsive shell behavior.
 
 **Key Characteristics:**
 - Naive UI components and default light/dark themes are the visual authority.
@@ -100,7 +100,7 @@ The palette is Naive UI's default green-led light/dark system, with the active m
 
 The application fills the viewport through `html`, `body`, `#app`, `NLayout`, and `NLayoutContent`. At wide widths (minimum 1024px), the app shell uses a bordered, resizable directory sider beside the main route. Below that breakpoint the directory becomes a left drawer and a quaternary menu control opens it.
 
-Room routes use a fill layout with constrained overflow so the header, message stream, and composer can divide available height. Standard administration screens compose content with `NFlex`, `NGrid`, forms, cards, and data tables. Authentication and join flows center narrow columns with observed maximum widths of 28rem and 26rem.
+Room routes use a fill layout with constrained overflow so the header, message stream, and composer can divide available height. Standard administration screens compose content with `NFlex`, `NGrid`, forms, cards, and data tables. Authentication and join flows center narrow columns with observed maximum widths of 28rem and 26rem. The directory sider is resizable between 200px and 480px (default 240px). Shell Spotlight search opens as a centered modal capped near 580px wide; its keyboard-hint footer end collapses below 520px.
 
 Spacing is compact and component-led. Repeated product composition uses 4px, 8px, 12px, and 16px intervals, while larger 20px to 48px gaps and padding are reserved for page-level separation and centered entry flows. Use Naive `size`, `justify`, `align`, and responsive component props before adding scoped layout CSS.
 
@@ -157,8 +157,12 @@ Naive UI components are the first choice for every standard control and containe
 - **Style:** The directory combines Naive layout, flex, buttons, badges, inputs, popovers, and drawers. Active and focus feedback use the current primary color; mobile reuses the same directory tree inside `NDrawer`.
 
 ### Room Header
-- **Style:** A compact identity strip above the conversation: room name and kind in one row, optional stacked faces or a 16px kind icon, and a type tag. Extra metadata (email, member count) appears only when it adds information.
-- **Shape:** No card shell. A single bottom border separates identity from the stream; this is a signature room composition, not a replacement card primitive.
+- **Style:** A compact identity strip above the conversation: room name and kind in one row, optional stacked faces or a 16px kind icon, and a type tag. Extra metadata (email, member count, presence caption) appears only when it adds information.
+- **Shape:** No card shell and no product shadow. A single bottom border separates identity from the stream; this is a signature room composition, not a replacement card primitive.
+
+### Shell Spotlight Search
+- **Style:** A bordered Naive modal card with a large search field in the header, scrollable result rows grouped by section, and a compact keyboard-hint footer.
+- **Behavior:** Active rows use a primary-tint fill via `--primary-color`; message rows may show an 8px icon tile. Compose from `NModal`, `NInput`, `NButton`, `NTag`, `NEmpty`, and related Naive primitives rather than a custom overlay shell.
 
 ### Rich Message Field
 - **Style:** A product-specific editor surface using Naive buttons, input, popover, and flex primitives around ProseMirror content.

@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/search?q={{searchQuery}}&peopleCursor={{peopleCursor}}&messagesLimit=0
+  url: {{baseUrl}}/search?q={{searchQuery}}&peopleCursor={{peopleCursor}}&roomsLimit=0&messagesLimit=0
   body: none
   auth: none
 }
@@ -15,9 +15,10 @@ headers {
 }
 
 tests {
-  test("pages people while skipping messages", function () {
+  test("pages people while skipping rooms and messages", function () {
     expect(res.getStatus()).to.equal(200);
     const body = res.getBody();
+    expect(body.rooms.items).to.be.an("array").that.has.lengthOf(0);
     expect(body.messages.items).to.be.an("array").that.has.lengthOf(0);
     expect(body.people.items).to.be.an("array");
   });

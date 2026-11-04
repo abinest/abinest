@@ -4,8 +4,17 @@ import {
   SEARCH_MIN_QUERY_LENGTH,
   type SearchMessageItem,
   type SearchPersonItem,
+  type SearchRoomItem,
 } from "@app/contracts";
-import { MessageSquareIcon, SearchIcon, UserIcon } from "@lucide/vue";
+import {
+  ArchiveIcon,
+  HashIcon,
+  MessageSquareIcon,
+  MessagesSquareIcon,
+  SearchIcon,
+  UserIcon,
+  UsersIcon,
+} from "@lucide/vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useDebounceFn } from "@vueuse/core";
 import {
@@ -23,7 +32,7 @@ import {
   useMessage,
   type InputInst,
 } from "naive-ui";
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
@@ -36,7 +45,9 @@ import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useShellSearch } from "@/composables/useShellSearch";
 
 type SpotlightRow =
-  { kind: "person"; item: SearchPersonItem } | { kind: "message"; item: SearchMessageItem };
+  | { kind: "person"; item: SearchPersonItem }
+  | { kind: "room"; item: SearchRoomItem }
+  | { kind: "message"; item: SearchMessageItem };
 
 const { t } = useI18n();
 const router = useRouter();
@@ -53,10 +64,13 @@ const activeIndex = ref(0);
 
 /** Accumulated group pages — always seeded from the single grouped response. */
 const people = ref<SearchPersonItem[]>([]);
+const rooms = ref<SearchRoomItem[]>([]);
 const messages = ref<SearchMessageItem[]>([]);
 const peopleNextCursor = ref<string | null>(null);
+const roomsNextCursor = ref<string | null>(null);
 const messagesNextCursor = ref<string | null>(null);
 const loadingMorePeople = ref(false);
+const loadingMoreRooms = ref(false);
 const loadingMoreMessages = ref(false);
 
 const trimmed = computed(() => searchText.value.trim());
@@ -77,8 +91,10 @@ watch(searchText, (value) => {
 
 function resetGroups(): void {
   people.value = [];
+  rooms.value = [];
   messages.value = [];
   peopleNextCursor.value = null;
+  roomsNextCursor.value = null;
   messagesNextCursor.value = null;
   activeIndex.value = 0;
 }
@@ -104,6 +120,7 @@ const searchQuery = useQuery({
     searchApi.search({
       q: debouncedQ.value,
       peopleLimit: SEARCH_DEFAULT_GROUP_LIMIT,
+      roomsLimit: SEARCH_DEFAULT_GROUP_LIMIT,
       messagesLimit: SEARCH_DEFAULT_GROUP_LIMIT,
     }),
 });
@@ -115,16 +132,22 @@ watch(
       return;
     }
     people.value = data.people.items;
+    rooms.value = data.rooms.items;
     messages.value = data.messages.items;
     peopleNextCursor.value = data.people.nextCursor;
+    roomsNextCursor.value = data.rooms.nextCursor;
     messagesNextCursor.value = data.messages.nextCursor;
   },
 );
 
 const rows = computed<SpotlightRow[]>(() => [
   ...people.value.map((item) => ({ kind: "person" as const, item })),
+  ...rooms.value.map((item) => ({ kind: "room" as const, item })),
   ...messages.value.map((item) => ({ kind: "message" as const, item })),
 ]);
+
+const peopleOffset = computed(() => people.value.length);
+const roomsOffset = computed(() => people.value.length + rooms.value.length);
 
 const pending = computed(() => canSearch.value && searchQuery.isPending.value);
 const hasError = computed(() => searchQuery.isError.value);
@@ -165,6 +188,26 @@ const openingUserId = computed(() =>
   openPrivateMutation.isPending.value ? (openPrivateMutation.variables.value ?? null) : null,
 );
 
+async function restorePrivateInBackground(userId: string): Promise<void> {
+  try {
+    const room = await roomsApi.openPrivate(userId);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.directory });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(room.id) });
+  } catch (error) {
+    message.error(messageFor(error));
+  }
+}
+
+async function unhideGroupInBackground(roomId: string): Promise<void> {
+  try {
+    await roomsApi.markHidden(roomId, { hidden: false });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.directory });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+  } catch (error) {
+    message.error(messageFor(error));
+  }
+}
+
 async function loadMorePeople(): Promise<void> {
   const cursor = peopleNextCursor.value;
   if (!cursor || loadingMorePeople.value) {
@@ -175,6 +218,7 @@ async function loadMorePeople(): Promise<void> {
     const page = await searchApi.search({
       q: debouncedQ.value,
       peopleLimit: SEARCH_DEFAULT_GROUP_LIMIT,
+      roomsLimit: 0,
       messagesLimit: 0,
       peopleCursor: cursor,
     });
@@ -184,6 +228,29 @@ async function loadMorePeople(): Promise<void> {
     message.error(messageFor(error));
   } finally {
     loadingMorePeople.value = false;
+  }
+}
+
+async function loadMoreRooms(): Promise<void> {
+  const cursor = roomsNextCursor.value;
+  if (!cursor || loadingMoreRooms.value) {
+    return;
+  }
+  loadingMoreRooms.value = true;
+  try {
+    const page = await searchApi.search({
+      q: debouncedQ.value,
+      peopleLimit: 0,
+      roomsLimit: SEARCH_DEFAULT_GROUP_LIMIT,
+      messagesLimit: 0,
+      roomsCursor: cursor,
+    });
+    rooms.value = [...rooms.value, ...page.rooms.items];
+    roomsNextCursor.value = page.rooms.nextCursor;
+  } catch (error) {
+    message.error(messageFor(error));
+  } finally {
+    loadingMoreRooms.value = false;
   }
 }
 
@@ -197,6 +264,7 @@ async function loadMoreMessages(): Promise<void> {
     const page = await searchApi.search({
       q: debouncedQ.value,
       peopleLimit: 0,
+      roomsLimit: 0,
       messagesLimit: SEARCH_DEFAULT_GROUP_LIMIT,
       messagesCursor: cursor,
     });
@@ -218,6 +286,26 @@ function focusSearch(): void {
 function personLabel(item: SearchPersonItem): string {
   const name = item.name?.trim() ?? "";
   return name.length > 0 ? name : item.email;
+}
+
+function roomKindIcon(kind: SearchRoomItem["kind"]): Component {
+  if (kind === "ANNOUNCEMENT") {
+    return MessagesSquareIcon;
+  }
+  if (kind === "GROUP") {
+    return UsersIcon;
+  }
+  return HashIcon;
+}
+
+function roomKindLabel(kind: SearchRoomItem["kind"]): string {
+  if (kind === "ANNOUNCEMENT") {
+    return t("rooms.thread");
+  }
+  if (kind === "GROUP") {
+    return t("rooms.group");
+  }
+  return t("rooms.chat");
 }
 
 function messageLabel(item: SearchMessageItem): string {
@@ -263,7 +351,21 @@ async function activateRow(row: SpotlightRow): Promise<void> {
     return;
   }
   if (row.kind === "person") {
+    if (row.item.privateRoomId) {
+      searchOpen.value = false;
+      await router.push({ name: "rooms", params: { roomId: row.item.privateRoomId } });
+      void restorePrivateInBackground(row.item.id);
+      return;
+    }
     openPrivateMutation.mutate(row.item.id);
+    return;
+  }
+  if (row.kind === "room") {
+    searchOpen.value = false;
+    await router.push({ name: "rooms", params: { roomId: row.item.id } });
+    if (row.item.kind === "GROUP") {
+      void unhideGroupInBackground(row.item.id);
+    }
     return;
   }
   searchOpen.value = false;
@@ -360,9 +462,9 @@ function rowId(index: number): string {
       >
         <NFlex v-for="n in 4" :key="n" align="center" :size="10">
           <NSkeleton circle :width="28" :height="28" />
-          <NFlex vertical :size="6" style="flex: 1">
-            <NSkeleton text :repeat="1" style="width: 70%" />
-            <NSkeleton text :repeat="1" style="width: 40%" />
+          <NFlex vertical :size="6" class="shell-spotlight-skeleton-copy">
+            <NSkeleton text :repeat="1" class="shell-spotlight-skeleton-wide" />
+            <NSkeleton text :repeat="1" class="shell-spotlight-skeleton-narrow" />
           </NFlex>
         </NFlex>
       </NFlex>
@@ -389,7 +491,7 @@ function rowId(index: number): string {
         <NEmpty size="small" :description="t('nav.searchEmpty')" />
       </NFlex>
 
-      <NScrollbar v-else-if="showResults" style="max-height: min(58vh, 440px)">
+      <NScrollbar v-else-if="showResults" class="shell-spotlight-scroll">
         <div
           id="shell-spotlight-listbox"
           class="shell-spotlight-results"
@@ -418,11 +520,11 @@ function rowId(index: number): string {
               @mouseenter="activeIndex = index"
               @click="activateRow({ kind: 'person', item })"
             >
-              <NFlex align="center" :size="10" :wrap="false" style="width: 100%">
+              <NFlex align="center" :size="10" :wrap="false" class="shell-spotlight-row-inner">
                 <PresenceIndicator :user-id="item.id">
                   <PersonAvatar :person="item" :size="28" />
                 </PresenceIndicator>
-                <NFlex vertical :size="0" style="flex: 1; min-width: 0" align="start">
+                <NFlex vertical :size="0" class="shell-spotlight-copy" align="start">
                   <NText class="shell-spotlight-title">{{ personLabel(item) }}</NText>
                   <NText depth="3" class="shell-spotlight-meta">{{ item.email }}</NText>
                 </NFlex>
@@ -441,6 +543,66 @@ function rowId(index: number): string {
             </NButton>
           </NFlex>
 
+          <NFlex v-if="rooms.length > 0" vertical :size="4">
+            <NFlex class="shell-spotlight-heading" align="center" :size="6">
+              <NIcon :size="14" :component="HashIcon" />
+              <NText depth="3">{{ t("nav.searchRooms") }}</NText>
+              <NTag size="tiny" :bordered="false" round>{{ rooms.length }}</NTag>
+            </NFlex>
+            <NButton
+              v-for="(item, index) in rooms"
+              :id="rowId(peopleOffset + index)"
+              :key="item.id"
+              quaternary
+              block
+              role="option"
+              class="shell-spotlight-row"
+              :class="{
+                'shell-spotlight-row--active': activeIndex === peopleOffset + index,
+              }"
+              :data-spotlight-active="activeIndex === peopleOffset + index ? 'true' : undefined"
+              :aria-selected="activeIndex === peopleOffset + index"
+              :disabled="openingUserId !== null"
+              :focusable="false"
+              @mouseenter="activeIndex = peopleOffset + index"
+              @click="activateRow({ kind: 'room', item })"
+            >
+              <NFlex align="center" :size="10" :wrap="false" class="shell-spotlight-row-inner">
+                <NIcon
+                  class="shell-spotlight-message-icon"
+                  :size="15"
+                  :component="roomKindIcon(item.kind)"
+                  :aria-label="roomKindLabel(item.kind)"
+                />
+                <NFlex vertical :size="0" class="shell-spotlight-copy" align="start">
+                  <NText class="shell-spotlight-title">{{ item.name }}</NText>
+                  <NText depth="3" class="shell-spotlight-meta">{{
+                    roomKindLabel(item.kind)
+                  }}</NText>
+                </NFlex>
+                <NIcon
+                  v-if="item.archivedAt"
+                  class="shell-spotlight-archive-icon"
+                  :size="14"
+                  :component="ArchiveIcon"
+                  :aria-label="t('rooms.archived')"
+                />
+                <NTag v-if="activeIndex === peopleOffset + index" size="small" :bordered="false">
+                  ↵
+                </NTag>
+              </NFlex>
+            </NButton>
+            <NButton
+              v-if="roomsNextCursor"
+              size="tiny"
+              quaternary
+              :loading="loadingMoreRooms"
+              @click="loadMoreRooms"
+            >
+              {{ t("nav.searchLoadMore") }}
+            </NButton>
+          </NFlex>
+
           <NFlex v-if="messages.length > 0" vertical :size="4">
             <NFlex class="shell-spotlight-heading" align="center" :size="6">
               <NIcon :size="14" :component="MessageSquareIcon" />
@@ -449,33 +611,33 @@ function rowId(index: number): string {
             </NFlex>
             <NButton
               v-for="(item, index) in messages"
-              :id="rowId(people.length + index)"
+              :id="rowId(roomsOffset + index)"
               :key="item.id"
               quaternary
               block
               role="option"
               class="shell-spotlight-row"
               :class="{
-                'shell-spotlight-row--active': activeIndex === people.length + index,
+                'shell-spotlight-row--active': activeIndex === roomsOffset + index,
               }"
-              :data-spotlight-active="activeIndex === people.length + index ? 'true' : undefined"
-              :aria-selected="activeIndex === people.length + index"
+              :data-spotlight-active="activeIndex === roomsOffset + index ? 'true' : undefined"
+              :aria-selected="activeIndex === roomsOffset + index"
               :disabled="openingUserId !== null"
               :focusable="false"
-              @mouseenter="activeIndex = people.length + index"
+              @mouseenter="activeIndex = roomsOffset + index"
               @click="activateRow({ kind: 'message', item })"
             >
-              <NFlex align="center" :size="10" :wrap="false" style="width: 100%">
+              <NFlex align="center" :size="10" :wrap="false" class="shell-spotlight-row-inner">
                 <NIcon
                   class="shell-spotlight-message-icon"
                   :size="15"
                   :component="MessageSquareIcon"
                 />
-                <NFlex vertical :size="0" style="flex: 1; min-width: 0" align="start">
+                <NFlex vertical :size="0" class="shell-spotlight-copy" align="start">
                   <NText class="shell-spotlight-title">{{ messageLabel(item) }}</NText>
                   <NText depth="3" class="shell-spotlight-meta">{{ messageMeta(item) }}</NText>
                 </NFlex>
-                <NTag v-if="activeIndex === people.length + index" size="small" :bordered="false">
+                <NTag v-if="activeIndex === roomsOffset + index" size="small" :bordered="false">
                   ↵
                 </NTag>
               </NFlex>
@@ -550,6 +712,10 @@ function rowId(index: number): string {
   padding: 14px 16px 18px;
 }
 
+.shell-spotlight-scroll {
+  max-height: min(58vh, 440px);
+}
+
 .shell-spotlight-results {
   display: flex;
   flex-direction: column;
@@ -567,6 +733,27 @@ function rowId(index: number): string {
   padding: 8px 10px;
   justify-content: flex-start;
   text-align: left;
+}
+
+.shell-spotlight-row-inner {
+  width: 100%;
+}
+
+.shell-spotlight-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.shell-spotlight-skeleton-copy {
+  flex: 1;
+}
+
+.shell-spotlight-skeleton-wide {
+  width: 70%;
+}
+
+.shell-spotlight-skeleton-narrow {
+  width: 40%;
 }
 
 .shell-spotlight-row--active {
@@ -597,6 +784,11 @@ function rowId(index: number): string {
   height: 28px;
   background: var(--n-action-color);
   border-radius: 8px;
+}
+
+.shell-spotlight-archive-icon {
+  flex-shrink: 0;
+  color: var(--n-text-color-3);
 }
 
 .shell-spotlight-footer {

@@ -6,7 +6,7 @@ import { messageAuthorSchema, roomKindSchema } from "../rooms/room.schema";
 export const SEARCH_MIN_QUERY_LENGTH = 3;
 /** Default page size per Spotlight group when a limit is omitted. */
 export const SEARCH_DEFAULT_GROUP_LIMIT = 8;
-/** Hard cap for `peopleLimit` / `messagesLimit` (0 skips that group). */
+/** Hard cap for per-group limits (0 skips that group). */
 export const SEARCH_MAX_GROUP_LIMIT = 20;
 /** Max characters accepted for `q`. */
 export const SEARCH_MAX_QUERY_LENGTH = 120;
@@ -23,23 +23,36 @@ export const globalSearchQuerySchema = z
   .object({
     q: z.string().trim().max(SEARCH_MAX_QUERY_LENGTH).default(""),
     peopleLimit: searchGroupLimitSchema,
+    roomsLimit: searchGroupLimitSchema,
     messagesLimit: searchGroupLimitSchema,
     peopleCursor: z.string().min(1).optional(),
+    roomsCursor: z.string().min(1).optional(),
     messagesCursor: z.string().min(1).optional(),
   })
   .strict();
 
 export type GlobalSearchQuery = z.infer<typeof globalSearchQuerySchema>;
 
-/** Person hit — fields needed to open a private room. */
+/** Person hit — fields needed to open or navigate to a private room. */
 export const searchPersonItemSchema = z.object({
   id: z.string(),
   email: z.email(),
   name: z.string().nullable(),
   avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
+  privateRoomId: z.string().nullable(),
 });
 
 export type SearchPersonItem = z.infer<typeof searchPersonItemSchema>;
+
+/** Named room hit — navigation + archive affordance. */
+export const searchRoomItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: roomKindSchema,
+  archivedAt: z.string().datetime().nullable(),
+});
+
+export type SearchRoomItem = z.infer<typeof searchRoomItemSchema>;
 
 /** Room context on a message hit (navigation + group label). */
 export const searchMessageRoomSchema = z.object({
@@ -71,14 +84,17 @@ export const searchGroupPageSchema = <TItem extends z.ZodTypeAny>(itemSchema: TI
   });
 
 export const searchPeoplePageSchema = searchGroupPageSchema(searchPersonItemSchema);
+export const searchRoomsPageSchema = searchGroupPageSchema(searchRoomItemSchema);
 export const searchMessagesPageSchema = searchGroupPageSchema(searchMessageItemSchema);
 
 export type SearchPeoplePage = z.infer<typeof searchPeoplePageSchema>;
+export type SearchRoomsPage = z.infer<typeof searchRoomsPageSchema>;
 export type SearchMessagesPage = z.infer<typeof searchMessagesPageSchema>;
 
 /** Grouped Spotlight response for `GET /search`. */
 export const globalSearchResponseSchema = z.object({
   people: searchPeoplePageSchema,
+  rooms: searchRoomsPageSchema,
   messages: searchMessagesPageSchema,
 });
 

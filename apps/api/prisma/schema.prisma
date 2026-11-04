@@ -263,6 +263,7 @@ model Room {
   @@unique([workspaceId, slug])
   @@index([workspaceId])
   @@index([workspaceId, position])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("rooms")
 }
 

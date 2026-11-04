@@ -4,6 +4,7 @@ import {
   type GlobalSearchResponse,
   type SearchMessageItem,
   type SearchPersonItem,
+  type SearchRoomItem,
 } from "@app/contracts";
 import { Injectable } from "@nestjs/common";
 
@@ -17,6 +18,7 @@ import {
   encodeSearchCursor,
   type MessagesSearchCursor,
   type PeopleSearchCursor,
+  type RoomsSearchCursor,
 } from "./search-cursor";
 
 /** Minimum trigram similarity to include a hit (below default `%` threshold for short tokens). */
@@ -27,6 +29,14 @@ interface PersonRow {
   email: string;
   name: string | null;
   avatarUpdatedAt: Date | null;
+  score: number;
+}
+
+interface RoomRow {
+  id: string;
+  name: string;
+  kind: RoomKind;
+  archivedAt: Date | null;
   score: number;
 }
 
@@ -46,6 +56,14 @@ interface MessageRow {
   authorAvatarUpdatedAt: Date | null;
 }
 
+interface PrivatePeerRoomRow {
+  room: {
+    id: string;
+    updatedAt: Date;
+    participants: { userId: string }[];
+  };
+}
+
 @Injectable()
 export class SearchService {
   constructor(
@@ -59,12 +77,13 @@ export class SearchService {
       return emptyResponse();
     }
 
-    const [people, messages] = await Promise.all([
+    const [people, rooms, messages] = await Promise.all([
       this.searchPeople(callerId, q, query.peopleLimit, query.peopleCursor),
+      this.searchRooms(callerId, q, query.roomsLimit, query.roomsCursor),
       this.searchMessages(callerId, q, query.messagesLimit, query.messagesCursor),
     ]);
 
-    return { people, messages };
+    return { people, rooms, messages };
   }
 
   private async searchPeople(
@@ -154,11 +173,144 @@ export class SearchService {
           })
         : null;
 
+    const privateRoomByPeer = await this.loadPrivateRoomIdsForPeers(
+      callerId,
+      page.map((row) => row.id),
+    );
+
     const items: SearchPersonItem[] = page.map((row) => ({
       id: row.id,
       email: row.email,
       name: row.name,
       avatarUpdatedAt: row.avatarUpdatedAt?.toISOString() ?? null,
+      privateRoomId: privateRoomByPeer.get(row.id) ?? null,
+    }));
+
+    return { items, nextCursor };
+  }
+
+  private async searchRooms(
+    callerId: string,
+    q: string,
+    limit: number,
+    cursorRaw: string | undefined,
+  ): Promise<GlobalSearchResponse["rooms"]> {
+    if (limit <= 0) {
+      return { items: [], nextCursor: null };
+    }
+
+    const cursor = decodeSearchCursor(
+      this.config.jwtAccessSecret,
+      cursorRaw,
+      "rooms",
+      q,
+    ) as RoomsSearchCursor | null;
+    if (cursorRaw && !cursor) {
+      return { items: [], nextCursor: null };
+    }
+
+    const take = limit + 1;
+    const rows = cursor
+      ? await this.prisma.$queryRaw<RoomRow[]>`
+          SELECT
+            r.id,
+            r.name,
+            r.kind,
+            r."archivedAt",
+            similarity(r.name, ${q}) AS score
+          FROM "rooms" r
+          WHERE r.kind IN (
+              'ANNOUNCEMENT'::"RoomKind",
+              'CHAT'::"RoomKind",
+              'GROUP'::"RoomKind"
+            )
+            AND similarity(r.name, ${q}) > ${MIN_SIMILARITY}
+            AND (
+              (
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "workspaces" w
+                  INNER JOIN "memberships" mem
+                    ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
+                  WHERE w.id = r."workspaceId"
+                )
+              )
+              OR (
+                r.kind = 'GROUP'::"RoomKind"
+                AND EXISTS (
+                  SELECT 1
+                  FROM "room_participants" rp
+                  WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                )
+              )
+            )
+            AND (
+              similarity(r.name, ${q}) < ${cursor.score}
+              OR (
+                similarity(r.name, ${q}) = ${cursor.score}
+                AND r.id > ${cursor.id}
+              )
+            )
+          ORDER BY score DESC, r.id ASC
+          LIMIT ${take}
+        `
+      : await this.prisma.$queryRaw<RoomRow[]>`
+          SELECT
+            r.id,
+            r.name,
+            r.kind,
+            r."archivedAt",
+            similarity(r.name, ${q}) AS score
+          FROM "rooms" r
+          WHERE r.kind IN (
+              'ANNOUNCEMENT'::"RoomKind",
+              'CHAT'::"RoomKind",
+              'GROUP'::"RoomKind"
+            )
+            AND similarity(r.name, ${q}) > ${MIN_SIMILARITY}
+            AND (
+              (
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "workspaces" w
+                  INNER JOIN "memberships" mem
+                    ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
+                  WHERE w.id = r."workspaceId"
+                )
+              )
+              OR (
+                r.kind = 'GROUP'::"RoomKind"
+                AND EXISTS (
+                  SELECT 1
+                  FROM "room_participants" rp
+                  WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                )
+              )
+            )
+          ORDER BY score DESC, r.id ASC
+          LIMIT ${take}
+        `;
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page.at(-1);
+    const nextCursor =
+      hasMore && last
+        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+            kind: "rooms",
+            score: Number(last.score),
+            id: last.id,
+            q,
+          })
+        : null;
+
+    const items: SearchRoomItem[] = page.map((row) => ({
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+      archivedAt: row.archivedAt?.toISOString() ?? null,
     }));
 
     return { items, nextCursor };
@@ -340,11 +492,66 @@ export class SearchService {
 
     return { items, nextCursor };
   }
+
+  /** Prefer greatest updatedAt, then id desc — same pair rule as private-user search. */
+  private async loadPrivateRoomIdsForPeers(
+    callerId: string,
+    peerIds: string[],
+  ): Promise<Map<string, string>> {
+    if (peerIds.length === 0) {
+      return new Map();
+    }
+
+    const mine = await this.prisma.roomParticipant.findMany({
+      where: {
+        userId: callerId,
+        room: { kind: "PRIVATE" },
+      },
+      select: {
+        room: {
+          select: {
+            id: true,
+            updatedAt: true,
+            participants: { select: { userId: true } },
+          },
+        },
+      },
+    });
+
+    const peerSet = new Set(peerIds);
+    const byPeer = new Map<string, { id: string; updatedAt: Date }>();
+    for (const row of mine as PrivatePeerRoomRow[]) {
+      const participants = row.room.participants;
+      if (participants.length !== 2) {
+        continue;
+      }
+      const peer = participants.find((participant) => participant.userId !== callerId);
+      if (!peer || !peerSet.has(peer.userId)) {
+        continue;
+      }
+      const previous = byPeer.get(peer.userId);
+      if (
+        !previous ||
+        row.room.updatedAt.getTime() > previous.updatedAt.getTime() ||
+        (row.room.updatedAt.getTime() === previous.updatedAt.getTime() &&
+          row.room.id.localeCompare(previous.id) > 0)
+      ) {
+        byPeer.set(peer.userId, { id: row.room.id, updatedAt: row.room.updatedAt });
+      }
+    }
+
+    const ids = new Map<string, string>();
+    for (const [peerId, room] of byPeer) {
+      ids.set(peerId, room.id);
+    }
+    return ids;
+  }
 }
 
 function emptyResponse(): GlobalSearchResponse {
   return {
     people: { items: [], nextCursor: null },
+    rooms: { items: [], nextCursor: null },
     messages: { items: [], nextCursor: null },
   };
 }

@@ -1,5 +1,6 @@
 import {
   type Directory,
+  type HideRoomInput,
   type MentionCandidates,
   type PrivateUserSearchResponse,
   type Room,
@@ -32,6 +33,11 @@ export const roomsApi = {
 
   async openPrivate(userId: string): Promise<Room> {
     const { data } = await http.put<unknown>(`/rooms/private/${encodeURIComponent(userId)}`);
+    return roomSchema.parse(data);
+  },
+
+  async markHidden(id: string, input: HideRoomInput): Promise<Room> {
+    const { data } = await http.patch<unknown>(`/rooms/${encodeURIComponent(id)}/hidden`, input);
     return roomSchema.parse(data);
   },
 

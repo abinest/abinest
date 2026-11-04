@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/search?q={{searchQuery}}&messagesCursor={{messagesCursor}}&peopleLimit=0
+  url: {{baseUrl}}/search?q={{searchQuery}}&messagesCursor={{messagesCursor}}&peopleLimit=0&roomsLimit=0
   body: none
   auth: none
 }
@@ -15,10 +15,11 @@ headers {
 }
 
 tests {
-  test("pages messages while skipping people", function () {
+  test("pages messages while skipping people and rooms", function () {
     expect(res.getStatus()).to.equal(200);
     const body = res.getBody();
     expect(body.people.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.rooms.items).to.be.an("array").that.has.lengthOf(0);
     expect(body.messages.items).to.be.an("array");
   });
 }

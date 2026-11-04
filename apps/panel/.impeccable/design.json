@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-04T13:54:16Z",
+  "generatedAt": "2026-11-05T00:22:00Z",
   "title": "Design System: abitrack Panel",
   "extensions": {
     "colorMeta": {
@@ -175,9 +175,14 @@
         "purpose": "Naive UI dark-theme high overlay elevation."
       },
       {
-        "name": "room-header-accent",
-        "value": "0 10px 18px -12px color-mix(in srgb, var(--primary-color) 18%, transparent)",
-        "purpose": "Subtle product-specific lift for the room identity surface."
+        "name": "mention-menu-light",
+        "value": "0 8px 24px color-mix(in srgb, #000 12%, transparent)",
+        "purpose": "Product mention suggestion menu elevation in light mode."
+      },
+      {
+        "name": "mention-menu-dark",
+        "value": "0 8px 24px color-mix(in srgb, #000 45%, transparent)",
+        "purpose": "Product mention suggestion menu elevation in dark mode."
       }
     ],
     "motion": [
@@ -200,6 +205,11 @@
         "name": "message-action-reveal",
         "value": "0.12s ease",
         "purpose": "Reveals contextual message edit actions on hover or editing state."
+      },
+      {
+        "name": "permalink-focus-flash",
+        "value": "5s ease-out",
+        "purpose": "Temporary primary-tint flash when a message permalink is focused."
       }
     ],
     "breakpoints": [
@@ -274,9 +284,17 @@
       "name": "Room Header",
       "kind": "custom",
       "refersTo": "product:RoomHeader",
-      "description": "The signature room identity surface with a soft container, identity glyph, metadata, and quiet actions.",
-      "html": "<header class=\"ds-room-header\"><span class=\"ds-room-glyph\">#</span><span class=\"ds-room-copy\"><strong>general</strong><small>Team chat</small></span><button class=\"ds-room-action\" type=\"button\" aria-label=\"Search\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg></button></header>",
-      "css": ".ds-room-header { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid rgb(224, 224, 230); border-radius: 14px; background: #fff; color: rgb(31, 34, 37); box-shadow: 0 10px 18px -12px color-mix(in srgb, var(--primary-color, #18a058) 18%, transparent); font-family: v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-room-glyph { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgb(224, 224, 230); border-radius: 10px; background: rgb(250, 250, 252); color: rgb(51, 54, 57); font-size: 18px; } .ds-room-copy { display: grid; flex: 1; min-width: 0; gap: 2px; } .ds-room-copy strong { overflow: hidden; font-size: 1.25rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; } .ds-room-copy small { color: rgb(118, 124, 130); font-size: .8125rem; line-height: 1.35; } .ds-room-action { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(51, 54, 57); cursor: pointer; } .ds-room-action svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .ds-room-action:hover, .ds-room-action:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-room-action:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } :host-context([data-theme=\"dark\"]) .ds-room-header { border-color: rgba(255, 255, 255, .24); background: rgb(24, 24, 28); color: rgba(255, 255, 255, .9); } :host-context([data-theme=\"dark\"]) .ds-room-glyph { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .06); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-copy small { color: rgba(255, 255, 255, .52); } :host-context([data-theme=\"dark\"]) .ds-room-action { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-action:hover, :host-context([data-theme=\"dark\"]) .ds-room-action:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; }"
+      "description": "A flat identity strip with room title, kind tag, optional faces or icon, and a bottom border—no card shell.",
+      "html": "<header class=\"ds-room-header\"><span class=\"ds-room-kind\" aria-hidden=\"true\">#</span><span class=\"ds-room-copy\"><span class=\"ds-room-heading\"><strong>general</strong><span class=\"ds-room-tag\">Chat</span></span><small>12 members</small></span></header>",
+      "css": ".ds-room-header { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-bottom: 10px; border-bottom: 1px solid rgb(224, 224, 230); color: rgb(31, 34, 37); font-family: v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-room-kind { flex: 0 0 auto; color: rgb(51, 54, 57); font-size: 16px; line-height: 1; } .ds-room-copy { flex: 1 1 auto; min-width: 0; } .ds-room-heading { display: flex; align-items: center; gap: 8px; min-width: 0; } .ds-room-heading strong { overflow: hidden; margin: 0; font-size: 1.125rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; } .ds-room-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font-size: 12px; line-height: 1; } .ds-room-copy small { display: block; margin-top: 1px; overflow: hidden; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; } :host-context([data-theme=\"dark\"]) .ds-room-header { border-bottom-color: rgba(255, 255, 255, .24); color: rgba(255, 255, 255, .9); } :host-context([data-theme=\"dark\"]) .ds-room-kind { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-tag { background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-copy small { color: rgba(255, 255, 255, .52); }"
+    },
+    {
+      "name": "Shell Spotlight Search",
+      "kind": "custom",
+      "refersTo": "product:ShellSpotlightSearch",
+      "description": "Centered global search modal with large header field, active primary-tint rows, and keyboard-hint footer.",
+      "html": "<section class=\"ds-spotlight\" role=\"dialog\" aria-label=\"Search\"><div class=\"ds-spotlight-header\"><input class=\"ds-spotlight-input\" type=\"search\" placeholder=\"Search projects and messages\" value=\"general\"><span class=\"ds-spotlight-esc\">esc</span></div><button class=\"ds-spotlight-row ds-spotlight-row--active\" type=\"button\"><span class=\"ds-spotlight-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 5h16v14H4z\"></path></svg></span><span class=\"ds-spotlight-copy\"><strong>general</strong><small>Chat · Project Alpha</small></span></button><footer class=\"ds-spotlight-footer\"><span>↑↓ navigate</span><span class=\"ds-spotlight-footer-end\">↵ open</span></footer></section>",
+      "css": ".ds-spotlight { box-sizing: border-box; width: min(580px, 100%); border: 1px solid rgb(224, 224, 230); border-radius: 3px; background: #fff; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; overflow: hidden; } .ds-spotlight-header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; border-bottom: 1px solid rgb(239, 239, 245); } .ds-spotlight-input { flex: 1; min-width: 0; height: 40px; padding: 0 4px; border: 0; background: transparent; color: inherit; font: 400 16px/1.4 inherit; outline: none; } .ds-spotlight-esc { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font-size: 12px; } .ds-spotlight-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 3px; background: transparent; color: inherit; text-align: left; cursor: pointer; } .ds-spotlight-row--active, .ds-spotlight-row:hover, .ds-spotlight-row:focus-visible { background: color-mix(in srgb, var(--primary-color, #18a058) 12%, transparent); outline: none; } .ds-spotlight-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgb(243, 243, 245); } .ds-spotlight-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; } .ds-spotlight-copy { display: grid; min-width: 0; flex: 1; } .ds-spotlight-copy strong { overflow: hidden; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; } .ds-spotlight-copy small { overflow: hidden; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; } .ds-spotlight-footer { display: flex; gap: 12px; padding: 8px 14px; border-top: 1px solid rgb(239, 239, 245); color: rgb(118, 124, 130); font-size: 12px; } .ds-spotlight-footer-end { margin-left: auto; } :host-context([data-theme=\"dark\"]) .ds-spotlight { border-color: rgba(255, 255, 255, .24); background: rgb(24, 24, 28); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-spotlight-header, :host-context([data-theme=\"dark\"]) .ds-spotlight-footer { border-color: rgba(255, 255, 255, .09); } :host-context([data-theme=\"dark\"]) .ds-spotlight-esc { background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-spotlight-icon { background: rgba(255, 255, 255, .09); } :host-context([data-theme=\"dark\"]) .ds-spotlight-copy small, :host-context([data-theme=\"dark\"]) .ds-spotlight-footer { color: rgba(255, 255, 255, .52); }"
     },
     {
       "name": "Rich Message Field",
@@ -284,12 +302,12 @@
       "refersTo": "product:RichMessageField",
       "description": "The compact product-specific message editor surface composed with Naive toolbar controls.",
       "html": "<div class=\"ds-message-field\"><div class=\"ds-message-editor\" contenteditable=\"true\" role=\"textbox\" aria-label=\"Message\">Write a message</div><button class=\"ds-message-expand\" type=\"button\" aria-label=\"Expand editor\">↗</button></div>",
-      "css": ".ds-message-field { position: relative; box-sizing: border-box; min-height: 38px; padding: 6px 2.25rem 6px 10px; border: 1px solid rgba(31, 34, 37, .18); border-radius: 8px; color: rgb(51, 54, 57); font: 400 14px/1.5 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-message-field:focus-within { border-color: #36ad6a; box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-message-editor { min-height: 1.5rem; outline: none; overflow-wrap: anywhere; } .ds-message-expand { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; transform: translateY(-50%); cursor: pointer; } .ds-message-expand:hover, .ds-message-expand:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-message-expand:active { background: rgba(46, 51, 56, .13); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-message-field { border-color: rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-message-field:focus-within { border-color: #7fe7c4; box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); } :host-context([data-theme=\"dark\"]) .ds-message-expand:hover, :host-context([data-theme=\"dark\"]) .ds-message-expand:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-message-expand:active { background: rgba(255, 255, 255, .08); color: #5acea7; }"
+      "css": ".ds-message-field { position: relative; box-sizing: border-box; min-height: 38px; padding: 6px 2.25rem 6px 10px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 8px; color: rgb(51, 54, 57); font: 400 14px/1.5 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-message-field:focus-within { border-color: #36ad6a; box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-message-editor { min-height: 1.5rem; outline: none; overflow-wrap: anywhere; } .ds-message-expand { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; transform: translateY(-50%); cursor: pointer; } .ds-message-expand:hover, .ds-message-expand:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-message-expand:active { background: rgba(46, 51, 56, .13); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-message-field { border-color: rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-message-field:focus-within { border-color: #7fe7c4; box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); } :host-context([data-theme=\"dark\"]) .ds-message-expand:hover, :host-context([data-theme=\"dark\"]) .ds-message-expand:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-message-expand:active { background: rgba(255, 255, 255, .08); color: #5acea7; }"
     }
   ],
   "narrative": {
     "northStar": "The Naive Workbench",
-    "overview": "abitrack is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, tables, and time entry.\n\nThe shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, room identity header, rich message editor, message focus states, and responsive shell behavior.",
+    "overview": "abitrack is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, tables, and time entry.\n\nThe shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, shell Spotlight search, room identity header, rich message editor, message focus states, and responsive shell behavior.",
     "keyCharacteristics": [
       "Naive UI components and default light/dark themes are the visual authority.",
       "Compact system typography supports dense operational screens.",
@@ -320,7 +338,7 @@
       },
       {
         "name": "The Layer By Purpose Rule",
-        "body": "Keep ordinary content flat; let Naive overlays own elevation and use the room-header accent only for conversation identity.",
+        "body": "Keep ordinary content flat; let Naive overlays own elevation.",
         "section": "elevation"
       },
       {

@@ -14,8 +14,10 @@ export const searchApi = {
       params: {
         q: params.q,
         peopleLimit: String(params.peopleLimit),
+        roomsLimit: String(params.roomsLimit),
         messagesLimit: String(params.messagesLimit),
         ...(params.peopleCursor ? { peopleCursor: params.peopleCursor } : {}),
+        ...(params.roomsCursor ? { roomsCursor: params.roomsCursor } : {}),
         ...(params.messagesCursor ? { messagesCursor: params.messagesCursor } : {}),
       },
     });

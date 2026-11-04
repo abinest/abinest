@@ -18,6 +18,21 @@ describe("search-cursor", () => {
     });
   });
 
+  it("round-trips a rooms cursor", () => {
+    const encoded = encodeSearchCursor(secret, {
+      kind: "rooms",
+      score: 0.55,
+      id: "room-1",
+      q: "general",
+    });
+    expect(decodeSearchCursor(secret, encoded, "rooms", "general")).toEqual({
+      kind: "rooms",
+      score: 0.55,
+      id: "room-1",
+      q: "general",
+    });
+  });
+
   it("rejects tampered signatures", () => {
     const encoded = encodeSearchCursor(secret, {
       kind: "people",
@@ -38,5 +53,6 @@ describe("search-cursor", () => {
     });
     expect(decodeSearchCursor(secret, encoded, "people", "bob")).toBeNull();
     expect(decodeSearchCursor(secret, encoded, "messages", "ada")).toBeNull();
+    expect(decodeSearchCursor(secret, encoded, "rooms", "ada")).toBeNull();
   });
 });

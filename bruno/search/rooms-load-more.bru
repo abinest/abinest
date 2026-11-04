@@ -1,0 +1,25 @@
+meta {
+  name: Rooms load more
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/search?q={{searchQuery}}&roomsCursor={{roomsCursor}}&peopleLimit=0&messagesLimit=0
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("pages rooms while skipping people and messages", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.people.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.messages.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.rooms.items).to.be.an("array");
+  });
+}
