@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
   type FormInst,
   NButton,
+  NFlex,
   NForm,
   NFormItem,
   NInput,
@@ -19,6 +20,8 @@ import { z } from "zod";
 import { queryKeys } from "@/api/query-keys";
 import { usersApi } from "@/api/users.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
@@ -112,6 +115,19 @@ async function onSubmit(): Promise<void> {
     <NText v-else-if="userQuery.isError.value" type="error">{{ t("errors.USER_NOT_FOUND") }}</NText>
 
     <template v-else>
+      <NFlex class="user-detail-presence" align="center" :size="12" :wrap="false">
+        <PresenceIndicator :user-id="userId" show-label>
+          <PersonAvatar
+            :person="{
+              id: userId,
+              name: model.name || null,
+              email: loadedEmail,
+            }"
+            :size="40"
+          />
+        </PresenceIndicator>
+      </NFlex>
+
       <NFormItem :label="t('common.email')">
         <NInput :value="loadedEmail" placeholder="" disabled />
       </NFormItem>
@@ -132,3 +148,9 @@ async function onSubmit(): Promise<void> {
     </template>
   </NForm>
 </template>
+
+<style scoped>
+.user-detail-presence {
+  margin-bottom: 16px;
+}
+</style>

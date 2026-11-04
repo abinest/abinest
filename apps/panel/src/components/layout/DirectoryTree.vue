@@ -27,6 +27,8 @@ import { workspacesApi } from "@/api/workspaces.api";
 import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
 import DirectoryRenameDialog from "@/components/layout/DirectoryRenameDialog.vue";
 import DirectPrivateSearch from "@/components/layout/DirectPrivateSearch.vue";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { isRoomRouteName } from "@/router";
@@ -612,7 +614,12 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
               :wrap="false"
               class="directory-private-row"
             >
-              <span class="directory-label">{{ personLabel(room.otherUser) }}</span>
+              <NFlex align="center" :size="8" :wrap="false" class="directory-private-main">
+                <PresenceIndicator :user-id="room.otherUser.id">
+                  <PersonAvatar :person="room.otherUser" :size="22" />
+                </PresenceIndicator>
+                <span class="directory-label">{{ personLabel(room.otherUser) }}</span>
+              </NFlex>
               <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
             </NFlex>
           </NButton>
@@ -726,6 +733,11 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
 .directory-groups-row {
   width: 100%;
   min-width: 0;
+}
+
+.directory-private-main {
+  min-width: 0;
+  flex: 1;
 }
 
 .directory-row-actions {

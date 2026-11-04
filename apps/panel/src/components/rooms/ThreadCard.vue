@@ -22,6 +22,7 @@ import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
@@ -334,7 +335,9 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
     <NCard size="small">
       <NFlex vertical :size="8">
         <NFlex align="center" :size="10" :wrap="false">
-          <PersonAvatar :person="thread.author" />
+          <PresenceIndicator :user-id="thread.author.id">
+            <PersonAvatar :person="thread.author" />
+          </PresenceIndicator>
           <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
             <NText strong>{{ authorLabel(thread.author) }}</NText>
             <NFlex align="center" :size="6" :wrap="false">
@@ -421,7 +424,9 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
                 },
               ]"
             >
-              <PersonAvatar :person="reply.author" :size="24" />
+              <PresenceIndicator :user-id="reply.author.id">
+                <PersonAvatar :person="reply.author" :size="24" />
+              </PresenceIndicator>
               <NFlex class="thread-reply" vertical :size="2">
                 <NFlex justify="space-between" align="baseline" :wrap="false">
                   <NText strong>{{ authorLabel(reply.author) }}</NText>

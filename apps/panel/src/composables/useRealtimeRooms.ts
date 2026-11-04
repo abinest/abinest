@@ -184,7 +184,10 @@ export function useRealtimeRooms(): void {
         return;
       }
 
-      // Remaining realtime room payload is message.created.
+      if (event.type !== "message.created") {
+        return;
+      }
+
       const { message, threadId, threadLastActivityAt } = event;
       const foreground = isForegroundActiveRoom(route, event.roomId);
 

@@ -47,6 +47,16 @@ export default {
     light: "Light",
     dark: "Dark",
   },
+  presence: {
+    status: "Status",
+    available: "Available",
+    away: "Away",
+    busy: "Busy",
+    doNotDisturb: "Do not disturb",
+    appearOffline: "Appear offline",
+    offline: "Offline",
+    updated: "Status updated.",
+  },
   auth: {
     loginTitle: "Welcome back",
     loginSubtitle: "Sign in to your account",

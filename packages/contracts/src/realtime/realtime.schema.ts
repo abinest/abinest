@@ -1,6 +1,17 @@
 import { z } from "zod";
 
 import { messageSchema } from "../messages/message.schema";
+import {
+  presenceSelfUpdatedEventSchema,
+  presenceUpdatedEventSchema,
+} from "../presence/presence.schema";
+
+export {
+  presenceSelfUpdatedEventSchema,
+  presenceUpdatedEventSchema,
+  type PresenceSelfUpdatedEvent,
+  type PresenceUpdatedEvent,
+} from "../presence/presence.schema";
 
 export const roomSubscribeSchema = z
   .object({
@@ -82,6 +93,8 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   roomUnreadUpdatedEventSchema,
   roomReadUpdatedEventSchema,
   directoryChangedEventSchema,
+  presenceUpdatedEventSchema,
+  presenceSelfUpdatedEventSchema,
 ]);
 
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

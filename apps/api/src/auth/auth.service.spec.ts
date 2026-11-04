@@ -22,6 +22,7 @@ const userRow = {
   role: "USER" as const,
   emailVerified: false,
   avatarUpdatedAt: null as Date | null,
+  availability: "AVAILABLE" as const,
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
   updatedAt: new Date("2026-01-01T00:00:00.000Z"),
 };
@@ -93,6 +94,42 @@ describe("AuthService profile", () => {
     expect(result.name).toBe("Ada Lovelace");
     expect(result).not.toHaveProperty("passwordHash");
     expect(result.avatarUpdatedAt).toBeNull();
+    expect(result.availability).toBe("AVAILABLE");
+  });
+
+  it("does not change availability when updating name only", async () => {
+    prisma.user.update.mockResolvedValue({ ...userRow, name: "Ada Lovelace", availability: "BUSY" });
+
+    await service.updateProfile("user-1", { name: "Ada Lovelace" });
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { name: "Ada Lovelace" },
+    });
+    expect(prisma.user.update.mock.calls[0][0].data).not.toHaveProperty("availability");
+  });
+
+  it("updates availability and notifies presence", async () => {
+    const presence = {
+      afterAvailabilityChange: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new AuthService(
+      prisma as unknown as PrismaService,
+      sessions as unknown as SessionService,
+      imageProcess as unknown as ImageProcessService,
+      storage as unknown as StorageService,
+      presence as never,
+    );
+    prisma.user.update.mockResolvedValue({ ...userRow, availability: "AWAY" });
+
+    const result = await service.updateAvailability("user-1", { availability: "AWAY" });
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { availability: "AWAY" },
+    });
+    expect(result.availability).toBe("AWAY");
+    expect(presence.afterAvailabilityChange).toHaveBeenCalledWith("user-1", "AWAY");
   });
 
   it("clears name when null", async () => {

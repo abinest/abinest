@@ -9,6 +9,8 @@ import { useRouter } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const emit = defineEmits<{ navigate: [] }>();
@@ -158,9 +160,14 @@ function retrySearch(): void {
           :loading="openMutation.isPending.value && openMutation.variables.value === item.user.id"
           @click="onSelect(item)"
         >
-          <NFlex vertical :size="0" align="start">
-            <span>{{ personLabel(item) }}</span>
-            <NText depth="3" class="direct-private-email">{{ item.user.email }}</NText>
+          <NFlex align="center" :size="8" :wrap="false">
+            <PresenceIndicator :user-id="item.user.id">
+              <PersonAvatar :person="item.user" :size="24" />
+            </PresenceIndicator>
+            <NFlex vertical :size="0" align="start">
+              <span>{{ personLabel(item) }}</span>
+              <NText depth="3" class="direct-private-email">{{ item.user.email }}</NText>
+            </NFlex>
           </NFlex>
         </NButton>
       </NFlex>

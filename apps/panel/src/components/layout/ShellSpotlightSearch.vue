@@ -30,6 +30,7 @@ import { useRouter } from "vue-router";
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
 import { searchApi } from "@/api/search.api";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useShellSearch } from "@/composables/useShellSearch";
@@ -418,7 +419,9 @@ function rowId(index: number): string {
               @click="activateRow({ kind: 'person', item })"
             >
               <NFlex align="center" :size="10" :wrap="false" style="width: 100%">
-                <PersonAvatar :person="item" :size="28" />
+                <PresenceIndicator :user-id="item.id">
+                  <PersonAvatar :person="item" :size="28" />
+                </PresenceIndicator>
                 <NFlex vertical :size="0" style="flex: 1; min-width: 0" align="start">
                   <NText class="shell-spotlight-title">{{ personLabel(item) }}</NText>
                   <NText depth="3" class="shell-spotlight-meta">{{ item.email }}</NText>

@@ -13,6 +13,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.{ts,vue}\"",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "node --experimental-strip-types --test src/lib/presence-coordinator.spec.ts",
     "clean": "rm -rf dist node_modules/.vite"
   },
   "dependencies": {

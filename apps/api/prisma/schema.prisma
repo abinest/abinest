@@ -17,6 +17,17 @@ enum UserRole {
   ADMIN
 }
 
+/**
+ * User-chosen availability preference (not the computed public presence).
+ */
+enum UserAvailability {
+  AVAILABLE
+  AWAY
+  BUSY
+  DO_NOT_DISTURB
+  INVISIBLE
+}
+
 enum NotificationChannel {
   IN_APP
   EMAIL
@@ -30,16 +41,19 @@ enum NotificationDeliveryStatus {
 }
 
 model User {
-  id               String    @id @default(cuid())
-  email            String    @unique
-  passwordHash     String
-  name             String?
-  role             UserRole  @default(USER)
-  emailVerified    Boolean   @default(false)
-  /** Null = no avatar; set when profile-owned avatar objects exist. */
-  avatarUpdatedAt  DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id              String           @id @default(cuid())
+  email           String           @unique
+  passwordHash    String
+  name            String?
+  role            UserRole         @default(USER)
+  emailVerified   Boolean          @default(false)
+  /**
+   * Null = no avatar; set when profile-owned avatar objects exist.
+   */
+  avatarUpdatedAt DateTime?
+  availability    UserAvailability @default(AVAILABLE)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   sessions          Session[]
   notifications     Notification[]

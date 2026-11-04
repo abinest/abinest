@@ -20,6 +20,8 @@ import { RouterLink } from "vue-router";
 import { queryKeys } from "@/api/query-keys";
 import { usersApi } from "@/api/users.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const { t, locale } = useI18n();
@@ -68,6 +70,23 @@ function roleLabel(value: UserRole): string {
 }
 
 const columns = computed<DataTableColumns<AdminUser>>(() => [
+  {
+    title: t("presence.status"),
+    key: "presence",
+    width: 56,
+    render(row) {
+      return h(PresenceIndicator, { userId: row.id }, () =>
+        h(PersonAvatar, {
+          person: {
+            id: row.id,
+            name: row.name ?? null,
+            email: row.email,
+          },
+          size: 24,
+        }),
+      );
+    },
+  },
   {
     title: t("common.email"),
     key: "email",

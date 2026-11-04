@@ -21,16 +21,30 @@ export interface AuthenticatedSession extends AuthUser {
   sessionId: string;
 }
 
+export interface AuthenticateOptions {
+  /** When false, validate without extending idleExpiresAt (socket re-check). Default true. */
+  slideIdle?: boolean;
+}
+
+type SessionDisconnectHook = (sessionIds: string[]) => void | Promise<void>;
+
 /**
  * Issues and validates opaque browser sessions stored as SHA-256 hashes.
  * The raw id is only ever placed on the HttpOnly `sid` cookie.
  */
 @Injectable()
 export class SessionService {
+  private disconnectHook: SessionDisconnectHook | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
   ) {}
+
+  /** Realtime binds this so revoke can drop open sockets without a module cycle. */
+  onSessionsRevoked(hook: SessionDisconnectHook): void {
+    this.disconnectHook = hook;
+  }
 
   async create(userId: string, meta: SessionMeta): Promise<{ rawToken: string; sessionId: string }> {
     const rawToken = randomBytes(48).toString("base64url");
@@ -55,10 +69,16 @@ export class SessionService {
   }
 
   /**
-   * Resolves a raw sid cookie to the caller. Slides idle expiry without
-   * exceeding the absolute `expiresAt`.
+   * Resolves a raw sid cookie to the caller. By default slides idle expiry without
+   * exceeding the absolute `expiresAt`. Pass `{ slideIdle: false }` for periodic
+   * socket re-checks so a quiet tab cannot keep the session alive forever.
    */
-  async authenticate(rawToken: string | undefined | null): Promise<AuthenticatedSession> {
+  async authenticate(
+    rawToken: string | undefined | null,
+    options: AuthenticateOptions = {},
+  ): Promise<AuthenticatedSession> {
+    const slideIdle = options.slideIdle !== false;
+
     if (!rawToken) {
       throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Missing session cookie." });
     }
@@ -81,13 +101,15 @@ export class SessionService {
       throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Session expired." });
     }
 
-    const nextIdle = new Date(
-      Math.min(now + this.config.sessionIdleHours * HOUR_IN_MS, existing.expiresAt.getTime()),
-    );
-    await this.prisma.session.update({
-      where: { id: existing.id },
-      data: { idleExpiresAt: nextIdle },
-    });
+    if (slideIdle) {
+      const nextIdle = new Date(
+        Math.min(now + this.config.sessionIdleHours * HOUR_IN_MS, existing.expiresAt.getTime()),
+      );
+      await this.prisma.session.update({
+        where: { id: existing.id },
+        data: { idleExpiresAt: nextIdle },
+      });
+    }
 
     return {
       sessionId: existing.id,
@@ -102,26 +124,53 @@ export class SessionService {
       return;
     }
 
+    const tokenHash = this.hash(rawToken);
+    const existing = await this.prisma.session.findUnique({
+      where: { tokenHash },
+      select: { id: true, revokedAt: true },
+    });
+    if (!existing || existing.revokedAt) {
+      return;
+    }
+
     await this.prisma.session.updateMany({
-      where: { tokenHash: this.hash(rawToken), revokedAt: null },
+      where: { tokenHash, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.emitRevoked([existing.id]);
   }
 
   /** Revokes every active session for the user except `keepSessionId`. */
   async revokeOthers(userId: string, keepSessionId: string): Promise<void> {
-    await this.prisma.session.updateMany({
+    const rows = await this.prisma.session.findMany({
       where: {
         userId,
         id: { not: keepSessionId },
         revokedAt: null,
       },
+      select: { id: true },
+    });
+    if (rows.length === 0) {
+      return;
+    }
+
+    const ids = rows.map((row) => row.id);
+    await this.prisma.session.updateMany({
+      where: { id: { in: ids }, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.emitRevoked(ids);
   }
 
   absoluteMaxAgeMs(): number {
     return this.config.sessionTtlDays * DAY_IN_MS;
+  }
+
+  private async emitRevoked(sessionIds: string[]): Promise<void> {
+    if (!this.disconnectHook || sessionIds.length === 0) {
+      return;
+    }
+    await this.disconnectHook(sessionIds);
   }
 
   private hash(token: string): string {

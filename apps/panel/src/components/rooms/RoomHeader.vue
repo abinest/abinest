@@ -5,6 +5,8 @@ import { NAvatar, NIcon, NTag, NText } from "naive-ui";
 import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import PresenceStatusCaption from "@/components/presence/PresenceStatusCaption.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 
 const props = defineProps<{
@@ -100,16 +102,19 @@ function personLabel(person: MessageAuthor | null): string {
 <template>
   <header class="room-header" :data-kind="room.kind" aria-labelledby="room-header-title">
     <div v-if="isPrivate && peer" class="room-header-mark">
-      <PersonAvatar :person="peer" :size="28" />
+      <PresenceIndicator :user-id="peer.id">
+        <PersonAvatar :person="peer" :size="28" />
+      </PresenceIndicator>
     </div>
     <div v-else-if="isGroup" class="room-header-stack" aria-hidden="true">
-      <PersonAvatar
+      <PresenceIndicator
         v-for="face in groupFaces"
         :key="face.id"
         class="room-header-stack-face"
-        :person="face"
-        :size="22"
-      />
+        :user-id="face.id"
+      >
+        <PersonAvatar :person="face" :size="22" />
+      </PresenceIndicator>
       <NAvatar v-if="groupOverflow > 0" class="room-header-stack-overflow" round :size="22">
         +{{ groupOverflow }}
       </NAvatar>
@@ -129,7 +134,11 @@ function personLabel(person: MessageAuthor | null): string {
           {{ t("rooms.archived") }}
         </NTag>
       </div>
-      <NText v-if="detail" class="room-header-detail" depth="3">{{ detail }}</NText>
+      <div v-if="isPrivate && peer" class="room-header-meta">
+        <PresenceStatusCaption :user-id="peer.id" />
+        <NText v-if="detail" class="room-header-detail" depth="3">{{ detail }}</NText>
+      </div>
+      <NText v-else-if="detail" class="room-header-detail" depth="3">{{ detail }}</NText>
     </div>
   </header>
 </template>
@@ -216,6 +225,15 @@ function personLabel(person: MessageAuthor | null): string {
   flex-shrink: 0;
 }
 
+.room-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  margin-top: 3px;
+}
+
 .room-header-detail {
   display: block;
   overflow: hidden;
@@ -224,5 +242,15 @@ function personLabel(person: MessageAuthor | null): string {
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.room-header-meta .room-header-detail {
+  margin-top: 0;
+}
+
+.room-header-meta .room-header-detail::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--n-text-color-3);
 }
 </style>

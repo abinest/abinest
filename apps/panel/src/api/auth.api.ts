@@ -5,6 +5,7 @@ import {
   type LoginInput,
   type PublicUser,
   type RegisterInput,
+  type UpdateAvailabilityInput,
   type UpdateProfileInput,
   authSessionSchema,
   publicUserSchema,
@@ -42,6 +43,11 @@ export const authApi = {
 
   async updateProfile(input: UpdateProfileInput): Promise<PublicUser> {
     const { data } = await http.patch<unknown>("/auth/me", input);
+    return publicUserSchema.parse(data);
+  },
+
+  async updateAvailability(input: UpdateAvailabilityInput): Promise<PublicUser> {
+    const { data } = await http.patch<unknown>("/auth/me/status", input);
     return publicUserSchema.parse(data);
   },
 

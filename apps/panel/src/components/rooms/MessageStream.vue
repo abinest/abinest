@@ -15,6 +15,7 @@ import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
 import MessageQuoteBar from "@/components/rooms/MessageQuoteBar.vue";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
@@ -656,7 +657,9 @@ function openQuotePermalink(parentId: string): void {
                 },
               ]"
             >
-              <PersonAvatar v-if="row.lead" :person="row.author" />
+              <PresenceIndicator v-if="row.lead" :user-id="row.author.id">
+                <PersonAvatar :person="row.author" />
+              </PresenceIndicator>
               <div v-else class="message-avatar-placeholder" />
               <NFlex class="message-body" vertical :size="2">
                 <NFlex
@@ -759,7 +762,9 @@ function openQuotePermalink(parentId: string): void {
                 },
               ]"
             >
-              <PersonAvatar v-if="row.lead" :person="row.author" />
+              <PresenceIndicator v-if="row.lead" :user-id="row.author.id">
+                <PersonAvatar :person="row.author" />
+              </PresenceIndicator>
               <div v-else class="message-avatar-placeholder" />
               <NFlex class="message-body" vertical :size="2">
                 <NFlex

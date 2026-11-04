@@ -16,6 +16,7 @@ function createPrismaMock() {
     session: {
       create: jest.fn(),
       findUnique: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
     },
@@ -85,6 +86,21 @@ describe("SessionService", () => {
     expect(update.idleExpiresAt.getTime()).toBeLessThanOrEqual(expiresAt.getTime());
   });
 
+  it("re-checks a valid session without sliding idle when slideIdle is false", async () => {
+    prisma.session.findUnique.mockResolvedValue({
+      id: "sess-1",
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + DAY_IN_MS),
+      idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
+      user: { id: "user-1", email: "a@b.com", role: "USER" },
+    });
+
+    const auth = await service.authenticate("raw-token", { slideIdle: false });
+
+    expect(auth.sessionId).toBe("sess-1");
+    expect(prisma.session.update).not.toHaveBeenCalled();
+  });
+
   it("rejects a missing raw token", async () => {
     await expect(service.authenticate(undefined)).rejects.toMatchObject({
       code: ErrorCode.UNAUTHORIZED,
@@ -139,31 +155,40 @@ describe("SessionService", () => {
     expect(prisma.session.update).not.toHaveBeenCalled();
   });
 
-  it("revokes the presented raw token when present", async () => {
+  it("revokes the presented raw token when present and notifies the disconnect hook", async () => {
+    prisma.session.findUnique.mockResolvedValue({ id: "sess-1", revokedAt: null });
     prisma.session.updateMany.mockResolvedValue({ count: 1 });
+    const hook = jest.fn();
+    service.onSessionsRevoked(hook);
+
     await service.revoke("raw");
+
     expect(prisma.session.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { revokedAt: expect.any(Date) },
       }),
     );
+    expect(hook).toHaveBeenCalledWith(["sess-1"]);
   });
 
   it("no-ops revoke when the cookie is missing", async () => {
     await service.revoke(undefined);
+    expect(prisma.session.findUnique).not.toHaveBeenCalled();
     expect(prisma.session.updateMany).not.toHaveBeenCalled();
   });
 
-  it("revokes every other active session for the user", async () => {
+  it("revokes every other active session for the user and notifies the disconnect hook", async () => {
+    prisma.session.findMany.mockResolvedValue([{ id: "sess-a" }, { id: "sess-b" }]);
     prisma.session.updateMany.mockResolvedValue({ count: 2 });
+    const hook = jest.fn();
+    service.onSessionsRevoked(hook);
+
     await service.revokeOthers("user-1", "keep-me");
+
     expect(prisma.session.updateMany).toHaveBeenCalledWith({
-      where: {
-        userId: "user-1",
-        id: { not: "keep-me" },
-        revokedAt: null,
-      },
+      where: { id: { in: ["sess-a", "sess-b"] }, revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
+    expect(hook).toHaveBeenCalledWith(["sess-a", "sess-b"]);
   });
 });

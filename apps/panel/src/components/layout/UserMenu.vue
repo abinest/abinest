@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { type UserAvailability } from "@app/contracts";
 import {
+  CheckIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   ClockIcon,
   FolderKanbanIcon,
   LogOutIcon,
@@ -15,32 +18,48 @@ import {
   NEllipsis,
   NFlex,
   NIcon,
+  NPopover,
   NTag,
   NText,
   useMessage,
 } from "naive-ui";
 import { storeToRefs } from "pinia";
-import { computed, h, ref, watch, type Component } from "vue";
+import { computed, h, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { authApi } from "@/api/auth.api";
 import LocaleSwitcher from "@/components/layout/LocaleSwitcher.vue";
 import ThemeToggle from "@/components/layout/ThemeToggle.vue";
+import PresenceDot from "@/components/presence/PresenceDot.vue";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useAuthStore } from "@/stores/auth.store";
 
 const emit = defineEmits<{ navigate: [] }>();
+
+const STATUS_OPTIONS = [
+  "AVAILABLE",
+  "AWAY",
+  "BUSY",
+  "DO_NOT_DISTURB",
+  "INVISIBLE",
+] as const satisfies readonly UserAvailability[];
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const message = useMessage();
+const { messageFor } = useErrorMessage();
 const { user } = storeToRefs(auth);
 const signingOut = ref(false);
 const avatarFailed = ref(false);
 const menuOpen = ref(false);
+const statusMenuOpen = ref(false);
+const statusBusy = ref<UserAvailability | null>(null);
+const statusError = ref<string | null>(null);
 
 const label = computed(() => {
   const name = user.value?.name?.trim() ?? "";
@@ -50,9 +69,30 @@ const label = computed(() => {
   return user.value?.email ?? "…";
 });
 
+const selfAvailability = computed<UserAvailability>(() => user.value?.availability ?? "AVAILABLE");
+
+const availabilityLabel = computed(() => statusLabel(selfAvailability.value));
+
+const triggerAriaLabel = computed(() => `${label.value}, ${availabilityLabel.value}`);
+
 const roleLabel = computed(() =>
   user.value?.role === "ADMIN" ? t("users.roleAdmin") : t("users.roleUser"),
 );
+
+function statusLabel(value: UserAvailability): string {
+  switch (value) {
+    case "AVAILABLE":
+      return t("presence.available");
+    case "AWAY":
+      return t("presence.away");
+    case "BUSY":
+      return t("presence.busy");
+    case "DO_NOT_DISTURB":
+      return t("presence.doNotDisturb");
+    case "INVISIBLE":
+      return t("presence.appearOffline");
+  }
+}
 
 const person = computed(() => ({
   name: user.value?.name ?? null,
@@ -126,11 +166,17 @@ function renderAvatar(size: number) {
   return h(PersonAvatar, { person: person.value, size });
 }
 
+function renderPresenceAvatar(size: number) {
+  return h(PresenceIndicator, { selfAvailability: selfAvailability.value }, () =>
+    renderAvatar(size),
+  );
+}
+
 function renderIdentity() {
   const name = user.value?.name?.trim() ?? "";
   const identityLabel = name.length > 0 ? name : (user.value?.email ?? "");
   return h(NFlex, { class: "user-menu-identity", align: "center", size: 12, wrap: false }, () => [
-    renderAvatar(40),
+    renderPresenceAvatar(40),
     h("div", { class: "user-menu-identity-copy" }, [
       h(NFlex, { align: "center", size: 6, wrap: false }, () => [
         h(NEllipsis, { class: "user-menu-identity-name" }, () => identityLabel),
@@ -141,8 +187,101 @@ function renderIdentity() {
         ),
       ]),
       h(NEllipsis, { class: "user-menu-identity-email" }, () => user.value?.email ?? ""),
+      statusError.value
+        ? h(NText, { type: "error", class: "user-menu-status-error" }, () => statusError.value)
+        : null,
     ]),
   ]);
+}
+
+function renderStatusOption(value: UserAvailability) {
+  const active = selfAvailability.value === value;
+  const busy = statusBusy.value != null;
+  return h(
+    "button",
+    {
+      type: "button",
+      class: [
+        "user-menu-status-option",
+        active ? "user-menu-status-option--active" : null,
+        busy ? "user-menu-status-option--disabled" : null,
+      ],
+      disabled: busy,
+      onClick: (event: MouseEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!busy) {
+          void setAvailability(value);
+        }
+      },
+    },
+    [
+      h(PresenceDot, { status: value, size: 8 }),
+      h("span", { class: "user-menu-status-option-label" }, statusLabel(value)),
+      active
+        ? h(NIcon, { class: "user-menu-status-option-check", size: 14 }, () => h(CheckIcon))
+        : h("span", { class: "user-menu-status-option-check-spacer" }),
+    ],
+  );
+}
+
+function renderStatusPicker() {
+  return h(
+    "div",
+    {
+      class: "user-menu-status",
+      onClick: stopMenuClose,
+      onMousedown: stopMenuClose,
+    },
+    [
+      h(
+        NPopover,
+        {
+          show: statusMenuOpen.value,
+          trigger: "click",
+          placement: "left-start",
+          showArrow: false,
+          to: "body",
+          "onUpdate:show": (show: boolean) => {
+            statusMenuOpen.value = show;
+          },
+        },
+        {
+          trigger: () =>
+            h(
+              "button",
+              {
+                type: "button",
+                class: "user-menu-status-trigger",
+                disabled: statusBusy.value != null,
+                "aria-haspopup": "menu",
+                "aria-expanded": statusMenuOpen.value,
+              },
+              [
+                h(PresenceDot, { status: selfAvailability.value, size: 8 }),
+                h("span", { class: "user-menu-status-trigger-copy" }, [
+                  h("span", { class: "user-menu-status-trigger-title" }, t("presence.status")),
+                  h("span", { class: "user-menu-status-trigger-value" }, availabilityLabel.value),
+                ]),
+                h(NIcon, { class: "user-menu-status-trigger-chevron", size: 14 }, () =>
+                  h(ChevronRightIcon),
+                ),
+              ],
+            ),
+          default: () =>
+            h(
+              "div",
+              {
+                class: "user-menu-status-panel",
+                role: "menu",
+                "aria-label": t("presence.status"),
+              },
+              STATUS_OPTIONS.map((value) => renderStatusOption(value)),
+            ),
+        },
+      ),
+    ],
+  );
 }
 
 const options = computed<DropdownOption[]>(() => {
@@ -180,6 +319,12 @@ const options = computed<DropdownOption[]>(() => {
       render: renderIdentity,
     },
     { key: "identity-divider", type: "divider" },
+    {
+      key: "status-picker",
+      type: "render",
+      render: renderStatusPicker,
+    },
+    { key: "status-divider", type: "divider" },
     ...groups,
     {
       key: "preferences-controls",
@@ -205,6 +350,30 @@ const options = computed<DropdownOption[]>(() => {
       icon: () => h(NIcon, null, { default: () => h(LogOutIcon) }),
     },
   ];
+});
+
+async function setAvailability(availability: UserAvailability): Promise<void> {
+  statusBusy.value = availability;
+  statusError.value = null;
+  menuOpen.value = true;
+  try {
+    const next = await authApi.updateAvailability({ availability });
+    auth.setUser(next);
+    statusMenuOpen.value = false;
+    message.success(t("presence.updated"));
+  } catch (error) {
+    statusError.value = messageFor(error);
+  } finally {
+    statusBusy.value = null;
+    await nextTick();
+    menuOpen.value = true;
+  }
+}
+
+watch(menuOpen, (open) => {
+  if (!open) {
+    statusMenuOpen.value = false;
+  }
 });
 
 async function signOut(): Promise<void> {
@@ -249,22 +418,23 @@ function onSelect(key: string): void {
       :class="{ 'user-menu-trigger--open': menuOpen }"
       quaternary
       block
-      :loading="signingOut"
-      :aria-label="label"
+      :loading="signingOut || statusBusy != null"
+      :aria-label="triggerAriaLabel"
       aria-haspopup="menu"
       :aria-expanded="menuOpen"
     >
       <NFlex class="user-menu-trigger-row" align="center" :size="8" :wrap="false">
-        <NAvatar
-          v-if="avatarSrc && !avatarFailed"
-          class="user-menu-trigger-avatar"
-          round
-          :size="32"
-          :src="avatarSrc"
-          object-fit="cover"
-          @error="onAvatarError"
-        />
-        <PersonAvatar v-else class="user-menu-trigger-avatar" :person="person" :size="32" />
+        <PresenceIndicator class="user-menu-trigger-avatar" :self-availability="selfAvailability">
+          <NAvatar
+            v-if="avatarSrc && !avatarFailed"
+            round
+            :size="32"
+            :src="avatarSrc"
+            object-fit="cover"
+            @error="onAvatarError"
+          />
+          <PersonAvatar v-else :person="person" :size="32" />
+        </PresenceIndicator>
         <div class="user-menu-trigger-copy">
           <NEllipsis class="user-menu-name">{{ label }}</NEllipsis>
           <NText class="user-menu-role" depth="3">{{ roleLabel }}</NText>
@@ -377,6 +547,128 @@ function onSelect(key: string): void {
   color: var(--n-group-header-text-color);
   font-size: 12px;
   line-height: 1.3;
+}
+
+:global(.user-menu-status-error) {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+:global(.user-menu-status) {
+  padding: 2px 4px;
+}
+
+:global(.user-menu-status-trigger) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--n-border-radius);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:global(.user-menu-status-trigger:hover),
+:global(.user-menu-status-trigger:focus-visible) {
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  outline: none;
+}
+
+:global(.user-menu-status-trigger:disabled) {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+:global(.user-menu-status-trigger-copy) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+:global(.user-menu-status-trigger-title) {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--n-group-header-text-color);
+}
+
+:global(.user-menu-status-trigger-value) {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--n-text-color);
+}
+
+:global(.user-menu-status-trigger-chevron) {
+  flex-shrink: 0;
+  color: var(--n-text-color);
+  transition: color 160ms ease-out;
+}
+
+:global(.user-menu-status-trigger:hover .user-menu-status-trigger-chevron),
+:global(.user-menu-status-trigger:focus-visible .user-menu-status-trigger-chevron) {
+  color: var(--primary-color);
+}
+
+:global(.user-menu-status-panel) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 188px;
+  padding: 6px;
+}
+
+:global(.user-menu-status-option) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--n-border-radius);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:global(.user-menu-status-option:hover),
+:global(.user-menu-status-option:focus-visible) {
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  outline: none;
+}
+
+:global(.user-menu-status-option--active) {
+  font-weight: 600;
+}
+
+:global(.user-menu-status-option--disabled),
+:global(.user-menu-status-option:disabled) {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+:global(.user-menu-status-option-label) {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+:global(.user-menu-status-option-check),
+:global(.user-menu-status-option-check-spacer) {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
 }
 
 :global(.user-menu-pref) {

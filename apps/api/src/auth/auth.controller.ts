@@ -29,6 +29,7 @@ import { Public } from "./decorators/public.decorator";
 import { ChangePasswordDto } from "./dto/change-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { UpdateAvailabilityDto } from "./dto/update-availability.dto";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { type SessionMeta, SessionService } from "./session.service";
 
@@ -89,6 +90,11 @@ export class AuthController {
   @Patch("me")
   updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.auth.updateProfile(user.userId, dto);
+  }
+
+  @Patch("me/status")
+  updateMyStatus(@CurrentUser() user: AuthUser, @Body() dto: UpdateAvailabilityDto) {
+    return this.auth.updateAvailability(user.userId, dto);
   }
 
   @HttpCode(HttpStatus.NO_CONTENT)

@@ -29,6 +29,8 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import PageTitle from "@/components/page-title/PageTitle.vue";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const durations = [
@@ -210,6 +212,22 @@ function changeRole(userId: string, current: MembershipRole, value: string): voi
 }
 
 const memberColumns = computed<DataTableColumns<ProjectMember>>(() => [
+  {
+    title: t("presence.status"),
+    key: "presence",
+    width: 56,
+    render: (row) =>
+      h(PresenceIndicator, { userId: row.userId }, () =>
+        h(PersonAvatar, {
+          person: {
+            id: row.userId,
+            name: row.name,
+            email: row.email,
+          },
+          size: 24,
+        }),
+      ),
+  },
   { title: t("common.email"), key: "email" },
   {
     title: t("projects.role"),

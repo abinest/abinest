@@ -7,14 +7,16 @@ import {
   type AvatarSize,
   type ChangePasswordInput,
   ErrorCode,
+  type UpdateAvailabilityInput,
   type UpdateProfileInput,
 } from "@app/contracts";
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable, Optional, forwardRef } from "@nestjs/common";
 import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
 import { ImageProcessService } from "../image-process/image-process.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { PresenceService } from "../realtime/presence.service";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
 
@@ -55,6 +57,9 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly imageProcess: ImageProcessService,
     @Optional() @Inject(STORAGE_SERVICE) private readonly storage: StorageService | undefined,
+    @Optional()
+    @Inject(forwardRef(() => PresenceService))
+    private readonly presence: PresenceService | undefined = undefined,
   ) {}
 
   async register(dto: RegisterDto, meta: SessionMeta): Promise<AuthSessionIssue> {
@@ -105,6 +110,15 @@ export class AuthService {
       where: { id: userId },
       data: { name: input.name },
     });
+    return toPublicUser(user);
+  }
+
+  async updateAvailability(userId: string, input: UpdateAvailabilityInput) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { availability: input.availability },
+    });
+    await this.presence?.afterAvailabilityChange(userId, input.availability);
     return toPublicUser(user);
   }
 

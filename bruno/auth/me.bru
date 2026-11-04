@@ -16,5 +16,6 @@ tests {
     expect(res.getStatus()).to.equal(200);
     expect(res.getBody()).to.have.property("email");
     expect(res.getBody()).to.have.property("role");
+    expect(res.getBody()).to.have.property("availability");
   });
 }

@@ -1,5 +1,8 @@
 import {
   ErrorCode,
+  presenceWatchAckSchema,
+  presenceWatchErrorSchema,
+  presenceWatchSchema,
   roomSubscribeAckSchema,
   roomSubscribeErrorSchema,
   roomSubscribeSchema,
@@ -27,11 +30,16 @@ import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { loadVisibleRoom } from "../rooms/room-access";
 
+import { PRESENCE_SESSION_RECHECK_MS, PresenceService } from "./presence.service";
 import { RealtimePublisher } from "./realtime.publisher";
 
 type AuthedSocket = Socket & {
   data: {
     userId?: string;
+    sessionId?: string;
+    rawToken?: string;
+    watchedUserIds?: string[];
+    recheckTimer?: ReturnType<typeof setInterval>;
   };
 };
 
@@ -50,11 +58,15 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     private readonly sessions: SessionService,
     private readonly prisma: PrismaService,
     private readonly publisher: RealtimePublisher,
+    private readonly presence: PresenceService,
     private readonly config: AppConfigService,
   ) {}
 
   async afterInit(server: Server): Promise<void> {
     this.publisher.bind(server);
+    this.presence.bind(server);
+    this.sessions.onSessionsRevoked((sessionIds) => this.presence.disconnectSessions(sessionIds));
+
     if (!this.config.realtimeRedisEnabled) {
       return;
     }
@@ -71,14 +83,56 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
       const raw = this.extractSid(client);
       const session = await this.sessions.authenticate(raw);
       client.data.userId = session.userId;
+      client.data.sessionId = session.sessionId;
+      client.data.rawToken = raw;
+      client.data.watchedUserIds = [];
       await client.join(this.publisher.userChannel(session.userId));
+      this.scheduleSessionRecheck(client);
+      this.presence.onOccupancyUp(session.userId);
     } catch {
       client.disconnect(true);
     }
   }
 
-  handleDisconnect(_client: AuthedSocket): void {
-    // No expiry timer to clear — session idle is enforced on the next HTTP/WS auth.
+  async handleDisconnect(client: AuthedSocket): Promise<void> {
+    this.clearSessionRecheck(client);
+    const userId = client.data.userId;
+    if (!userId) {
+      return;
+    }
+    if (!(await this.presence.isOccupied(userId))) {
+      this.presence.onOccupancyDown(userId);
+    }
+  }
+
+  @SubscribeMessage("presence.watch")
+  async watchPresence(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: unknown,
+  ): Promise<unknown> {
+    if (!client.data.userId) {
+      return presenceWatchErrorSchema.parse({ code: "VALIDATION_FAILED" });
+    }
+
+    const parsed = presenceWatchSchema.safeParse(body);
+    if (!parsed.success) {
+      // Leave the previous watch set unchanged on validation failure.
+      return presenceWatchErrorSchema.parse({ code: "VALIDATION_FAILED" });
+    }
+
+    const nextIds = parsed.data.userIds;
+    const previousIds = client.data.watchedUserIds ?? [];
+
+    for (const userId of previousIds) {
+      await client.leave(this.presence.presenceChannel(userId));
+    }
+    for (const userId of nextIds) {
+      await client.join(this.presence.presenceChannel(userId));
+    }
+    client.data.watchedUserIds = nextIds;
+
+    const statuses = await this.presence.snapshot(nextIds);
+    return presenceWatchAckSchema.parse({ statuses });
   }
 
   @SubscribeMessage("room.subscribe")
@@ -119,6 +173,27 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     const input = roomUnsubscribeSchema.parse(body);
     await client.leave(this.publisher.roomChannel(input.roomId));
     return { roomId: input.roomId, ok: true };
+  }
+
+  /** Periodic no-slide re-check so a quiet tab cannot keep an idle-dead session. */
+  private scheduleSessionRecheck(client: AuthedSocket): void {
+    this.clearSessionRecheck(client);
+    const raw = client.data.rawToken;
+    if (!raw) {
+      return;
+    }
+    client.data.recheckTimer = setInterval(() => {
+      void this.sessions.authenticate(raw, { slideIdle: false }).catch(() => {
+        client.disconnect(true);
+      });
+    }, PRESENCE_SESSION_RECHECK_MS);
+  }
+
+  private clearSessionRecheck(client: AuthedSocket): void {
+    if (client.data.recheckTimer) {
+      clearInterval(client.data.recheckTimer);
+      client.data.recheckTimer = undefined;
+    }
   }
 
   /** Reads the sid cookie only — ignores handshake.auth.token and Authorization. */

@@ -49,6 +49,16 @@ const tr: MessageSchema = {
     light: "Açık",
     dark: "Koyu",
   },
+  presence: {
+    status: "Durum",
+    available: "Müsait",
+    away: "Uzakta",
+    busy: "Meşgul",
+    doNotDisturb: "Rahatsız etme",
+    appearOffline: "Çevrimdışı görün",
+    offline: "Çevrimdışı",
+    updated: "Durum güncellendi.",
+  },
   auth: {
     loginTitle: "Tekrar hoş geldin",
     loginSubtitle: "Hesabına giriş yap",

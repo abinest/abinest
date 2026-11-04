@@ -4,6 +4,7 @@ import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import { type MentionSuggestionItem } from "@/components/rooms/messageMention";
 import { useThemeStore } from "@/stores/theme.store";
 
@@ -71,6 +72,9 @@ defineExpose({ onKeyDown });
       :aria-selected="index === selectedIndex"
       @mousedown.prevent="selectItem(index)"
     >
+      <PresenceIndicator v-if="item.kind === 'user'" :user-id="item.id">
+        <span class="mention-suggestion-dot" aria-hidden="true" />
+      </PresenceIndicator>
       <span class="mention-suggestion-label">
         {{ item.kind === "everyone" ? t("rooms.mentionEveryone") : `@${item.label}` }}
       </span>
@@ -107,9 +111,10 @@ defineExpose({ onKeyDown });
 
 .mention-suggestion-item {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   width: 100%;
   margin: 0;
   padding: 6px 10px;
@@ -119,6 +124,22 @@ defineExpose({ onKeyDown });
   color: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.mention-suggestion-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.mention-suggestion-label,
+.mention-suggestion-meta {
+  min-width: 0;
+}
+
+.mention-suggestion-meta {
+  flex: 1 0 100%;
+  padding-left: 26px;
 }
 
 .mention-suggestion-item--active,

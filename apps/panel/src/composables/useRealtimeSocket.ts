@@ -13,6 +13,7 @@ import { useAuthStore } from "@/stores/auth.store";
 let socket: Socket | null = null;
 let subscribedRoomId: string | null = null;
 const listeners = new Set<(event: RealtimeEvent) => void>();
+const connectListeners = new Set<() => void>();
 
 function wsBaseUrl(): string {
   const configured = runtimeEnv.WS_BASE_URL;
@@ -55,9 +56,25 @@ function ensureSocket(): Socket {
     if (subscribedRoomId) {
       void subscribeRoom(subscribedRoomId);
     }
+    for (const listener of connectListeners) {
+      listener();
+    }
   });
 
   return socket;
+}
+
+/** Current Socket.IO client, if created. */
+export function getRealtimeSocket(): Socket | null {
+  return socket;
+}
+
+/** Fires on every successful connect/reconnect (after room re-subscribe). */
+export function onRealtimeConnect(listener: () => void): () => void {
+  connectListeners.add(listener);
+  return () => {
+    connectListeners.delete(listener);
+  };
 }
 
 function disconnectSocket(): void {

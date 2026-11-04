@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { userAvailabilitySchema } from "../presence/presence.schema";
+
 /**
  * Auth request/response contracts shared between the API and clients.
  *
@@ -92,6 +94,8 @@ export const publicUserSchema = z.object({
   emailVerified: z.boolean().optional(),
   /** Null when the user has no avatar; ISO datetime or Date when set. */
   avatarUpdatedAt: z.union([z.string(), z.date()]).nullable().optional(),
+  /** Raw preference for the authenticated self only; omit on other-user DTOs. */
+  availability: userAvailabilitySchema.optional(),
   createdAt: z.union([z.string(), z.date()]).optional(),
   updatedAt: z.union([z.string(), z.date()]).optional(),
 });
