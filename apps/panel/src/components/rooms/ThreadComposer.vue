@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { createAnnouncementRootSchema as createThreadRootSchema } from "@app/contracts";
-import { type FormInst, NButton, NFlex, NForm, NFormItem, NInput, NText } from "naive-ui";
+import { XIcon } from "@lucide/vue";
+import { type FormInst, NButton, NForm, NFormItem, NInput, NText } from "naive-ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { z } from "zod";
@@ -16,13 +17,21 @@ const props = withDefaults(
     error?: string | null;
     editingPreview?: string | null;
     mentionLabels?: Readonly<Record<string, string>>;
+    dismissible?: boolean;
   }>(),
-  { busy: false, error: null, editingPreview: null, mentionLabels: () => ({}) },
+  {
+    busy: false,
+    error: null,
+    editingPreview: null,
+    mentionLabels: () => ({}),
+    dismissible: false,
+  },
 );
 
 const emit = defineEmits<{
   submit: [value: { title: string; body?: string }];
   cancel: [];
+  dismiss: [];
 }>();
 const title = defineModel<string>("title", { required: true });
 const body = defineModel<string>("body", { required: true });
@@ -37,6 +46,7 @@ const rules = {
 };
 
 const isEditing = computed(() => props.editingPreview != null);
+const canSubmit = computed(() => title.value.trim().length > 0);
 
 async function onSubmit(): Promise<void> {
   if (props.busy) {
@@ -70,10 +80,16 @@ function onCancel(): void {
 }
 
 function onEscape(): void {
-  if (!isEditing.value || props.busy) {
+  if (props.busy) {
     return;
   }
-  onCancel();
+  if (isEditing.value) {
+    onCancel();
+    return;
+  }
+  if (props.dismissible) {
+    emit("dismiss");
+  }
 }
 </script>
 
@@ -81,40 +97,66 @@ function onEscape(): void {
   <NForm
     ref="formRef"
     class="thread-composer"
-    :class="{ 'thread-composer--editing': isEditing }"
     :model="{ title, body }"
     :rules="rules"
     @submit.prevent="onSubmit"
     @keydown.escape="onEscape"
   >
-    <MessageEditBanner
-      v-if="isEditing && editingPreview != null"
-      :preview="editingPreview"
+    <RichMessageField
+      v-model="body"
+      density="thread"
+      :room-id="roomId"
       :disabled="busy"
-      @cancel="onCancel"
-    />
-    <NFormItem path="title" :label="t('rooms.title')">
-      <NInput v-model:value="title" :disabled="busy" />
-    </NFormItem>
-    <NFormItem path="body" :label="t('rooms.body')">
-      <RichMessageField
-        v-model="body"
-        density="thread"
-        :room-id="roomId"
-        :disabled="busy"
-        :mention-labels="mentionLabels"
-        @escape="onEscape"
-      />
-    </NFormItem>
+      :mention-labels="mentionLabels"
+      @escape="onEscape"
+    >
+      <template v-if="isEditing && editingPreview != null" #context>
+        <MessageEditBanner :preview="editingPreview" :disabled="busy" @cancel="onCancel" />
+      </template>
+      <template #header>
+        <div class="thread-composer-title-row">
+          <NFormItem
+            class="thread-composer-title"
+            path="title"
+            :show-label="false"
+            :show-feedback="false"
+          >
+            <NInput
+              v-model:value="title"
+              size="small"
+              :bordered="false"
+              :disabled="busy"
+              :placeholder="t('rooms.title')"
+              :aria-label="t('rooms.title')"
+            />
+          </NFormItem>
+          <NButton
+            v-if="dismissible"
+            class="thread-composer-dismiss"
+            quaternary
+            circle
+            size="tiny"
+            :disabled="busy"
+            :aria-label="t('common.close')"
+            @click="emit('dismiss')"
+          >
+            <XIcon :size="14" />
+          </NButton>
+        </div>
+      </template>
+      <template #actions>
+        <NButton
+          type="primary"
+          size="small"
+          attr-type="submit"
+          :disabled="!canSubmit"
+          :loading="busy"
+        >
+          {{ isEditing ? t("rooms.saveEdit") : t("rooms.post") }}
+        </NButton>
+      </template>
+    </RichMessageField>
     <NText v-if="error" type="error">{{ error }}</NText>
-    <NFlex justify="end" :size="8">
-      <NButton v-if="isEditing" quaternary :disabled="busy" @click="onCancel">
-        {{ t("rooms.cancelEdit") }}
-      </NButton>
-      <NButton type="primary" attr-type="submit" :loading="busy">
-        {{ isEditing ? t("rooms.saveEdit") : t("rooms.post") }}
-      </NButton>
-    </NFlex>
   </NForm>
 </template>
 
@@ -122,10 +164,28 @@ function onEscape(): void {
 .thread-composer {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
 }
 
-.thread-composer--editing {
-  padding: 12px;
+.thread-composer-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 4px;
+}
+
+.thread-composer-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.thread-composer-title :deep(.n-form-item-blank) {
+  width: 100%;
+}
+
+.thread-composer-dismiss {
+  flex-shrink: 0;
 }
 </style>

@@ -16,10 +16,7 @@ const { t } = useI18n();
 
 <template>
   <div class="message-quote-banner" role="status">
-    <div class="message-quote-banner__accent" aria-hidden="true" />
-    <div class="message-quote-banner__icon" aria-hidden="true">
-      <ReplyIcon :size="14" />
-    </div>
+    <ReplyIcon class="message-quote-banner__icon" :size="14" aria-hidden="true" />
     <div class="message-quote-banner__copy">
       <NText class="message-quote-banner__title" strong>{{ t("rooms.quoting") }}</NText>
       <NText depth="3" class="message-quote-banner__preview">
@@ -44,40 +41,28 @@ const { t } = useI18n();
 .message-quote-banner {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  height: 28px;
   min-width: 0;
-  padding: 8px 10px 8px 0;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
-}
-
-.message-quote-banner__accent {
-  flex-shrink: 0;
-  align-self: stretch;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
+  padding: 0 8px 0 12px;
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
 }
 
 .message-quote-banner__icon {
-  display: grid;
-  place-items: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
   color: var(--primary-color);
-  background: color-mix(in srgb, var(--primary-color) 16%, transparent);
 }
 
 .message-quote-banner__copy {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: 1px;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 
 .message-quote-banner__title {
+  flex-shrink: 0;
   font-size: 12px;
   letter-spacing: 0.01em;
   line-height: 1.2;
@@ -89,15 +74,10 @@ const { t } = useI18n();
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  line-height: 1.3;
+  line-height: 1.2;
 }
 
 .message-quote-banner__close {
   flex-shrink: 0;
-  opacity: 0.72;
-}
-
-.message-quote-banner__close:hover {
-  opacity: 1;
 }
 </style>

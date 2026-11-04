@@ -2,11 +2,12 @@
 import {
   BoldIcon,
   CodeIcon,
-  EditIcon,
   ItalicIcon,
   LinkIcon,
   ListIcon,
   ListOrderedIcon,
+  Maximize2Icon,
+  Minimize2Icon,
   SquareCodeIcon,
 } from "@lucide/vue";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
@@ -44,6 +45,12 @@ const props = withDefaults(
 
 const emit = defineEmits<{ submit: []; escape: [] }>();
 
+defineSlots<{
+  context(): unknown;
+  header(): unknown;
+  actions(props: { expanded: boolean }): unknown;
+}>();
+
 const model = defineModel<string>({ required: true });
 
 const messageCodeBlock = CodeBlockLowlight.extend({
@@ -56,13 +63,16 @@ const messageCodeBlock = CodeBlockLowlight.extend({
 
 const { t } = useI18n();
 const revision = ref(0);
-const expanded = ref(false);
 const linkDraft = ref("");
+const linkMenuOpen = ref(false);
 const mentionMenuOpen = ref(false);
+const dockFocused = ref(false);
+const expanded = ref(false);
 const savedSelection = ref<{ from: number; to: number } | null>(null);
 
-const mode = computed<"compact" | "thread">(() =>
-  props.density === "thread" || expanded.value ? "thread" : "compact",
+const canExpand = computed(() => props.density === "compact");
+const activeDensity = computed<"compact" | "thread">(() =>
+  canExpand.value && expanded.value ? "thread" : props.density,
 );
 
 let syncing = false;
@@ -141,6 +151,8 @@ const linkActive = computed(() => {
   return _tick >= 0 && (editor.value?.isActive("link") ?? false);
 });
 
+const dockActive = computed(() => dockFocused.value || linkMenuOpen.value);
+
 const formatActions = computed(() => {
   const _tick = revision.value;
   const instance = _tick >= 0 ? editor.value : null;
@@ -210,6 +222,9 @@ function applyMarkdown(value: string): void {
 }
 
 watch(model, (value) => {
+  if (value.length === 0) {
+    expanded.value = false;
+  }
   const instance = editor.value;
   if (!instance) {
     return;
@@ -255,6 +270,13 @@ watch(
   () => props.disabled,
   (disabled) => {
     editor.value?.setEditable(!disabled);
+  },
+);
+
+watch(
+  () => props.density,
+  () => {
+    expanded.value = false;
   },
 );
 
@@ -327,7 +349,7 @@ function onEditorKeyDown(event: KeyboardEvent): boolean {
     instance.commands.splitBlock();
     return true;
   }
-  if (instance.isActive("codeBlock") || mode.value === "thread") {
+  if (instance.isActive("codeBlock") || activeDensity.value === "thread") {
     return false;
   }
   event.preventDefault();
@@ -354,6 +376,26 @@ function ignoreFileDrop(event: DragEvent): boolean {
   }
   event.preventDefault();
   return true;
+}
+
+function onDockFocusIn(): void {
+  dockFocused.value = true;
+}
+
+function onDockFocusOut(event: FocusEvent): void {
+  const root = event.currentTarget;
+  const next = event.relatedTarget;
+  if (!(root instanceof Node)) {
+    return;
+  }
+  if (next instanceof Node && root.contains(next)) {
+    return;
+  }
+  dockFocused.value = false;
+}
+
+function onLinkMenuShow(open: boolean): void {
+  linkMenuOpen.value = open;
 }
 
 function rememberSelection(): void {
@@ -396,12 +438,16 @@ function removeLink(): void {
   linkDraft.value = "";
 }
 
-function toggleExpanded(): void {
-  expanded.value = !expanded.value;
-}
-
 function buttonType(active: boolean): "primary" | "default" {
   return active ? "primary" : "default";
+}
+
+function toggleExpanded(): void {
+  if (!canExpand.value || props.disabled) {
+    return;
+  }
+  expanded.value = !expanded.value;
+  editor.value?.commands.focus();
 }
 </script>
 
@@ -410,70 +456,85 @@ function buttonType(active: boolean): "primary" | "default" {
     class="rich-message-field"
     :class="{
       'rich-message-field--disabled': disabled,
-      'rich-message-field--compact': mode === 'compact',
-      'rich-message-field--thread': mode === 'thread',
+      'rich-message-field--compact': activeDensity === 'compact',
+      'rich-message-field--thread': activeDensity === 'thread',
+      'rich-message-field--focused': dockActive,
     }"
+    @focusin="onDockFocusIn"
+    @focusout="onDockFocusOut"
   >
-    <div class="rich-message-surface">
-      <EditorContent :editor="editor" />
-      <div class="rich-message-toolbar">
-        <template v-if="mode === 'thread'">
-          <NButton
-            v-for="action in formatActions"
-            :key="action.id"
-            quaternary
-            circle
-            size="medium"
-            :type="buttonType(action.active)"
-            :disabled="disabled"
-            :aria-label="t(action.label)"
-            @mousedown.prevent="action.run()"
-          >
-            <component :is="action.icon" :size="15" />
-          </NButton>
-          <NPopover trigger="click" placement="bottom">
-            <template #trigger>
-              <NButton
-                quaternary
-                circle
-                size="medium"
-                :type="buttonType(linkActive)"
-                :disabled="disabled"
-                :aria-label="t('rooms.link')"
-                @mousedown.prevent="rememberSelection"
-              >
-                <LinkIcon :size="15" />
-              </NButton>
-            </template>
-            <NFlex class="rich-message-link" vertical :size="8">
-              <NInput
-                v-model:value="linkDraft"
-                size="small"
-                :placeholder="t('rooms.linkUrl')"
-                @keydown.enter.prevent="applyLink"
-              />
-              <NFlex :size="8">
-                <NButton size="tiny" type="primary" @mousedown.prevent="applyLink">
-                  {{ t("rooms.link") }}
-                </NButton>
-                <NButton size="tiny" quaternary @mousedown.prevent="removeLink">
-                  {{ t("rooms.removeLink") }}
-                </NButton>
-              </NFlex>
-            </NFlex>
-          </NPopover>
-        </template>
+    <div v-if="$slots.context" class="rich-message-context">
+      <slot name="context" />
+    </div>
+    <div v-if="$slots.header" class="rich-message-header">
+      <slot name="header" />
+    </div>
+    <EditorContent class="rich-message-editor" :editor="editor" />
+    <div class="rich-message-toolbar">
+      <div class="rich-message-formats">
         <NButton
-          v-if="density === 'compact'"
+          v-for="action in formatActions"
+          :key="action.id"
           quaternary
           circle
-          size="medium"
+          size="tiny"
+          :type="buttonType(action.active)"
           :disabled="disabled"
-          :aria-label="t(mode === 'thread' ? 'rooms.compactEditor' : 'rooms.expandEditor')"
+          :aria-label="t(action.label)"
+          :aria-pressed="action.active"
+          @mousedown.prevent="action.run()"
+        >
+          <component :is="action.icon" :size="14" />
+        </NButton>
+        <NPopover trigger="click" placement="top-start" @update:show="onLinkMenuShow">
+          <template #trigger>
+            <NButton
+              quaternary
+              circle
+              size="tiny"
+              :type="buttonType(linkActive)"
+              :disabled="disabled"
+              :aria-label="t('rooms.link')"
+              :aria-pressed="linkActive"
+              @mousedown.prevent="rememberSelection"
+            >
+              <LinkIcon :size="14" />
+            </NButton>
+          </template>
+          <NFlex class="rich-message-link" vertical :size="8">
+            <NInput
+              v-model:value="linkDraft"
+              size="small"
+              :placeholder="t('rooms.linkUrl')"
+              @keydown.enter.prevent="applyLink"
+            />
+            <NFlex :size="8">
+              <NButton size="tiny" type="primary" @mousedown.prevent="applyLink">
+                {{ t("rooms.link") }}
+              </NButton>
+              <NButton size="tiny" quaternary @mousedown.prevent="removeLink">
+                {{ t("rooms.removeLink") }}
+              </NButton>
+            </NFlex>
+          </NFlex>
+        </NPopover>
+      </div>
+      <div class="rich-message-actions">
+        <NButton
+          v-if="canExpand"
+          quaternary
+          circle
+          size="tiny"
+          :type="buttonType(expanded)"
+          :disabled="disabled"
+          :aria-label="t(expanded ? 'rooms.collapseEditor' : 'rooms.expandEditor')"
+          :aria-pressed="expanded"
           @mousedown.prevent="toggleExpanded"
         >
-          <EditIcon :size="15" />
+          <Minimize2Icon v-if="expanded" :size="14" />
+          <Maximize2Icon v-else :size="14" />
         </NButton>
+        <slot name="actions" :expanded="expanded" />
       </div>
     </div>
   </div>
@@ -481,64 +542,81 @@ function buttonType(active: boolean): "primary" | "default" {
 
 <style scoped>
 .rich-message-field {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
   color: inherit;
+  background: transparent;
+  transition: border-color 160ms ease;
+}
+
+.rich-message-field--focused {
+  border-color: var(--primary-color);
 }
 
 .rich-message-field--disabled {
   opacity: 0.6;
 }
 
-.rich-message-surface {
-  position: relative;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 8px;
-  padding: 6px 10px;
+.rich-message-context,
+.rich-message-header {
+  min-width: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.rich-message-surface :deep(> :first-child) {
+.rich-message-editor {
   width: 100%;
+  min-width: 0;
 }
 
-.rich-message-surface :deep(.ProseMirror) {
+.rich-message-editor :deep(.ProseMirror) {
   outline: none;
   min-height: 1.5rem;
-  white-space: pre-wrap;
+  padding: 8px 12px;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  caret-color: var(--primary-color);
+  scrollbar-width: thin;
+  transition: min-height 160ms ease;
 }
 
-.rich-message-field--compact .rich-message-surface {
-  padding-right: 2.25rem;
-}
-
-.rich-message-field--compact .rich-message-surface :deep(.ProseMirror) {
-  max-height: 8rem;
+.rich-message-field--compact .rich-message-editor :deep(.ProseMirror) {
+  max-height: 12rem;
   overflow: auto;
 }
 
-.rich-message-field--thread .rich-message-surface :deep(.ProseMirror) {
-  min-height: calc(5 * 1.5rem);
-  padding-top: 2.25rem;
+.rich-message-field--thread .rich-message-editor :deep(.ProseMirror) {
+  min-height: 4.5rem;
+  max-height: 16rem;
+  overflow: auto;
 }
 
-.rich-message-surface :deep(.ProseMirror p) {
+.rich-message-editor :deep(.ProseMirror p) {
   margin: 0;
 }
 
-.rich-message-surface :deep(.ProseMirror ul),
-.rich-message-surface :deep(.ProseMirror ol) {
+.rich-message-editor :deep(.ProseMirror ul),
+.rich-message-editor :deep(.ProseMirror ol) {
   margin: 0;
   padding-left: 1.25rem;
 }
 
-.rich-message-surface :deep(.ProseMirror pre) {
+.rich-message-editor :deep(.ProseMirror pre) {
   margin: 0;
   overflow: auto;
   background: transparent;
 }
 
-.rich-message-surface :deep(.ProseMirror p.is-editor-empty:first-child::before) {
+.rich-message-editor :deep(.ProseMirror ::selection) {
+  background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+}
+
+.rich-message-editor :deep(.ProseMirror p.is-editor-empty:first-child::before) {
   color: color-mix(in srgb, currentColor 45%, transparent);
   content: attr(data-placeholder);
   float: left;
@@ -547,33 +625,47 @@ function buttonType(active: boolean): "primary" | "default" {
 }
 
 .rich-message-toolbar {
-  position: absolute;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.rich-message-field--compact .rich-message-toolbar {
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
+.rich-message-formats {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.rich-message-field--thread .rich-message-toolbar {
-  left: 50%;
-  top: 4px;
-  transform: translateX(-50%);
-  padding: 2px;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 7%, transparent);
+.rich-message-formats::-webkit-scrollbar {
+  display: none;
+}
+
+.rich-message-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+@container (max-width: 420px) {
+  .rich-message-actions :slotted(.message-composer-hint) {
+    display: none;
+  }
 }
 
 .rich-message-link {
   min-width: 180px;
 }
 
-.rich-message-surface :deep(.message-mention) {
+.rich-message-editor :deep(.message-mention) {
   padding: 0 0.2em;
   border-radius: 4px;
   background: color-mix(in srgb, currentColor 12%, transparent);

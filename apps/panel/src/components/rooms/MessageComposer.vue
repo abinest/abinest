@@ -2,6 +2,7 @@
 import { createChatMessageSchema } from "@app/contracts";
 import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import MessageEditBanner from "@/components/rooms/MessageEditBanner.vue";
 import MessageQuoteBanner from "@/components/rooms/MessageQuoteBanner.vue";
@@ -38,6 +39,7 @@ const emit = defineEmits<{ submit: [body: string]; cancel: [] }>();
 
 const body = defineModel<string>("body", { required: true });
 
+const { t } = useI18n();
 const formRef = ref<FormInst | null>(null);
 const rules = {
   body: useZodFieldRule(createChatMessageSchema.shape.body, "message"),
@@ -47,6 +49,7 @@ const isEditing = computed(() => props.editingPreview != null);
 const isQuoting = computed(
   () => !isEditing.value && props.quoteAuthorLabel != null && props.quotePreview != null,
 );
+const canSubmit = computed(() => body.value.trim().length > 0);
 
 async function onSubmit(): Promise<void> {
   if (props.busy || props.disabled) {
@@ -92,48 +95,52 @@ function onEscape(): void {
     @submit.prevent="onSubmit"
     @keydown.escape="onEscape"
   >
-    <MessageEditBanner
-      v-if="isEditing && editingPreview != null"
-      :preview="editingPreview"
-      :disabled="busy"
-      @cancel="onCancel"
-    />
-    <MessageQuoteBanner
-      v-else-if="isQuoting && quoteAuthorLabel != null && quotePreview != null"
-      :author-label="quoteAuthorLabel"
-      :preview="quotePreview"
-      :disabled="busy"
-      @cancel="onCancel"
-    />
     <NFormItem
       class="message-composer-field"
       path="body"
       :show-label="false"
       :show-feedback="false"
     >
-      <div class="message-composer-row">
-        <RichMessageField
-          v-model="body"
-          class="message-composer-input"
-          density="compact"
-          :room-id="roomId"
-          :disabled="disabled || busy"
-          :mentions-enabled="mentionsEnabled"
-          :mention-labels="mentionLabels"
-          @submit="onSubmit"
-          @escape="onEscape"
-        />
-        <NButton
-          class="message-composer-send"
-          size="small"
-          type="primary"
-          attr-type="submit"
-          :disabled="disabled"
-          :loading="busy"
+      <RichMessageField
+        v-model="body"
+        density="compact"
+        :room-id="roomId"
+        :disabled="disabled || busy"
+        :mentions-enabled="mentionsEnabled"
+        :mention-labels="mentionLabels"
+        @submit="onSubmit"
+        @escape="onEscape"
+      >
+        <template v-if="isEditing && editingPreview != null" #context>
+          <MessageEditBanner :preview="editingPreview" :disabled="busy" @cancel="onCancel" />
+        </template>
+        <template
+          v-else-if="isQuoting && quoteAuthorLabel != null && quotePreview != null"
+          #context
         >
-          {{ submitLabel }}
-        </NButton>
-      </div>
+          <MessageQuoteBanner
+            :author-label="quoteAuthorLabel"
+            :preview="quotePreview"
+            :disabled="busy"
+            @cancel="onCancel"
+          />
+        </template>
+        <template #actions="{ expanded }">
+          <span v-if="!expanded" class="message-composer-hint">
+            <NText depth="3">{{ t("rooms.sendHint") }}</NText>
+          </span>
+          <NButton
+            class="message-composer-send"
+            size="small"
+            type="primary"
+            attr-type="submit"
+            :disabled="disabled || !canSubmit"
+            :loading="busy"
+          >
+            {{ submitLabel }}
+          </NButton>
+        </template>
+      </RichMessageField>
     </NFormItem>
     <NText v-if="error" type="error">{{ error }}</NText>
   </NForm>
@@ -154,16 +161,10 @@ function onEscape(): void {
   width: 100%;
 }
 
-.message-composer-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-
-.message-composer-input {
-  flex: 1;
-  min-width: 0;
+.message-composer-hint {
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .message-composer-send {

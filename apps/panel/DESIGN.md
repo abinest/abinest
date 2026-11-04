@@ -165,8 +165,8 @@ Naive UI components are the first choice for every standard control and containe
 - **Behavior:** Active rows use a primary-tint fill via `--primary-color`; message rows may show an 8px icon tile. Compose from `NModal`, `NInput`, `NButton`, `NTag`, `NEmpty`, and related Naive primitives rather than a custom overlay shell.
 
 ### Rich Message Field
-- **Style:** A product-specific editor surface using Naive buttons, input, popover, and flex primitives around ProseMirror content.
-- **Behavior:** Compact mode keeps one primary writing line and an expand action; thread mode reveals formatting controls and a taller writing area.
+- **Style:** An action-footer writing dock: one 8px-radius card holds an optional 28px edit/quote context rail, an optional thread title line, the editor, and a ~28px footer. Quaternary tiny circle format icons sit left; a small primary Send or Save sits right. Compose from `NButton`, `NInput`, `NPopover`, `NFlex`, and `NText` around ProseMirror content rather than overlay toolbars or stacked cards.
+- **Behavior:** Formatting and Send stay visible. Compact density starts at one line (1.5rem) and grows to 12rem; a maximize control on compact docks switches to thread density (4.5rem–16rem, Enter inserts a line). Thread composers stay at 4.5rem–16rem with the title inside the same card. Focus-within turns the theme border to `--primary-color`. Edit and quote are a thin rail on the dock, not a separate surface.
 
 ### Named Rules
 

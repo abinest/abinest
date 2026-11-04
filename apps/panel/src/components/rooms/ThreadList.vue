@@ -4,7 +4,6 @@ import {
   type Message,
   type MessageListPage,
 } from "@app/contracts";
-import { XIcon } from "@lucide/vue";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -12,7 +11,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/vue-query";
-import { NButton, NCard, NFlex, NText, useMessage } from "naive-ui";
+import { NButton, NFlex, NText, useMessage } from "naive-ui";
 import { computed, nextTick, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -225,22 +224,17 @@ function onSubmit(value: { title: string; body?: string }): void {
       <NButton v-if="!composerOpen" block @click="composerOpen = true">
         {{ t("rooms.postInChannel") }}
       </NButton>
-      <NCard v-else size="small">
-        <template #header>{{ t("rooms.postInChannel") }}</template>
-        <template #header-extra>
-          <NButton quaternary circle :aria-label="t('common.close')" @click="closeComposer">
-            <XIcon :size="16" />
-          </NButton>
-        </template>
-        <ThreadComposer
-          v-model:title="title"
-          v-model:body="body"
-          :room-id="roomId"
-          :busy="postRoot.isPending.value"
-          :error="writeError"
-          @submit="onSubmit"
-        />
-      </NCard>
+      <ThreadComposer
+        v-else
+        v-model:title="title"
+        v-model:body="body"
+        dismissible
+        :room-id="roomId"
+        :busy="postRoot.isPending.value"
+        :error="writeError"
+        @submit="onSubmit"
+        @dismiss="closeComposer"
+      />
     </template>
 
     <NText v-if="rootsQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
