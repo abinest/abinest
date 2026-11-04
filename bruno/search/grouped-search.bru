@@ -1,0 +1,28 @@
+meta {
+  name: Grouped search
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/search?q={{searchQuery}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("returns people and messages groups", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("people");
+    expect(body).to.have.property("messages");
+    expect(body.people).to.have.property("items");
+    expect(body.people).to.have.property("nextCursor");
+    expect(body.messages).to.have.property("items");
+    expect(body.messages).to.have.property("nextCursor");
+  });
+}

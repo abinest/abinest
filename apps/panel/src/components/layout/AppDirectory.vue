@@ -24,8 +24,11 @@ function toggleArchived(): void {
 </script>
 
 <template>
-  <NFlex class="app-directory" vertical>
+  <NFlex class="app-directory" vertical :size="0">
     <NText class="app-directory-name" strong>{{ t("common.appName") }}</NText>
+    <div class="app-directory-search">
+      <DirectorySearch />
+    </div>
     <NFlex
       class="app-directory-toolbar"
       align="center"
@@ -45,10 +48,7 @@ function toggleArchived(): void {
           </NIcon>
         </template>
       </NButton>
-      <NFlex align="center" :size="4" :wrap="false">
-        <MentionInbox @navigate="onNavigate" />
-        <DirectorySearch />
-      </NFlex>
+      <MentionInbox @navigate="onNavigate" />
     </NFlex>
     <div class="app-directory-tree">
       <DirectoryTree :show-archived="showArchived" @navigate="onNavigate" />
@@ -67,11 +67,15 @@ function toggleArchived(): void {
 }
 
 .app-directory-name {
-  padding: 16px 20px 8px;
+  padding: 12px 12px 6px;
+}
+
+.app-directory-search {
+  padding: 0 12px;
 }
 
 .app-directory-toolbar {
-  padding: 0 8px 4px;
+  padding: 6px 8px 4px;
 }
 
 .app-directory-tree {

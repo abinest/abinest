@@ -8,6 +8,13 @@ schema: spec-driven
 #     Tech stack: TypeScript, React, Node.js
 #     We use conventional commits
 #     Domain: e-commerce platform
+context: |
+  Panel product truth lives in apps/panel/PRODUCT.md.
+  Panel visual authority lives in apps/panel/DESIGN.md.
+  Changes that touch apps/panel UI must preserve the Naive UI component language and its
+  default light/dark themes unless an explicit redesign requirement says otherwise.
+  Panel surfaces are Operate-mode interfaces: scanability, consistency, accessibility,
+  and familiar interaction patterns take priority over decorative expression.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
@@ -45,3 +52,6 @@ operations:
   apply:
     guidance:
       - If implementation changes the database, those schema, migration, and backfill changes MUST already be requirements in the delta specs. If they are missing, stop and add them to the specs before continuing.
+      - For tasks that edit apps/panel UI, use the Impeccable workflow. Run Impeccable context once per session against a concrete target file, read apps/panel/PRODUCT.md and apps/panel/DESIGN.md, and load the Impeccable craft-floor guidance immediately before editing UI.
+      - Treat apps/panel UI work as an Operate-mode refinement unless the change explicitly authorizes a redesign. Use named Naive UI components and their public props before custom HTML or CSS, preserve the default light/dark themes, and do not add themeOverrides.
+      - The Impeccable detector hook is a post-edit safety net, not a substitute for the workflow or rendered verification. Verify UI changes at the viewport sizes they ship before marking the task complete.

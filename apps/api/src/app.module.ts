@@ -14,6 +14,7 @@ import { RealtimeModule } from "./realtime/realtime.module";
 import { RoomsModule } from "./rooms/rooms.module";
 import { FilesModule } from "./files/files.module";
 import { ImageProcessModule } from "./image-process/image-process.module";
+import { SearchModule } from "./search/search.module";
 import { SeedModule } from "./seed/seed.module";
 import { StorageModule } from "./storage/storage.module";
 import { TimesheetModule } from "./timesheet/timesheet.module";
@@ -41,6 +42,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     WorkspacesModule,
     RoomsModule,
     MessagesModule,
+    SearchModule,
     RealtimeModule,
     NotificationModule,
     ImageProcessModule,

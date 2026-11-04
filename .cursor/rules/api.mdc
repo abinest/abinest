@@ -102,3 +102,7 @@ throw new Error("user row missing in db");
   `prisma migrate dev` / `prisma migrate deploy` / `prisma db push`.
 - The only way to add or change migration SQL is the create-only script:
   `pnpm --filter @app/api db:create-migration -- --name <name>`
+- **Narrow exception — `pg_trgm` only:** After create-only generates the migration that adds GIN
+  trigram indexes (`gin_trgm_ops`), you MAY add exactly one hand-edited line at the top of that
+  migration's SQL: `CREATE EXTENSION IF NOT EXISTS pg_trgm;`. No other hand edits, no data SQL, and
+  no other extensions. Prisma 7 create-only cannot emit extension enablement.

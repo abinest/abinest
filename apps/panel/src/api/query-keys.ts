@@ -37,6 +37,9 @@ export const queryKeys = {
     entries: (slug: string, q: string) => ["timesheet", "entries", slug, q] as const,
   },
   directory: ["directory"] as const,
+  search: {
+    grouped: (q: string) => ["search", "grouped", q] as const,
+  },
   rooms: {
     detail: (id: string) => ["rooms", id] as const,
     messages: (roomId: string) => ["rooms", roomId, "messages"] as const,

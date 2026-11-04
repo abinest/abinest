@@ -10,7 +10,9 @@ const emit = defineEmits<{ navigate: [] }>();
     <div class="directory-footer-menu">
       <UserMenu @navigate="emit('navigate')" />
     </div>
-    <NotificationBell />
+    <div class="directory-footer-notifications">
+      <NotificationBell />
+    </div>
   </div>
 </template>
 
@@ -18,14 +20,22 @@ const emit = defineEmits<{ navigate: [] }>();
 .directory-footer {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 8px;
   border-top: 1px solid var(--n-border-color);
 }
 
 .directory-footer-menu {
   flex: 1;
   min-width: 0;
+}
+
+.directory-footer-notifications {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--n-border-color);
 }
 
 .directory-footer-menu :deep(.user-menu-trigger) {

@@ -4,24 +4,21 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { useMediaQuery } from "@vueuse/core";
 import {
   NButton,
-  NCard,
   NDrawer,
   NDrawerContent,
   NIcon,
-  NInput,
   NLayout,
   NLayoutContent,
   NLayoutSider,
-  NModal,
-  type InputInst,
 } from "naive-ui";
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterView, useRoute, type RouteLocationNormalizedLoaded } from "vue-router";
 
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
+import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import {
   DIRECTORY_SIDEBAR_MAX_WIDTH,
   DIRECTORY_SIDEBAR_MIN_WIDTH,
@@ -38,8 +35,6 @@ const drawerOpen = ref(false);
 const queryClient = useQueryClient();
 const { width: sidebarWidth, startResize, resetWidth } = useDirectorySidebarWidth();
 const { open: searchOpen } = useShellSearch();
-const searchText = ref("");
-const searchField = ref<InputInst | null>(null);
 useRealtimeRooms();
 
 function roomViewKey(viewRoute: RouteLocationNormalizedLoaded): string | undefined {
@@ -74,12 +69,6 @@ function onSearchKeydown(event: KeyboardEvent): void {
   }
   event.preventDefault();
   searchOpen.value = !searchOpen.value;
-}
-
-function focusSearch(): void {
-  void nextTick(() => {
-    searchField.value?.focus();
-  });
 }
 
 function closeDrawer(): void {
@@ -146,17 +135,7 @@ onUnmounted(() => {
     </NLayout>
   </NLayout>
 
-  <NModal v-model:show="searchOpen" @after-enter="focusSearch">
-    <NCard class="shell-search-card" :bordered="false" size="small">
-      <!-- Local only. Typing must not filter, navigate, or send a request. -->
-      <NInput
-        ref="searchField"
-        v-model:value="searchText"
-        :placeholder="t('nav.search')"
-        clearable
-      />
-    </NCard>
-  </NModal>
+  <ShellSpotlightSearch />
 
   <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="sidebarWidth">
     <NDrawerContent body-content-class="app-directory-drawer-content">
@@ -218,20 +197,33 @@ onUnmounted(() => {
 
 .app-layout-opener {
   flex: 0 0 auto;
-  padding: 4px 8px 0;
+  padding: 12px 20px 0;
 }
 
-.shell-search-card {
-  width: min(520px, calc(100vw - 32px));
+.app-layout-main--fill .app-layout-opener {
+  padding: 12px 16px 0;
+}
+
+:deep(.app-layout-content) {
+  box-sizing: border-box;
+  padding: 20px;
 }
 
 :deep(.app-layout-content--fill) {
-  box-sizing: border-box;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  padding: 16px;
+}
+
+.app-layout-main:has(.app-layout-opener) :deep(.app-layout-content) {
+  padding-top: 12px;
+}
+
+.app-layout-main--fill:has(.app-layout-opener) :deep(.app-layout-content--fill) {
+  padding-top: 8px;
 }
 
 :deep(.app-layout-content--fill) > * {

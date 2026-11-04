@@ -7,6 +7,7 @@ export * from "./pagination";
 export * from "./projects";
 export * from "./realtime";
 export * from "./rooms";
+export * from "./search";
 export * from "./timesheet";
 export * from "./users";
 export * from "./workspaces";

@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-04T13:54:16Z",
+  "title": "Design System: abitrack Panel",
+  "extensions": {
+    "colorMeta": {
+      "naive-light-primary": {
+        "role": "primary",
+        "displayName": "Naive Light Green",
+        "canonical": "#18a058",
+        "tonalRamp": [
+          "#06351e",
+          "#0a542e",
+          "#0c7a43",
+          "#18a058",
+          "#36ad6a",
+          "#68c58d",
+          "#a8dfbd",
+          "#ecf8f0"
+        ]
+      },
+      "naive-light-surface": {
+        "role": "neutral",
+        "displayName": "Naive Light Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#18181c",
+          "#343438",
+          "#56565b",
+          "#7c7c82",
+          "#a5a5aa",
+          "#ceced2",
+          "#ededf0",
+          "#ffffff"
+        ]
+      },
+      "naive-light-text": {
+        "role": "neutral",
+        "displayName": "Naive Light Ink",
+        "canonical": "rgb(31, 34, 37)",
+        "tonalRamp": [
+          "#111315",
+          "#1f2225",
+          "#3b3f43",
+          "#5d6267",
+          "#858a8f",
+          "#b0b4b8",
+          "#d9dcde",
+          "#f4f5f5"
+        ]
+      },
+      "naive-light-border": {
+        "role": "neutral",
+        "displayName": "Naive Light Border",
+        "canonical": "rgb(224, 224, 230)",
+        "tonalRamp": [
+          "#29292d",
+          "#4a4a50",
+          "#6e6e75",
+          "#95959c",
+          "#b9b9bf",
+          "#d0d0d6",
+          "#e0e0e6",
+          "#f5f5f7"
+        ]
+      },
+      "naive-dark-primary": {
+        "role": "primary",
+        "displayName": "Naive Dark Mint",
+        "canonical": "#63e2b7",
+        "tonalRamp": [
+          "#04382b",
+          "#075b48",
+          "#0d7f65",
+          "#2aa67f",
+          "#63e2b7",
+          "#8cebc9",
+          "#b8f3df",
+          "#ecfcf6"
+        ]
+      },
+      "naive-dark-surface": {
+        "role": "neutral",
+        "displayName": "Naive Dark Surface",
+        "canonical": "rgb(16, 16, 20)",
+        "tonalRamp": [
+          "#101014",
+          "#252529",
+          "#414146",
+          "#65656b",
+          "#909096",
+          "#bcbcc1",
+          "#dedee1",
+          "#f5f5f6"
+        ]
+      },
+      "naive-dark-text": {
+        "role": "neutral",
+        "displayName": "Naive Dark Ink",
+        "canonical": "rgba(255, 255, 255, 0.9)",
+        "tonalRamp": [
+          "#26262a",
+          "#45454a",
+          "#69696f",
+          "#919197",
+          "#b8b8bd",
+          "#d5d5d9",
+          "#e9e9eb",
+          "#ffffff"
+        ]
+      },
+      "naive-dark-border": {
+        "role": "neutral",
+        "displayName": "Naive Dark Border",
+        "canonical": "rgba(255, 255, 255, 0.24)",
+        "tonalRamp": [
+          "#1e1e22",
+          "#3d3d42",
+          "#626268",
+          "#8a8a90",
+          "#b2b2b7",
+          "#d0d0d4",
+          "#e6e6e8",
+          "#fafafa"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Page Title",
+        "purpose": "Standard page headings rendered with NH1 and the shared page-title component."
+      },
+      "room-title": {
+        "displayName": "Room Title",
+        "purpose": "Conversation identity inside the product-specific room header."
+      },
+      "body": {
+        "displayName": "Naive Body",
+        "purpose": "Default copy, controls, forms, tables, and messages."
+      },
+      "meta": {
+        "displayName": "Compact Metadata",
+        "purpose": "Timestamps, emails, hints, and supporting message state."
+      }
+    },
+    "shadows": [
+      {
+        "name": "naive-light-low",
+        "value": "0 1px 2px -2px rgba(0, 0, 0, .08), 0 3px 6px 0 rgba(0, 0, 0, .06), 0 5px 12px 4px rgba(0, 0, 0, .04)",
+        "purpose": "Naive UI light-theme low overlay elevation."
+      },
+      {
+        "name": "naive-light-medium",
+        "value": "0 3px 6px -4px rgba(0, 0, 0, .12), 0 6px 16px 0 rgba(0, 0, 0, .08), 0 9px 28px 8px rgba(0, 0, 0, .05)",
+        "purpose": "Naive UI light-theme medium overlay elevation."
+      },
+      {
+        "name": "naive-light-high",
+        "value": "0 6px 16px -9px rgba(0, 0, 0, .08), 0 9px 28px 0 rgba(0, 0, 0, .05), 0 12px 48px 16px rgba(0, 0, 0, .03)",
+        "purpose": "Naive UI light-theme high overlay elevation."
+      },
+      {
+        "name": "naive-dark-low",
+        "value": "0 1px 2px -2px rgba(0, 0, 0, .24), 0 3px 6px 0 rgba(0, 0, 0, .18), 0 5px 12px 4px rgba(0, 0, 0, .12)",
+        "purpose": "Naive UI dark-theme low overlay elevation."
+      },
+      {
+        "name": "naive-dark-medium",
+        "value": "0 3px 6px -4px rgba(0, 0, 0, .24), 0 6px 12px 0 rgba(0, 0, 0, .16), 0 9px 18px 8px rgba(0, 0, 0, .10)",
+        "purpose": "Naive UI dark-theme medium overlay elevation."
+      },
+      {
+        "name": "naive-dark-high",
+        "value": "0 6px 16px -9px rgba(0, 0, 0, .08), 0 9px 28px 0 rgba(0, 0, 0, .05), 0 12px 48px 16px rgba(0, 0, 0, .03)",
+        "purpose": "Naive UI dark-theme high overlay elevation."
+      },
+      {
+        "name": "room-header-accent",
+        "value": "0 10px 18px -12px color-mix(in srgb, var(--primary-color) 18%, transparent)",
+        "purpose": "Subtle product-specific lift for the room identity surface."
+      }
+    ],
+    "motion": [
+      {
+        "name": "naive-standard",
+        "value": "cubic-bezier(.4, 0, .2, 1)",
+        "purpose": "Naive UI standard state and layout easing."
+      },
+      {
+        "name": "naive-enter",
+        "value": "cubic-bezier(0, 0, .2, 1)",
+        "purpose": "Naive UI entrance and ease-out motion."
+      },
+      {
+        "name": "naive-exit",
+        "value": "cubic-bezier(.4, 0, 1, 1)",
+        "purpose": "Naive UI exit and ease-in motion."
+      },
+      {
+        "name": "message-action-reveal",
+        "value": "0.12s ease",
+        "purpose": "Reveals contextual message edit actions on hover or editing state."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "directory-wide",
+        "value": "1024px"
+      },
+      {
+        "name": "spotlight-compact-footer",
+        "value": "520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "naive-ui:NButton[type=primary]",
+      "description": "The default Naive UI primary action used for committed form and flow actions.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save changes</button>",
+      "css": ".ds-btn-primary { height: 34px; padding: 0 14px; border: 1px solid var(--primary-color, #18a058); border-radius: 3px; background: var(--primary-color, #18a058); color: #fff; font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; cursor: pointer; } .ds-btn-primary:hover, .ds-btn-primary:focus-visible { border-color: #36ad6a; background: #36ad6a; outline: none; } .ds-btn-primary:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-btn-primary:active { border-color: #0c7a43; background: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-btn-primary { color: #000; } :host-context([data-theme=\"dark\"]) .ds-btn-primary:hover, :host-context([data-theme=\"dark\"]) .ds-btn-primary:focus-visible { border-color: #7fe7c4; background: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-btn-primary:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); } :host-context([data-theme=\"dark\"]) .ds-btn-primary:active { border-color: #5acea7; background: #5acea7; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "naive-ui:NButton[secondary]",
+      "description": "A lower-emphasis Naive UI action used beside or below a primary action.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Cancel</button>",
+      "css": ".ds-btn-secondary { height: 34px; padding: 0 14px; border: 1px solid transparent; border-radius: 3px; background: rgba(46, 51, 56, .05); color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; cursor: pointer; } .ds-btn-secondary:hover, .ds-btn-secondary:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-btn-secondary:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-btn-secondary:active { background: rgba(46, 51, 56, .13); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-btn-secondary { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-btn-secondary:hover, :host-context([data-theme=\"dark\"]) .ds-btn-secondary:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-btn-secondary:active { background: rgba(255, 255, 255, .08); color: #5acea7; }"
+    },
+    {
+      "name": "Quaternary Icon Button",
+      "kind": "button",
+      "refersTo": "naive-ui:NButton[quaternary][circle]",
+      "description": "A compact toolbar or shell action that stays visually quiet until interaction.",
+      "html": "<button class=\"ds-btn-icon\" type=\"button\" aria-label=\"Search\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg></button>",
+      "css": ".ds-btn-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(51, 54, 57); cursor: pointer; } .ds-btn-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .ds-btn-icon:hover, .ds-btn-icon:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-btn-icon:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-btn-icon:active { background: rgba(46, 51, 56, .13); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-btn-icon { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-btn-icon:hover, :host-context([data-theme=\"dark\"]) .ds-btn-icon:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-btn-icon:active { background: rgba(255, 255, 255, .08); color: #5acea7; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "naive-ui:NInput",
+      "description": "The default Naive UI field geometry used inside labeled forms and search controls.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Project name</span><input class=\"ds-input\" type=\"text\" placeholder=\"Enter a name\"></label>",
+      "css": ".ds-field { display: grid; gap: 6px; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-field-label { padding-left: 2px; } .ds-input { box-sizing: border-box; width: 100%; height: 34px; padding: 0 12px; border: 1px solid rgb(224, 224, 230); border-radius: 3px; background: transparent; color: rgb(51, 54, 57); font: inherit; outline: none; } .ds-input:hover { border-color: #36ad6a; } .ds-input:focus-visible { border-color: #36ad6a; box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } :host-context([data-theme=\"dark\"]) .ds-field { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-input { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-input:hover, :host-context([data-theme=\"dark\"]) .ds-input:focus-visible { border-color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-input:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }"
+    },
+    {
+      "name": "Status Tag",
+      "kind": "chip",
+      "refersTo": "naive-ui:NTag[size=small]",
+      "description": "A small Naive UI tag used for statuses, counts, and keyboard hints.",
+      "html": "<span class=\"ds-tag\">Archived</span>",
+      "css": ".ds-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border: 1px solid rgb(224, 224, 230); border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font: 400 12px/1 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } :host-context([data-theme=\"dark\"]) .ds-tag { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .82); }"
+    },
+    {
+      "name": "Bordered Card",
+      "kind": "card",
+      "refersTo": "naive-ui:NCard[size=small]",
+      "description": "The standard small Naive UI container for setup, join, and thread content.",
+      "html": "<section class=\"ds-card\"><strong class=\"ds-card-title\">Workspace setup</strong><p class=\"ds-card-copy\">Complete the next project step.</p></section>",
+      "css": ".ds-card { box-sizing: border-box; padding: 12px 16px 12px; border: 1px solid rgb(239, 239, 245); border-radius: 3px; background: #fff; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-card-title { display: block; color: rgb(31, 34, 37); font-weight: 500; } .ds-card-copy { margin: 6px 0 0; } :host-context([data-theme=\"dark\"]) .ds-card { border-color: rgba(255, 255, 255, .09); background: rgb(24, 24, 28); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-card-title { color: rgba(255, 255, 255, .9); }"
+    },
+    {
+      "name": "Directory Navigation Row",
+      "kind": "nav",
+      "refersTo": "product:directory-row",
+      "description": "A compact full-width directory action composed from a quaternary Naive button, icon, label, and badge.",
+      "html": "<button class=\"ds-nav-row\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 7h7l2 2h9v10H3z\"></path></svg><span>General</span><span class=\"ds-nav-badge\">3</span></button>",
+      "css": ".ds-nav-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 3px; background: transparent; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; text-align: left; cursor: pointer; } .ds-nav-row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; } .ds-nav-badge { min-width: 18px; margin-left: auto; padding: 0 5px; border-radius: 9px; background: #18a058; color: #fff; font-size: 12px; text-align: center; } .ds-nav-row:hover, .ds-nav-row:focus-visible { background: rgb(243, 243, 245); color: #18a058; outline: none; } .ds-nav-row:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-nav-row:active { background: rgb(237, 237, 239); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-nav-row { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-nav-badge { background: #63e2b7; color: #000; } :host-context([data-theme=\"dark\"]) .ds-nav-row:hover, :host-context([data-theme=\"dark\"]) .ds-nav-row:focus-visible { background: rgba(255, 255, 255, .09); color: #63e2b7; } :host-context([data-theme=\"dark\"]) .ds-nav-row:active { background: rgba(255, 255, 255, .05); color: #5acea7; }"
+    },
+    {
+      "name": "Room Header",
+      "kind": "custom",
+      "refersTo": "product:RoomHeader",
+      "description": "The signature room identity surface with a soft container, identity glyph, metadata, and quiet actions.",
+      "html": "<header class=\"ds-room-header\"><span class=\"ds-room-glyph\">#</span><span class=\"ds-room-copy\"><strong>general</strong><small>Team chat</small></span><button class=\"ds-room-action\" type=\"button\" aria-label=\"Search\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg></button></header>",
+      "css": ".ds-room-header { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid rgb(224, 224, 230); border-radius: 14px; background: #fff; color: rgb(31, 34, 37); box-shadow: 0 10px 18px -12px color-mix(in srgb, var(--primary-color, #18a058) 18%, transparent); font-family: v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-room-glyph { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgb(224, 224, 230); border-radius: 10px; background: rgb(250, 250, 252); color: rgb(51, 54, 57); font-size: 18px; } .ds-room-copy { display: grid; flex: 1; min-width: 0; gap: 2px; } .ds-room-copy strong { overflow: hidden; font-size: 1.25rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; } .ds-room-copy small { color: rgb(118, 124, 130); font-size: .8125rem; line-height: 1.35; } .ds-room-action { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(51, 54, 57); cursor: pointer; } .ds-room-action svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .ds-room-action:hover, .ds-room-action:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-room-action:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } :host-context([data-theme=\"dark\"]) .ds-room-header { border-color: rgba(255, 255, 255, .24); background: rgb(24, 24, 28); color: rgba(255, 255, 255, .9); } :host-context([data-theme=\"dark\"]) .ds-room-glyph { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .06); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-copy small { color: rgba(255, 255, 255, .52); } :host-context([data-theme=\"dark\"]) .ds-room-action { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-action:hover, :host-context([data-theme=\"dark\"]) .ds-room-action:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; }"
+    },
+    {
+      "name": "Rich Message Field",
+      "kind": "input",
+      "refersTo": "product:RichMessageField",
+      "description": "The compact product-specific message editor surface composed with Naive toolbar controls.",
+      "html": "<div class=\"ds-message-field\"><div class=\"ds-message-editor\" contenteditable=\"true\" role=\"textbox\" aria-label=\"Message\">Write a message</div><button class=\"ds-message-expand\" type=\"button\" aria-label=\"Expand editor\">↗</button></div>",
+      "css": ".ds-message-field { position: relative; box-sizing: border-box; min-height: 38px; padding: 6px 2.25rem 6px 10px; border: 1px solid rgba(31, 34, 37, .18); border-radius: 8px; color: rgb(51, 54, 57); font: 400 14px/1.5 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-message-field:focus-within { border-color: #36ad6a; box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-message-editor { min-height: 1.5rem; outline: none; overflow-wrap: anywhere; } .ds-message-expand { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; transform: translateY(-50%); cursor: pointer; } .ds-message-expand:hover, .ds-message-expand:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-message-expand:active { background: rgba(46, 51, 56, .13); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-message-field { border-color: rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-message-field:focus-within { border-color: #7fe7c4; box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); } :host-context([data-theme=\"dark\"]) .ds-message-expand:hover, :host-context([data-theme=\"dark\"]) .ds-message-expand:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-message-expand:active { background: rgba(255, 255, 255, .08); color: #5acea7; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Naive Workbench",
+    "overview": "abitrack is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, tables, and time entry.\n\nThe shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, room identity header, rich message editor, message focus states, and responsive shell behavior.",
+    "keyCharacteristics": [
+      "Naive UI components and default light/dark themes are the visual authority.",
+      "Compact system typography supports dense operational screens.",
+      "Product CSS controls layout and composition without replacing library primitives.",
+      "Green accent states connect default Naive controls with room and directory feedback.",
+      "Turkish and English surfaces keep the same structure and visual hierarchy."
+    ],
+    "rules": [
+      {
+        "name": "The Theme Authority Rule",
+        "body": "Use Naive UI's default light and dark theme roles through `NConfigProvider`; do not introduce `themeOverrides`, duplicate palette objects, or a competing custom theme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Accent Bridge Rule",
+        "body": "`--primary-color` may carry the current Naive primary into product-specific accent mixes, but it must not redefine Naive component styling.",
+        "section": "colors"
+      },
+      {
+        "name": "The One System Voice Rule",
+        "body": "Stay on Naive UI's system font stack; use the observed title and metadata roles instead of adding a display family or page-specific type scale.",
+        "section": "typography"
+      },
+      {
+        "name": "The Adaptive Directory Rule",
+        "body": "Keep project navigation persistent as a sider on wide screens and move the same directory into a drawer on narrow screens; do not create a second mobile navigation model.",
+        "section": "layout"
+      },
+      {
+        "name": "The Layer By Purpose Rule",
+        "body": "Keep ordinary content flat; let Naive overlays own elevation and use the room-header accent only for conversation identity.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Two Radius Languages Rule",
+        "body": "Preserve Naive's compact control radii and use the larger message radii only for conversational composition; do not globally round the component library.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Component First Rule",
+        "body": "Before writing CSS for a control, verify that a named Naive UI component and its props cannot express the requirement.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do import Naive UI components by name and keep `NConfigProvider` on the default light theme or `darkTheme`.",
+      "Do use Naive props for hierarchy, state, density, loading, validation, borders, shape, and layout before adding CSS.",
+      "Do keep custom CSS scoped, semantic, and limited to product-specific layout or composition.",
+      "Do carry the current primary into custom feedback through `--primary-color` and theme-owned `--n-*` variables already exposed on the relevant Naive component.",
+      "Do preserve equivalent structure and hierarchy for Turkish and English localized content."
+    ],
+    "donts": [
+      "Don't add `themeOverrides`, custom theme objects, or custom tokens that duplicate Naive UI defaults.",
+      "Don't recreate buttons, inputs, cards, tags, tables, drawers, modals, popovers, or layout primitives with raw HTML and CSS.",
+      "Don't use inline styles or style-bearing component props for layout; use semantic scoped classes.",
+      "Don't target Naive UI implementation classes with brittle deep selectors when a public prop or wrapper composition can express the result.",
+      "Don't promote one-off page styling or repair-oriented overrides into reusable design-system rules."
+    ]
+  }
+}

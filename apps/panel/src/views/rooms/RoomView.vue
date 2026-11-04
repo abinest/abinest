@@ -137,7 +137,7 @@ function personLabel(person: MessageAuthor | null): string {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
   min-height: 0;
 }
 
@@ -145,7 +145,6 @@ function personLabel(person: MessageAuthor | null): string {
 .room-view-threads {
   flex: 1;
   min-height: 0;
-  padding: 0 16px;
 }
 
 .room-view-stream {
@@ -153,7 +152,46 @@ function personLabel(person: MessageAuthor | null): string {
 }
 
 .room-view-threads {
-  overflow: auto;
-  padding: 0 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.room-view-stream :deep(.message-stream-scroller),
+.room-view-threads {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--n-text-color) 25%, transparent) transparent;
+}
+
+.room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar,
+.room-view-threads::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-track,
+.room-view-threads::-webkit-scrollbar-track {
+  margin-block: 4px;
+  background: transparent;
+}
+
+.room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-thumb,
+.room-view-threads::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background-color: color-mix(in srgb, var(--n-text-color) 25%, transparent);
+}
+
+.room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-thumb:hover,
+.room-view-threads::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--n-text-color) 40%, transparent);
+}
+
+.room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-thumb:active,
+.room-view-threads::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--n-text-color) 52%, transparent);
+}
+
+.room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-corner,
+.room-view-threads::-webkit-scrollbar-corner {
+  background: transparent;
 }
 </style>

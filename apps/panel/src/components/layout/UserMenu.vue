@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  CheckIcon,
+  ChevronDownIcon,
   ClockIcon,
   FolderKanbanIcon,
   LogOutIcon,
@@ -15,6 +15,7 @@ import {
   NEllipsis,
   NFlex,
   NIcon,
+  NTag,
   NText,
   useMessage,
 } from "naive-ui";
@@ -39,6 +40,7 @@ const message = useMessage();
 const { user } = storeToRefs(auth);
 const signingOut = ref(false);
 const avatarFailed = ref(false);
+const menuOpen = ref(false);
 
 const label = computed(() => {
   const name = user.value?.name?.trim() ?? "";
@@ -79,18 +81,32 @@ const projectsSelected = computed(
 
 const usersSelected = computed(() => route.name === "users" || route.name === "user-detail");
 
-function destination(
-  key: string,
-  text: string,
-  icon: Component,
-  selected: boolean,
-): DropdownOption {
+const activeMenuKey = computed(() => {
+  if (route.name === "profile") {
+    return "profile";
+  }
+  if (projectsSelected.value) {
+    return "projects";
+  }
+  if (route.name === "time") {
+    return "time";
+  }
+  if (usersSelected.value) {
+    return "users";
+  }
+  return null;
+});
+
+function destination(key: string, text: string, icon: Component): DropdownOption {
   return {
     key,
     label: text,
     icon: () => h(NIcon, null, { default: () => h(icon) }),
-    ...(selected ? { extra: () => h(NIcon, null, { default: () => h(CheckIcon) }) } : {}),
   };
+}
+
+function menuProps() {
+  return { class: "user-menu-dropdown" };
 }
 
 function stopMenuClose(event: Event): void {
@@ -112,14 +128,20 @@ function renderAvatar(size: number) {
 
 function renderIdentity() {
   const name = user.value?.name?.trim() ?? "";
-  const lines = [
-    ...(name.length > 0 ? [h(NText, { strong: true }, () => name)] : []),
-    h(NText, { depth: "3" }, () => user.value?.email ?? ""),
-    h(NText, { depth: "3" }, () => roleLabel.value),
-  ];
-  return h(NFlex, { class: "user-menu-identity", align: "center", size: 10, wrap: false }, () => [
-    renderAvatar(36),
-    h(NFlex, { vertical: true, size: 0 }, () => lines),
+  const identityLabel = name.length > 0 ? name : (user.value?.email ?? "");
+  return h(NFlex, { class: "user-menu-identity", align: "center", size: 12, wrap: false }, () => [
+    renderAvatar(40),
+    h("div", { class: "user-menu-identity-copy" }, [
+      h(NFlex, { align: "center", size: 6, wrap: false }, () => [
+        h(NEllipsis, { class: "user-menu-identity-name" }, () => identityLabel),
+        h(
+          NTag,
+          { bordered: false, size: "small", class: "user-menu-role-tag" },
+          () => roleLabel.value,
+        ),
+      ]),
+      h(NEllipsis, { class: "user-menu-identity-email" }, () => user.value?.email ?? ""),
+    ]),
   ]);
 }
 
@@ -129,15 +151,15 @@ const options = computed<DropdownOption[]>(() => {
       key: "group-account",
       type: "group",
       label: t("nav.account"),
-      children: [destination("profile", t("profile.menu"), UserIcon, route.name === "profile")],
+      children: [destination("profile", t("profile.menu"), UserIcon)],
     },
     {
       key: "group-work",
       type: "group",
       label: t("nav.work"),
       children: [
-        destination("projects", t("nav.projects"), FolderKanbanIcon, projectsSelected.value),
-        destination("time", t("nav.time"), ClockIcon, route.name === "time"),
+        destination("projects", t("nav.projects"), FolderKanbanIcon),
+        destination("time", t("nav.time"), ClockIcon),
       ],
     },
   ];
@@ -147,7 +169,7 @@ const options = computed<DropdownOption[]>(() => {
       key: "group-admin",
       type: "group",
       label: t("nav.admin"),
-      children: [destination("users", t("nav.users"), UsersIcon, usersSelected.value)],
+      children: [destination("users", t("nav.users"), UsersIcon)],
     });
   }
 
@@ -179,26 +201,8 @@ const options = computed<DropdownOption[]>(() => {
     { key: "sign-out-divider", type: "divider" },
     {
       key: "sign-out",
-      type: "render",
-      render: () =>
-        h(
-          NButton,
-          {
-            class: "user-menu-sign-out",
-            type: "error",
-            block: true,
-            quaternary: true,
-            loading: signingOut.value,
-            onClick: (event: MouseEvent) => {
-              event.stopPropagation();
-              void signOut();
-            },
-          },
-          {
-            icon: () => h(NIcon, null, { default: () => h(LogOutIcon) }),
-            default: () => t("common.signOut"),
-          },
-        ),
+      label: t("common.signOut"),
+      icon: () => h(NIcon, null, { default: () => h(LogOutIcon) }),
     },
   ];
 });
@@ -231,19 +235,47 @@ function onSelect(key: string): void {
 </script>
 
 <template>
-  <NDropdown trigger="click" placement="top-start" :options="options" @select="onSelect">
-    <NButton class="user-menu-trigger" quaternary block :loading="signingOut" :aria-label="label">
+  <NDropdown
+    v-model:show="menuOpen"
+    trigger="click"
+    placement="top-start"
+    :value="activeMenuKey"
+    :options="options"
+    :menu-props="menuProps"
+    @select="onSelect"
+  >
+    <NButton
+      class="user-menu-trigger"
+      :class="{ 'user-menu-trigger--open': menuOpen }"
+      quaternary
+      block
+      :loading="signingOut"
+      :aria-label="label"
+      aria-haspopup="menu"
+      :aria-expanded="menuOpen"
+    >
       <NFlex class="user-menu-trigger-row" align="center" :size="8" :wrap="false">
         <NAvatar
           v-if="avatarSrc && !avatarFailed"
+          class="user-menu-trigger-avatar"
           round
-          :size="28"
+          :size="32"
           :src="avatarSrc"
           object-fit="cover"
           @error="onAvatarError"
         />
-        <PersonAvatar v-else :person="person" :size="28" />
-        <NEllipsis class="user-menu-name">{{ label }}</NEllipsis>
+        <PersonAvatar v-else class="user-menu-trigger-avatar" :person="person" :size="32" />
+        <div class="user-menu-trigger-copy">
+          <NEllipsis class="user-menu-name">{{ label }}</NEllipsis>
+          <NText class="user-menu-role" depth="3">{{ roleLabel }}</NText>
+        </div>
+        <NIcon
+          class="user-menu-chevron"
+          :class="{ 'user-menu-chevron--open': menuOpen }"
+          aria-hidden="true"
+        >
+          <ChevronDownIcon />
+        </NIcon>
       </NFlex>
     </NButton>
   </NDropdown>
@@ -253,8 +285,13 @@ function onSelect(key: string): void {
 .user-menu-trigger {
   justify-content: flex-start;
   height: auto;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  min-height: 48px;
+  padding: 6px 8px;
+  transition: background-color 160ms ease-out;
+}
+
+.user-menu-trigger--open {
+  background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
 }
 
 .user-menu-trigger :deep(.n-button__content) {
@@ -268,31 +305,90 @@ function onSelect(key: string): void {
   min-width: 0;
 }
 
-.user-menu-name {
+.user-menu-trigger-avatar {
+  flex-shrink: 0;
+}
+
+.user-menu-trigger-copy {
   flex: 1;
   min-width: 0;
   text-align: start;
 }
 
+.user-menu-name {
+  display: block;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--n-text-color);
+}
+
+.user-menu-role {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.user-menu-chevron {
+  flex-shrink: 0;
+  opacity: 0.56;
+  transition:
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.user-menu-trigger:hover .user-menu-chevron,
+.user-menu-trigger--open .user-menu-chevron {
+  opacity: 1;
+}
+
+.user-menu-chevron--open {
+  transform: rotate(180deg);
+}
+
 /* Menu content is teleported, so these classes sit outside this component's DOM. */
+:global(.user-menu-dropdown) {
+  width: min(272px, calc(100vw - 24px));
+}
+
 :global(.user-menu-identity) {
-  padding: 10px 12px 8px;
+  padding: 10px 8px;
+  border-radius: var(--n-border-radius);
+}
+
+:global(.user-menu-identity-copy) {
+  flex: 1;
+  min-width: 0;
+}
+
+:global(.user-menu-identity-name) {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--n-text-color);
+}
+
+:global(.user-menu-role-tag) {
+  flex-shrink: 0;
+}
+
+:global(.user-menu-identity-email) {
+  display: block;
+  margin-top: 3px;
+  color: var(--n-group-header-text-color);
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 :global(.user-menu-pref) {
-  padding: 0 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px 8px;
 }
 
 :global(.user-menu-pref-label) {
-  display: block;
-  padding: 6px 0 2px;
   font-size: calc(var(--n-font-size) - 1px);
   color: var(--n-group-header-text-color);
-}
-
-:global(.n-button.user-menu-sign-out) {
-  width: 100%;
-  margin-bottom: -4px;
-  border-radius: 0 0 var(--n-border-radius) var(--n-border-radius);
 }
 </style>

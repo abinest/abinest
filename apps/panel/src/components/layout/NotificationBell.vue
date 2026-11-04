@@ -3,7 +3,19 @@ import { MESSAGE_MENTIONED_NOTIFICATION_TYPE, type Notification } from "@app/con
 import { BellIcon, EyeIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { AxiosError } from "axios";
-import { NBadge, NButton, NFlex, NIcon, NPopover, NTabPane, NTabs, NText } from "naive-ui";
+import {
+  NBadge,
+  NButton,
+  NEmpty,
+  NFlex,
+  NIcon,
+  NPopover,
+  NSpin,
+  NTabPane,
+  NTabs,
+  NTag,
+  NText,
+} from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -182,10 +194,17 @@ function formatDate(value: string): string {
 </script>
 
 <template>
-  <NPopover v-model:show="open" trigger="click" placement="top-end">
+  <NPopover v-model:show="open" trigger="click" placement="top-end" :show-arrow="false">
     <template #trigger>
-      <NBadge :value="badge ?? 0" :show="badge !== null">
-        <NButton quaternary :aria-label="t('notifications.open')" circle>
+      <NBadge class="notification-trigger-badge" :value="badge ?? 0" :show="badge !== null">
+        <NButton
+          class="notification-trigger"
+          :class="{ 'notification-trigger--open': open }"
+          quaternary
+          :aria-label="t('notifications.open')"
+          aria-haspopup="dialog"
+          :aria-expanded="open"
+        >
           <template #icon>
             <NIcon>
               <BellIcon />
@@ -194,8 +213,20 @@ function formatDate(value: string): string {
         </NButton>
       </NBadge>
     </template>
-    <NFlex class="notification-list" vertical :size="8">
-      <NTabs :value="tab" type="line" size="small" @update:value="onTabChange">
+    <NFlex class="notification-panel" vertical :size="0">
+      <NFlex class="notification-header" align="center" justify="space-between" :wrap="false">
+        <NText strong>{{ t("notifications.open") }}</NText>
+        <NTag v-if="badge !== null" size="small" :bordered="false">
+          {{ badge }} · {{ t("notifications.unread") }}
+        </NTag>
+      </NFlex>
+      <NTabs
+        class="notification-tabs"
+        :value="tab"
+        type="line"
+        size="small"
+        @update:value="onTabChange"
+      >
         <NTabPane name="unread">
           <template #tab>{{ t("notifications.unread") }}</template>
         </NTabPane>
@@ -203,23 +234,50 @@ function formatDate(value: string): string {
           <template #tab>{{ t("notifications.read") }}</template>
         </NTabPane>
       </NTabs>
-      <NText v-if="showPending">{{ t("notifications.loading") }}</NText>
-      <NText v-else-if="listFailed" type="error">{{ listError }}</NText>
-      <template v-else>
-        <NText v-if="items.length === 0" depth="3">{{ emptyText }}</NText>
+      <div class="notification-items" :role="items.length > 0 ? 'list' : undefined">
+        <NFlex
+          v-if="showPending"
+          class="notification-state"
+          vertical
+          align="center"
+          justify="center"
+          :size="8"
+        >
+          <NSpin size="small" />
+          <NText depth="3">{{ t("notifications.loading") }}</NText>
+        </NFlex>
+        <NFlex
+          v-else-if="listFailed"
+          class="notification-state"
+          vertical
+          align="center"
+          justify="center"
+        >
+          <NText type="error">{{ listError }}</NText>
+        </NFlex>
+        <NEmpty
+          v-else-if="items.length === 0"
+          class="notification-state"
+          size="small"
+          :description="emptyText"
+        />
         <NFlex
           v-for="row in items"
+          v-else
           :key="row.id"
+          class="notification-row"
           justify="space-between"
           align="center"
           :wrap="false"
+          role="listitem"
         >
           <NFlex class="notification-content" vertical :size="0">
-            <NText>{{ rowTitle(row) }}</NText>
-            <NText depth="3">{{ formatDate(row.createdAt) }}</NText>
+            <NText class="notification-title">{{ rowTitle(row) }}</NText>
+            <NText class="notification-date" depth="3">{{ formatDate(row.createdAt) }}</NText>
           </NFlex>
           <NButton
             v-if="tab === 'unread' && row.readAt === null"
+            class="notification-action"
             quaternary
             circle
             size="small"
@@ -234,22 +292,96 @@ function formatDate(value: string): string {
             </template>
           </NButton>
         </NFlex>
-        <NText v-if="markError" type="error">{{ markError }}</NText>
-        <NButton v-if="hasMore" block :loading="loadingMore" @click="loadMore">
+        <NText v-if="markError" class="notification-error" type="error">{{ markError }}</NText>
+        <NButton
+          v-if="hasMore"
+          class="notification-more"
+          block
+          size="small"
+          :loading="loadingMore"
+          @click="loadMore"
+        >
           {{ t("notifications.more") }}
         </NButton>
-      </template>
+      </div>
     </NFlex>
   </NPopover>
 </template>
 
 <style scoped>
-.notification-list {
-  width: 320px;
+.notification-trigger {
+  width: 48px;
+  height: 48px;
+  transition: background-color 160ms ease-out;
+}
+
+.notification-trigger--open {
+  background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+
+.notification-panel {
+  width: min(344px, calc(100vw - 24px));
+}
+
+.notification-header {
+  padding: 12px 14px 4px;
+}
+
+.notification-tabs {
+  padding: 0 14px;
+}
+
+.notification-items {
+  max-height: min(420px, calc(100vh - 220px));
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-color: color-mix(in srgb, var(--primary-color) 28%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.notification-state {
+  min-height: 128px;
+  padding: 20px 12px;
+  text-align: center;
+}
+
+.notification-row {
+  padding: 9px 8px;
+  border-radius: var(--n-border-radius);
+  transition: background-color 140ms ease-out;
+}
+
+.notification-row:hover,
+.notification-row:focus-within {
+  background-color: color-mix(in srgb, var(--primary-color) 7%, transparent);
 }
 
 .notification-content {
   flex: 1;
   min-width: 0;
+}
+
+.notification-title {
+  line-height: 1.4;
+}
+
+.notification-date {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.notification-action {
+  flex-shrink: 0;
+  margin-inline-start: 8px;
+}
+
+.notification-error {
+  display: block;
+  padding: 8px;
+}
+
+.notification-more {
+  margin-top: 4px;
 }
 </style>

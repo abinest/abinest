@@ -1,0 +1,350 @@
+import {
+  SEARCH_MIN_QUERY_LENGTH,
+  type GlobalSearchQuery,
+  type GlobalSearchResponse,
+  type SearchMessageItem,
+  type SearchPersonItem,
+} from "@app/contracts";
+import { Injectable } from "@nestjs/common";
+
+import { AppConfigService } from "../config/app-config.service";
+import { type RoomKind } from "../generated/prisma/client";
+import { bodyPreview } from "../messages/messages.mapper";
+import { PrismaService } from "../prisma/prisma.service";
+
+import {
+  decodeSearchCursor,
+  encodeSearchCursor,
+  type MessagesSearchCursor,
+  type PeopleSearchCursor,
+} from "./search-cursor";
+
+/** Minimum trigram similarity to include a hit (below default `%` threshold for short tokens). */
+const MIN_SIMILARITY = 0.1;
+
+interface PersonRow {
+  id: string;
+  email: string;
+  name: string | null;
+  avatarUpdatedAt: Date | null;
+  score: number;
+}
+
+interface MessageRow {
+  id: string;
+  roomId: string;
+  parentId: string | null;
+  title: string | null;
+  body: string;
+  createdAt: Date;
+  score: number;
+  roomName: string;
+  roomKind: RoomKind;
+  authorId: string;
+  authorEmail: string;
+  authorName: string | null;
+  authorAvatarUpdatedAt: Date | null;
+}
+
+@Injectable()
+export class SearchService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: AppConfigService,
+  ) {}
+
+  async search(callerId: string, query: GlobalSearchQuery): Promise<GlobalSearchResponse> {
+    const q = query.q.trim();
+    if (q.length < SEARCH_MIN_QUERY_LENGTH) {
+      return emptyResponse();
+    }
+
+    const [people, messages] = await Promise.all([
+      this.searchPeople(callerId, q, query.peopleLimit, query.peopleCursor),
+      this.searchMessages(callerId, q, query.messagesLimit, query.messagesCursor),
+    ]);
+
+    return { people, messages };
+  }
+
+  private async searchPeople(
+    callerId: string,
+    q: string,
+    limit: number,
+    cursorRaw: string | undefined,
+  ): Promise<GlobalSearchResponse["people"]> {
+    if (limit <= 0) {
+      return { items: [], nextCursor: null };
+    }
+
+    const cursor = decodeSearchCursor(
+      this.config.jwtAccessSecret,
+      cursorRaw,
+      "people",
+      q,
+    ) as PeopleSearchCursor | null;
+    if (cursorRaw && !cursor) {
+      return { items: [], nextCursor: null };
+    }
+
+    const take = limit + 1;
+    const rows = cursor
+      ? await this.prisma.$queryRaw<PersonRow[]>`
+          SELECT
+            u.id,
+            u.email,
+            u.name,
+            u."avatarUpdatedAt",
+            GREATEST(
+              similarity(COALESCE(u.name, ''), ${q}),
+              similarity(u.email, ${q})
+            ) AS score
+          FROM "users" u
+          WHERE u.id <> ${callerId}
+            AND GREATEST(
+              similarity(COALESCE(u.name, ''), ${q}),
+              similarity(u.email, ${q})
+            ) > ${MIN_SIMILARITY}
+            AND (
+              GREATEST(
+                similarity(COALESCE(u.name, ''), ${q}),
+                similarity(u.email, ${q})
+              ) < ${cursor.score}
+              OR (
+                GREATEST(
+                  similarity(COALESCE(u.name, ''), ${q}),
+                  similarity(u.email, ${q})
+                ) = ${cursor.score}
+                AND u.id > ${cursor.id}
+              )
+            )
+          ORDER BY score DESC, u.id ASC
+          LIMIT ${take}
+        `
+      : await this.prisma.$queryRaw<PersonRow[]>`
+          SELECT
+            u.id,
+            u.email,
+            u.name,
+            u."avatarUpdatedAt",
+            GREATEST(
+              similarity(COALESCE(u.name, ''), ${q}),
+              similarity(u.email, ${q})
+            ) AS score
+          FROM "users" u
+          WHERE u.id <> ${callerId}
+            AND GREATEST(
+              similarity(COALESCE(u.name, ''), ${q}),
+              similarity(u.email, ${q})
+            ) > ${MIN_SIMILARITY}
+          ORDER BY score DESC, u.id ASC
+          LIMIT ${take}
+        `;
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page.at(-1);
+    const nextCursor =
+      hasMore && last
+        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+            kind: "people",
+            score: Number(last.score),
+            id: last.id,
+            q,
+          })
+        : null;
+
+    const items: SearchPersonItem[] = page.map((row) => ({
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      avatarUpdatedAt: row.avatarUpdatedAt?.toISOString() ?? null,
+    }));
+
+    return { items, nextCursor };
+  }
+
+  private async searchMessages(
+    callerId: string,
+    q: string,
+    limit: number,
+    cursorRaw: string | undefined,
+  ): Promise<GlobalSearchResponse["messages"]> {
+    if (limit <= 0) {
+      return { items: [], nextCursor: null };
+    }
+
+    const cursor = decodeSearchCursor(
+      this.config.jwtAccessSecret,
+      cursorRaw,
+      "messages",
+      q,
+    ) as MessagesSearchCursor | null;
+    if (cursorRaw && !cursor) {
+      return { items: [], nextCursor: null };
+    }
+
+    const take = limit + 1;
+    const rows = cursor
+      ? await this.prisma.$queryRaw<MessageRow[]>`
+          SELECT
+            m.id,
+            m."roomId",
+            m."parentId",
+            m.title,
+            m.body,
+            m."createdAt",
+            GREATEST(
+              similarity(COALESCE(m.title, ''), ${q}),
+              similarity(m.body, ${q})
+            ) AS score,
+            r.name AS "roomName",
+            r.kind AS "roomKind",
+            a.id AS "authorId",
+            a.email AS "authorEmail",
+            a.name AS "authorName",
+            a."avatarUpdatedAt" AS "authorAvatarUpdatedAt"
+          FROM "messages" m
+          INNER JOIN "rooms" r ON r.id = m."roomId"
+          INNER JOIN "users" a ON a.id = m."authorId"
+          WHERE GREATEST(
+              similarity(COALESCE(m.title, ''), ${q}),
+              similarity(m.body, ${q})
+            ) > ${MIN_SIMILARITY}
+            AND (
+              (
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "workspaces" w
+                  INNER JOIN "memberships" mem
+                    ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
+                  WHERE w.id = r."workspaceId"
+                )
+              )
+              OR (
+                r.kind IN ('PRIVATE'::"RoomKind", 'GROUP'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "room_participants" rp
+                  WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                )
+              )
+            )
+            AND (
+              GREATEST(
+                similarity(COALESCE(m.title, ''), ${q}),
+                similarity(m.body, ${q})
+              ) < ${cursor.score}
+              OR (
+                GREATEST(
+                  similarity(COALESCE(m.title, ''), ${q}),
+                  similarity(m.body, ${q})
+                ) = ${cursor.score}
+                AND m."createdAt" < ${new Date(cursor.createdAt)}
+              )
+              OR (
+                GREATEST(
+                  similarity(COALESCE(m.title, ''), ${q}),
+                  similarity(m.body, ${q})
+                ) = ${cursor.score}
+                AND m."createdAt" = ${new Date(cursor.createdAt)}
+                AND m.id > ${cursor.id}
+              )
+            )
+          ORDER BY score DESC, m."createdAt" DESC, m.id ASC
+          LIMIT ${take}
+        `
+      : await this.prisma.$queryRaw<MessageRow[]>`
+          SELECT
+            m.id,
+            m."roomId",
+            m."parentId",
+            m.title,
+            m.body,
+            m."createdAt",
+            GREATEST(
+              similarity(COALESCE(m.title, ''), ${q}),
+              similarity(m.body, ${q})
+            ) AS score,
+            r.name AS "roomName",
+            r.kind AS "roomKind",
+            a.id AS "authorId",
+            a.email AS "authorEmail",
+            a.name AS "authorName",
+            a."avatarUpdatedAt" AS "authorAvatarUpdatedAt"
+          FROM "messages" m
+          INNER JOIN "rooms" r ON r.id = m."roomId"
+          INNER JOIN "users" a ON a.id = m."authorId"
+          WHERE GREATEST(
+              similarity(COALESCE(m.title, ''), ${q}),
+              similarity(m.body, ${q})
+            ) > ${MIN_SIMILARITY}
+            AND (
+              (
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "workspaces" w
+                  INNER JOIN "memberships" mem
+                    ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
+                  WHERE w.id = r."workspaceId"
+                )
+              )
+              OR (
+                r.kind IN ('PRIVATE'::"RoomKind", 'GROUP'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "room_participants" rp
+                  WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                )
+              )
+            )
+          ORDER BY score DESC, m."createdAt" DESC, m.id ASC
+          LIMIT ${take}
+        `;
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page.at(-1);
+    const nextCursor =
+      hasMore && last
+        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+            kind: "messages",
+            score: Number(last.score),
+            createdAt: last.createdAt.toISOString(),
+            id: last.id,
+            q,
+          })
+        : null;
+
+    const items: SearchMessageItem[] = page.map((row) => ({
+      id: row.id,
+      roomId: row.roomId,
+      parentId: row.parentId,
+      title: row.title,
+      bodyPreview: bodyPreview(row.body),
+      createdAt: row.createdAt.toISOString(),
+      room: {
+        id: row.roomId,
+        name: row.roomName,
+        kind: row.roomKind,
+      },
+      author: {
+        id: row.authorId,
+        email: row.authorEmail,
+        name: row.authorName,
+        avatarUpdatedAt: row.authorAvatarUpdatedAt?.toISOString() ?? null,
+      },
+    }));
+
+    return { items, nextCursor };
+  }
+}
+
+function emptyResponse(): GlobalSearchResponse {
+  return {
+    people: { items: [], nextCursor: null },
+    messages: { items: [], nextCursor: null },
+  };
+}
