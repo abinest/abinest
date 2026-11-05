@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { updateWorkspaceSchema } from "@app/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
-import { type FormInst, NButton, NForm, NFormItem, NInput, NModal, NText, useMessage } from "naive-ui";
+import {
+  type FormInst,
+  NButton,
+  NForm,
+  NFormItem,
+  NInput,
+  NModal,
+  NText,
+  useMessage,
+} from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 

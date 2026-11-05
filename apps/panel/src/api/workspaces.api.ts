@@ -36,10 +36,7 @@ export const workspacesApi = {
   },
 
   async reorder(projectSlug: string, input: ReorderWorkspacesInput): Promise<void> {
-    await http.put(
-      `/projects/${encodeURIComponent(projectSlug)}/workspaces/order`,
-      input,
-    );
+    await http.put(`/projects/${encodeURIComponent(projectSlug)}/workspaces/order`, input);
   },
 
   async createRoom(

@@ -20,12 +20,7 @@ const style = computed(() => ({
 </script>
 
 <template>
-  <span
-    class="presence-dot"
-    :class="`presence-dot--${tone}`"
-    :style="style"
-    aria-hidden="true"
-  />
+  <span class="presence-dot" :class="`presence-dot--${tone}`" :style="style" aria-hidden="true" />
 </template>
 
 <style scoped>

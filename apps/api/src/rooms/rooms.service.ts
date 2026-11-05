@@ -525,14 +525,36 @@ export class RoomsService {
   }
 
   private async toVisibleRoom(room: VisibleRoom, userId: string): Promise<Room> {
-    const participants =
-      room.kind === "PRIVATE" || room.kind === "GROUP"
-        ? await this.prisma.roomParticipant.findMany({
-            where: { roomId: room.id },
-            include: { user: { select: messageAuthorSelect } },
-          })
-        : [];
+    const participants = await this.loadRoster(room);
     return this.toMappedRoom({ ...room, participants }, userId);
+  }
+
+  private async loadRoster(room: VisibleRoom) {
+    const orderBy = [
+      { user: { name: { sort: "asc" as const, nulls: "last" as const } } },
+      { user: { email: "asc" as const } },
+      { userId: "asc" as const },
+    ];
+    if (room.kind === "PRIVATE" || room.kind === "GROUP") {
+      return this.prisma.roomParticipant.findMany({
+        where: { roomId: room.id },
+        include: { user: { select: messageAuthorSelect } },
+        orderBy,
+      });
+    }
+    if (!room.workspace) {
+      return [];
+    }
+    const members = await this.prisma.membership.findMany({
+      where: { projectId: room.workspace.projectId },
+      include: { user: { select: messageAuthorSelect } },
+      orderBy,
+    });
+    return members.map((member) => ({
+      userId: member.userId,
+      role: null,
+      user: member.user,
+    }));
   }
 
   private async toMappedRoom(
@@ -549,30 +571,25 @@ export class RoomsService {
       workspace?: { project: { slug: string } } | null;
       participants: {
         userId: string;
-        role: "OWNER" | "MEMBER";
-        lastReadAt: Date | null;
-        lastReadSequence: number;
-        hiddenAt: Date | null;
+        role: "OWNER" | "MEMBER" | null;
+        lastReadAt?: Date | null;
+        lastReadSequence?: number;
+        hiddenAt?: Date | null;
         user: { id: string; email: string; name: string | null; avatarUpdatedAt: Date | null };
       }[];
     },
     userId: string,
   ): Promise<Room> {
-    const mine = room.participants.find((row) => row.userId === userId);
-    const lastReadSequence =
-      mine?.lastReadSequence ??
-      (
-        await this.prisma.roomParticipant.findUnique({
+    const rosterMine = room.participants.find((row) => row.userId === userId);
+    const cursorFromRoster = rosterMine?.lastReadSequence === undefined ? undefined : rosterMine;
+    const storedCursor = cursorFromRoster
+      ? null
+      : await this.prisma.roomParticipant.findUnique({
           where: { roomId_userId: { roomId: room.id, userId } },
-          select: { lastReadSequence: true, lastReadAt: true, hiddenAt: true },
-        })
-      )?.lastReadSequence ??
-      0;
-    const cursorRow =
-      mine ??
-      (await this.prisma.roomParticipant.findUnique({
-        where: { roomId_userId: { roomId: room.id, userId } },
-      }));
+        });
+    const lastReadSequence =
+      cursorFromRoster?.lastReadSequence ?? storedCursor?.lastReadSequence ?? 0;
+    const cursorRow = cursorFromRoster ?? storedCursor;
     const unreadByRoom = await countUnreadByRoom(this.prisma, userId, [
       { roomId: room.id, lastReadSequence },
     ]);

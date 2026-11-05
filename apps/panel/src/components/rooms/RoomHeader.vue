@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type MessageAuthor, type Room } from "@app/contracts";
 import { HashIcon, MessagesSquareIcon, UsersIcon } from "@lucide/vue";
-import { NAvatar, NIcon, NTag, NText } from "naive-ui";
+import { NAvatar, NButton, NIcon, NTag, NText } from "naive-ui";
 import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -11,6 +11,14 @@ import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 
 const props = defineProps<{
   room: Room;
+}>();
+
+const emit = defineEmits<{
+  openRoster: [];
+}>();
+
+defineSlots<{
+  actions?: () => unknown;
 }>();
 
 const { t } = useI18n();
@@ -27,7 +35,7 @@ const groupFaces = computed(() => {
     id: participant.userId,
     email: participant.email,
     name: participant.name,
-    avatarUpdatedAt: null as string | null,
+    avatarUpdatedAt: participant.avatarUpdatedAt,
   }));
 });
 
@@ -64,9 +72,6 @@ const detail = computed(() => {
     }
     return null;
   }
-  if (props.room.kind === "GROUP") {
-    return t("rooms.memberCount", { count: props.room.participants.length });
-  }
   return null;
 });
 
@@ -86,6 +91,13 @@ const kindIcon = computed<Component | null>(() => {
 const archived = computed(() => props.room.archivedAt != null);
 const isPrivate = computed(() => props.room.kind === "PRIVATE");
 const isGroup = computed(() => props.room.kind === "GROUP");
+const showsRoster = computed(
+  () =>
+    props.room.kind === "GROUP" || props.room.kind === "ANNOUNCEMENT" || props.room.kind === "CHAT",
+);
+const memberCountLabel = computed(() =>
+  t("rooms.memberCount", { count: props.room.participants.length }),
+);
 
 function personLabel(person: MessageAuthor | null): string {
   if (!person) {
@@ -140,6 +152,25 @@ function personLabel(person: MessageAuthor | null): string {
       </div>
       <NText v-else-if="detail" class="room-header-detail" depth="3">{{ detail }}</NText>
     </div>
+
+    <div v-if="showsRoster || $slots.actions" class="room-header-actions">
+      <NButton
+        v-if="showsRoster"
+        quaternary
+        size="small"
+        class="room-header-people"
+        :aria-label="t('rooms.rosterOpen', { count: room.participants.length })"
+        @click="emit('openRoster')"
+      >
+        <template #icon>
+          <NIcon :size="16">
+            <UsersIcon />
+          </NIcon>
+        </template>
+        <span class="room-header-people-count">{{ memberCountLabel }}</span>
+      </NButton>
+      <slot name="actions" />
+    </div>
   </header>
 </template>
 
@@ -157,8 +188,32 @@ function personLabel(person: MessageAuthor | null): string {
 
 .room-header-mark,
 .room-header-kind,
-.room-header-stack {
+.room-header-stack,
+.room-header-actions {
   flex: 0 0 auto;
+}
+
+.room-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.room-header-people {
+  height: auto;
+}
+
+.room-header-people-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+@media (max-width: 640px) {
+  .room-header-people-count {
+    display: none;
+  }
 }
 
 .room-header-kind {

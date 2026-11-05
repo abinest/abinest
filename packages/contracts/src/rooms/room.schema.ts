@@ -26,7 +26,10 @@ export const roomParticipantSchema = z.object({
   userId: z.string(),
   email: z.email(),
   name: z.string().nullable(),
-  role: roomParticipantRoleSchema,
+  /** Null when the person has no avatar; ISO datetime or Date when set. */
+  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
+  /** Null when the roster comes from project membership, not a room role. */
+  role: roomParticipantRoleSchema.nullable(),
 });
 
 export type RoomParticipant = z.infer<typeof roomParticipantSchema>;

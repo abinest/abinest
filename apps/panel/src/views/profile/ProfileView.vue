@@ -17,7 +17,7 @@ import {
   NInput,
   NText,
   NUpload,
-  type UploadCustomRequestOptions,
+  type UploadFileInfo,
   useMessage,
 } from "naive-ui";
 import { storeToRefs } from "pinia";
@@ -27,6 +27,7 @@ import { z } from "zod";
 
 import { authApi } from "@/api/auth.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
+import AvatarCropDialog from "@/components/profile/AvatarCropDialog.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 import { useAuthStore } from "@/stores/auth.store";
@@ -46,7 +47,12 @@ const passwordFormRef = ref<FormInst | null>(null);
 const nameWriteError = ref<string | null>(null);
 const passwordWriteError = ref<string | null>(null);
 const avatarWriteError = ref<string | null>(null);
-const fileInputBusy = ref(false);
+const cropOpen = ref(false);
+const cropFile = ref<File | null>(null);
+const cropError = ref<string | null>(null);
+const uploadKey = ref(0);
+
+const allowedAvatarTypes = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
 const nameModel = reactive({ name: "" });
 const passwordModel = reactive({
@@ -134,11 +140,13 @@ const uploadAvatar = useMutation({
   mutationFn: (file: File) => authApi.uploadAvatar(file),
   onSuccess: (next) => {
     avatarWriteError.value = null;
+    cropError.value = null;
     auth.setUser(next);
+    cropOpen.value = false;
     message.success(t("profile.avatarUploaded"));
   },
   onError: (error: unknown) => {
-    avatarWriteError.value = messageFor(error);
+    cropError.value = messageFor(error);
   },
 });
 
@@ -192,22 +200,39 @@ async function onSubmitPassword(): Promise<void> {
   changePassword.mutate(parsed.data);
 }
 
-function onAvatarRequest(options: UploadCustomRequestOptions): void {
-  const file = options.file.file;
-  if (!(file instanceof File)) {
-    options.onError();
+function onAvatarChange(payload: { file: UploadFileInfo }): void {
+  if (payload.file.status === "removed") {
     return;
   }
-  fileInputBusy.value = true;
-  uploadAvatar.mutate(file, {
-    onSettled: () => {
-      fileInputBusy.value = false;
-      options.onFinish();
-    },
-    onError: () => {
-      options.onError();
-    },
-  });
+  const file = payload.file.file;
+  // Remount clears the native file input so the same path can be chosen again.
+  uploadKey.value += 1;
+  if (!(file instanceof File) || !allowedAvatarTypes.has(file.type)) {
+    cropOpen.value = false;
+    cropFile.value = null;
+    avatarWriteError.value = t("profile.cropInvalid");
+    return;
+  }
+  avatarWriteError.value = null;
+  cropError.value = null;
+  cropFile.value = file;
+  cropOpen.value = true;
+}
+
+function onCropShow(open: boolean): void {
+  if (uploadAvatar.isPending.value) {
+    return;
+  }
+  cropOpen.value = open;
+  if (!open) {
+    cropFile.value = null;
+    cropError.value = null;
+  }
+}
+
+function onCropConfirm(file: File): void {
+  cropError.value = null;
+  uploadAvatar.mutate(file);
 }
 </script>
 
@@ -225,12 +250,14 @@ function onAvatarRequest(options: UploadCustomRequestOptions): void {
           </NAvatar>
           <NFlex vertical :size="8">
             <NUpload
+              :key="uploadKey"
               accept="image/jpeg,image/png,image/gif,image/webp"
               :show-file-list="false"
-              :custom-request="onAvatarRequest"
+              :default-upload="false"
               directory-dnd
+              @change="onAvatarChange"
             >
-              <NButton :loading="fileInputBusy || uploadAvatar.isPending.value">
+              <NButton :disabled="cropOpen || uploadAvatar.isPending.value">
                 {{ t("profile.uploadAvatar") }}
               </NButton>
             </NUpload>
@@ -245,6 +272,14 @@ function onAvatarRequest(options: UploadCustomRequestOptions): void {
           </NFlex>
         </NFlex>
         <NText v-if="avatarWriteError" type="error">{{ avatarWriteError }}</NText>
+        <AvatarCropDialog
+          :show="cropOpen"
+          :file="cropFile"
+          :pending="uploadAvatar.isPending.value"
+          :error="cropError"
+          @update:show="onCropShow"
+          @confirm="onCropConfirm"
+        />
 
         <NFormItem :label="t('common.email')">
           <NInput :value="user?.email ?? ''" disabled />

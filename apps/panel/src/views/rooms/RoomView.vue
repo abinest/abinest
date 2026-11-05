@@ -2,7 +2,7 @@
 import { type MessageAuthor } from "@app/contracts";
 import { useQuery } from "@tanstack/vue-query";
 import { NText } from "naive-ui";
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -12,6 +12,7 @@ import { roomsApi } from "@/api/rooms.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
 import RoomHeader from "@/components/rooms/RoomHeader.vue";
+import RoomRosterDrawer from "@/components/rooms/RoomRosterDrawer.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
@@ -93,6 +94,15 @@ const focusError = computed(() => {
 const showRoom = computed(() => !pagePending.value && pageError.value == null);
 
 const room = computed(() => roomQuery.data.value ?? null);
+const rosterOpen = ref(false);
+const showsRoster = computed(() => {
+  const kind = room.value?.kind;
+  return kind === "GROUP" || kind === "ANNOUNCEMENT" || kind === "CHAT";
+});
+
+watch(roomId, () => {
+  rosterOpen.value = false;
+});
 
 function personLabel(person: MessageAuthor | null): string {
   if (!person) {
@@ -108,7 +118,7 @@ function personLabel(person: MessageAuthor | null): string {
 
 <template>
   <div class="room-view">
-    <RoomHeader v-if="room" :room="room" />
+    <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true" />
     <PageTitle v-else-if="headerTitle" :title="headerTitle" />
     <NText v-if="pagePending" depth="3">{{ t("common.loading") }}</NText>
     <NText v-else-if="pageError" type="error">{{ pageError }}</NText>
@@ -129,6 +139,7 @@ function personLabel(person: MessageAuthor | null): string {
       :read-only="isArchived"
       :focus-message-id="focusMessageId"
     />
+    <RoomRosterDrawer v-if="showsRoster && room" v-model:show="rosterOpen" :room="room" />
   </div>
 </template>
 

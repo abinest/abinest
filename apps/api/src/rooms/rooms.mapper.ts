@@ -33,10 +33,10 @@ interface AuthorRow {
 
 interface ParticipantRow {
   userId: string;
-  role: "OWNER" | "MEMBER";
-  lastReadAt: Date | null;
-  lastReadSequence: number;
-  hiddenAt: Date | null;
+  role: "OWNER" | "MEMBER" | null;
+  lastReadAt?: Date | null;
+  lastReadSequence?: number;
+  hiddenAt?: Date | null;
   user: AuthorRow;
 }
 
@@ -54,6 +54,7 @@ export function toRoomParticipant(row: ParticipantRow): RoomParticipant {
     userId: row.userId,
     email: row.user.email,
     name: row.user.name,
+    avatarUpdatedAt: row.user.avatarUpdatedAt?.toISOString() ?? null,
     role: row.role,
   };
 }
@@ -124,7 +125,7 @@ export function toRoom(
     lastReadSequence: cursor.lastReadSequence,
     lastMessageSequence: room.lastMessageSequence,
     otherUser: room.kind === "PRIVATE" && other ? toMessageAuthor(other.user) : null,
-    participants: isDirect ? room.participants.map(toRoomParticipant) : [],
+    participants: room.participants.map(toRoomParticipant),
     createdAt: room.createdAt.toISOString(),
     updatedAt: room.updatedAt.toISOString(),
   };

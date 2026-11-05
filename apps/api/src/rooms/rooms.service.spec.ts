@@ -4,6 +4,7 @@ import {
   openPrivateRoomParamsSchema,
   privateUserSearchQuerySchema,
   privateUserSearchResponseSchema,
+  roomParticipantSchema,
   roomSchema,
 } from "@app/contracts";
 
@@ -19,7 +20,7 @@ jest.mock("../prisma/prisma.service", () => ({
 const createdAt = new Date("2026-01-02T00:00:00.000Z");
 const updatedAt = new Date("2026-01-03T00:00:00.000Z");
 
-function user(id: string, name = id) {
+function user(id: string, name: string | null = id) {
   return { id, email: `${id}@example.com`, name, avatarUpdatedAt: null as Date | null };
 }
 
@@ -123,6 +124,35 @@ describe("private and group schemas", () => {
     expect(openPrivateRoomParamsSchema.safeParse({}).success).toBe(false);
   });
 
+  it("accepts a group owner stamp and a null announcement role", () => {
+    expect(
+      roomParticipantSchema.safeParse({
+        userId: "user-a",
+        email: "user-a@example.com",
+        name: "Ada",
+        avatarUpdatedAt: "2026-04-01T00:00:00.000Z",
+        role: "OWNER",
+      }).success,
+    ).toBe(true);
+    expect(
+      roomParticipantSchema.safeParse({
+        userId: "user-b",
+        email: "user-b@example.com",
+        name: null,
+        avatarUpdatedAt: null,
+        role: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      roomParticipantSchema.safeParse({
+        userId: "user-a",
+        email: "user-a@example.com",
+        name: "Ada",
+        role: "OWNER",
+      }).success,
+    ).toBe(false);
+  });
+
   it("validates private-user search bounds and response shape", () => {
     expect(privateUserSearchQuerySchema.safeParse({ search: "a" }).success).toBe(false);
     expect(privateUserSearchQuerySchema.safeParse({ search: "  ad  " }).success).toBe(true);
@@ -149,8 +179,20 @@ describe("private and group schemas", () => {
         avatarUpdatedAt: null,
       },
       participants: [
-        { userId: "user-a", email: "user-a@example.com", name: "user-a", role: "MEMBER" },
-        { userId: "user-b", email: "user-b@example.com", name: "user-b", role: "MEMBER" },
+        {
+          userId: "user-a",
+          email: "user-a@example.com",
+          name: "user-a",
+          avatarUpdatedAt: null,
+          role: "MEMBER",
+        },
+        {
+          userId: "user-b",
+          email: "user-b@example.com",
+          name: "user-b",
+          avatarUpdatedAt: null,
+          role: "MEMBER",
+        },
       ],
       createdAt: "2026-01-02T00:00:00.000Z",
       updatedAt: "2026-01-03T00:00:00.000Z",
@@ -238,7 +280,9 @@ describe("RoomsService", () => {
     prisma.message.groupBy.mockResolvedValue([]);
   });
 
-  function stubWorkspaceVisibility(room = announcementRoom()) {
+  function stubWorkspaceVisibility(
+    room: ReturnType<typeof announcementRoom> | ReturnType<typeof chatRoom> = announcementRoom(),
+  ) {
     prisma.room.findUnique.mockResolvedValue(room);
     prisma.membership.findUnique.mockResolvedValue({
       role: "MEMBER",
@@ -668,12 +712,123 @@ describe("RoomsService", () => {
 
   it("returns a workspace room for a project member", async () => {
     stubWorkspaceVisibility();
+    const stamp = new Date("2026-04-01T00:00:00.000Z");
+    prisma.membership.findMany.mockResolvedValue([
+      {
+        userId: "user-b",
+        role: "ADMIN",
+        user: { ...user("user-b", "Bob"), avatarUpdatedAt: null },
+      },
+      {
+        userId: "user-a",
+        role: "MEMBER",
+        user: { ...user("user-a", "Ada"), avatarUpdatedAt: stamp },
+      },
+    ]);
 
     const room = await service.get("user-a", "room-announce");
 
     expect(room.kind).toBe("ANNOUNCEMENT");
-    expect(room.participants).toEqual([]);
     expect(room.projectSlug).toBe("xxx");
+    expect(room.participants).toEqual([
+      {
+        userId: "user-b",
+        email: "user-b@example.com",
+        name: "Bob",
+        avatarUpdatedAt: null,
+        role: null,
+      },
+      {
+        userId: "user-a",
+        email: "user-a@example.com",
+        name: "Ada",
+        avatarUpdatedAt: stamp.toISOString(),
+        role: null,
+      },
+    ]);
+    expect(room.participants.map((row) => row.userId)).not.toContain("user-c");
+    expect(prisma.roomParticipant.findMany).not.toHaveBeenCalled();
+    expect(prisma.membership.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { projectId: "project-1" } }),
+    );
+  });
+
+  it("returns chat participants from project membership", async () => {
+    stubWorkspaceVisibility(chatRoom());
+    const stamp = new Date("2026-04-01T00:00:00.000Z");
+    prisma.membership.findMany.mockResolvedValue([
+      {
+        userId: "user-b",
+        role: "ADMIN",
+        user: { ...user("user-b", "Bob"), avatarUpdatedAt: null },
+      },
+      {
+        userId: "user-a",
+        role: "MEMBER",
+        user: { ...user("user-a", "Ada"), avatarUpdatedAt: stamp },
+      },
+    ]);
+
+    const room = await service.get("user-a", "room-chat");
+
+    expect(room.kind).toBe("CHAT");
+    expect(room.participants).toEqual([
+      {
+        userId: "user-b",
+        email: "user-b@example.com",
+        name: "Bob",
+        avatarUpdatedAt: null,
+        role: null,
+      },
+      {
+        userId: "user-a",
+        email: "user-a@example.com",
+        name: "Ada",
+        avatarUpdatedAt: stamp.toISOString(),
+        role: null,
+      },
+    ]);
+    expect(prisma.roomParticipant.findMany).not.toHaveBeenCalled();
+    expect(prisma.membership.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { projectId: "project-1" } }),
+    );
+  });
+
+  it("returns group participants with avatar stamps in query order", async () => {
+    const stamp = new Date("2026-04-01T00:00:00.000Z");
+    const ada = participant("user-a", "OWNER");
+    ada.user = { ...ada.user, name: "Ada", avatarUpdatedAt: stamp };
+    const zed = participant("user-z", "MEMBER");
+    zed.user = { ...zed.user, name: null, avatarUpdatedAt: null };
+    stubParticipantVisibility(groupRoomRow([ada, zed]), ada);
+
+    const room = await service.get("user-a", "group-1");
+
+    expect(prisma.roomParticipant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [
+          { user: { name: { sort: "asc", nulls: "last" } } },
+          { user: { email: "asc" } },
+          { userId: "asc" },
+        ],
+      }),
+    );
+    expect(room.participants).toEqual([
+      {
+        userId: "user-a",
+        email: "user-a@example.com",
+        name: "Ada",
+        avatarUpdatedAt: stamp.toISOString(),
+        role: "OWNER",
+      },
+      {
+        userId: "user-z",
+        email: "user-z@example.com",
+        name: null,
+        avatarUpdatedAt: null,
+        role: "MEMBER",
+      },
+    ]);
   });
 
   it("marks only the caller's lastReadAt and lastReadSequence", async () => {
