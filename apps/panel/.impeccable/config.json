@@ -1,3 +1,18 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/*.html"
+        ],
+        "createdAt": "2026-11-05T12:42:20.542Z",
+        "reason": "Decision sketches use DESIGN.md Naive primary #18a058; remaining contrast hits are that committed token on non-shipping mock HTML."
+      }
+    ]
+  }
 }

@@ -13,6 +13,7 @@ import MessageStream from "@/components/rooms/MessageStream.vue";
 import RoomHeader from "@/components/rooms/RoomHeader.vue";
 import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import RoomRosterDrawer from "@/components/rooms/RoomRosterDrawer.vue";
+import ThreadDetail from "@/components/rooms/ThreadDetail.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
@@ -131,12 +132,23 @@ function personLabel(person: MessageAuthor | null): string {
       :focus-message-id="focusMessageId"
       :mentions-enabled="mentionsEnabled"
     />
+    <ThreadDetail
+      v-else-if="showRoom && isThreadRoom && !focusError && focusedQuery.data.value"
+      class="room-view-threads"
+      :room-id="roomId"
+      :read-only="isArchived"
+      :focus-message="focusedQuery.data.value"
+    />
+    <RoomPendingState
+      v-else-if="showRoom && isThreadRoom && !focusError && focusMessageId != null"
+      class="room-view-threads"
+      variant="replies"
+    />
     <ThreadList
       v-else-if="showRoom && isThreadRoom && !focusError"
       class="room-view-threads"
       :room-id="roomId"
       :read-only="isArchived"
-      :focus-message-id="focusMessageId"
     />
     <RoomRosterDrawer v-if="showsRoster && room" v-model:show="rosterOpen" :room="room" />
   </div>

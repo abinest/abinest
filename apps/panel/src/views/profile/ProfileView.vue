@@ -14,7 +14,10 @@ import {
   NFlex,
   NForm,
   NFormItem,
+  NGi,
+  NGrid,
   NInput,
+  NTag,
   NText,
   NUpload,
   type UploadFileInfo,
@@ -36,7 +39,7 @@ const nameFieldSchema = z.string().trim().max(120);
 const currentPasswordSchema = changePasswordSchema.shape.currentPassword;
 const newPasswordSchema = changePasswordSchema.shape.newPassword;
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
 const auth = useAuthStore();
@@ -80,6 +83,21 @@ const avatarSrc = computed(() => {
   }
   return authApi.avatarUrl("sm", stamp);
 });
+
+const roleLabel = computed(() =>
+  user.value?.role === "ADMIN" ? t("users.roleAdmin") : t("users.roleUser"),
+);
+
+const memberSinceLabel = computed(() => {
+  const raw = user.value?.createdAt;
+  if (raw == null) {
+    return null;
+  }
+  const date = new Intl.DateTimeFormat(locale.value, { dateStyle: "medium" }).format(new Date(raw));
+  return t("profile.memberSince", { date });
+});
+
+const emailUnverified = computed(() => user.value?.emailVerified === false);
 
 const nameRules = {
   name: useZodFieldRule(nameFieldSchema, "name"),
@@ -240,108 +258,131 @@ function onCropConfirm(file: File): void {
   <NFlex vertical :size="16">
     <PageTitle :title="t('profile.title')" :description="t('profile.description')" />
 
-    <NCard :title="t('profile.identityTitle')">
-      <NFlex vertical :size="16">
-        <NFlex align="center" :size="16">
-          <!-- Default slot with children suppresses `src` in Naive Avatar; use #fallback. -->
-          <NAvatar round :size="72" :src="avatarSrc">
-            <template v-if="!avatarSrc">{{ initials }}</template>
-            <template #fallback>{{ initials }}</template>
-          </NAvatar>
-          <NFlex vertical :size="8">
-            <NUpload
-              :key="uploadKey"
-              accept="image/jpeg,image/png,image/gif,image/webp"
-              :show-file-list="false"
-              :default-upload="false"
-              directory-dnd
-              @change="onAvatarChange"
-            >
-              <NButton :disabled="cropOpen || uploadAvatar.isPending.value">
-                {{ t("profile.uploadAvatar") }}
-              </NButton>
-            </NUpload>
-            <NButton
-              v-if="hasAvatar"
-              quaternary
-              :loading="removeAvatar.isPending.value"
-              @click="removeAvatar.mutate()"
-            >
-              {{ t("profile.removeAvatar") }}
-            </NButton>
-          </NFlex>
-        </NFlex>
-        <NText v-if="avatarWriteError" type="error">{{ avatarWriteError }}</NText>
-        <AvatarCropDialog
-          :show="cropOpen"
-          :file="cropFile"
-          :pending="uploadAvatar.isPending.value"
-          :error="cropError"
-          @update:show="onCropShow"
-          @confirm="onCropConfirm"
-        />
-
-        <NFormItem :label="t('common.email')">
-          <NInput :value="user?.email ?? ''" disabled />
-        </NFormItem>
-
-        <NForm
-          ref="nameFormRef"
-          :model="nameModel"
-          :rules="nameRules"
-          @submit.prevent="onSubmitName"
-        >
-          <NFormItem path="name" :label="t('common.name')">
-            <NInput
-              v-model:value="nameModel.name"
-              :placeholder="t('profile.nameHint')"
-              :input-props="{ autocomplete: 'name' }"
+    <NGrid class="profile-benches" cols="1 m:2" responsive="screen" :x-gap="16" :y-gap="16">
+      <NGi>
+        <NCard :title="t('profile.identityTitle')">
+          <NFlex vertical :size="16">
+            <NFlex align="center" :size="16">
+              <!-- Default slot with children suppresses `src` in Naive Avatar; use #fallback. -->
+              <NAvatar round :size="72" :src="avatarSrc">
+                <template v-if="!avatarSrc">{{ initials }}</template>
+                <template #fallback>{{ initials }}</template>
+              </NAvatar>
+              <NFlex vertical :size="8">
+                <NUpload
+                  :key="uploadKey"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  :show-file-list="false"
+                  :default-upload="false"
+                  directory-dnd
+                  @change="onAvatarChange"
+                >
+                  <NButton :disabled="cropOpen || uploadAvatar.isPending.value">
+                    {{ t("profile.uploadAvatar") }}
+                  </NButton>
+                </NUpload>
+                <NButton
+                  v-if="hasAvatar"
+                  quaternary
+                  :loading="removeAvatar.isPending.value"
+                  @click="removeAvatar.mutate()"
+                >
+                  {{ t("profile.removeAvatar") }}
+                </NButton>
+              </NFlex>
+            </NFlex>
+            <NText v-if="avatarWriteError" type="error">{{ avatarWriteError }}</NText>
+            <AvatarCropDialog
+              :show="cropOpen"
+              :file="cropFile"
+              :pending="uploadAvatar.isPending.value"
+              :error="cropError"
+              @update:show="onCropShow"
+              @confirm="onCropConfirm"
             />
-          </NFormItem>
-          <NText v-if="nameWriteError" type="error">{{ nameWriteError }}</NText>
-          <NButton attr-type="submit" type="primary" :loading="updateName.isPending.value">
-            {{ t("common.save") }}
-          </NButton>
-        </NForm>
-      </NFlex>
-    </NCard>
 
-    <NCard :title="t('profile.securityTitle')">
-      <NForm
-        ref="passwordFormRef"
-        :model="passwordModel"
-        :rules="passwordRules"
-        @submit.prevent="onSubmitPassword"
-      >
-        <NFormItem path="currentPassword" :label="t('profile.currentPassword')">
-          <NInput
-            v-model:value="passwordModel.currentPassword"
-            type="password"
-            show-password-on="click"
-            :input-props="{ autocomplete: 'current-password' }"
-          />
-        </NFormItem>
-        <NFormItem path="newPassword" :label="t('profile.newPassword')">
-          <NInput
-            v-model:value="passwordModel.newPassword"
-            type="password"
-            show-password-on="click"
-            :input-props="{ autocomplete: 'new-password' }"
-          />
-        </NFormItem>
-        <NFormItem path="confirmPassword" :label="t('profile.confirmPassword')">
-          <NInput
-            v-model:value="passwordModel.confirmPassword"
-            type="password"
-            show-password-on="click"
-            :input-props="{ autocomplete: 'new-password' }"
-          />
-        </NFormItem>
-        <NText v-if="passwordWriteError" type="error">{{ passwordWriteError }}</NText>
-        <NButton attr-type="submit" type="primary" :loading="changePassword.isPending.value">
-          {{ t("profile.changePassword") }}
-        </NButton>
-      </NForm>
-    </NCard>
+            <NFlex align="center" :size="8" :wrap="true">
+              <NTag size="small">{{ roleLabel }}</NTag>
+              <NTag v-if="memberSinceLabel" size="small">{{ memberSinceLabel }}</NTag>
+              <NTag v-if="emailUnverified" size="small" type="warning">
+                {{ t("profile.emailUnverified") }}
+              </NTag>
+            </NFlex>
+
+            <NFormItem :label="t('common.email')">
+              <NInput :value="user?.email ?? ''" placeholder="" disabled />
+            </NFormItem>
+
+            <NForm
+              ref="nameFormRef"
+              :model="nameModel"
+              :rules="nameRules"
+              @submit.prevent="onSubmitName"
+            >
+              <NFormItem path="name" :label="t('common.name')">
+                <NInput
+                  v-model:value="nameModel.name"
+                  :placeholder="t('profile.nameHint')"
+                  :input-props="{ autocomplete: 'name' }"
+                />
+              </NFormItem>
+              <NText v-if="nameWriteError" type="error">{{ nameWriteError }}</NText>
+              <NButton attr-type="submit" type="primary" :loading="updateName.isPending.value">
+                {{ t("common.save") }}
+              </NButton>
+            </NForm>
+          </NFlex>
+        </NCard>
+      </NGi>
+
+      <NGi>
+        <NCard :title="t('profile.securityTitle')">
+          <NForm
+            ref="passwordFormRef"
+            :model="passwordModel"
+            :rules="passwordRules"
+            @submit.prevent="onSubmitPassword"
+          >
+            <NFormItem path="currentPassword" :label="t('profile.currentPassword')">
+              <NInput
+                v-model:value="passwordModel.currentPassword"
+                type="password"
+                show-password-on="click"
+                placeholder=""
+                :input-props="{ autocomplete: 'current-password' }"
+              />
+            </NFormItem>
+            <NFormItem path="newPassword" :label="t('profile.newPassword')">
+              <NInput
+                v-model:value="passwordModel.newPassword"
+                type="password"
+                show-password-on="click"
+                placeholder=""
+                :input-props="{ autocomplete: 'new-password' }"
+              />
+            </NFormItem>
+            <NFormItem path="confirmPassword" :label="t('profile.confirmPassword')">
+              <NInput
+                v-model:value="passwordModel.confirmPassword"
+                type="password"
+                show-password-on="click"
+                placeholder=""
+                :input-props="{ autocomplete: 'new-password' }"
+              />
+            </NFormItem>
+            <NText v-if="passwordWriteError" type="error">{{ passwordWriteError }}</NText>
+            <NButton attr-type="submit" type="primary" :loading="changePassword.isPending.value">
+              {{ t("profile.changePassword") }}
+            </NButton>
+          </NForm>
+        </NCard>
+      </NGi>
+    </NGrid>
   </NFlex>
 </template>
+
+<style scoped>
+.profile-benches {
+  align-items: start;
+}
+</style>

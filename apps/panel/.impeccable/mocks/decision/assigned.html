@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>abitrack — Profile, task list</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      width: 1440px; height: 900px; overflow: hidden;
+      display: flex;
+      font: 14px/1.6 v-sans, system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: rgb(31, 34, 37); background: #fff;
+    }
+    .dir { width: 240px; border-right: 1px solid rgb(224, 224, 230); display: flex; flex-direction: column; }
+    .brand { padding: 12px 12px 6px; font-weight: 600; }
+    .search { margin: 0 12px; padding: 6px 10px; border: 1px solid rgb(224, 224, 230); border-radius: 3px; color: rgb(118, 124, 130); font-size: 13px; }
+    .rooms { flex: 1; padding: 10px 8px; }
+    .room { padding: 6px 8px; border-radius: 3px; color: rgb(51, 54, 57); }
+    .foot { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid rgb(224, 224, 230); }
+    .dot { width: 28px; height: 28px; border-radius: 50%; background: #18a058; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+    .main { flex: 1; padding: 20px 28px; display: flex; flex-direction: column; min-width: 0; }
+    h1 { font-size: 1.5rem; font-weight: 500; line-height: 1.25; }
+    .lede { color: rgb(118, 124, 130); font-size: 14px; margin: 4px 0 16px; }
+    .split { display: flex; gap: 16px; min-height: 0; flex: 1; }
+    .list { width: 280px; flex-shrink: 0; border: 1px solid rgb(224, 224, 230); border-radius: 3px; padding: 16px 12px; }
+    .who { display: flex; gap: 10px; align-items: center; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid rgb(224, 224, 230); }
+    .face { width: 40px; height: 40px; border-radius: 50%; background: #18a058; color: #fff; display: grid; place-items: center; font-weight: 650; }
+    .name { font-weight: 600; }
+    .meta { font-size: 12px; color: rgb(118, 124, 130); }
+    .tag { display: inline-block; margin-top: 4px; padding: 0 6px; border: 1px solid rgb(224, 224, 230); border-radius: 2px; font-size: 12px; }
+    .job { padding: 8px 10px; border-radius: 3px; }
+    .job.on { background: rgba(24, 160, 88, 0.12); color: #18a058; font-weight: 600; }
+    .editor { flex: 1; border: 1px solid rgb(224, 224, 230); border-radius: 3px; padding: 16px 20px; }
+    .editor h2 { font-size: 16px; font-weight: 500; margin-bottom: 16px; }
+    label { display: block; font-size: 13px; margin: 0 0 4px; }
+    .field { width: 100%; max-width: 420px; height: 34px; border: 1px solid rgb(224, 224, 230); border-radius: 3px; margin-bottom: 12px; background: #fff; }
+    .err { color: #d03050; font-size: 13px; margin: 0 0 12px; }
+    .btn { height: 34px; padding: 0 14px; border: 0; border-radius: 3px; background: #18a058; color: #fff; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <aside class="dir">
+    <div class="brand">abitrack</div>
+    <div class="search">Search…</div>
+    <div class="rooms">
+      <div class="room">Design</div>
+      <div class="room">Standup</div>
+      <div class="room">Planning</div>
+    </div>
+    <div class="foot"><span class="dot">EY</span> Ece Yılmaz</div>
+  </aside>
+  <main class="main">
+    <h1>Profile</h1>
+    <p class="lede">Manage how you appear and keep your account secure.</p>
+    <div class="split">
+      <nav class="list">
+        <div class="who">
+          <span class="face">EY</span>
+          <div>
+            <div class="name">Ece Yılmaz</div>
+            <div class="meta">ece@abitrack.dev</div>
+            <span class="tag">User</span>
+            <div class="meta">Member since 12 Mar 2025</div>
+          </div>
+        </div>
+        <div class="job">Photo</div>
+        <div class="job">Name</div>
+        <div class="job on">Password</div>
+      </nav>
+      <section class="editor">
+        <h2>Security</h2>
+        <label>Current password</label>
+        <div class="field"></div>
+        <label>New password</label>
+        <div class="field"></div>
+        <label>Confirm new password</label>
+        <div class="field"></div>
+        <p class="err">Passwords do not match.</p>
+        <button class="btn" type="button">Change password</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

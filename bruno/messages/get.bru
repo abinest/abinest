@@ -10,6 +10,10 @@ get {
   auth: none
 }
 
+vars:pre-request {
+  messageId: cmvfv09cb000otilwcctpfym1
+}
+
 tests {
   test("returns one message", function () {
     expect(res.getStatus()).to.equal(200);

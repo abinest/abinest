@@ -5,7 +5,7 @@ import {
   type MessageListPage,
   type MessageMentionView,
 } from "@app/contracts";
-import { PencilIcon } from "@lucide/vue";
+import { ChevronRightIcon, PencilIcon } from "@lucide/vue";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -15,6 +15,7 @@ import {
 import { NButton, NCard, NDivider, NFlex, NText } from "naive-ui";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
@@ -35,10 +36,11 @@ const props = withDefaults(
     roomId: string;
     thread: Message;
     readOnly?: boolean;
+    isolated?: boolean;
     focusRoot?: boolean;
     focusReplyId?: string | null;
   }>(),
-  { readOnly: false, focusRoot: false, focusReplyId: null },
+  { readOnly: false, isolated: false, focusRoot: false, focusReplyId: null },
 );
 
 const emit = defineEmits<{
@@ -50,7 +52,11 @@ const queryClient = useQueryClient();
 const auth = useAuthStore();
 const { messageFor } = useErrorMessage();
 
-const showAll = ref(false);
+const showAll = ref(props.isolated);
+const threadPermalink = computed(() => ({
+  name: "room-message" as const,
+  params: { roomId: props.roomId, messageId: props.thread.id },
+}));
 const replyOpen = ref(false);
 const body = ref("");
 const writeError = ref<string | null>(null);
@@ -142,6 +148,17 @@ watch(
   () => {
     leaveEdit(false);
   },
+);
+
+watch(
+  () => [props.isolated, repliesQuery.isSuccess.value] as const,
+  ([isolated, success]) => {
+    if (!isolated || !success) {
+      return;
+    }
+    void revealAll();
+  },
+  { immediate: true },
 );
 
 async function revealFocusedReply(replyId: string): Promise<void> {
@@ -375,7 +392,24 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
         />
         <div v-else class="thread-root-body">
           <NFlex align="baseline" :size="6" :wrap="false">
-            <NText strong>{{ thread.title }}</NText>
+            <RouterLink v-if="!isolated" class="thread-title-link" :to="threadPermalink">
+              <NText strong>{{ thread.title }}</NText>
+            </RouterLink>
+            <NText v-else strong>{{ thread.title }}</NText>
+            <RouterLink v-if="!isolated" v-slot="{ href, navigate }" :to="threadPermalink" custom>
+              <NButton
+                tag="a"
+                class="thread-open"
+                :href="href"
+                quaternary
+                circle
+                size="tiny"
+                :aria-label="t('rooms.openThread')"
+                @click="navigate"
+              >
+                <ChevronRightIcon :size="14" />
+              </NButton>
+            </RouterLink>
             <NText v-if="thread.editedAt && !thread.body" class="message-edited" depth="3">
               {{ t("rooms.edited") }}
             </NText>
@@ -401,7 +435,7 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
         </NText>
         <div v-else class="thread-replies">
           <NButton
-            v-if="!showAll && hasMoreReplies"
+            v-if="!isolated && !showAll && hasMoreReplies"
             text
             :loading="repliesQuery.isFetchingNextPage.value"
             @click="onShowAll"
@@ -496,6 +530,20 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+.thread-title-link {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.thread-title-link:hover {
+  text-decoration: underline;
+}
+
+.thread-open {
+  flex-shrink: 0;
 }
 
 .thread-time {

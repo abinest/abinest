@@ -8,11 +8,10 @@ import {
   type InfiniteData,
   useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
 } from "@tanstack/vue-query";
 import { NButton, NFlex, NText, useMessage } from "naive-ui";
-import { computed, nextTick, ref, toRef, watch } from "vue";
+import { computed, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { messagesApi } from "@/api/messages.api";
@@ -23,13 +22,9 @@ import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 
-const props = withDefaults(
-  defineProps<{ roomId: string; readOnly?: boolean; focusMessageId?: string | null }>(),
-  {
-    readOnly: false,
-    focusMessageId: null,
-  },
-);
+const props = withDefaults(defineProps<{ roomId: string; readOnly?: boolean }>(), {
+  readOnly: false,
+});
 
 const roomId = toRef(props, "roomId");
 const { t } = useI18n();
@@ -41,31 +36,6 @@ const composerOpen = ref(false);
 const title = ref("");
 const body = ref("");
 const writeError = ref<string | null>(null);
-const scrolledFocusId = ref<string | null>(null);
-
-const focusId = computed(() => props.focusMessageId);
-
-const focusedQuery = useQuery({
-  queryKey: computed(() => queryKeys.messages.detail(focusId.value ?? "")),
-  queryFn: () => messagesApi.get(focusId.value ?? ""),
-  enabled: computed(() => focusId.value != null && focusId.value.length > 0),
-});
-
-const focusRootId = computed(() => {
-  const focused = focusedQuery.data.value;
-  if (!focused) {
-    return focusId.value;
-  }
-  return focused.parentId ?? focused.id;
-});
-
-const focusReplyId = computed(() => {
-  const focused = focusedQuery.data.value;
-  if (!focused?.parentId) {
-    return null;
-  }
-  return focused.id;
-});
 
 const rootsQuery = useInfiniteQuery({
   queryKey: computed(() => queryKeys.rooms.messages(roomId.value)),
@@ -138,43 +108,6 @@ watch(roomId, () => {
   body.value = "";
   composerOpen.value = false;
   threadSequences.value = new Map();
-  scrolledFocusId.value = null;
-});
-
-watch(
-  () => focusedQuery.data.value,
-  (focused) => {
-    if (!focused) {
-      return;
-    }
-    const rootId = focused.parentId ?? focused.id;
-    if (roots.value.some((root) => root.id === rootId)) {
-      return;
-    }
-    if (!focused.parentId) {
-      prependRoot(focused);
-      return;
-    }
-    void messagesApi.get(focused.parentId).then((root) => {
-      queryClient.setQueryData(queryKeys.messages.detail(root.id), root);
-      prependRoot(root);
-    });
-  },
-);
-
-watch([focusRootId, roots], async ([rootId]) => {
-  if (!rootId || scrolledFocusId.value === rootId) {
-    return;
-  }
-  if (!roots.value.some((root) => root.id === rootId)) {
-    return;
-  }
-  await nextTick();
-  const element = globalThis.document.querySelector(`[data-thread-id="${CSS.escape(rootId)}"]`);
-  if (element instanceof HTMLElement) {
-    element.scrollIntoView({ block: "center" });
-    scrolledFocusId.value = rootId;
-  }
 });
 
 function prependRoot(created: Message): void {
@@ -250,8 +183,6 @@ function onSubmit(value: { title: string; body?: string }): void {
         :room-id="roomId"
         :thread="root"
         :read-only="readOnly"
-        :focus-root="focusRootId === root.id && focusReplyId == null"
-        :focus-reply-id="focusRootId === root.id ? focusReplyId : null"
         @rendered-sequence="(sequence) => onThreadRenderedSequence(root.id, sequence)"
       />
       <NButton

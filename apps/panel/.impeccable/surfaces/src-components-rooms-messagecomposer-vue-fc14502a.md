@@ -1,8 +1,8 @@
 ---
 version: 1
 slug: "src-components-rooms-messagecomposer-vue-fc14502a"
-primary_target: "apps/panel/src/components/rooms/MessageComposer.vue"
-related_targets: ["apps/panel/src/components/rooms/RichMessageField.vue","apps/panel/src/components/rooms/ThreadComposer.vue","apps/panel/src/components/rooms/MessageEditBanner.vue","apps/panel/src/components/rooms/MessageQuoteBanner.vue","apps/panel/src/components/rooms/ThreadList.vue"]
+primary_target: "src/components/rooms/MessageComposer.vue"
+related_targets: ["src/components/rooms/RichMessageField.vue","src/components/rooms/ThreadComposer.vue","src/components/rooms/MessageEditBanner.vue","src/components/rooms/MessageQuoteBanner.vue","src/components/rooms/ThreadList.vue"]
 ---
 
 # Message composer family

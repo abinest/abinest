@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VueQueryDevtools } from "@tanstack/vue-query-devtools";
 import {
   darkTheme,
   dateEnUS,
@@ -36,6 +37,7 @@ const naiveDateLocale = computed(() => (locale.value === "tr" ? dateTrTR : dateE
       </NDialogProvider>
     </NMessageProvider>
   </NConfigProvider>
+  <VueQueryDevtools />
 </template>
 
 <style scoped>
