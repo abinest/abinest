@@ -18,11 +18,11 @@ import { useI18n } from "vue-i18n";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
-import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";

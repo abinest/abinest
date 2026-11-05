@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-05T01:10:00Z",
+  "generatedAt": "2026-11-05T09:48:55.318Z",
   "title": "Design System: abitrack Panel",
   "extensions": {
     "colorMeta": {
@@ -9,14 +9,14 @@
         "displayName": "Naive Light Green",
         "canonical": "#18a058",
         "tonalRamp": [
-          "#06351e",
-          "#0a542e",
-          "#0c7a43",
-          "#18a058",
-          "#36ad6a",
-          "#68c58d",
-          "#a8dfbd",
-          "#ecf8f0"
+          "oklch(15% 0.077 153.2)",
+          "oklch(26% 0.105 153.2)",
+          "oklch(38% 0.135 153.2)",
+          "oklch(50% 0.153 153.2)",
+          "oklch(62% 0.153 153.2)",
+          "oklch(74% 0.124 153.2)",
+          "oklch(86% 0.084 153.2)",
+          "oklch(95% 0.055 153.2)"
         ]
       },
       "naive-light-surface": {
@@ -24,14 +24,14 @@
         "displayName": "Naive Light Surface",
         "canonical": "#ffffff",
         "tonalRamp": [
-          "#18181c",
-          "#343438",
-          "#56565b",
-          "#7c7c82",
-          "#a5a5aa",
-          "#ceced2",
-          "#ededf0",
-          "#ffffff"
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(86% 0 0)",
+          "oklch(95% 0 0)"
         ]
       },
       "naive-light-text": {
@@ -39,14 +39,14 @@
         "displayName": "Naive Light Ink",
         "canonical": "rgb(31, 34, 37)",
         "tonalRamp": [
-          "#111315",
-          "#1f2225",
-          "#3b3f43",
-          "#5d6267",
-          "#858a8f",
-          "#b0b4b8",
-          "#d9dcde",
-          "#f4f5f5"
+          "oklch(15% 0.004 248.1)",
+          "oklch(26% 0.005 248.1)",
+          "oklch(38% 0.006 248.1)",
+          "oklch(50% 0.007 248.1)",
+          "oklch(62% 0.007 248.1)",
+          "oklch(74% 0.006 248.1)",
+          "oklch(86% 0.004 248.1)",
+          "oklch(95% 0.003 248.1)"
         ]
       },
       "naive-light-border": {
@@ -54,14 +54,14 @@
         "displayName": "Naive Light Border",
         "canonical": "rgb(224, 224, 230)",
         "tonalRamp": [
-          "#29292d",
-          "#4a4a50",
-          "#6e6e75",
-          "#95959c",
-          "#b9b9bf",
-          "#d0d0d6",
-          "#e0e0e6",
-          "#f5f5f7"
+          "oklch(15% 0.004 286.2)",
+          "oklch(26% 0.006 286.2)",
+          "oklch(38% 0.007 286.2)",
+          "oklch(50% 0.008 286.2)",
+          "oklch(62% 0.008 286.2)",
+          "oklch(74% 0.007 286.2)",
+          "oklch(86% 0.004 286.2)",
+          "oklch(95% 0.003 286.2)"
         ]
       },
       "naive-dark-primary": {
@@ -69,14 +69,14 @@
         "displayName": "Naive Dark Mint",
         "canonical": "#63e2b7",
         "tonalRamp": [
-          "#04382b",
-          "#075b48",
-          "#0d7f65",
-          "#2aa67f",
-          "#63e2b7",
-          "#8cebc9",
-          "#b8f3df",
-          "#ecfcf6"
+          "oklch(15% 0.065 168)",
+          "oklch(26% 0.089 168)",
+          "oklch(38% 0.114 168)",
+          "oklch(50% 0.13 168)",
+          "oklch(62% 0.13 168)",
+          "oklch(74% 0.105 168)",
+          "oklch(86% 0.071 168)",
+          "oklch(95% 0.046 168)"
         ]
       },
       "naive-dark-surface": {
@@ -84,14 +84,14 @@
         "displayName": "Naive Dark Surface",
         "canonical": "rgb(16, 16, 20)",
         "tonalRamp": [
-          "#101014",
-          "#252529",
-          "#414146",
-          "#65656b",
-          "#909096",
-          "#bcbcc1",
-          "#dedee1",
-          "#f5f5f6"
+          "oklch(15% 0.004 285.5)",
+          "oklch(26% 0.006 285.5)",
+          "oklch(38% 0.007 285.5)",
+          "oklch(50% 0.008 285.5)",
+          "oklch(62% 0.008 285.5)",
+          "oklch(74% 0.007 285.5)",
+          "oklch(86% 0.005 285.5)",
+          "oklch(95% 0.003 285.5)"
         ]
       },
       "naive-dark-text": {
@@ -99,14 +99,14 @@
         "displayName": "Naive Dark Ink",
         "canonical": "rgba(255, 255, 255, 0.9)",
         "tonalRamp": [
-          "#26262a",
-          "#45454a",
-          "#69696f",
-          "#919197",
-          "#b8b8bd",
-          "#d5d5d9",
-          "#e9e9eb",
-          "#ffffff"
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(86% 0 0)",
+          "oklch(95% 0 0)"
         ]
       },
       "naive-dark-border": {
@@ -114,97 +114,112 @@
         "displayName": "Naive Dark Border",
         "canonical": "rgba(255, 255, 255, 0.24)",
         "tonalRamp": [
-          "#1e1e22",
-          "#3d3d42",
-          "#626268",
-          "#8a8a90",
-          "#b2b2b7",
-          "#d0d0d4",
-          "#e6e6e8",
-          "#fafafa"
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(86% 0 0)",
+          "oklch(95% 0 0)"
         ]
       }
     },
     "typographyMeta": {
       "title": {
-        "displayName": "Page Title",
-        "purpose": "Standard page headings rendered with NH1 and the shared page-title component."
+        "displayName": "Title",
+        "purpose": "Standard page headings rendered with `NH1` and the shared page-title component."
       },
       "room-title": {
         "displayName": "Room Title",
-        "purpose": "Conversation identity inside the product-specific room header."
+        "purpose": "Conversation identity in the room header strip."
       },
       "body": {
-        "displayName": "Naive Body",
-        "purpose": "Default copy, controls, forms, tables, and messages."
+        "displayName": "Body",
+        "purpose": "Default Naive UI copy, controls, forms, tables, and messages."
       },
       "meta": {
-        "displayName": "Compact Metadata",
-        "purpose": "Timestamps, emails, hints, and supporting message state."
+        "displayName": "Meta",
+        "purpose": "Timestamps, email addresses, keyboard hints, message state, and supporting labels."
       }
     },
     "shadows": [
       {
         "name": "naive-light-low",
         "value": "0 1px 2px -2px rgba(0, 0, 0, .08), 0 3px 6px 0 rgba(0, 0, 0, .06), 0 5px 12px 4px rgba(0, 0, 0, .04)",
-        "purpose": "Naive UI light-theme low overlay elevation."
+        "purpose": "Naive UI light theme boxShadow1 for low overlays."
       },
       {
         "name": "naive-light-medium",
         "value": "0 3px 6px -4px rgba(0, 0, 0, .12), 0 6px 16px 0 rgba(0, 0, 0, .08), 0 9px 28px 8px rgba(0, 0, 0, .05)",
-        "purpose": "Naive UI light-theme medium overlay elevation."
+        "purpose": "Naive UI light theme boxShadow2 for medium overlays."
       },
       {
         "name": "naive-light-high",
         "value": "0 6px 16px -9px rgba(0, 0, 0, .08), 0 9px 28px 0 rgba(0, 0, 0, .05), 0 12px 48px 16px rgba(0, 0, 0, .03)",
-        "purpose": "Naive UI light-theme high overlay elevation."
+        "purpose": "Naive UI light theme boxShadow3 for modals, drawers, and dialogs."
       },
       {
         "name": "naive-dark-low",
         "value": "0 1px 2px -2px rgba(0, 0, 0, .24), 0 3px 6px 0 rgba(0, 0, 0, .18), 0 5px 12px 4px rgba(0, 0, 0, .12)",
-        "purpose": "Naive UI dark-theme low overlay elevation."
+        "purpose": "Naive UI dark theme boxShadow1 for low overlays."
       },
       {
         "name": "naive-dark-medium",
         "value": "0 3px 6px -4px rgba(0, 0, 0, .24), 0 6px 12px 0 rgba(0, 0, 0, .16), 0 9px 18px 8px rgba(0, 0, 0, .10)",
-        "purpose": "Naive UI dark-theme medium overlay elevation."
+        "purpose": "Naive UI dark theme boxShadow2 for medium overlays."
       },
       {
         "name": "naive-dark-high",
         "value": "0 6px 16px -9px rgba(0, 0, 0, .08), 0 9px 28px 0 rgba(0, 0, 0, .05), 0 12px 48px 16px rgba(0, 0, 0, .03)",
-        "purpose": "Naive UI dark-theme high overlay elevation."
-      },
-      {
-        "name": "mention-menu-light",
-        "value": "0 8px 24px color-mix(in srgb, #000 12%, transparent)",
-        "purpose": "Product mention suggestion menu elevation in light mode."
-      },
-      {
-        "name": "mention-menu-dark",
-        "value": "0 8px 24px color-mix(in srgb, #000 45%, transparent)",
-        "purpose": "Product mention suggestion menu elevation in dark mode."
+        "purpose": "Naive UI dark theme boxShadow3 for modals, drawers, and dialogs."
       }
     ],
     "motion": [
       {
-        "name": "naive-standard",
+        "name": "naive-ease-in-out",
         "value": "cubic-bezier(.4, 0, .2, 1)",
-        "purpose": "Naive UI standard state and layout easing."
+        "purpose": "Naive UI standard state easing (cubicBezierEaseInOut)."
       },
       {
-        "name": "naive-enter",
+        "name": "naive-ease-out",
         "value": "cubic-bezier(0, 0, .2, 1)",
-        "purpose": "Naive UI entrance and ease-out motion."
+        "purpose": "Naive UI entrance easing (cubicBezierEaseOut)."
       },
       {
-        "name": "naive-exit",
+        "name": "naive-ease-in",
         "value": "cubic-bezier(.4, 0, 1, 1)",
-        "purpose": "Naive UI exit and ease-in motion."
+        "purpose": "Naive UI exit easing (cubicBezierEaseIn)."
+      },
+      {
+        "name": "naive-control",
+        "value": ".3s cubic-bezier(.4, 0, .2, 1)",
+        "purpose": "Naive button and field color, background, opacity, and border transitions."
+      },
+      {
+        "name": "naive-ripple",
+        "value": ".6s",
+        "purpose": "Naive button press ripple duration."
+      },
+      {
+        "name": "dock-border",
+        "value": "160ms ease",
+        "purpose": "Rich message dock border color, including focus-within."
+      },
+      {
+        "name": "dock-min-height",
+        "value": "160ms ease",
+        "purpose": "Rich message editor min-height as the dock grows."
+      },
+      {
+        "name": "menu-tint",
+        "value": "160ms ease-out",
+        "purpose": "Shell menu and notification row background and color tints."
       },
       {
         "name": "message-action-reveal",
         "value": "0.12s ease",
-        "purpose": "Reveals contextual message edit actions on hover or editing state."
+        "purpose": "Reveals message edit and reply actions on hover or while editing."
       },
       {
         "name": "permalink-focus-flash",
@@ -214,12 +229,20 @@
     ],
     "breakpoints": [
       {
-        "name": "directory-wide",
+        "name": "directory-sider",
         "value": "1024px"
       },
       {
-        "name": "spotlight-compact-footer",
+        "name": "room-header-people-count",
+        "value": "640px"
+      },
+      {
+        "name": "spotlight-footer-end",
         "value": "520px"
+      },
+      {
+        "name": "message-dock-hint",
+        "value": "420px"
       }
     ]
   },
@@ -228,81 +251,65 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "naive-ui:NButton[type=primary]",
-      "description": "The default Naive UI primary action used for committed form and flow actions.",
+      "description": "Default Naive primary action for the committed step in a flow.",
       "html": "<button class=\"ds-btn-primary\" type=\"button\">Save changes</button>",
-      "css": ".ds-btn-primary { height: 34px; padding: 0 14px; border: 1px solid var(--primary-color, #18a058); border-radius: 3px; background: var(--primary-color, #18a058); color: #fff; font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; cursor: pointer; } .ds-btn-primary:hover, .ds-btn-primary:focus-visible { border-color: #36ad6a; background: #36ad6a; outline: none; } .ds-btn-primary:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-btn-primary:active { border-color: #0c7a43; background: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-btn-primary { color: #000; } :host-context([data-theme=\"dark\"]) .ds-btn-primary:hover, :host-context([data-theme=\"dark\"]) .ds-btn-primary:focus-visible { border-color: #7fe7c4; background: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-btn-primary:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); } :host-context([data-theme=\"dark\"]) .ds-btn-primary:active { border-color: #5acea7; background: #5acea7; }"
-    },
-    {
-      "name": "Secondary Button",
-      "kind": "button",
-      "refersTo": "naive-ui:NButton[secondary]",
-      "description": "A lower-emphasis Naive UI action used beside or below a primary action.",
-      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Cancel</button>",
-      "css": ".ds-btn-secondary { height: 34px; padding: 0 14px; border: 1px solid transparent; border-radius: 3px; background: rgba(46, 51, 56, .05); color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; cursor: pointer; } .ds-btn-secondary:hover, .ds-btn-secondary:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-btn-secondary:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-btn-secondary:active { background: rgba(46, 51, 56, .13); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-btn-secondary { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-btn-secondary:hover, :host-context([data-theme=\"dark\"]) .ds-btn-secondary:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-btn-secondary:active { background: rgba(255, 255, 255, .08); color: #5acea7; }"
-    },
-    {
-      "name": "Quaternary Icon Button",
-      "kind": "button",
-      "refersTo": "naive-ui:NButton[quaternary][circle]",
-      "description": "A compact toolbar or shell action that stays visually quiet until interaction.",
-      "html": "<button class=\"ds-btn-icon\" type=\"button\" aria-label=\"Search\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg></button>",
-      "css": ".ds-btn-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(51, 54, 57); cursor: pointer; } .ds-btn-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .ds-btn-icon:hover, .ds-btn-icon:focus-visible { background: rgba(46, 51, 56, .09); color: #36ad6a; outline: none; } .ds-btn-icon:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-btn-icon:active { background: rgba(46, 51, 56, .13); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-btn-icon { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-btn-icon:hover, :host-context([data-theme=\"dark\"]) .ds-btn-icon:focus-visible { background: rgba(255, 255, 255, .12); color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-btn-icon:active { background: rgba(255, 255, 255, .08); color: #5acea7; }"
+      "css": ".ds-btn-primary { height: 34px; padding: 0 14px; border: 1px solid #18a058; border-radius: 3px; background: #18a058; color: #fff; font: 400 14px/1 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; cursor: pointer; transition: color .3s cubic-bezier(.4, 0, .2, 1), background-color .3s cubic-bezier(.4, 0, .2, 1), border-color .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-btn-primary:hover, .ds-btn-primary:focus-visible { border-color: #36ad6a; background: #36ad6a; outline: none; }\n.ds-btn-primary:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n.ds-btn-primary:active { border-color: #0c7a43; background: #0c7a43; }\n:host-context([data-theme=\"dark\"]) .ds-btn-primary { border-color: #63e2b7; background: #63e2b7; color: #000; }\n:host-context([data-theme=\"dark\"]) .ds-btn-primary:hover, :host-context([data-theme=\"dark\"]) .ds-btn-primary:focus-visible { border-color: #7fe7c4; background: #7fe7c4; }\n:host-context([data-theme=\"dark\"]) .ds-btn-primary:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }\n:host-context([data-theme=\"dark\"]) .ds-btn-primary:active { border-color: #5acea7; background: #5acea7; }"
     },
     {
       "name": "Text Input",
       "kind": "input",
       "refersTo": "naive-ui:NInput",
-      "description": "The default Naive UI field geometry used inside labeled forms and search controls.",
+      "description": "Default Naive medium field used in labeled forms.",
       "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Project name</span><input class=\"ds-input\" type=\"text\" placeholder=\"Enter a name\"></label>",
-      "css": ".ds-field { display: grid; gap: 6px; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-field-label { padding-left: 2px; } .ds-input { box-sizing: border-box; width: 100%; height: 34px; padding: 0 12px; border: 1px solid rgb(224, 224, 230); border-radius: 3px; background: transparent; color: rgb(51, 54, 57); font: inherit; outline: none; } .ds-input:hover { border-color: #36ad6a; } .ds-input:focus-visible { border-color: #36ad6a; box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } :host-context([data-theme=\"dark\"]) .ds-field { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-input { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-input:hover, :host-context([data-theme=\"dark\"]) .ds-input:focus-visible { border-color: #7fe7c4; } :host-context([data-theme=\"dark\"]) .ds-input:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }"
+      "css": ".ds-field { display: grid; gap: 6px; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; }\n.ds-input { width: 100%; height: 34px; padding: 0 12px; border: 1px solid rgb(224, 224, 230); border-radius: 3px; background: #fff; color: inherit; font: inherit; transition: border-color .3s cubic-bezier(.4, 0, .2, 1), box-shadow .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-input:hover { border-color: #36ad6a; }\n.ds-input:focus-visible { border-color: #36ad6a; outline: none; box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n:host-context([data-theme=\"dark\"]) .ds-field { color: rgba(255, 255, 255, .82); }\n:host-context([data-theme=\"dark\"]) .ds-input { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .1); }\n:host-context([data-theme=\"dark\"]) .ds-input:hover, :host-context([data-theme=\"dark\"]) .ds-input:focus-visible { border-color: #7fe7c4; }\n:host-context([data-theme=\"dark\"]) .ds-input:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }"
     },
     {
       "name": "Status Tag",
       "kind": "chip",
-      "refersTo": "naive-ui:NTag[size=small]",
-      "description": "A small Naive UI tag used for statuses, counts, and keyboard hints.",
-      "html": "<span class=\"ds-tag\">Archived</span>",
-      "css": ".ds-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border: 1px solid rgb(224, 224, 230); border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font: 400 12px/1 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } :host-context([data-theme=\"dark\"]) .ds-tag { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .82); }"
+      "refersTo": "naive-ui:NTag[size=small][bordered=false]",
+      "description": "Small unbordered Naive tag for kind, status, and keyboard hints.",
+      "html": "<span class=\"ds-tag\">Group</span>",
+      "css": ".ds-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font: 400 12px/1 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; }\n:host-context([data-theme=\"dark\"]) .ds-tag { background: rgb(51, 51, 51); color: rgba(255, 255, 255, .82); }"
     },
     {
-      "name": "Bordered Card",
-      "kind": "card",
-      "refersTo": "naive-ui:NCard[size=small]",
-      "description": "The standard small Naive UI container for setup, join, and thread content.",
-      "html": "<section class=\"ds-card\"><strong class=\"ds-card-title\">Workspace setup</strong><p class=\"ds-card-copy\">Complete the next project step.</p></section>",
-      "css": ".ds-card { box-sizing: border-box; padding: 12px 16px 12px; border: 1px solid rgb(239, 239, 245); border-radius: 3px; background: #fff; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-card-title { display: block; color: rgb(31, 34, 37); font-weight: 500; } .ds-card-copy { margin: 6px 0 0; } :host-context([data-theme=\"dark\"]) .ds-card { border-color: rgba(255, 255, 255, .09); background: rgb(24, 24, 28); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-card-title { color: rgba(255, 255, 255, .9); }"
-    },
-    {
-      "name": "Directory Navigation Row",
+      "name": "Directory Room Row",
       "kind": "nav",
-      "refersTo": "product:directory-row",
-      "description": "A compact full-width directory action composed from a quaternary Naive button, icon, label, and badge.",
-      "html": "<button class=\"ds-nav-row\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 7h7l2 2h9v10H3z\"></path></svg><span>General</span><span class=\"ds-nav-badge\">3</span></button>",
-      "css": ".ds-nav-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 3px; background: transparent; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; text-align: left; cursor: pointer; } .ds-nav-row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; } .ds-nav-badge { min-width: 18px; margin-left: auto; padding: 0 5px; border-radius: 9px; background: #18a058; color: #fff; font-size: 12px; text-align: center; } .ds-nav-row:hover, .ds-nav-row:focus-visible { background: rgb(243, 243, 245); color: #18a058; outline: none; } .ds-nav-row:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); } .ds-nav-row:active { background: rgb(237, 237, 239); color: #0c7a43; } :host-context([data-theme=\"dark\"]) .ds-nav-row { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-nav-badge { background: #63e2b7; color: #000; } :host-context([data-theme=\"dark\"]) .ds-nav-row:hover, :host-context([data-theme=\"dark\"]) .ds-nav-row:focus-visible { background: rgba(255, 255, 255, .09); color: #63e2b7; } :host-context([data-theme=\"dark\"]) .ds-nav-row:active { background: rgba(255, 255, 255, .05); color: #5acea7; }"
+      "refersTo": "product:directory-room-row",
+      "description": "Active directory room: small quaternary primary Naive button, kind icon, label, and unread badge.",
+      "html": "<button class=\"ds-nav-row\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><line x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\"></line><line x1=\"4\" x2=\"20\" y1=\"15\" y2=\"15\"></line><line x1=\"10\" x2=\"8\" y1=\"3\" y2=\"21\"></line><line x1=\"16\" x2=\"14\" y1=\"3\" y2=\"21\"></line></svg><span class=\"ds-nav-label\">general</span><span class=\"ds-nav-badge\">3</span></button>",
+      "css": ".ds-nav-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 10px; border: 0; border-radius: 3px; background: transparent; color: #18a058; font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; text-align: left; cursor: pointer; transition: background-color .3s cubic-bezier(.4, 0, .2, 1), color .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-nav-row svg { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.ds-nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.ds-nav-badge { height: 18px; margin-left: auto; padding: 0 6px; border-radius: 9px; background: #d03050; color: #fff; font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }\n.ds-nav-row:hover, .ds-nav-row:focus-visible { background: rgba(46, 51, 56, .09); outline: none; }\n.ds-nav-row:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n.ds-nav-row:active { background: rgba(46, 51, 56, .13); }\n:host-context([data-theme=\"dark\"]) .ds-nav-row { color: #63e2b7; }\n:host-context([data-theme=\"dark\"]) .ds-nav-badge { background: #e88080; }\n:host-context([data-theme=\"dark\"]) .ds-nav-row:hover, :host-context([data-theme=\"dark\"]) .ds-nav-row:focus-visible { background: rgba(255, 255, 255, .12); }\n:host-context([data-theme=\"dark\"]) .ds-nav-row:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }\n:host-context([data-theme=\"dark\"]) .ds-nav-row:active { background: rgba(255, 255, 255, .08); }"
     },
     {
       "name": "Room Header",
       "kind": "custom",
       "refersTo": "product:RoomHeader",
-      "description": "A flat identity strip with room title, kind tag, optional faces or icon, and a bottom border—no card shell.",
-      "html": "<header class=\"ds-room-header\"><span class=\"ds-room-kind\" aria-hidden=\"true\">#</span><span class=\"ds-room-copy\"><span class=\"ds-room-heading\"><strong>general</strong><span class=\"ds-room-tag\">Chat</span></span><small>12 members</small></span></header>",
-      "css": ".ds-room-header { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-bottom: 10px; border-bottom: 1px solid rgb(224, 224, 230); color: rgb(31, 34, 37); font-family: v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-room-kind { flex: 0 0 auto; color: rgb(51, 54, 57); font-size: 16px; line-height: 1; } .ds-room-copy { flex: 1 1 auto; min-width: 0; } .ds-room-heading { display: flex; align-items: center; gap: 8px; min-width: 0; } .ds-room-heading strong { overflow: hidden; margin: 0; font-size: 1.125rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; } .ds-room-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font-size: 12px; line-height: 1; } .ds-room-copy small { display: block; margin-top: 1px; overflow: hidden; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; } :host-context([data-theme=\"dark\"]) .ds-room-header { border-bottom-color: rgba(255, 255, 255, .24); color: rgba(255, 255, 255, .9); } :host-context([data-theme=\"dark\"]) .ds-room-kind { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-tag { background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-room-copy small { color: rgba(255, 255, 255, .52); }"
+      "description": "Flat identity strip: stacked faces are not controls; the people button opens the roster drawer.",
+      "html": "<header class=\"ds-room-header\"><div class=\"ds-room-stack\" aria-hidden=\"true\"><span class=\"ds-room-face\">A</span><span class=\"ds-room-face\">G</span></div><div class=\"ds-room-copy\"><div class=\"ds-room-heading\"><strong>Platform</strong><span class=\"ds-room-tag\">Group</span></div></div><button class=\"ds-room-people\" type=\"button\" aria-label=\"Show 3 members\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path></svg><span class=\"ds-room-people-count\">3 members</span></button></header>",
+      "css": ".ds-room-header { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-bottom: 10px; border-bottom: 1px solid rgb(224, 224, 230); color: rgb(51, 54, 57); font-family: v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; }\n.ds-room-stack { display: flex; align-items: center; flex: 0 0 auto; padding-right: 6px; }\n.ds-room-face { display: grid; place-items: center; width: 22px; height: 22px; margin-right: -6px; border: 2px solid #fff; border-radius: 50%; background: rgb(204, 204, 204); color: #fff; font-size: 10px; font-weight: 500; line-height: 1; }\n.ds-room-face:first-child { z-index: 2; }\n.ds-room-copy { flex: 1 1 auto; min-width: 0; }\n.ds-room-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }\n.ds-room-heading strong { overflow: hidden; margin: 0; font-size: 1.125rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }\n.ds-room-tag { display: inline-flex; flex: 0 0 auto; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font-size: 12px; font-weight: 400; line-height: 1; }\n.ds-room-people { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; height: 28px; margin-left: auto; padding: 0 10px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: 400 12px/1.3 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-room-people svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.ds-room-people:hover, .ds-room-people:focus-visible { background: rgba(46, 51, 56, .09); outline: none; }\n.ds-room-people:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n.ds-room-people:active { background: rgba(46, 51, 56, .13); }\n@media (max-width: 640px) { .ds-room-people-count { display: none; } }\n:host-context([data-theme=\"dark\"]) .ds-room-header { border-bottom-color: rgba(255, 255, 255, .24); color: rgba(255, 255, 255, .82); }\n:host-context([data-theme=\"dark\"]) .ds-room-face { border-color: rgb(16, 16, 20); background: rgba(255, 255, 255, .18); }\n:host-context([data-theme=\"dark\"]) .ds-room-tag { background: rgb(51, 51, 51); color: rgba(255, 255, 255, .82); }\n:host-context([data-theme=\"dark\"]) .ds-room-people:hover, :host-context([data-theme=\"dark\"]) .ds-room-people:focus-visible { background: rgba(255, 255, 255, .12); }\n:host-context([data-theme=\"dark\"]) .ds-room-people:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }\n:host-context([data-theme=\"dark\"]) .ds-room-people:active { background: rgba(255, 255, 255, .08); }"
+    },
+    {
+      "name": "Roster Drawer",
+      "kind": "custom",
+      "refersTo": "product:RoomRosterDrawer",
+      "description": "Right-side Naive drawer listing avatar, name, email when it differs, presence, and an owner tag.",
+      "html": "<aside class=\"ds-roster\" role=\"dialog\" aria-label=\"Members\"><div class=\"ds-roster-header\"><div><span class=\"ds-roster-title\">Members</span><span class=\"ds-roster-count\">3 members</span></div><button class=\"ds-roster-close\" type=\"button\" aria-label=\"Close\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg></button></div><ul class=\"ds-roster-list\"><li class=\"ds-roster-row\"><span class=\"ds-roster-avatar\" aria-hidden=\"true\">A</span><div class=\"ds-roster-copy\"><div class=\"ds-roster-name\"><strong>Ada Lovelace</strong><span class=\"ds-roster-tag\">Owner</span></div><span class=\"ds-roster-email\">ada@example.com</span><span class=\"ds-roster-presence\"><span class=\"ds-roster-dot\"></span>Available</span></div></li><li class=\"ds-roster-row\"><span class=\"ds-roster-avatar\" aria-hidden=\"true\">G</span><div class=\"ds-roster-copy\"><div class=\"ds-roster-name\"><strong>Grace Hopper</strong></div><span class=\"ds-roster-email\">grace@example.com</span><span class=\"ds-roster-presence\"><span class=\"ds-roster-dot ds-roster-dot--offline\"></span>Offline</span></div></li></ul></aside>",
+      "css": ".ds-roster { width: min(100%, 360px); background: #fff; color: rgb(31, 34, 37); box-shadow: 0 6px 16px -9px rgba(0, 0, 0, .08), 0 9px 28px 0 rgba(0, 0, 0, .05), 0 12px 48px 16px rgba(0, 0, 0, .03); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; }\n.ds-roster-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 24px; border-bottom: 1px solid rgb(239, 239, 245); }\n.ds-roster-title { display: block; font-size: 16px; font-weight: 500; line-height: 1.25; }\n.ds-roster-count { display: block; margin-top: 2px; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums; }\n.ds-roster-close { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: rgb(102, 102, 102); cursor: pointer; transition: background-color .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-roster-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }\n.ds-roster-close:hover, .ds-roster-close:focus-visible { background: rgba(0, 0, 0, .09); outline: none; }\n.ds-roster-close:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n.ds-roster-close:active { background: rgba(0, 0, 0, .13); }\n.ds-roster-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 16px 24px; list-style: none; }\n.ds-roster-row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 8px 4px; border-radius: 3px; }\n.ds-roster-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgb(204, 204, 204); color: #fff; font-size: 12px; font-weight: 500; }\n.ds-roster-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; padding-top: 1px; }\n.ds-roster-name { display: flex; align-items: center; gap: 8px; min-width: 0; }\n.ds-roster-name strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }\n.ds-roster-tag { display: inline-flex; flex: 0 0 auto; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font-size: 12px; line-height: 1; }\n.ds-roster-email { overflow: hidden; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }\n.ds-roster-presence { display: inline-flex; align-items: center; gap: 6px; color: rgb(118, 124, 130); font-size: 12px; font-weight: 500; letter-spacing: .01em; line-height: 1.25; }\n.ds-roster-dot { width: 7px; height: 7px; border-radius: 999px; background: #18a058; box-shadow: 0 0 0 1.5px #fff; }\n.ds-roster-dot--offline { background: #8b8f97; }\n:host-context([data-theme=\"dark\"]) .ds-roster { background: rgb(44, 44, 50); color: rgba(255, 255, 255, .9); }\n:host-context([data-theme=\"dark\"]) .ds-roster-header { border-bottom-color: rgba(255, 255, 255, .09); }\n:host-context([data-theme=\"dark\"]) .ds-roster-count, :host-context([data-theme=\"dark\"]) .ds-roster-email, :host-context([data-theme=\"dark\"]) .ds-roster-presence { color: rgba(255, 255, 255, .52); }\n:host-context([data-theme=\"dark\"]) .ds-roster-close { color: rgba(255, 255, 255, .52); }\n:host-context([data-theme=\"dark\"]) .ds-roster-close:hover, :host-context([data-theme=\"dark\"]) .ds-roster-close:focus-visible { background: rgba(255, 255, 255, .12); }\n:host-context([data-theme=\"dark\"]) .ds-roster-close:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }\n:host-context([data-theme=\"dark\"]) .ds-roster-close:active { background: rgba(255, 255, 255, .08); }\n:host-context([data-theme=\"dark\"]) .ds-roster-avatar { background: rgba(255, 255, 255, .18); }\n:host-context([data-theme=\"dark\"]) .ds-roster-tag { background: rgb(51, 51, 51); color: rgba(255, 255, 255, .82); }\n:host-context([data-theme=\"dark\"]) .ds-roster-dot { background: #63e2b7; box-shadow: 0 0 0 1.5px rgb(44, 44, 50); }\n:host-context([data-theme=\"dark\"]) .ds-roster-dot--offline { background: #6b6f76; }"
     },
     {
       "name": "Shell Spotlight Search",
       "kind": "custom",
       "refersTo": "product:ShellSpotlightSearch",
-      "description": "Centered global search modal with large header field, active primary-tint rows, and keyboard-hint footer.",
-      "html": "<section class=\"ds-spotlight\" role=\"dialog\" aria-label=\"Search\"><div class=\"ds-spotlight-header\"><input class=\"ds-spotlight-input\" type=\"search\" placeholder=\"Search projects and messages\" value=\"general\"><span class=\"ds-spotlight-esc\">esc</span></div><button class=\"ds-spotlight-row ds-spotlight-row--active\" type=\"button\"><span class=\"ds-spotlight-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 5h16v14H4z\"></path></svg></span><span class=\"ds-spotlight-copy\"><strong>general</strong><small>Chat · Project Alpha</small></span></button><footer class=\"ds-spotlight-footer\"><span>↑↓ navigate</span><span class=\"ds-spotlight-footer-end\">↵ open</span></footer></section>",
-      "css": ".ds-spotlight { box-sizing: border-box; width: min(580px, 100%); border: 1px solid rgb(224, 224, 230); border-radius: 3px; background: #fff; color: rgb(51, 54, 57); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; overflow: hidden; } .ds-spotlight-header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; border-bottom: 1px solid rgb(239, 239, 245); } .ds-spotlight-input { flex: 1; min-width: 0; height: 40px; padding: 0 4px; border: 0; background: transparent; color: inherit; font: 400 16px/1.4 inherit; outline: none; } .ds-spotlight-esc { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font-size: 12px; } .ds-spotlight-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 3px; background: transparent; color: inherit; text-align: left; cursor: pointer; } .ds-spotlight-row--active, .ds-spotlight-row:hover, .ds-spotlight-row:focus-visible { background: color-mix(in srgb, var(--primary-color, #18a058) 12%, transparent); outline: none; } .ds-spotlight-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgb(243, 243, 245); } .ds-spotlight-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; } .ds-spotlight-copy { display: grid; min-width: 0; flex: 1; } .ds-spotlight-copy strong { overflow: hidden; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; } .ds-spotlight-copy small { overflow: hidden; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; } .ds-spotlight-footer { display: flex; gap: 12px; padding: 8px 14px; border-top: 1px solid rgb(239, 239, 245); color: rgb(118, 124, 130); font-size: 12px; } .ds-spotlight-footer-end { margin-left: auto; } :host-context([data-theme=\"dark\"]) .ds-spotlight { border-color: rgba(255, 255, 255, .24); background: rgb(24, 24, 28); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-spotlight-header, :host-context([data-theme=\"dark\"]) .ds-spotlight-footer { border-color: rgba(255, 255, 255, .09); } :host-context([data-theme=\"dark\"]) .ds-spotlight-esc { background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-spotlight-icon { background: rgba(255, 255, 255, .09); } :host-context([data-theme=\"dark\"]) .ds-spotlight-copy small, :host-context([data-theme=\"dark\"]) .ds-spotlight-footer { color: rgba(255, 255, 255, .52); }"
+      "description": "Bordered Naive modal card with a large search field, primary-tint result rows, and a keyboard-hint footer.",
+      "html": "<section class=\"ds-spotlight\" role=\"dialog\" aria-label=\"Search\"><div class=\"ds-spotlight-header\"><label class=\"ds-spotlight-field\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg><input class=\"ds-spotlight-input\" type=\"search\" placeholder=\"Search projects and messages\" value=\"general\"><span class=\"ds-spotlight-kbd\">esc</span></label></div><button class=\"ds-spotlight-row ds-spotlight-row--active\" type=\"button\"><span class=\"ds-spotlight-icon\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path></svg></span><span class=\"ds-spotlight-copy\"><strong>general</strong><small>Chat · Platform</small></span></button><footer class=\"ds-spotlight-footer\"><span class=\"ds-spotlight-hint\"><span class=\"ds-spotlight-kbd\">↑</span><span class=\"ds-spotlight-kbd\">↓</span> navigate</span><span class=\"ds-spotlight-footer-end\"><span class=\"ds-spotlight-kbd\">⌘K</span> search</span></footer></section>",
+      "css": ".ds-spotlight { width: min(580px, 100%); overflow: hidden; border: 1px solid rgb(239, 239, 245); border-radius: 3px; background: #fff; color: rgb(51, 54, 57); box-shadow: 0 6px 16px -9px rgba(0, 0, 0, .08), 0 9px 28px 0 rgba(0, 0, 0, .05), 0 12px 48px 16px rgba(0, 0, 0, .03); font: 400 14px/1.6 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; }\n.ds-spotlight-header { padding: 19px 24px 12px; }\n.ds-spotlight-field { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 1px solid rgb(224, 224, 230); border-radius: 3px; background: #fff; transition: border-color .3s cubic-bezier(.4, 0, .2, 1), box-shadow .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-spotlight-field svg { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }\n.ds-spotlight-field:hover { border-color: #36ad6a; }\n.ds-spotlight-field:focus-within { border-color: #36ad6a; box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n.ds-spotlight-input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: inherit; font: 400 15px/1.4 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; outline: none; }\n.ds-spotlight-kbd { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; background: #eee; color: rgb(51, 54, 57); font-size: 12px; line-height: 1; }\n.ds-spotlight-row { display: flex; align-items: center; gap: 10px; width: calc(100% - 20px); min-height: 44px; margin: 0 10px 8px; padding: 8px 10px; border: 0; border-radius: 3px; background: transparent; color: inherit; text-align: left; cursor: pointer; }\n.ds-spotlight-row--active, .ds-spotlight-row:hover, .ds-spotlight-row:focus-visible { background: color-mix(in srgb, var(--primary-color, #18a058) 12%, transparent); outline: none; }\n.ds-spotlight-icon { display: grid; flex: 0 0 auto; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgb(250, 250, 252); }\n.ds-spotlight-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }\n.ds-spotlight-copy { display: grid; flex: 1; min-width: 0; }\n.ds-spotlight-copy strong { overflow: hidden; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }\n.ds-spotlight-copy small { overflow: hidden; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }\n.ds-spotlight-footer { display: flex; gap: 16px; align-items: center; padding: 8px 14px; border-top: 1px solid rgb(239, 239, 245); color: rgb(118, 124, 130); font-size: 12px; }\n.ds-spotlight-hint { display: inline-flex; align-items: center; gap: 6px; }\n.ds-spotlight-footer-end { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }\n@media (max-width: 520px) { .ds-spotlight-footer-end { display: none; } }\n:host-context([data-theme=\"dark\"]) .ds-spotlight { border-color: rgba(255, 255, 255, .09); background: rgb(44, 44, 50); color: rgba(255, 255, 255, .82); }\n:host-context([data-theme=\"dark\"]) .ds-spotlight-field { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .1); }\n:host-context([data-theme=\"dark\"]) .ds-spotlight-field:hover, :host-context([data-theme=\"dark\"]) .ds-spotlight-field:focus-within { border-color: #7fe7c4; }\n:host-context([data-theme=\"dark\"]) .ds-spotlight-field:focus-within { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }\n:host-context([data-theme=\"dark\"]) .ds-spotlight-kbd { background: rgb(51, 51, 51); color: rgba(255, 255, 255, .82); }\n:host-context([data-theme=\"dark\"]) .ds-spotlight-icon { background: rgba(255, 255, 255, .06); }\n:host-context([data-theme=\"dark\"]) .ds-spotlight-copy small, :host-context([data-theme=\"dark\"]) .ds-spotlight-footer { color: rgba(255, 255, 255, .52); }\n:host-context([data-theme=\"dark\"]) .ds-spotlight-footer { border-top-color: rgba(255, 255, 255, .09); }"
     },
     {
       "name": "Rich Message Field",
       "kind": "input",
       "refersTo": "product:RichMessageField",
-      "description": "Action-footer writing dock: always-visible format footer and small primary Send on one 8px-radius card.",
-      "html": "<div class=\"ds-message-dock\"><div class=\"ds-message-editor\" contenteditable=\"true\" role=\"textbox\" aria-label=\"Message\">Write a message</div><div class=\"ds-message-footer\"><div class=\"ds-message-formats\"><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Bold\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6V4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z\"></path></svg></button><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Italic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><line x1=\"19\" x2=\"10\" y1=\"4\" y2=\"4\"></line><line x1=\"14\" x2=\"5\" y1=\"20\" y2=\"20\"></line><line x1=\"15\" x2=\"9\" y1=\"4\" y2=\"20\"></line></svg></button><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Code\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><polyline points=\"16 18 22 12 16 6\"></polyline><polyline points=\"8 6 2 12 8 18\"></polyline></svg></button><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Link\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"></path><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"></path></svg></button></div><button class=\"ds-message-send\" type=\"button\">Send</button></div></div>",
-      "css": ".ds-message-dock { box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 8px; color: rgb(51, 54, 57); background: transparent; font: 400 14px/1.5 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; transition: border-color 160ms ease; } .ds-message-dock:focus-within { border-color: var(--primary-color, #18a058); } .ds-message-editor { min-height: 1.5rem; max-height: 12rem; padding: 8px 12px; outline: none; overflow-wrap: anywhere; caret-color: var(--primary-color, #18a058); } .ds-message-footer { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 8px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); } .ds-message-formats { display: flex; flex: 1; align-items: center; gap: 1px; min-width: 0; } .ds-message-tool { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; } .ds-message-tool svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .ds-message-tool:hover, .ds-message-tool:focus-visible { background: rgba(46, 51, 56, .09); color: var(--primary-color, #18a058); outline: none; } .ds-message-tool:active { background: rgba(46, 51, 56, .13); } .ds-message-send { flex-shrink: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 3px; background: var(--primary-color, #18a058); color: #fff; font: 400 14px/1 inherit; cursor: pointer; } .ds-message-send:hover { background: #36ad6a; } .ds-message-send:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color, #18a058) 35%, transparent); } :host-context([data-theme=\"dark\"]) .ds-message-dock { border-color: rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-message-dock:focus-within { border-color: var(--primary-color, #63e2b7); } :host-context([data-theme=\"dark\"]) .ds-message-tool:hover, :host-context([data-theme=\"dark\"]) .ds-message-tool:focus-visible { background: rgba(255, 255, 255, .12); color: var(--primary-color, #63e2b7); } :host-context([data-theme=\"dark\"]) .ds-message-send { background: var(--primary-color, #63e2b7); color: rgb(16, 16, 20); } :host-context([data-theme=\"dark\"]) .ds-message-send:hover { background: #7fe7c4; }"
+      "description": "8px writing dock with a 28px edit rail, editor, tiny format buttons, and a small primary Send.",
+      "html": "<div class=\"ds-message-dock\"><div class=\"ds-message-rail\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20h9\"></path><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z\"></path></svg><span class=\"ds-message-rail-title\">Editing</span><span class=\"ds-message-rail-preview\">Previous line</span><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Cancel edit\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg></button></div><div class=\"ds-message-editor\" contenteditable=\"true\" role=\"textbox\" aria-label=\"Message\">Write a message</div><div class=\"ds-message-footer\"><div class=\"ds-message-formats\"><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Bold\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z\"></path><path d=\"M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z\"></path></svg></button><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Italic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><line x1=\"19\" x2=\"10\" y1=\"4\" y2=\"4\"></line><line x1=\"14\" x2=\"5\" y1=\"20\" y2=\"20\"></line><line x1=\"15\" x2=\"9\" y1=\"4\" y2=\"20\"></line></svg></button><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Code\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><polyline points=\"16 18 22 12 16 6\"></polyline><polyline points=\"8 6 2 12 8 18\"></polyline></svg></button><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Link\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"></path><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"></path></svg></button></div><button class=\"ds-message-tool\" type=\"button\" aria-label=\"Expand\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><polyline points=\"15 3 21 3 21 9\"></polyline><polyline points=\"9 21 3 21 3 15\"></polyline><line x1=\"21\" x2=\"14\" y1=\"3\" y2=\"10\"></line><line x1=\"3\" x2=\"10\" y1=\"21\" y2=\"14\"></line></svg></button><button class=\"ds-message-send\" type=\"button\">Send</button></div></div>",
+      "css": ".ds-message-dock { display: flex; flex-direction: column; overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 8px; background: transparent; color: rgb(51, 54, 57); font: 400 14px/1.5 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; transition: border-color 160ms ease; }\n.ds-message-dock:focus-within { border-color: var(--primary-color, #18a058); }\n.ds-message-rail { display: flex; align-items: center; gap: 8px; height: 28px; min-width: 0; padding: 0 8px 0 12px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); background: color-mix(in srgb, var(--primary-color, #18a058) 8%, transparent); }\n.ds-message-rail > svg { width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: var(--primary-color, #18a058); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ds-message-rail-title { flex: 0 0 auto; color: var(--primary-color, #18a058); font-size: 12px; letter-spacing: .01em; line-height: 1.2; }\n.ds-message-rail-preview { overflow: hidden; flex: 1; min-width: 0; color: rgb(118, 124, 130); font-size: 12px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }\n.ds-message-editor { min-height: 1.5rem; max-height: 12rem; padding: 8px 12px; outline: none; overflow-wrap: anywhere; caret-color: var(--primary-color, #18a058); transition: min-height 160ms ease; }\n.ds-message-footer { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 8px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }\n.ds-message-formats { display: flex; flex: 1; align-items: center; gap: 1px; min-width: 0; }\n.ds-message-tool { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color .3s cubic-bezier(.4, 0, .2, 1), color .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-message-tool svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ds-message-tool:hover, .ds-message-tool:focus-visible { background: rgba(46, 51, 56, .09); outline: none; }\n.ds-message-tool:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n.ds-message-tool:active { background: rgba(46, 51, 56, .13); }\n.ds-message-send { flex: 0 0 auto; height: 28px; padding: 0 10px; border: 0; border-radius: 3px; background: var(--primary-color, #18a058); color: #fff; font: 400 14px/1 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"; cursor: pointer; transition: background-color .3s cubic-bezier(.4, 0, .2, 1); }\n.ds-message-send:hover, .ds-message-send:focus-visible { background: #36ad6a; outline: none; }\n.ds-message-send:focus-visible { box-shadow: 0 0 0 2px rgba(24, 160, 88, .2); }\n.ds-message-send:active { background: #0c7a43; }\n:host-context([data-theme=\"dark\"]) .ds-message-dock { color: rgba(255, 255, 255, .82); }\n:host-context([data-theme=\"dark\"]) .ds-message-dock:focus-within { border-color: var(--primary-color, #63e2b7); }\n:host-context([data-theme=\"dark\"]) .ds-message-rail { background: color-mix(in srgb, var(--primary-color, #63e2b7) 8%, transparent); }\n:host-context([data-theme=\"dark\"]) .ds-message-rail > svg, :host-context([data-theme=\"dark\"]) .ds-message-rail-title { color: var(--primary-color, #63e2b7); stroke: var(--primary-color, #63e2b7); }\n:host-context([data-theme=\"dark\"]) .ds-message-rail-preview { color: rgba(255, 255, 255, .52); }\n:host-context([data-theme=\"dark\"]) .ds-message-editor { caret-color: var(--primary-color, #63e2b7); }\n:host-context([data-theme=\"dark\"]) .ds-message-tool:hover, :host-context([data-theme=\"dark\"]) .ds-message-tool:focus-visible { background: rgba(255, 255, 255, .12); }\n:host-context([data-theme=\"dark\"]) .ds-message-tool:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }\n:host-context([data-theme=\"dark\"]) .ds-message-tool:active { background: rgba(255, 255, 255, .08); }\n:host-context([data-theme=\"dark\"]) .ds-message-send { background: var(--primary-color, #63e2b7); color: #000; }\n:host-context([data-theme=\"dark\"]) .ds-message-send:hover, :host-context([data-theme=\"dark\"]) .ds-message-send:focus-visible { background: #7fe7c4; }\n:host-context([data-theme=\"dark\"]) .ds-message-send:focus-visible { box-shadow: 0 0 0 2px rgba(99, 226, 183, .2); }\n:host-context([data-theme=\"dark\"]) .ds-message-send:active { background: #5acea7; }"
     }
   ],
   "narrative": {

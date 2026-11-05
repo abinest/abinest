@@ -3,7 +3,6 @@ import { type MessageAuthor } from "@app/contracts";
 import { useQuery } from "@tanstack/vue-query";
 import { NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
@@ -12,12 +11,12 @@ import { roomsApi } from "@/api/rooms.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
 import RoomHeader from "@/components/rooms/RoomHeader.vue";
+import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import RoomRosterDrawer from "@/components/rooms/RoomRosterDrawer.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
 
-const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { messageFor } = useErrorMessage();
@@ -120,7 +119,7 @@ function personLabel(person: MessageAuthor | null): string {
   <div class="room-view">
     <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true" />
     <PageTitle v-else-if="headerTitle" :title="headerTitle" />
-    <NText v-if="pagePending" depth="3">{{ t("common.loading") }}</NText>
+    <RoomPendingState v-if="pagePending" class="room-view-pending" />
     <NText v-else-if="pageError" type="error">{{ pageError }}</NText>
     <NText v-if="navError" type="error">{{ navError }}</NText>
     <NText v-if="focusError" type="error">{{ focusError }}</NText>
@@ -152,6 +151,7 @@ function personLabel(person: MessageAuthor | null): string {
   min-height: 0;
 }
 
+.room-view-pending,
 .room-view-stream,
 .room-view-threads {
   flex: 1;

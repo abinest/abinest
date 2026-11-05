@@ -17,6 +17,7 @@ import { useI18n } from "vue-i18n";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
+import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import ThreadCard from "@/components/rooms/ThreadCard.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
@@ -237,7 +238,7 @@ function onSubmit(value: { title: string; body?: string }): void {
       />
     </template>
 
-    <NText v-if="rootsQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
+    <RoomPendingState v-if="rootsQuery.isPending.value" variant="threads" />
     <NText v-else-if="rootsQuery.isError.value" type="error">
       {{ messageFor(rootsQuery.error.value) }}
     </NText>

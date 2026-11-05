@@ -88,6 +88,13 @@ throw new Error("user row missing in db");
 - Access the DB only through the injected `PrismaService`; never instantiate `PrismaClient` directly.
   Prisma 7 connects via the `PrismaPg` driver adapter using `config.databaseUrl`. The generated client
   in `src/generated/prisma` is git/lint-ignored — do not edit it.
+- Prefer the Prisma Client query API. Do not use `$queryRaw` or `$executeRaw` when `findMany`,
+  `create`, `update`, `upsert`, `delete`, `groupBy`, `aggregate`, relations, or an interactive
+  transaction can express the query.
+- Raw SQL is a last resort for queries Prisma cannot express (row locks such as `FOR UPDATE`,
+  window functions, Postgres-specific operators). Use a parameterized tagged template, keep the
+  statement narrow, and add a short comment stating why the client API is insufficient. Never
+  interpolate untrusted input into the SQL string.
 - Schema: ids `@default(cuid())`, `createdAt`/`updatedAt` where meaningful, `@@map("...")` snake_case
   tables, `@@index` on FKs/hot lookups, `onDelete: Cascade` on ownership relations.
 - After changing `schema.prisma`, create a migration (see below) and regenerate

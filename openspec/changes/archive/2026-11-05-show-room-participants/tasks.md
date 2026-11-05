@@ -13,11 +13,11 @@
 
 ## 3. Panel roster drawer
 
-- [ ] 3.1 Run Impeccable context once this session against `apps/panel/src/components/rooms/RoomHeader.vue`, read `apps/panel/PRODUCT.md` and `apps/panel/DESIGN.md`, and load Operate-mode craft-floor guidance before UI edits.
-- [ ] 3.2 Make the group stacked faces and member count, and a new announcement member count, one accessible header control that emits open; pass through `avatarUpdatedAt` instead of null; omit the control on `CHAT` and `PRIVATE`; verify the header shows the announcement count from `participants.length` and does not render the control for chat/private.
-- [ ] 3.3 Add a right `NDrawer` on `RoomView` (not `AppLayout`) that lists `room.participants` with `PresenceIndicator` + `PersonAvatar`, name-or-email, and a localized owner tag only when `role` is `OWNER`; no add/remove/leave/search/DM; verify opening from the header, dismissing without a route change, and that `CHAT`/`PRIVATE` never mount it.
-- [ ] 3.4 Add TR/EN strings for the roster control name, drawer title, owner tag, and empty-count copy if needed; update `DESIGN.md` Room Header notes for the drawer; verify locale keys exist in both files with no hard-coded user-facing strings.
-- [ ] 3.5 Verify the roster in the browser at desktop and `<1024px`, light and dark: group and thread drawers, archived thread still lists members, presence dots on rows, stacked faces show avatars, directory left drawer still independent, Naive defaults with no `themeOverrides`.
+- [x] 3.1 Run Impeccable context once this session against `apps/panel/src/components/rooms/RoomHeader.vue`, read `apps/panel/PRODUCT.md` and `apps/panel/DESIGN.md`, and load Operate-mode craft-floor guidance before UI edits.
+- [x] 3.2 Make the group stacked faces and member count, and a new announcement member count, one accessible header control that emits open; pass through `avatarUpdatedAt` instead of null; omit the control on `CHAT` and `PRIVATE`; verify the header shows the announcement count from `participants.length` and does not render the control for chat/private.
+- [x] 3.3 Add a right `NDrawer` on `RoomView` (not `AppLayout`) that lists `room.participants` with `PresenceIndicator` + `PersonAvatar`, name-or-email, and a localized owner tag only when `role` is `OWNER`; no add/remove/leave/search/DM; verify opening from the header, dismissing without a route change, and that `CHAT`/`PRIVATE` never mount it.
+- [x] 3.4 Add TR/EN strings for the roster control name, drawer title, owner tag, and empty-count copy if needed; update `DESIGN.md` Room Header notes for the drawer; verify locale keys exist in both files with no hard-coded user-facing strings.
+- [x] 3.5 Verify the roster in the browser at desktop and `<1024px`, light and dark: group and thread drawers, archived thread still lists members, presence dots on rows, stacked faces show avatars, directory left drawer still independent, Naive defaults with no `themeOverrides`.
 
 ## 4. Verification
 

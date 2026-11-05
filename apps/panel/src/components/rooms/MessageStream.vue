@@ -9,14 +9,15 @@ import { useRouter } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
+import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
 import MessageQuoteBar from "@/components/rooms/MessageQuoteBar.vue";
-import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { firstLineMessagePreview } from "@/lib/message-preview";
@@ -628,7 +629,7 @@ function openQuotePermalink(parentId: string): void {
     <div class="message-stream-body">
       <div ref="scroller" class="message-stream-scroller">
         <div class="message-stream-stack">
-          <NText v-if="pagePending" depth="3">{{ t("common.loading") }}</NText>
+          <RoomPendingState v-if="pagePending" variant="stream" />
           <NText v-else-if="pageError" type="error">{{ messageFor(pageError) }}</NText>
           <template v-else>
             <NButton
