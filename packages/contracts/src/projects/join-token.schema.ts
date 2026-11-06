@@ -35,12 +35,14 @@ export const joinTokenListSchema = z.object({
 
 export type JoinTokenList = z.infer<typeof joinTokenListSchema>;
 
-export const projectMemberSchema = z.object({
-  userId: z.string(),
-  email: z.string(),
-  name: z.string().nullable(),
-  role: membershipRoleSchema,
-});
+export const projectMemberSchema = z
+  .object({
+    userId: z.string(),
+    email: z.string(),
+    name: z.string().nullable(),
+    role: membershipRoleSchema,
+  })
+  .strict();
 
 export type ProjectMember = z.infer<typeof projectMemberSchema>;
 

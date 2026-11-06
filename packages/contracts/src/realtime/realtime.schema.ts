@@ -66,6 +66,7 @@ export const roomUnreadUpdatedEventSchema = z.object({
   roomId: z.string(),
   unreadCount: z.number().int().nonnegative(),
   lastMessageSequence: z.number().int().nonnegative(),
+  mentioned: z.boolean(),
 });
 
 export type RoomUnreadUpdatedEvent = z.infer<typeof roomUnreadUpdatedEventSchema>;
@@ -78,6 +79,14 @@ export const roomReadUpdatedEventSchema = z.object({
 });
 
 export type RoomReadUpdatedEvent = z.infer<typeof roomReadUpdatedEventSchema>;
+
+export const roomMuteUpdatedEventSchema = z.object({
+  type: z.literal("room.mute.updated"),
+  roomId: z.string(),
+  mutedAt: z.string().datetime().nullable(),
+});
+
+export type RoomMuteUpdatedEvent = z.infer<typeof roomMuteUpdatedEventSchema>;
 
 /** Personal signal to refetch the directory after room visibility changes. */
 export const directoryChangedEventSchema = z.object({
@@ -92,6 +101,7 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   messageUpdatedEventSchema,
   roomUnreadUpdatedEventSchema,
   roomReadUpdatedEventSchema,
+  roomMuteUpdatedEventSchema,
   directoryChangedEventSchema,
   presenceUpdatedEventSchema,
   presenceSelfUpdatedEventSchema,

@@ -34,13 +34,15 @@ export const globalSearchQuerySchema = z
 export type GlobalSearchQuery = z.infer<typeof globalSearchQuerySchema>;
 
 /** Person hit — fields needed to open or navigate to a private room. */
-export const searchPersonItemSchema = z.object({
-  id: z.string(),
-  email: z.email(),
-  name: z.string().nullable(),
-  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
-  privateRoomId: z.string().nullable(),
-});
+export const searchPersonItemSchema = z
+  .object({
+    id: z.string(),
+    email: z.email(),
+    name: z.string().nullable(),
+    avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
+    privateRoomId: z.string().nullable(),
+  })
+  .strict();
 
 export type SearchPersonItem = z.infer<typeof searchPersonItemSchema>;
 
