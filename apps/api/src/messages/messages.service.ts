@@ -274,7 +274,7 @@ export class MessagesService {
     if (committed.privateParticipantUserIds) {
       this.realtime.emitDirectoryChanged(committed.privateParticipantUserIds, room.id);
     }
-    await this.emitAfterCommit(room, message, null, null);
+    await this.emitAfterCommit(room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
   }
@@ -345,6 +345,7 @@ export class MessagesService {
         message,
         committed.threadId,
         committed.threadLastActivityAt.toISOString(),
+        committed.mentionRows,
       );
       await this.notifyMentions(message, committed.mentionRows);
       return message;
@@ -384,7 +385,7 @@ export class MessagesService {
     });
 
     const message = toMessage(committed.row, room.kind);
-    await this.emitAfterCommit(room, message, null, null);
+    await this.emitAfterCommit(room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
   }
@@ -489,6 +490,7 @@ export class MessagesService {
     message: Message,
     threadId: string | null,
     threadLastActivityAt: string | null,
+    mentionRows: MentionRowInput[],
   ): Promise<void> {
     this.realtime.emitMessageCreated({
       type: "message.created",
@@ -504,16 +506,21 @@ export class MessagesService {
       return;
     }
 
+    const everyone = mentionRows.some((row) => row.kind === "EVERYONE");
     await Promise.all(
       others.map(async (row) => {
         const unreadByRoom = await countUnreadByRoom(this.prisma, row.userId, [
           { roomId: room.id, lastReadSequence: row.lastReadSequence },
         ]);
+        const mentioned =
+          everyone ||
+          mentionRows.some((mention) => mention.kind === "USER" && mention.userId === row.userId);
         this.realtime.emitToUser(row.userId, {
           type: "room.unread.updated",
           roomId: room.id,
           unreadCount: unreadByRoom.get(room.id) ?? 0,
           lastMessageSequence: message.sequence,
+          mentioned,
         });
       }),
     );

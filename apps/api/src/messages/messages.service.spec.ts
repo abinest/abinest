@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  serializeUserMention,
   createAnnouncementReplySchema,
   createAnnouncementRootSchema,
   createChatMessageSchema,
@@ -374,6 +375,50 @@ describe("MessagesService", () => {
       }),
     );
     expect(realtime.emitMessageCreated).toHaveBeenCalled();
+  });
+
+  it("sets mentioned from in-transaction mention rows and skips the author", async () => {
+    stubWorkspaceRoom();
+    const row = messageRow({ body: `hi ${serializeUserMention("user-b")}` });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+    prisma.roomParticipant.findMany.mockResolvedValue([
+      { userId: "user-a", lastReadSequence: 0 },
+      { userId: "user-b", lastReadSequence: 4 },
+    ]);
+
+    await service.create("user-a", "room-chat", { body: `hi ${serializeUserMention("user-b")}` });
+
+    expect(realtime.emitToUser).toHaveBeenCalledTimes(1);
+    expect(realtime.emitToUser).toHaveBeenCalledWith("user-b", {
+      type: "room.unread.updated",
+      roomId: "room-chat",
+      unreadCount: 0,
+      lastMessageSequence: 1,
+      mentioned: true,
+    });
+    expect(realtime.emitToUser).not.toHaveBeenCalledWith("user-a", expect.anything());
+
+    realtime.emitToUser.mockClear();
+    prisma.roomParticipant.findMany.mockResolvedValue([{ userId: "user-b", lastReadSequence: 4 }]);
+    const plain = messageRow({ body: "merhaba" });
+    prisma.message.create.mockResolvedValue(plain);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(plain);
+    await service.create("user-a", "room-chat", { body: "merhaba" });
+    expect(realtime.emitToUser).toHaveBeenCalledWith(
+      "user-b",
+      expect.objectContaining({ mentioned: false }),
+    );
+
+    realtime.emitToUser.mockClear();
+    const everyone = messageRow({ body: "hey @everyone" });
+    prisma.message.create.mockResolvedValue(everyone);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(everyone);
+    await service.create("user-a", "room-chat", { body: "hey @everyone" });
+    expect(realtime.emitToUser).toHaveBeenCalledWith(
+      "user-b",
+      expect.objectContaining({ mentioned: true }),
+    );
   });
 
   it("rejects a title on a chat room", async () => {
