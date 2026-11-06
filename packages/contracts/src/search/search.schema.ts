@@ -25,9 +25,11 @@ export const globalSearchQuerySchema = z
     peopleLimit: searchGroupLimitSchema,
     roomsLimit: searchGroupLimitSchema,
     messagesLimit: searchGroupLimitSchema,
+    filesLimit: searchGroupLimitSchema,
     peopleCursor: z.string().min(1).optional(),
     roomsCursor: z.string().min(1).optional(),
     messagesCursor: z.string().min(1).optional(),
+    filesCursor: z.string().min(1).optional(),
   })
   .strict();
 
@@ -79,6 +81,17 @@ export const searchMessageItemSchema = z.object({
 
 export type SearchMessageItem = z.infer<typeof searchMessageItemSchema>;
 
+/** Attached-file hit — name, owning message, and room context. */
+export const searchFileItemSchema = z.object({
+  id: z.string(),
+  originalName: z.string(),
+  messageId: z.string(),
+  preview: z.string(),
+  room: searchMessageRoomSchema,
+});
+
+export type SearchFileItem = z.infer<typeof searchFileItemSchema>;
+
 export const searchGroupPageSchema = <TItem extends z.ZodTypeAny>(itemSchema: TItem) =>
   z.object({
     items: z.array(itemSchema),
@@ -88,16 +101,19 @@ export const searchGroupPageSchema = <TItem extends z.ZodTypeAny>(itemSchema: TI
 export const searchPeoplePageSchema = searchGroupPageSchema(searchPersonItemSchema);
 export const searchRoomsPageSchema = searchGroupPageSchema(searchRoomItemSchema);
 export const searchMessagesPageSchema = searchGroupPageSchema(searchMessageItemSchema);
+export const searchFilesPageSchema = searchGroupPageSchema(searchFileItemSchema);
 
 export type SearchPeoplePage = z.infer<typeof searchPeoplePageSchema>;
 export type SearchRoomsPage = z.infer<typeof searchRoomsPageSchema>;
 export type SearchMessagesPage = z.infer<typeof searchMessagesPageSchema>;
+export type SearchFilesPage = z.infer<typeof searchFilesPageSchema>;
 
 /** Grouped Spotlight response for `GET /search`. */
 export const globalSearchResponseSchema = z.object({
   people: searchPeoplePageSchema,
   rooms: searchRoomsPageSchema,
   messages: searchMessagesPageSchema,
+  files: searchFilesPageSchema,
 });
 
 export type GlobalSearchResponse = z.infer<typeof globalSearchResponseSchema>;

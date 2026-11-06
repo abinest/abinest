@@ -32,6 +32,7 @@ const tr: MessageSchema = {
     searchPeople: "Kişiler",
     searchRooms: "Odalar",
     searchMessages: "Mesajlar",
+    searchFiles: "Dosyalar",
     searchEmpty: "Eşleşme yok. Başka bir ad, oda, e-posta veya ifade deneyin.",
     searchLoadMore: "Daha fazla",
     searchRetry: "Yeniden dene",

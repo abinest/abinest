@@ -1,0 +1,27 @@
+meta {
+  name: Files load more
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/search?q={{searchQuery}}&filesCursor={{filesCursor}}&peopleLimit=0&roomsLimit=0&messagesLimit=0
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("pages files while skipping people, rooms, and messages", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("files");
+    expect(body.people.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.rooms.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.messages.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.files.items).to.be.an("array");
+  });
+}

@@ -14,6 +14,13 @@ export interface RoomsSearchCursor {
   q: string;
 }
 
+export interface FilesSearchCursor {
+  kind: "files";
+  score: number;
+  id: string;
+  q: string;
+}
+
 export interface MessagesSearchCursor {
   kind: "messages";
   score: number;
@@ -22,7 +29,8 @@ export interface MessagesSearchCursor {
   q: string;
 }
 
-export type SearchCursor = PeopleSearchCursor | RoomsSearchCursor | MessagesSearchCursor;
+export type SearchCursor =
+  PeopleSearchCursor | RoomsSearchCursor | MessagesSearchCursor | FilesSearchCursor;
 
 /** Signs a seek cursor as `base64url(payload).hmac`. */
 export function encodeSearchCursor(secret: string, cursor: SearchCursor): string {
@@ -81,7 +89,7 @@ function isSearchCursor(value: unknown): value is SearchCursor {
   if (typeof row.q !== "string" || typeof row.id !== "string" || typeof row.score !== "number") {
     return false;
   }
-  if (row.kind === "people" || row.kind === "rooms") {
+  if (row.kind === "people" || row.kind === "rooms" || row.kind === "files") {
     return true;
   }
   if (row.kind === "messages") {

@@ -2,12 +2,14 @@
 import {
   SEARCH_DEFAULT_GROUP_LIMIT,
   SEARCH_MIN_QUERY_LENGTH,
+  type SearchFileItem,
   type SearchMessageItem,
   type SearchPersonItem,
   type SearchRoomItem,
 } from "@app/contracts";
 import {
   ArchiveIcon,
+  FileIcon,
   HashIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
@@ -44,11 +46,12 @@ import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useShellSearch } from "@/composables/useShellSearch";
-
-type SpotlightRow =
-  | { kind: "person"; item: SearchPersonItem }
-  | { kind: "room"; item: SearchRoomItem }
-  | { kind: "message"; item: SearchMessageItem };
+import {
+  filePermalink,
+  fileSecondLine,
+  spotlightKeyboardRows,
+  type SpotlightRow,
+} from "@/lib/spotlight-rows";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -67,12 +70,15 @@ const activeIndex = ref(0);
 const people = ref<SearchPersonItem[]>([]);
 const rooms = ref<SearchRoomItem[]>([]);
 const messages = ref<SearchMessageItem[]>([]);
+const files = ref<SearchFileItem[]>([]);
 const peopleNextCursor = ref<string | null>(null);
 const roomsNextCursor = ref<string | null>(null);
 const messagesNextCursor = ref<string | null>(null);
+const filesNextCursor = ref<string | null>(null);
 const loadingMorePeople = ref(false);
 const loadingMoreRooms = ref(false);
 const loadingMoreMessages = ref(false);
+const loadingMoreFiles = ref(false);
 
 const trimmed = computed(() => searchText.value.trim());
 const canSearch = computed(() => debouncedQ.value.length >= SEARCH_MIN_QUERY_LENGTH);
@@ -94,9 +100,11 @@ function resetGroups(): void {
   people.value = [];
   rooms.value = [];
   messages.value = [];
+  files.value = [];
   peopleNextCursor.value = null;
   roomsNextCursor.value = null;
   messagesNextCursor.value = null;
+  filesNextCursor.value = null;
   activeIndex.value = 0;
 }
 
@@ -123,6 +131,7 @@ const searchQuery = useQuery({
       peopleLimit: SEARCH_DEFAULT_GROUP_LIMIT,
       roomsLimit: SEARCH_DEFAULT_GROUP_LIMIT,
       messagesLimit: SEARCH_DEFAULT_GROUP_LIMIT,
+      filesLimit: SEARCH_DEFAULT_GROUP_LIMIT,
     }),
 });
 
@@ -135,20 +144,28 @@ watch(
     people.value = data.people.items;
     rooms.value = data.rooms.items;
     messages.value = data.messages.items;
+    files.value = data.files.items;
     peopleNextCursor.value = data.people.nextCursor;
     roomsNextCursor.value = data.rooms.nextCursor;
     messagesNextCursor.value = data.messages.nextCursor;
+    filesNextCursor.value = data.files.nextCursor;
   },
 );
 
-const rows = computed<SpotlightRow[]>(() => [
-  ...people.value.map((item) => ({ kind: "person" as const, item })),
-  ...rooms.value.map((item) => ({ kind: "room" as const, item })),
-  ...messages.value.map((item) => ({ kind: "message" as const, item })),
-]);
+const rows = computed<SpotlightRow[]>(() =>
+  spotlightKeyboardRows({
+    people: people.value,
+    rooms: rooms.value,
+    messages: messages.value,
+    files: files.value,
+  }),
+);
 
 const peopleOffset = computed(() => people.value.length);
 const roomsOffset = computed(() => people.value.length + rooms.value.length);
+const messagesOffset = computed(
+  () => people.value.length + rooms.value.length + messages.value.length,
+);
 
 const pending = computed(() => canSearch.value && searchQuery.isPending.value);
 const hasError = computed(() => searchQuery.isError.value);
@@ -221,6 +238,7 @@ async function loadMorePeople(): Promise<void> {
       peopleLimit: SEARCH_DEFAULT_GROUP_LIMIT,
       roomsLimit: 0,
       messagesLimit: 0,
+      filesLimit: 0,
       peopleCursor: cursor,
     });
     people.value = [...people.value, ...page.people.items];
@@ -244,6 +262,7 @@ async function loadMoreRooms(): Promise<void> {
       peopleLimit: 0,
       roomsLimit: SEARCH_DEFAULT_GROUP_LIMIT,
       messagesLimit: 0,
+      filesLimit: 0,
       roomsCursor: cursor,
     });
     rooms.value = [...rooms.value, ...page.rooms.items];
@@ -267,6 +286,7 @@ async function loadMoreMessages(): Promise<void> {
       peopleLimit: 0,
       roomsLimit: 0,
       messagesLimit: SEARCH_DEFAULT_GROUP_LIMIT,
+      filesLimit: 0,
       messagesCursor: cursor,
     });
     messages.value = [...messages.value, ...page.messages.items];
@@ -275,6 +295,30 @@ async function loadMoreMessages(): Promise<void> {
     message.error(messageFor(error));
   } finally {
     loadingMoreMessages.value = false;
+  }
+}
+
+async function loadMoreFiles(): Promise<void> {
+  const cursor = filesNextCursor.value;
+  if (!cursor || loadingMoreFiles.value) {
+    return;
+  }
+  loadingMoreFiles.value = true;
+  try {
+    const page = await searchApi.search({
+      q: debouncedQ.value,
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: SEARCH_DEFAULT_GROUP_LIMIT,
+      filesCursor: cursor,
+    });
+    files.value = [...files.value, ...page.files.items];
+    filesNextCursor.value = page.files.nextCursor;
+  } catch (error) {
+    message.error(messageFor(error));
+  } finally {
+    loadingMoreFiles.value = false;
   }
 }
 
@@ -367,6 +411,11 @@ async function activateRow(row: SpotlightRow): Promise<void> {
     if (row.item.kind === "GROUP") {
       void unhideGroupInBackground(row.item.id);
     }
+    return;
+  }
+  if (row.kind === "file") {
+    searchOpen.value = false;
+    await router.push(filePermalink(row.item));
     return;
   }
   searchOpen.value = false;
@@ -658,6 +707,52 @@ function rowId(index: number): string {
               quaternary
               :loading="loadingMoreMessages"
               @click="loadMoreMessages"
+            >
+              {{ t("nav.searchLoadMore") }}
+            </NButton>
+          </NFlex>
+
+          <NFlex v-if="files.length > 0" vertical :size="4">
+            <NFlex class="shell-spotlight-heading" align="center" :size="6">
+              <NIcon :size="14" :component="FileIcon" />
+              <NText depth="3">{{ t("nav.searchFiles") }}</NText>
+              <NTag size="tiny" :bordered="false" round>{{ files.length }}</NTag>
+            </NFlex>
+            <NButton
+              v-for="(item, index) in files"
+              :id="rowId(messagesOffset + index)"
+              :key="item.id"
+              quaternary
+              block
+              role="option"
+              class="shell-spotlight-row"
+              :class="{
+                'shell-spotlight-row--active': activeIndex === messagesOffset + index,
+              }"
+              :data-spotlight-active="activeIndex === messagesOffset + index ? 'true' : undefined"
+              :aria-selected="activeIndex === messagesOffset + index"
+              :disabled="openingUserId !== null"
+              :focusable="false"
+              @mouseenter="activeIndex = messagesOffset + index"
+              @click="activateRow({ kind: 'file', item })"
+            >
+              <NFlex align="center" :size="10" :wrap="false" class="shell-spotlight-row-inner">
+                <NIcon class="shell-spotlight-message-icon" :size="15" :component="FileIcon" />
+                <NFlex vertical :size="0" class="shell-spotlight-copy" align="start">
+                  <NText class="shell-spotlight-title">{{ item.originalName }}</NText>
+                  <NText depth="3" class="shell-spotlight-meta">{{ fileSecondLine(item) }}</NText>
+                </NFlex>
+                <NTag v-if="activeIndex === messagesOffset + index" size="small" :bordered="false">
+                  ↵
+                </NTag>
+              </NFlex>
+            </NButton>
+            <NButton
+              v-if="filesNextCursor"
+              size="tiny"
+              quaternary
+              :loading="loadingMoreFiles"
+              @click="loadMoreFiles"
             >
               {{ t("nav.searchLoadMore") }}
             </NButton>
