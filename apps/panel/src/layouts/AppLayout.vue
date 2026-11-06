@@ -25,6 +25,7 @@ import {
   DIRECTORY_SIDEBAR_MIN_WIDTH,
   useDirectorySidebarWidth,
 } from "@/composables/useDirectorySidebarWidth";
+import { useNotificationSound } from "@/composables/useNotificationSound";
 import { useRealtimeRooms } from "@/composables/useRealtimeRooms";
 import { useShellSearch } from "@/composables/useShellSearch";
 import { isRoomRouteName } from "@/router";
@@ -36,6 +37,7 @@ const drawerOpen = ref(false);
 const queryClient = useQueryClient();
 const { width: sidebarWidth, startResize, resetWidth } = useDirectorySidebarWidth();
 const { open: searchOpen } = useShellSearch();
+useNotificationSound();
 useRealtimeRooms();
 
 function roomViewKey(viewRoute: RouteLocationNormalizedLoaded): string | undefined {

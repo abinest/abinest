@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { type MessageAuthor } from "@app/contracts";
-import { useQuery } from "@tanstack/vue-query";
-import { NText } from "naive-ui";
+import { type Directory, type MessageAuthor } from "@app/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { NButton, NFlex, NText, useMessage } from "naive-ui";
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
@@ -17,9 +18,13 @@ import ThreadDetail from "@/components/rooms/ThreadDetail.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
+import { applyRoomMute } from "@/lib/room-mute";
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
+const message = useMessage();
+const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
 const { navError } = useNotificationNavError();
 
@@ -94,7 +99,32 @@ const focusError = computed(() => {
 const showRoom = computed(() => !pagePending.value && pageError.value == null);
 
 const room = computed(() => roomQuery.data.value ?? null);
+const muteError = ref<string | null>(null);
 const rosterOpen = ref(false);
+
+const muteRoom = useMutation({
+  mutationFn: (muted: boolean) => roomsApi.mute(roomId.value, { muted }),
+  onSuccess: (next) => {
+    muteError.value = null;
+    queryClient.setQueryData(queryKeys.rooms.detail(next.id), next);
+    queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
+      current ? applyRoomMute(current, next.id, next.mutedAt) : current,
+    );
+    message.success(next.mutedAt ? t("rooms.muted") : t("rooms.unmuted"));
+  },
+  onError: (error: unknown) => {
+    muteError.value = messageFor(error);
+  },
+});
+
+function toggleMute(): void {
+  const current = room.value;
+  if (!current || muteRoom.isPending.value) {
+    return;
+  }
+  muteError.value = null;
+  muteRoom.mutate(current.mutedAt == null);
+}
 const showsRoster = computed(() => {
   const kind = room.value?.kind;
   return kind === "GROUP" || kind === "ANNOUNCEMENT" || kind === "CHAT";
@@ -118,7 +148,22 @@ function personLabel(person: MessageAuthor | null): string {
 
 <template>
   <div class="room-view">
-    <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true" />
+    <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true">
+      <template #actions>
+        <NFlex align="center" :size="8">
+          <NButton
+            size="small"
+            quaternary
+            :loading="muteRoom.isPending.value"
+            :aria-pressed="room.mutedAt != null"
+            @click="toggleMute"
+          >
+            {{ room.mutedAt ? t("rooms.unmute") : t("rooms.mute") }}
+          </NButton>
+          <NText v-if="muteError" type="error">{{ muteError }}</NText>
+        </NFlex>
+      </template>
+    </RoomHeader>
     <PageTitle v-else-if="headerTitle" :title="headerTitle" />
     <RoomPendingState v-if="pagePending" class="room-view-pending" />
     <NText v-else-if="pageError" type="error">{{ pageError }}</NText>

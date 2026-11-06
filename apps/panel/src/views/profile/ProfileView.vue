@@ -31,6 +31,7 @@ import { z } from "zod";
 import { authApi } from "@/api/auth.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import AvatarCropDialog from "@/components/profile/AvatarCropDialog.vue";
+import ProfileNotificationsCard from "@/components/profile/ProfileNotificationsCard.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 import { useAuthStore } from "@/stores/auth.store";
@@ -378,6 +379,8 @@ function onCropConfirm(file: File): void {
         </NCard>
       </NGi>
     </NGrid>
+
+    <ProfileNotificationsCard />
   </NFlex>
 </template>
 
