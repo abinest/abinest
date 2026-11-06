@@ -19,14 +19,15 @@ const emit = defineEmits<{ navigate: [] }>();
 <style scoped>
 .directory-footer {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 6px;
-  padding: 8px;
+  gap: 8px;
+  padding: 10px 8px;
   border-top: 1px solid var(--n-border-color);
 }
 
 .directory-footer-menu {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
 }
 

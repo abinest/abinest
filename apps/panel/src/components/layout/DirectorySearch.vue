@@ -53,6 +53,8 @@ function onActivate(event: MouseEvent | KeyboardEvent): void {
 }
 
 .directory-search :deep(.n-input) {
+  --n-height: 34px;
+  --n-border-radius: 3px;
   cursor: pointer;
 }
 

@@ -2,7 +2,7 @@
 import { type PrivateUserSearchItem } from "@app/contracts";
 import { PlusIcon } from "@lucide/vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
-import { NButton, NFlex, NInput, NPopover, NSpin, NText, useMessage } from "naive-ui";
+import { NButton, NFlex, NIcon, NInput, NPopover, NSpin, NText, useMessage } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -122,11 +122,14 @@ function retrySearch(): void {
     <template #trigger>
       <NButton
         quaternary
-        size="small"
+        circle
+        size="tiny"
         :title="t('directory.addPrivate')"
         :aria-label="t('directory.addPrivate')"
       >
-        <PlusIcon :size="16" />
+        <template #icon>
+          <NIcon :size="14" :component="PlusIcon" />
+        </template>
       </NButton>
     </template>
     <NFlex vertical :size="8" class="direct-private-search">

@@ -480,13 +480,16 @@ function onSelect(key: string): void {
 }
 
 .user-menu-trigger-copy {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
   text-align: start;
 }
 
 .user-menu-name {
   display: block;
+  width: 100%;
+  overflow: hidden;
   font-weight: 600;
   line-height: 1.25;
   color: var(--n-text-color);

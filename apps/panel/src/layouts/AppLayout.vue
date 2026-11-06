@@ -235,6 +235,7 @@ onUnmounted(() => {
 
 :deep(.app-directory-drawer-content) {
   padding: 0;
+  --n-body-padding: 0px;
 }
 </style>
 
