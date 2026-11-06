@@ -1,4 +1,5 @@
 import {
+  type File as FileMetadata,
   type Message,
   type MessageAuthor,
   type MessageMentionView,
@@ -30,6 +31,19 @@ interface ParentRow {
   id: string;
   body: string;
   author: ParentAuthorRow;
+}
+
+interface AttachmentFileRow {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  byteSize: number;
+  createdAt: Date;
+}
+
+interface AttachmentRow {
+  position: number;
+  file: AttachmentFileRow;
 }
 
 export function mentionLabel(user: { email: string; name: string | null }): string {
@@ -81,6 +95,17 @@ function toAuthor(author: MessageAuthor | ParentAuthorRow): MessageAuthor {
   };
 }
 
+function toAttachments(rows: AttachmentRow[] | undefined): FileMetadata[] {
+  const ordered = [...(rows ?? [])].sort((left, right) => left.position - right.position);
+  return ordered.map((row) => ({
+    id: row.file.id,
+    originalName: row.file.originalName,
+    mimeType: row.file.mimeType,
+    byteSize: row.file.byteSize,
+    createdAt: row.file.createdAt.toISOString(),
+  }));
+}
+
 function toReplyTo(
   parent: ParentRow | null | undefined,
   roomKind: RoomKind,
@@ -110,6 +135,7 @@ export function toMessage(
     author: MessageAuthor;
     mentions?: MentionRow[];
     parent?: ParentRow | null;
+    attachments?: AttachmentRow[];
   },
   roomKind: RoomKind,
 ): Message {
@@ -124,6 +150,7 @@ export function toMessage(
     author: toAuthor(row.author),
     mentions: toMessageMentions(row.mentions),
     replyTo: toReplyTo(row.parent, roomKind),
+    attachments: toAttachments(row.attachments),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     editedAt: row.editedAt ? row.editedAt.toISOString() : null,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { fileSchema } from "../files/file.schema";
 import { createCursorPageSchema, createCursorQuerySchema } from "../pagination/pagination.schema";
 import { messageAuthorSchema } from "../rooms/room.schema";
 
@@ -23,6 +24,43 @@ export const messageReplyToSchema = z.object({
 
 export type MessageReplyTo = z.infer<typeof messageReplyToSchema>;
 
+/** Optional claim list. Duplicate ids fail parse; an empty array means no attachments. */
+export const messageFileIdsSchema = z
+  .array(z.string().min(1))
+  .optional()
+  .superRefine((ids, ctx) => {
+    if (!ids) {
+      return;
+    }
+    const seen = new Set<string>();
+    for (const id of ids) {
+      if (seen.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "fileIds must be unique",
+        });
+        return;
+      }
+      seen.add(id);
+    }
+  });
+
+function requireBodyOrFiles(
+  value: { body?: string; fileIds?: string[] },
+  ctx: z.RefinementCtx,
+): void {
+  const body = value.body?.trim() ?? "";
+  const fileCount = value.fileIds?.length ?? 0;
+  if (body.length >= 1 || fileCount >= 1) {
+    return;
+  }
+  ctx.addIssue({
+    code: "custom",
+    message: "A message body or file is required",
+    path: ["body"],
+  });
+}
+
 export const messageSchema = z.object({
   id: z.string(),
   roomId: z.string(),
@@ -34,6 +72,7 @@ export const messageSchema = z.object({
   author: messageAuthorSchema,
   mentions: z.array(messageMentionViewSchema),
   replyTo: messageReplyToSchema.nullable(),
+  attachments: z.array(fileSchema),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   editedAt: z.string().datetime().nullable(),
@@ -49,6 +88,7 @@ export const createAnnouncementRootSchema = z
   .object({
     title: z.string().trim().min(1).max(120),
     body: z.string().trim().max(4000).optional(),
+    fileIds: messageFileIdsSchema,
   })
   .strict();
 
@@ -56,19 +96,23 @@ export type CreateAnnouncementRootInput = z.infer<typeof createAnnouncementRootS
 
 export const createChatMessageSchema = z
   .object({
-    body: z.string().trim().min(1).max(4000),
+    body: z.string().trim().max(4000).optional(),
     parentId: z.string().min(1).optional(),
+    fileIds: messageFileIdsSchema,
   })
-  .strict();
+  .strict()
+  .superRefine(requireBodyOrFiles);
 
 export type CreateChatMessageInput = z.infer<typeof createChatMessageSchema>;
 
 export const createAnnouncementReplySchema = z
   .object({
     parentId: z.string().min(1),
-    body: z.string().trim().min(1).max(4000),
+    body: z.string().trim().max(4000).optional(),
+    fileIds: messageFileIdsSchema,
   })
-  .strict();
+  .strict()
+  .superRefine(requireBodyOrFiles);
 
 export type CreateAnnouncementReplyInput = z.infer<typeof createAnnouncementReplySchema>;
 
@@ -77,6 +121,7 @@ export const createMessageSchema = z
     title: z.string().trim().min(1).max(120).optional(),
     body: z.string().trim().max(4000).optional(),
     parentId: z.string().min(1).optional(),
+    fileIds: messageFileIdsSchema,
   })
   .strict();
 
@@ -91,8 +136,13 @@ export const updateChatMessageSchema = z
 
 export type UpdateChatMessageInput = z.infer<typeof updateChatMessageSchema>;
 
-/** PATCH body for an announcement root (title required, body optional). */
-export const updateAnnouncementRootSchema = createAnnouncementRootSchema;
+/** PATCH body for an announcement root (title required, body optional, no fileIds). */
+export const updateAnnouncementRootSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    body: z.string().trim().max(4000).optional(),
+  })
+  .strict();
 
 export type UpdateAnnouncementRootInput = z.infer<typeof updateAnnouncementRootSchema>;
 

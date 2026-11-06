@@ -7,7 +7,9 @@ import {
   updateWorkspaceSchema,
 } from "@app/contracts";
 
+import { MessageFilesService } from "../messages/message-files.service";
 import { type PrismaService } from "../prisma/prisma.service";
+import { type StorageService } from "../storage/storage.types";
 
 import { WorkspacesService } from "./workspaces.service";
 
@@ -109,11 +111,25 @@ describe("WorkspacesService", () => {
     },
     membership: { findMany: jest.fn() },
     roomParticipant: { createMany: jest.fn() },
+    messageAttachment: { findMany: jest.fn() },
+    file: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
   const realtime = { emitDirectoryChanged: jest.fn(), emitToUser: jest.fn() };
-  const service = new WorkspacesService(prisma as unknown as PrismaService, realtime as never);
+  const storage: jest.Mocked<Pick<StorageService, "deleteObjects" | "getObject">> = {
+    deleteObjects: jest.fn(),
+    getObject: jest.fn(),
+  };
+  const messageFiles = new MessageFilesService(
+    prisma as unknown as PrismaService,
+    storage as unknown as StorageService,
+  );
+  const service = new WorkspacesService(
+    prisma as unknown as PrismaService,
+    realtime as never,
+    messageFiles,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -123,6 +139,9 @@ describe("WorkspacesService", () => {
     prisma.membership.findMany.mockResolvedValue([{ userId: "user-1" }]);
     prisma.workspace.aggregate.mockResolvedValue({ _max: { position: null } });
     prisma.room.aggregate.mockResolvedValue({ _max: { position: null } });
+    prisma.messageAttachment.findMany.mockResolvedValue([]);
+    prisma.file.deleteMany.mockResolvedValue({ count: 0 });
+    storage.deleteObjects.mockResolvedValue(undefined);
   });
 
   it("creates a workspace with a generated slug and no rooms", async () => {
@@ -335,6 +354,52 @@ describe("WorkspacesService", () => {
 
     expect(prisma.room.delete).toHaveBeenCalledWith({ where: { id: "room-1" } });
     expect(prisma.workspace.delete).not.toHaveBeenCalled();
+    expect(prisma.file.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("purges attached files after a room delete", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.room.findFirst.mockResolvedValue(roomRow());
+    const order: string[] = [];
+    prisma.messageAttachment.findMany.mockImplementation(() => {
+      order.push("snapshot");
+      return [{ file: { id: "file-1", storageKey: "files/file-1" } }];
+    });
+    prisma.room.delete.mockImplementation(() => {
+      order.push("delete-room");
+      return roomRow();
+    });
+    prisma.file.deleteMany.mockImplementation(() => {
+      order.push("delete-files");
+      return { count: 1 };
+    });
+    storage.deleteObjects.mockImplementation(() => {
+      order.push("delete-objects");
+      return Promise.resolve();
+    });
+
+    await service.removeRoom("user-1", "xxx", "dev", "dev-chat");
+
+    expect(order).toEqual(["snapshot", "delete-room", "delete-files", "delete-objects"]);
+    expect(prisma.file.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["file-1"] } } });
+    expect(storage.deleteObjects).toHaveBeenCalledWith(["files/file-1"]);
+  });
+
+  it("purges attached files after a workspace delete", async () => {
+    prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+    prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+    prisma.messageAttachment.findMany.mockResolvedValue([
+      { file: { id: "file-9", storageKey: "files/file-9" } },
+    ]);
+    prisma.workspace.delete.mockResolvedValue(workspaceRow());
+    prisma.file.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.remove("user-1", "xxx", "dev");
+
+    expect(prisma.workspace.delete).toHaveBeenCalledWith({ where: { id: "ws-1" } });
+    expect(prisma.file.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["file-9"] } } });
+    expect(storage.deleteObjects).toHaveBeenCalledWith(["files/file-9"]);
   });
 
   it("returns WORKSPACE_NOT_FOUND when the workspace is missing", async () => {
@@ -368,11 +433,11 @@ describe("WorkspacesService", () => {
     prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
     prisma.workspace.findMany.mockResolvedValue([{ id: "ws-1" }, { id: "ws-2" }]);
 
-    await expect(service.reorder("user-1", "xxx", { workspaceIds: ["ws-1"] })).rejects.toMatchObject(
-      {
-        code: ErrorCode.VALIDATION_FAILED,
-      },
-    );
+    await expect(
+      service.reorder("user-1", "xxx", { workspaceIds: ["ws-1"] }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+    });
     expect(prisma.workspace.update).not.toHaveBeenCalled();
     expect(realtime.emitDirectoryChanged).not.toHaveBeenCalled();
   });

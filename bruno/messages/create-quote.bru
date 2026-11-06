@@ -17,8 +17,14 @@ headers {
 body:json {
   {
     "body": "hangi dosya?",
-    "parentId": "{{messageId}}"
+    "parentId": "{{messageId}}",
+    "fileIds": []
   }
+}
+
+docs {
+  `fileIds` is optional. A quote may be file-only:
+  `{ "body": "", "parentId": "{{messageId}}", "fileIds": ["{{fileId}}"] }`.
 }
 
 tests {

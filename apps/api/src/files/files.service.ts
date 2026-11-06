@@ -101,13 +101,22 @@ export class FilesService {
 
   async delete(userId: string, fileId: string): Promise<void> {
     const row = await this.loadOwnedFile(userId, fileId);
+    const attachment = await this.prisma.messageAttachment.findUnique({
+      where: { fileId },
+      select: { id: true },
+    });
+    if (attachment) {
+      throw new AppException(ErrorCode.FILE_IN_USE, {
+        detail: "File is attached to a message.",
+      });
+    }
     await this.storage.deleteObject(row.storageKey).catch(() => undefined);
     await this.prisma.file.delete({ where: { id: fileId } });
   }
 
   private async loadOwnedFile(userId: string, fileId: string) {
     const row = await this.prisma.file.findUnique({ where: { id: fileId } });
-    if (!row || row.uploadedById !== userId) {
+    if (row?.uploadedById !== userId) {
       throw this.notFound();
     }
     return row;

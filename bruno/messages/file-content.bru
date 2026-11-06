@@ -1,0 +1,28 @@
+meta {
+  name: File content
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/messages/{{messageId}}/files/{{fileId}}/content
+  body: none
+  auth: none
+}
+
+docs {
+  Room members stream attachment bytes. Session cookie required (401 without it).
+  Images use Content-Disposition inline; other types use attachment.
+  Cache-Control is private, immutable. A caller who cannot see the room gets
+  404 ROOM_NOT_FOUND. A file that is not attached to this message gets
+  404 FILE_NOT_FOUND. Storage disabled returns 404 NOT_FOUND.
+  GET /files/:id/content stays uploader-only.
+}
+
+tests {
+  test("streams attachment bytes for a room member", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.be.a("string");
+    expect(res.getHeader("cache-control")).to.include("immutable");
+  });
+}

@@ -17,9 +17,7 @@ enum UserRole {
   ADMIN
 }
 
-/**
- * User-chosen availability preference (not the computed public presence).
- */
+/// User-chosen availability preference (not the computed public presence).
 enum UserAvailability {
   AVAILABLE
   AWAY
@@ -47,9 +45,7 @@ model User {
   name            String?
   role            UserRole         @default(USER)
   emailVerified   Boolean          @default(false)
-  /**
-   * Null = no avatar; set when profile-owned avatar objects exist.
-   */
+  /// Null = no avatar; set when profile-owned avatar objects exist.
   avatarUpdatedAt DateTime?
   availability    UserAvailability @default(AVAILABLE)
   createdAt       DateTime         @default(now())
@@ -149,6 +145,7 @@ model Project {
 }
 
 model JoinToken {
+  /// prisma-lint-ignore-model require-field-index createdById
   id          String    @id @default(cuid())
   projectId   String
   token       String    @unique
@@ -180,6 +177,7 @@ model TimesheetEntry {
 }
 
 model Timesheet {
+  /// prisma-lint-ignore-model require-field-index timesheetEntryId
   id               String   @id @default(cuid())
   userId           String
   timesheetEntryId String
@@ -277,7 +275,8 @@ model File {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  uploadedBy User @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedBy  User                @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  attachments MessageAttachment[]
 
   @@index([uploadedById])
   @@map("files")
@@ -319,11 +318,12 @@ model Message {
   updatedAt      DateTime  @updatedAt
   editedAt       DateTime?
 
-  room     Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  author   User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  parent   Message?         @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies  Message[]        @relation("MessageReplies")
-  mentions MessageMention[]
+  room        Room                @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author      User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent      Message?            @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Message[]           @relation("MessageReplies")
+  mentions    MessageMention[]
+  attachments MessageAttachment[]
 
   @@unique([roomId, sequence])
   @@index([roomId, createdAt])
@@ -349,4 +349,19 @@ model MessageMention {
   @@index([messageId])
   @@index([userId])
   @@map("message_mentions")
+}
+
+model MessageAttachment {
+  id        String   @id @default(cuid())
+  messageId String
+  fileId    String   @unique
+  position  Int
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  file    File    @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@unique([messageId, position])
+  @@index([messageId])
+  @@map("message_attachments")
 }

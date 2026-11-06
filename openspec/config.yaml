@@ -15,6 +15,8 @@ context: |
   default light/dark themes unless an explicit redesign requirement says otherwise.
   Panel surfaces are Operate-mode interfaces: scanability, consistency, accessibility,
   and familiar interaction patterns take priority over decorative expression.
+  Browser and rendered UI verification is manual. Agents must not open a browser,
+  Computer Use, or a screenshot loop to sign off panel work.
   API database access goes through Prisma Client. Avoid `$queryRaw` and `$executeRaw` whenever
   the client API can express the query. Raw SQL is only for queries Prisma cannot express.
 
@@ -37,9 +39,12 @@ rules:
     - Database changes belong in the delta specs. Design may explain how a migration or backfill runs, but it MUST NOT be the only place those schema or data changes are defined.
     - When a diagram is needed to understand the implementation (control flow, sequence, state, or how components interact), design.md MUST include a Mermaid diagram of the implementation that will be built. The diagram MUST show the components, data, and control flow that will actually be implemented.
     - Prefer the Prisma Client query API over `$queryRaw` and `$executeRaw`. Design a raw SQL query only when Prisma cannot express it (row locks, window functions, Postgres-specific operators), and say why the client API is insufficient.
+    - Browser and rendered UI verification is manual. If a visual checklist would help a human, put it in design.md under Manual verification. Do not treat that checklist as implementation work.
   tasks:
     - A task that changes the database MUST implement a requirement already written in the delta specs. Do not add schema, migration, or backfill work that the specs do not describe.
     - Tasks that read or write the database MUST use the Prisma Client query API. Do not prescribe `$queryRaw` or `$executeRaw` unless the design already shows that Prisma cannot express the query.
+    - Do not add tasks that verify UI in a browser, at specific viewports, in light/dark, via Computer Use, or via screenshots. Browser verification is manual and happens after implementation.
+    - Agent verification tasks are lint, typecheck, unit/integration tests, and package builds for the touched packages. Do not add a checkbox the implementer must tick for rendered UI.
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
@@ -57,6 +62,6 @@ operations:
     guidance:
       - If implementation changes the database, those schema, migration, and backfill changes MUST already be requirements in the delta specs. If they are missing, stop and add them to the specs before continuing.
       - Read and write the database through the Prisma Client query API. Do not add `$queryRaw` or `$executeRaw` when `findMany`, `create`, `update`, `upsert`, `delete`, `groupBy`, `aggregate`, relations, or an interactive transaction can express the query. Use a parameterized tagged template only when Prisma cannot express it, and leave a short comment saying why.
-      - For tasks that edit apps/panel UI, use the Impeccable workflow. Run Impeccable context once per session against a concrete target file, read apps/panel/PRODUCT.md and apps/panel/DESIGN.md, and load the Impeccable craft-floor guidance immediately before editing UI.
+      - For tasks that edit apps/panel UI, use the Impeccable workflow for Operate-mode craft. Run Impeccable context once per session against a concrete target file, read apps/panel/PRODUCT.md and apps/panel/DESIGN.md, and load the Impeccable craft-floor guidance immediately before editing UI. Do not run Impeccable live/generate, screenshot inspection, finish-reviewer capture, or Computer Use during apply.
       - Treat apps/panel UI work as an Operate-mode refinement unless the change explicitly authorizes a redesign. Use named Naive UI components and their public props before custom HTML or CSS, preserve the default light/dark themes, and do not add themeOverrides.
-      - The Impeccable detector hook is a post-edit safety net, not a substitute for the workflow or rendered verification. Verify UI changes at the viewport sizes they ship before marking the task complete.
+      - The Impeccable detector hook is a post-edit safety net, not a substitute for the workflow. Browser and rendered UI verification is manual. Do not open a browser or Computer Use to verify UI. Mark UI tasks complete after the code change and the automated checks the tasks name.

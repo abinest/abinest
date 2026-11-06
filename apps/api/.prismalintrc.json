@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "enum-name-pascal-case": "error",
+    "enum-value-case": ["error", { "style": "snake", "case": "upper" }],
+    "field-name-camel-case": "error",
+    "field-name-grammatical-number": ["error", { "ifList": "plural" }],
+    "field-order": ["error", { "order": ["id", "..."] }],
+    "forbid-required-ignored-field": "error",
+    "model-name-grammatical-number": ["error", { "style": "singular" }],
+    "model-name-mapping-snake-case": ["error", { "pluralize": true }],
+    "model-name-pascal-case": "error",
+    "require-field": ["error", { "require": ["id", "createdAt"] }],
+    "require-field-index": ["error", { "forAllRelations": true }],
+    "require-field-type": [
+      "error",
+      {
+        "require": [
+          { "ifName": "id", "type": "String" },
+          { "ifName": "/At$/", "type": "DateTime" }
+        ]
+      }
+    ]
+  }
+}

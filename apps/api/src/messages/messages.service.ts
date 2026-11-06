@@ -18,6 +18,7 @@ import { countUnreadByRoom } from "../rooms/room-unread";
 import { messageAuthorSelect } from "../rooms/rooms.mapper";
 
 import { MentionNotifier } from "./mention-notifier";
+import { MessageFilesService } from "./message-files.service";
 import {
   buildMentionRows,
   loadRoomParticipantUserIds,
@@ -32,6 +33,10 @@ const messageWithAuthor = {
     include: { user: { select: messageAuthorSelect } },
     orderBy: { createdAt: "asc" },
   },
+  attachments: {
+    orderBy: { position: "asc" },
+    include: { file: true },
+  },
 } satisfies Prisma.MessageInclude;
 
 @Injectable()
@@ -40,6 +45,7 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimePublisher,
     private readonly mentionNotifier: MentionNotifier,
+    private readonly messageFiles: MessageFilesService,
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
@@ -89,10 +95,17 @@ export class MessagesService {
   }
 
   async update(userId: string, messageId: string, input: UpdateMessageInput): Promise<Message> {
+    if ("fileIds" in input) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Attachments cannot be changed.",
+      });
+    }
+
     const existing = await this.prisma.message.findUnique({
       where: { id: messageId },
       include: {
         mentions: { select: { kind: true, userId: true } },
+        attachments: { select: { id: true } },
       },
     });
     if (!existing) {
@@ -199,7 +212,9 @@ export class MessagesService {
         detail: "Chat messages cannot include a title.",
       });
     }
-    if (!input.body) {
+    const fileIds = this.messageFiles.prepareFileIds(input.fileIds);
+    const body = input.body ?? "";
+    if (body.length === 0 && fileIds.length === 0) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "Chat messages require a body.",
       });
@@ -217,7 +232,8 @@ export class MessagesService {
         parentId = parent.id;
       }
 
-      const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, input.body!);
+      await this.messageFiles.assertUnattached(tx, userId, fileIds);
+      const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, body);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
       const created = await tx.message.create({
@@ -226,11 +242,12 @@ export class MessagesService {
           authorId: userId,
           parentId,
           title: "",
-          body: input.body!,
+          body,
           sequence,
           lastActivityAt: now,
         },
       });
+      await this.messageFiles.attach(tx, created.id, fileIds);
       await this.persistMentionRows(tx, created.id, mentionRows);
 
       let privateParticipantUserIds: string[] | null = null;
@@ -273,7 +290,9 @@ export class MessagesService {
           detail: "Announcement replies cannot include a title.",
         });
       }
-      if (!input.body) {
+      const fileIds = this.messageFiles.prepareFileIds(input.fileIds);
+      const body = input.body ?? "";
+      if (body.length === 0 && fileIds.length === 0) {
         throw new AppException(ErrorCode.VALIDATION_FAILED, {
           detail: "Announcement replies require a body.",
         });
@@ -287,7 +306,8 @@ export class MessagesService {
           throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
         }
 
-        const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, input.body!);
+        await this.messageFiles.assertUnattached(tx, userId, fileIds);
+        const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, body);
         const sequence = await this.allocateSequence(tx, room.id);
         const now = new Date();
         const created = await tx.message.create({
@@ -296,11 +316,12 @@ export class MessagesService {
             authorId: userId,
             parentId: parent.id,
             title: "",
-            body: input.body!,
+            body,
             sequence,
             lastActivityAt: now,
           },
         });
+        await this.messageFiles.attach(tx, created.id, fileIds);
         await this.persistMentionRows(tx, created.id, mentionRows);
         const row = await tx.message.findUniqueOrThrow({
           where: { id: created.id },
@@ -335,8 +356,10 @@ export class MessagesService {
       });
     }
 
+    const fileIds = this.messageFiles.prepareFileIds(input.fileIds);
     const body = input.body ?? "";
     const committed = await this.prisma.$transaction(async (tx) => {
+      await this.messageFiles.assertUnattached(tx, userId, fileIds);
       const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, body);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
@@ -351,6 +374,7 @@ export class MessagesService {
           lastActivityAt: now,
         },
       });
+      await this.messageFiles.attach(tx, created.id, fileIds);
       await this.persistMentionRows(tx, created.id, mentionRows);
       const row = await tx.message.findUniqueOrThrow({
         where: { id: created.id },
@@ -397,7 +421,12 @@ export class MessagesService {
 
   private nextContentForUpdate(
     room: VisibleRoom,
-    existing: { parentId: string | null; title: string | null; body: string },
+    existing: {
+      parentId: string | null;
+      title: string | null;
+      body: string;
+      attachments?: { id: string }[];
+    },
     input: UpdateMessageInput,
   ): { title: string; body: string } {
     const isAnnouncementRoot = room.kind === "ANNOUNCEMENT" && existing.parentId === null;
@@ -417,9 +446,12 @@ export class MessagesService {
       });
     }
     if (!input.body) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "Message body is required.",
-      });
+      if ((existing.attachments?.length ?? 0) === 0) {
+        throw new AppException(ErrorCode.VALIDATION_FAILED, {
+          detail: "Message body is required.",
+        });
+      }
+      return { title: existing.title ?? "", body: "" };
     }
     return { title: existing.title ?? "", body: input.body };
   }

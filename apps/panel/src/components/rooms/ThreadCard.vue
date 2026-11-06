@@ -1,17 +1,7 @@
 <script setup lang="ts">
-import {
-  type CreateAnnouncementReplyInput as CreateThreadReplyInput,
-  type Message,
-  type MessageListPage,
-  type MessageMentionView,
-} from "@app/contracts";
+import { type Message, type MessageMentionView } from "@app/contracts";
 import { ChevronRightIcon, PencilIcon } from "@lucide/vue";
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/vue-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NCard, NDivider, NFlex, NText } from "naive-ui";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -22,15 +12,19 @@ import { queryKeys } from "@/api/query-keys";
 import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
+import MessageAttachments from "@/components/rooms/MessageAttachments.vue";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
+import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
 import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated } from "@/composables/useRealtimeRooms";
 import { firstLineMessagePreview } from "@/lib/message-preview";
+import { type OutboxFileRef, toOutboxFileRef } from "@/lib/outbox-files";
 import { useAuthStore } from "@/stores/auth.store";
+import { useOutboxStore } from "@/stores/outbox.store";
 
 const props = withDefaults(
   defineProps<{
@@ -51,6 +45,7 @@ const emit = defineEmits<{
 const { t, locale } = useI18n();
 const queryClient = useQueryClient();
 const auth = useAuthStore();
+const outbox = useOutboxStore();
 const { messageFor } = useErrorMessage();
 
 const showAll = ref(props.isolated);
@@ -60,7 +55,6 @@ const threadPermalink = computed(() => ({
 }));
 const replyOpen = ref(false);
 const body = ref("");
-const writeError = ref<string | null>(null);
 
 type EditTarget = { kind: "root"; id: string } | { kind: "reply"; id: string };
 
@@ -113,6 +107,19 @@ const replies = computed(() => {
   return [...byId.values()];
 });
 const visibleReplies = computed(() => (showAll.value ? replies.value : replies.value.slice(-3)));
+const pendingReplies = computed(() =>
+  outbox.items.filter(
+    (item) =>
+      item.roomId === props.roomId && item.kind === "reply" && item.threadId === props.thread.id,
+  ),
+);
+const editingReplyHasAttachments = computed(() => {
+  const id = editingReplyId.value;
+  if (!id) {
+    return false;
+  }
+  return (replies.value.find((reply) => reply.id === id)?.attachments.length ?? 0) > 0;
+});
 const hasMoreReplies = computed(
   () => replies.value.length > 3 || repliesQuery.hasNextPage.value === true,
 );
@@ -178,19 +185,6 @@ async function revealFocusedReply(replyId: string): Promise<void> {
 }
 
 const postedAt = computed(() => formatMessageTime(props.thread.createdAt, locale.value));
-
-const sendReply = useMutation({
-  mutationFn: (input: CreateThreadReplyInput) => messagesApi.createReply(props.roomId, input),
-  onSuccess: (created) => {
-    writeError.value = null;
-    body.value = "";
-    appendReply(created);
-    replyOpen.value = true;
-  },
-  onError: (error: unknown) => {
-    writeError.value = messageFor(error);
-  },
-});
 
 const saveEdit = useMutation({
   mutationFn: (input: { id: string; title?: string; body?: string }) =>
@@ -281,26 +275,8 @@ function startReplyEdit(reply: Message): void {
   replyOpen.value = true;
 }
 
-function appendReply(created: Message): void {
-  queryClient.setQueryData<InfiniteData<MessageListPage>>(
-    queryKeys.messages.replies(props.thread.id),
-    (current) => {
-      if (!current || current.pages.length === 0) {
-        return current;
-      }
-      if (current.pages.some((page) => page.data.some((row) => row.id === created.id))) {
-        return current;
-      }
-      const [first, ...rest] = current.pages;
-      if (!first) {
-        return current;
-      }
-      return {
-        ...current,
-        pages: [{ ...first, data: [created, ...first.data] }, ...rest],
-      };
-    },
-  );
+function attachmentViews(files: Message["attachments"]): OutboxFileRef[] {
+  return files.map(toOutboxFileRef);
 }
 
 async function revealAll(): Promise<void> {
@@ -318,17 +294,29 @@ function replyStamp(value: string): string {
   return formatMessageTime(value, locale.value);
 }
 
-function onSubmit(value: string): void {
+function onSubmit(value: { body: string; fileIds: string[]; files: OutboxFileRef[] }): void {
   if (editTarget.value?.kind === "reply") {
     editError.value = null;
-    saveEdit.mutate({ id: editTarget.value.id, body: value });
+    saveEdit.mutate({ id: editTarget.value.id, body: value.body });
     return;
   }
-  writeError.value = null;
-  sendReply.mutate({ parentId: props.thread.id, body: value });
+  outbox.enqueue({
+    kind: "reply",
+    roomId: props.roomId,
+    threadId: props.thread.id,
+    body: value.body,
+    fileIds: value.fileIds,
+    files: value.files,
+  });
+  replyOpen.value = true;
 }
 
-function onRootEditSubmit(value: { title: string; body?: string }): void {
+function onRootEditSubmit(value: {
+  title: string;
+  body?: string;
+  fileIds: string[];
+  files: OutboxFileRef[];
+}): void {
   if (editTarget.value?.kind !== "root") {
     return;
   }
@@ -425,11 +413,18 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
               {{ t("rooms.edited") }}
             </NText>
           </NFlex>
+          <MessageAttachments
+            :message-id="thread.id"
+            :files="attachmentViews(thread.attachments)"
+          />
         </div>
 
         <NDivider
           v-if="
-            visibleReplies.length > 0 || repliesQuery.isPending.value || repliesQuery.isError.value
+            visibleReplies.length > 0 ||
+            pendingReplies.length > 0 ||
+            repliesQuery.isPending.value ||
+            repliesQuery.isError.value
           "
           class="thread-divider"
         />
@@ -447,7 +442,7 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
           >
             {{ t("rooms.showAllReplies") }}
           </NButton>
-          <NFlex v-if="visibleReplies.length > 0" vertical :size="8">
+          <NFlex v-if="visibleReplies.length > 0 || pendingReplies.length > 0" vertical :size="8">
             <NFlex
               v-for="reply in visibleReplies"
               :key="reply.id"
@@ -493,12 +488,47 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
                     </NButton>
                   </NFlex>
                 </NFlex>
-                <NFlex align="baseline" :size="6" :wrap="false">
-                  <MessageBody :body="reply.body" :mentions="reply.mentions" />
+                <NFlex v-if="reply.body || reply.editedAt" align="baseline" :size="6" :wrap="false">
+                  <MessageBody v-if="reply.body" :body="reply.body" :mentions="reply.mentions" />
                   <NText v-if="reply.editedAt" class="message-edited" depth="3">
                     {{ t("rooms.edited") }}
                   </NText>
                 </NFlex>
+                <MessageAttachments
+                  :message-id="reply.id"
+                  :files="attachmentViews(reply.attachments)"
+                />
+              </NFlex>
+            </NFlex>
+            <NFlex
+              v-for="item in pendingReplies"
+              :key="item.clientId"
+              align="start"
+              :size="10"
+              :wrap="false"
+              class="thread-reply-row"
+            >
+              <PersonHotspot :person="item.author">
+                <PresenceIndicator :user-id="item.author.id">
+                  <PersonAvatar :person="item.author" :size="24" />
+                </PresenceIndicator>
+              </PersonHotspot>
+              <NFlex class="thread-reply" vertical :size="2">
+                <NFlex justify="space-between" align="baseline" :wrap="false">
+                  <PersonHotspot :person="item.author">
+                    <NText strong>{{ authorLabel(item.author) }}</NText>
+                  </PersonHotspot>
+                  <NFlex align="center" :size="6" :wrap="false">
+                    <NText class="thread-time" depth="3">{{ replyStamp(item.enqueuedAt) }}</NText>
+                    <MessageDeliveryMark
+                      :status="item.status === 'failed' ? 'failed' : 'loading'"
+                      :error-code="item.errorCode"
+                      @retry="outbox.retry(item.clientId)"
+                    />
+                  </NFlex>
+                </NFlex>
+                <MessageBody v-if="item.body.trim().length > 0" :body="item.body" :mentions="[]" />
+                <MessageAttachments :message-id="null" :files="item.files" />
               </NFlex>
             </NFlex>
           </NFlex>
@@ -511,9 +541,10 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
             v-if="replyOpen || editingReplyId"
             v-model:body="replyComposerBody"
             :room-id="roomId"
-            :busy="editingReplyId ? saveEdit.isPending.value : sendReply.isPending.value"
-            :error="editingReplyId ? editError : writeError"
+            :busy="editingReplyId ? saveEdit.isPending.value : false"
+            :error="editingReplyId ? editError : null"
             :editing-preview="editingReplyId ? editPreview : null"
+            :editing-has-attachments="editingReplyHasAttachments"
             :mention-labels="editMentionLabels"
             :submit-label="editingReplyId ? t('rooms.saveEdit') : t('rooms.reply')"
             @submit="onSubmit"

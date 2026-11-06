@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { config as loadEnv } from "dotenv";
 
 import { type AppConfigService } from "../config/app-config.service";
+import { MessageFilesService } from "../messages/message-files.service";
 import { MessagesService } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { type RealtimePublisher } from "../realtime/realtime.publisher";
@@ -53,6 +54,7 @@ describeDb("private chat PostgreSQL flows", () => {
       {
         messageMentioned: jest.fn().mockResolvedValue(undefined),
       } as never,
+      new MessageFilesService(prisma),
     );
 
     [userA, userB, userC] = await Promise.all([

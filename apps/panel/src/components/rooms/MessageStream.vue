@@ -12,6 +12,7 @@ import { queryKeys } from "@/api/query-keys";
 import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
+import MessageAttachments from "@/components/rooms/MessageAttachments.vue";
 import MessageBody from "@/components/rooms/MessageBody.vue";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import MessageDeliveryMark from "@/components/rooms/MessageDeliveryMark.vue";
@@ -22,6 +23,7 @@ import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { firstLineMessagePreview } from "@/lib/message-preview";
+import { type OutboxFileRef, toOutboxFileRef } from "@/lib/outbox-files";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOutboxStore } from "@/stores/outbox.store";
 
@@ -52,6 +54,7 @@ const { messageFor } = useErrorMessage();
 const body = ref("");
 const editingId = ref<string | null>(null);
 const editingPreview = ref<string | null>(null);
+const editingHasAttachments = ref(false);
 const editBody = ref("");
 const editMentionLabels = ref<Record<string, string>>({});
 const stashBody = ref("");
@@ -323,6 +326,7 @@ interface StreamRow {
   };
   body: string;
   mentions: MessageMentionView[];
+  attachments: OutboxFileRef[];
   quote: StreamQuote | null;
   time: string;
   edited: boolean;
@@ -356,6 +360,7 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
     author: item.author,
     body: item.body,
     mentions: item.mentions,
+    attachments: item.attachments.map(toOutboxFileRef),
     quote: quoteFromReplyTo(item.replyTo),
     time: formatMessageTime(item.createdAt, locale.value),
     edited: item.editedAt != null,
@@ -393,6 +398,7 @@ const tailRows = computed(() => {
       author: item.author,
       body: item.body,
       mentions: [] as MessageMentionView[],
+      attachments: item.files,
       quote:
         item.parentId && item.quoteAuthorLabel && item.quoteBodyPreview != null
           ? {
@@ -506,6 +512,7 @@ function clearQuote(): void {
 function leaveEdit(restoreStash: boolean): void {
   editingId.value = null;
   editingPreview.value = null;
+  editingHasAttachments.value = false;
   editBody.value = "";
   editMentionLabels.value = {};
   editError.value = null;
@@ -526,6 +533,7 @@ function startEdit(message: Message): void {
   editingId.value = message.id;
   editMentionLabels.value = mentionLabelMap(message.mentions);
   editingPreview.value = firstLineMessagePreview(message.body, editMentionLabels.value);
+  editingHasAttachments.value = message.attachments.length > 0;
   editBody.value = message.body;
   editError.value = null;
 }
@@ -552,17 +560,19 @@ function onCancelComposer(): void {
   clearQuote();
 }
 
-function onSubmit(value: string): void {
+function onSubmit(value: { body: string; fileIds: string[]; files: OutboxFileRef[] }): void {
   if (editingId.value) {
     editError.value = null;
-    saveEdit.mutate({ id: editingId.value, body: value });
+    saveEdit.mutate({ id: editingId.value, body: value.body });
     return;
   }
   const quote = quoteTarget.value;
   outbox.enqueue({
     kind: "chat",
     roomId: roomId.value,
-    body: value,
+    body: value.body,
+    fileIds: value.fileIds,
+    files: value.files,
     ...(quote
       ? {
           parentId: quote.id,
@@ -705,8 +715,18 @@ function openQuotePermalink(parentId: string): void {
                   :size="12"
                   :wrap="false"
                 >
-                  <NFlex class="message-content" align="baseline" :size="6" :wrap="false">
-                    <MessageBody :body="row.body" :mentions="row.mentions" />
+                  <NFlex
+                    v-if="row.body.trim().length > 0 || row.edited"
+                    class="message-content"
+                    align="baseline"
+                    :size="6"
+                    :wrap="false"
+                  >
+                    <MessageBody
+                      v-if="row.body.trim().length > 0"
+                      :body="row.body"
+                      :mentions="row.mentions"
+                    />
                     <NText v-if="row.edited" class="message-edited" depth="3">
                       {{ t("rooms.edited") }}
                     </NText>
@@ -742,6 +762,7 @@ function openQuotePermalink(parentId: string): void {
                     </NButton>
                   </NFlex>
                 </NFlex>
+                <MessageAttachments :message-id="row.messageId" :files="row.attachments" />
               </NFlex>
             </NFlex>
             <NButton
@@ -814,8 +835,18 @@ function openQuotePermalink(parentId: string): void {
                   :size="12"
                   :wrap="false"
                 >
-                  <NFlex class="message-content" align="baseline" :size="6" :wrap="false">
-                    <MessageBody :body="row.body" :mentions="row.mentions" />
+                  <NFlex
+                    v-if="row.body.trim().length > 0 || row.edited"
+                    class="message-content"
+                    align="baseline"
+                    :size="6"
+                    :wrap="false"
+                  >
+                    <MessageBody
+                      v-if="row.body.trim().length > 0"
+                      :body="row.body"
+                      :mentions="row.mentions"
+                    />
                     <NText v-if="row.edited" class="message-edited" depth="3">
                       {{ t("rooms.edited") }}
                     </NText>
@@ -851,6 +882,7 @@ function openQuotePermalink(parentId: string): void {
                     </NButton>
                   </NFlex>
                 </NFlex>
+                <MessageAttachments :message-id="row.messageId" :files="row.attachments" />
               </NFlex>
             </NFlex>
           </template>
@@ -864,6 +896,7 @@ function openQuotePermalink(parentId: string): void {
           :busy="saveEdit.isPending.value"
           :error="editError"
           :editing-preview="editingPreview"
+          :editing-has-attachments="editingHasAttachments"
           :quote-author-label="quoteAuthorLabel"
           :quote-preview="quotePreview"
           :mentions-enabled="mentionsEnabled"

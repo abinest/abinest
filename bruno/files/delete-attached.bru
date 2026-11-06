@@ -1,0 +1,30 @@
+meta {
+  name: Delete attached
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/files/{{fileId}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+docs {
+  When the file still has a MessageAttachment, DELETE /files/:id responds
+  409 FILE_IN_USE and leaves the row and the stored object in place.
+  An unattached file the caller uploaded still returns 204.
+  A non-uploader still receives 404 FILE_NOT_FOUND.
+}
+
+tests {
+  test("rejects deleting an attached file", function () {
+    expect(res.getStatus()).to.equal(409);
+    const body = res.getBody();
+    expect(body.code).to.equal("FILE_IN_USE");
+  });
+}

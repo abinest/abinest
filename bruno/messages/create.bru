@@ -33,6 +33,10 @@ script:post-res {
 docs {
   Response `mentions` lists USER targets from the body. Each item has `userId`,
   `label`, `email`, `name`, and `avatarUpdatedAt`.
+  Optional `fileIds` claims files the caller uploaded, in order. A chat body may
+  be empty when `fileIds` is non-empty. The response `attachments` array is
+  always present and omits `storageKey`.
+  Example: `{ "body": "bak", "fileIds": ["{{fileId}}"] }`.
 }
 
 tests {

@@ -6,4 +6,5 @@ export default {
   printWidth: 100,
   tabWidth: 2,
   endOfLine: "lf",
+  plugins: ["prettier-plugin-prisma"],
 };
