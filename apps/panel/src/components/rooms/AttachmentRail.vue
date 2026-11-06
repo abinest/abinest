@@ -1,33 +1,50 @@
 <script setup lang="ts">
 import { XIcon } from "@lucide/vue";
-import { NButton, NTag } from "naive-ui";
+import { NButton } from "naive-ui";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import AttachmentFileChip from "@/components/rooms/AttachmentFileChip.vue";
 import { type PendingFile } from "@/composables/usePendingFiles";
 
-defineProps<{ files: PendingFile[] }>();
+const props = defineProps<{ files: PendingFile[] }>();
 
 const emit = defineEmits<{ remove: [clientKey: string] }>();
 
 const { t } = useI18n();
+
+const claiming = computed(() => props.files.some((file) => file.uploading));
+
+function progressOf(file: PendingFile): number {
+  return file.fileId != null ? 100 : file.progress;
+}
+
+function showProgress(file: PendingFile): boolean {
+  return file.uploading || (claiming.value && file.fileId != null);
+}
+
+function progressLabel(file: PendingFile): string {
+  return t("rooms.uploadingAttachment", {
+    name: file.originalName,
+    percent: progressOf(file),
+  });
+}
 </script>
 
 <template>
   <div v-if="files.length > 0" class="attachment-rail">
-    <div
+    <AttachmentFileChip
       v-for="file in files"
       :key="file.clientKey"
-      class="attachment-rail-item"
-      :class="{ 'attachment-rail-item--busy': file.uploading }"
+      :name="file.originalName"
+      :mime-type="file.mimeType"
+      :byte-size="file.byteSize"
+      :thumb-src="file.previewUrl"
+      :progress="showProgress(file) ? progressOf(file) : null"
+      :progress-label="showProgress(file) ? progressLabel(file) : null"
     >
-      <img
-        v-if="file.previewUrl"
-        class="attachment-rail-preview"
-        :src="file.previewUrl"
-        :alt="file.originalName"
-      />
-      <NTag v-else size="small" :bordered="false">{{ file.originalName }}</NTag>
       <NButton
+        class="attachment-rail-remove"
         quaternary
         circle
         size="tiny"
@@ -36,7 +53,7 @@ const { t } = useI18n();
       >
         <XIcon :size="12" />
       </NButton>
-    </div>
+    </AttachmentFileChip>
   </div>
 </template>
 
@@ -48,23 +65,7 @@ const { t } = useI18n();
   min-width: 0;
 }
 
-.attachment-rail-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.attachment-rail-item--busy {
-  opacity: 0.6;
-}
-
-.attachment-rail-preview {
-  display: block;
-  max-width: 8rem;
-  max-height: 4.5rem;
-  border-radius: 6px;
-  object-fit: cover;
+.attachment-rail-remove {
+  flex-shrink: 0;
 }
 </style>

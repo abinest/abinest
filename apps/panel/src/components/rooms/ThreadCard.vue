@@ -22,7 +22,7 @@ import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated } from "@/composables/useRealtimeRooms";
 import { firstLineMessagePreview } from "@/lib/message-preview";
-import { type OutboxFileRef } from "@/lib/outbox-files";
+import { type OutboxFileRef, toOutboxFileRef } from "@/lib/outbox-files";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOutboxStore } from "@/stores/outbox.store";
 
@@ -276,12 +276,7 @@ function startReplyEdit(reply: Message): void {
 }
 
 function attachmentViews(files: Message["attachments"]): OutboxFileRef[] {
-  return files.map((file) => ({
-    id: file.id,
-    originalName: file.originalName,
-    mimeType: file.mimeType,
-    previewUrl: null,
-  }));
+  return files.map(toOutboxFileRef);
 }
 
 async function revealAll(): Promise<void> {

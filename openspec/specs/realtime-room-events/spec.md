@@ -37,7 +37,7 @@ An authenticated caller MUST be able to subscribe to one room they can currently
 - **THEN** the server MUST NOT join that channel or disclose its events
 
 ### Requirement: Active room receives idempotent message-created events
-After a message transaction commits, every currently authorized connection subscribed to that room MUST receive one `message.created` event containing the created message, its room id, its room sequence, its root thread id when it is an announcement reply, and the root's resulting last activity time. When the created message is a `CHAT`, `PRIVATE`, or `GROUP` message, including one whose `parentId` is set, `threadId` MUST be null and `threadLastActivityAt` MUST be null. The created message in the event MUST include `replyTo` in the same shape as a list item. The event MUST contain a stable message id so clients can ignore a duplicate HTTP response or repeated event. The system MUST NOT emit the event for a transaction that rolls back.
+After a message transaction commits, every currently authorized connection subscribed to that room MUST receive one `message.created` event containing the created message, its room id, its room sequence, its root thread id when it is an announcement reply, and the root's resulting last activity time. When the created message is a `CHAT`, `PRIVATE`, or `GROUP` message, including one whose `parentId` is set, `threadId` MUST be null and `threadLastActivityAt` MUST be null. The created message in the event MUST include `replyTo` and `attachments` in the same shape as a list item. The event MUST contain a stable message id so clients can ignore a duplicate HTTP response or repeated event. The system MUST NOT emit the event for a transaction that rolls back.
 
 #### Scenario: Another caller posts in the active room
 - **WHEN** user B commits a message while user A has an authorized subscription to that room
@@ -54,6 +54,10 @@ After a message transaction commits, every currently authorized connection subsc
 #### Scenario: Failed write emits nothing
 - **WHEN** message creation is rejected or its transaction rolls back
 - **THEN** no `message.created` event is delivered
+
+#### Scenario: Attachments ride on the created event
+- **WHEN** user B commits a message with one attached PNG while user A is subscribed
+- **THEN** user A's `message.created` payload includes that file in `message.attachments` and omits `storageKey`
 
 ### Requirement: Caller receives personal unread and read-state updates
 When a committed message changes a visible room's unread count for a caller, that caller's authenticated connections MUST receive a personal `room.unread.updated` event containing the room id, authoritative unread count, and latest message sequence. The author of a message MUST NOT gain unread count for their own message. When one connection marks a room read, every authenticated connection for the same caller MUST receive a personal `room.read.updated` event with the resulting read sequence and unread count.
@@ -101,7 +105,7 @@ After a real-time connection is newly established or re-established, the panel M
 - **THEN** reconnect's message HTTP read shows that row with the stored body and `editedAt`
 
 ### Requirement: Active room receives idempotent message-updated events
-After a content-changing message patch transaction commits, every currently authorized connection subscribed to that room MUST receive one `message.updated` event containing the updated message and its room id. The event MUST contain the same stable message id as create so clients replace the existing row in place and MUST NOT append a second copy. The event MUST include `editedAt` and the new `title` and `body`. The event MUST NOT include a new sequence, MUST NOT include a new `lastActivityAt` for an announcement root, and MUST NOT be accompanied by `room.unread.updated` for that patch. The system MUST NOT emit `message.updated` for a transaction that rolls back or for a no-op identical patch. Events received more than once MUST remain idempotent by message id.
+After a content-changing message patch transaction commits, every currently authorized connection subscribed to that room MUST receive one `message.updated` event containing the updated message and its room id. The event MUST contain the same stable message id as create so clients replace the existing row in place and MUST NOT append a second copy. The event MUST include `editedAt`, the new `title` and `body`, and the stored `attachments`. The event MUST NOT include a new sequence, MUST NOT include a new `lastActivityAt` for an announcement root, MUST NOT change attachments, and MUST NOT be accompanied by `room.unread.updated` for that patch. The system MUST NOT emit `message.updated` for a transaction that rolls back or for a no-op identical patch. Events received more than once MUST remain idempotent by message id.
 
 #### Scenario: Another caller sees the edit
 - **WHEN** user B commits a content patch while user A has an authorized subscription to that room
@@ -118,6 +122,10 @@ After a content-changing message patch transaction commits, every currently auth
 #### Scenario: Edit does not increment unread
 - **WHEN** a content patch commits in a room another caller is not viewing
 - **THEN** that caller does not receive `room.unread.updated` because of that patch
+
+#### Scenario: Edit keeps attachments
+- **WHEN** user B patches the body of a message that has attachments
+- **THEN** user A's `message.updated` payload has the same `attachments` as before the patch
 
 ### Requirement: A parent patch refreshes quote previews in cache
 When a `message.updated` event replaces a visible message, the panel MUST also update `replyTo` on every already-loaded message in that room whose `parentId` equals the updated message id so the quote preview matches the new stored body and author. The panel MUST NOT append a second copy of the quoting message. The server MUST NOT emit a second event for those quoting messages. Missed parent patches MUST remain recoverable through message HTTP reads of the open room, which return live `replyTo`.

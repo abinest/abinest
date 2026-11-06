@@ -55,11 +55,8 @@ const rules = {
 const isEditing = computed(() => props.editingPreview != null);
 const attachmentsEnabled = computed(() => filesAvailable.value && !isEditing.value);
 const uploading = computed(() => pending.files.value.some((file) => file.uploading));
-const readyIds = computed(() =>
-  pending.files.value.flatMap((file) => (file.fileId ? [file.fileId] : [])),
-);
 const canSubmit = computed(() => {
-  if (props.busy || uploading.value) {
+  if (props.busy) {
     return false;
   }
   const trimmedTitle = title.value.trim();
@@ -113,11 +110,11 @@ watch(
   },
 );
 
-async function onFiles(files: File[]): Promise<void> {
-  if (!attachmentsEnabled.value || props.busy) {
+function onFiles(files: File[]): void {
+  if (!attachmentsEnabled.value || props.busy || uploading.value) {
     return;
   }
-  await pending.add(files);
+  pending.add(files);
 }
 
 async function onSubmit(): Promise<void> {
@@ -162,22 +159,19 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
+  const claimed = await pending.claimReady();
+  if (!claimed) {
+    return;
+  }
   const parsed = createThreadRootSchema.safeParse({
     title: title.value,
     ...(body.value ? { body: body.value } : {}),
-    ...(readyIds.value.length > 0 ? { fileIds: readyIds.value } : {}),
+    ...(claimed.length > 0 ? { fileIds: claimed.map((file) => file.id) } : {}),
   });
   if (!parsed.success) {
     showValidation.value = true;
     return;
   }
-
-  const claimed = pending.claimReady();
-  if (!claimed) {
-    return;
-  }
-  pending.errorCode.value = null;
-  pending.rejected.value = false;
   title.value = "";
   body.value = "";
   emit("submit", {
@@ -220,7 +214,7 @@ function onEscape(): void {
       density="thread"
       :room-id="roomId"
       :disabled="busy"
-      :attachments-enabled="attachmentsEnabled"
+      :attachments-enabled="attachmentsEnabled && !uploading"
       :mention-labels="mentionLabels"
       @files="onFiles"
       @escape="onEscape"
@@ -268,7 +262,7 @@ function onEscape(): void {
           size="small"
           attr-type="submit"
           :disabled="!canSubmit"
-          :loading="busy"
+          :loading="busy || uploading"
         >
           {{ isEditing ? t("rooms.saveEdit") : t("rooms.post") }}
         </NButton>

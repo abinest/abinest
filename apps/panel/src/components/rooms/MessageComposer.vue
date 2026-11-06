@@ -64,12 +64,10 @@ const isQuoting = computed(
 );
 const attachmentsEnabled = computed(() => filesAvailable.value && !isEditing.value);
 const uploading = computed(() => pending.files.value.some((file) => file.uploading));
-const readyIds = computed(() =>
-  pending.files.value.flatMap((file) => (file.fileId ? [file.fileId] : [])),
-);
+const hasPendingFiles = computed(() => pending.files.value.length > 0);
 
 const canSubmit = computed(() => {
-  if (props.disabled || uploading.value) {
+  if (props.disabled) {
     return false;
   }
   const trimmed = body.value.trim();
@@ -79,7 +77,7 @@ const canSubmit = computed(() => {
   if (isEditing.value) {
     return trimmed.length > 0 || props.editingHasAttachments;
   }
-  return trimmed.length > 0 || readyIds.value.length > 0;
+  return trimmed.length > 0 || hasPendingFiles.value;
 });
 
 const shownError = computed(() => {
@@ -122,11 +120,11 @@ watch(
   },
 );
 
-async function onFiles(files: File[]): Promise<void> {
-  if (!attachmentsEnabled.value || props.busy || props.disabled) {
+function onFiles(files: File[]): void {
+  if (!attachmentsEnabled.value || props.busy || props.disabled || uploading.value) {
     return;
   }
-  await pending.add(files);
+  pending.add(files);
 }
 
 async function onSubmit(): Promise<void> {
@@ -156,21 +154,23 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
+  if (body.value.length === 0 && !hasPendingFiles.value) {
+    showValidation.value = true;
+    return;
+  }
+
+  const claimed = await pending.claimReady();
+  if (!claimed) {
+    return;
+  }
   const parsed = createChatMessageSchema.safeParse({
     body: body.value,
-    ...(readyIds.value.length > 0 ? { fileIds: readyIds.value } : {}),
+    ...(claimed.length > 0 ? { fileIds: claimed.map((file) => file.id) } : {}),
   });
   if (!parsed.success) {
     showValidation.value = true;
     return;
   }
-
-  const claimed = pending.claimReady();
-  if (!claimed) {
-    return;
-  }
-  pending.errorCode.value = null;
-  pending.rejected.value = false;
   const fileIds = parsed.data.fileIds ?? [];
   body.value = "";
   emit("submit", { body: parsed.data.body ?? "", fileIds, files: claimed });
@@ -208,7 +208,7 @@ function onEscape(): void {
         density="compact"
         :room-id="roomId"
         :disabled="disabled || busy"
-        :attachments-enabled="attachmentsEnabled"
+        :attachments-enabled="attachmentsEnabled && !uploading"
         :mentions-enabled="mentionsEnabled"
         :mention-labels="mentionLabels"
         @files="onFiles"
@@ -242,7 +242,7 @@ function onEscape(): void {
             type="primary"
             attr-type="submit"
             :disabled="disabled || !canSubmit"
-            :loading="busy"
+            :loading="busy || uploading"
           >
             {{ submitLabel }}
           </NButton>

@@ -34,7 +34,7 @@ The panel MUST keep one outbox for the signed-in user. The outbox MUST accept a 
 - **THEN** the first room's entry is still there when the member returns, and the second room does not show it
 
 #### Scenario: File-only chat enters the outbox
-- **WHEN** a member submits a chat composer whose body is empty and that has one pending file id
+- **WHEN** a member submits a chat composer whose body is empty and that has one pending file
 - **THEN** the outbox holds that room entry with that `fileIds` list
 
 #### Scenario: Reload keeps failed fileIds
@@ -108,12 +108,12 @@ When a `message.created` event matches the single in-flight entry in that room, 
 - **THEN** the outgoing entry is gone and the stream shows one copy of that message
 
 ### Requirement: Invalid drafts never enter the outbox
-A chat or reply body whose trimmed markdown exceeds 4000 characters, a thread title that is blank or longer than 120 characters, and a chat or reply whose trimmed body is empty and that has no pending file ids MUST NOT enter the outbox and MUST NOT be sent. The field MUST show the existing validation message.
+A chat or reply body whose trimmed markdown exceeds 4000 characters, a thread title that is blank or longer than 120 characters, and a chat or reply whose trimmed body is empty and that has no pending files MUST NOT enter the outbox and MUST NOT be sent. The field MUST show the existing validation message.
 
 #### Scenario: An empty chat body stays in the composer
 - **WHEN** a member submits a chat composer whose trimmed markdown is empty and that has no pending files
 - **THEN** the outbox gains no entry and the field shows validation
 
 #### Scenario: A file-only chat enters the outbox
-- **WHEN** a member submits a chat composer whose trimmed markdown is empty and that has one pending file id
+- **WHEN** a member submits a chat composer whose trimmed markdown is empty and that has one pending file
 - **THEN** the outbox holds that entry

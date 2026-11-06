@@ -10,6 +10,7 @@ import {
   Minimize2Icon,
   PaperclipIcon,
   SquareCodeIcon,
+  UploadIcon,
 } from "@lucide/vue";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import Link from "@tiptap/extension-link";
@@ -17,7 +18,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorContent, useEditor, VueNodeViewRenderer } from "@tiptap/vue-3";
-import { NButton, NFlex, NInput, NPopover } from "naive-ui";
+import { NButton, NFlex, NIcon, NInput, NPopover, NText } from "naive-ui";
 import { computed, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -80,6 +81,7 @@ const dockFocused = ref(false);
 const expanded = ref(false);
 const savedSelection = ref<{ from: number; to: number } | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
+const fileDragOver = ref(false);
 
 const canExpand = computed(() => props.density === "compact");
 const activeDensity = computed<"compact" | "thread">(() =>
@@ -391,14 +393,108 @@ function onFilePaste(event: ClipboardEvent): boolean {
   return true;
 }
 
+function transferHasFiles(transfer: DataTransfer): boolean {
+  const list = Array.from(transfer.types);
+  if (
+    list.includes("Files") ||
+    list.includes("application/x-moz-file") ||
+    list.includes("public.file-url")
+  ) {
+    return true;
+  }
+  for (const item of transfer.items) {
+    if (item.kind === "file") {
+      return true;
+    }
+  }
+  return transfer.files.length > 0;
+}
+
+function isFileDrag(event: DragEvent): boolean {
+  const transfer = event.dataTransfer;
+  return transfer != null && transferHasFiles(transfer);
+}
+
+function canAcceptFileDrag(event: DragEvent): boolean {
+  return !props.disabled && props.attachmentsEnabled && isFileDrag(event);
+}
+
+function clearFileDrag(): void {
+  fileDragOver.value = false;
+}
+
+function isInsideDock(event: DragEvent, root: EventTarget | null): boolean {
+  if (!(root instanceof Element)) {
+    return false;
+  }
+  const next = event.relatedTarget;
+  if (next instanceof Node && root.contains(next)) {
+    return true;
+  }
+  const bounds = root.getBoundingClientRect();
+  const x = event.clientX;
+  const y = event.clientY;
+  return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+}
+
+watch(
+  () => [props.disabled, props.attachmentsEnabled] as const,
+  () => {
+    if (props.disabled || !props.attachmentsEnabled) {
+      clearFileDrag();
+    }
+  },
+);
+
 function onFileDrop(event: DragEvent): boolean {
   const files = event.dataTransfer?.files;
   if (!files || files.length === 0) {
     return false;
   }
   event.preventDefault();
-  emitChosenFiles([...files]);
   return true;
+}
+
+function onDockDragEnter(event: DragEvent): void {
+  if (!canAcceptFileDrag(event)) {
+    return;
+  }
+  event.preventDefault();
+  fileDragOver.value = true;
+}
+
+function onDockDragOver(event: DragEvent): void {
+  if (!canAcceptFileDrag(event)) {
+    return;
+  }
+  event.preventDefault();
+  const transfer = event.dataTransfer;
+  if (transfer) {
+    transfer.dropEffect = "copy";
+  }
+}
+
+function onDockDragLeave(event: DragEvent): void {
+  if (isInsideDock(event, event.currentTarget)) {
+    return;
+  }
+  clearFileDrag();
+}
+
+function onDockDrop(event: DragEvent): void {
+  clearFileDrag();
+  if (!isFileDrag(event)) {
+    return;
+  }
+  event.preventDefault();
+  if (props.disabled || !props.attachmentsEnabled) {
+    return;
+  }
+  const files = event.dataTransfer?.files;
+  if (!files || files.length === 0) {
+    return;
+  }
+  emitChosenFiles([...files]);
 }
 
 function openFilePicker(): void {
@@ -499,9 +595,14 @@ function toggleExpanded(): void {
       'rich-message-field--compact': activeDensity === 'compact',
       'rich-message-field--thread': activeDensity === 'thread',
       'rich-message-field--focused': dockActive,
+      'rich-message-field--drop': fileDragOver,
     }"
     @focusin="onDockFocusIn"
     @focusout="onDockFocusOut"
+    @dragenter.capture="onDockDragEnter"
+    @dragover.capture="onDockDragOver"
+    @dragleave.capture="onDockDragLeave"
+    @drop.capture="onDockDrop"
   >
     <div v-if="$slots.context" class="rich-message-context">
       <slot name="context" />
@@ -602,6 +703,15 @@ function toggleExpanded(): void {
         <slot name="actions" :expanded="expanded" />
       </div>
     </div>
+    <div
+      class="rich-message-drop"
+      :class="{ 'rich-message-drop--active': fileDragOver }"
+      :aria-hidden="fileDragOver ? undefined : 'true'"
+      :role="fileDragOver ? 'status' : undefined"
+    >
+      <NIcon class="rich-message-drop-icon" :size="20" :component="UploadIcon" />
+      <NText class="rich-message-drop-copy">{{ t("rooms.dropToAttach") }}</NText>
+    </div>
   </div>
 </template>
 
@@ -621,8 +731,9 @@ function toggleExpanded(): void {
   transition: border-color 160ms ease;
 }
 
-.rich-message-field--focused {
-  border-color: var(--primary-color);
+.rich-message-field--focused,
+.rich-message-field--drop {
+  border-color: color-mix(in srgb, var(--primary-color) 35%, transparent);
 }
 
 .rich-message-field--disabled {
@@ -746,6 +857,45 @@ function toggleExpanded(): void {
 
 .rich-message-link {
   min-width: 180px;
+}
+
+.rich-message-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--primary-color) 22%, transparent);
+  color: var(--primary-color);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    visibility 160ms ease;
+}
+
+.rich-message-drop--active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.rich-message-drop-icon {
+  flex-shrink: 0;
+}
+
+.rich-message-drop-copy {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .rich-message-editor :deep(.message-mention) {

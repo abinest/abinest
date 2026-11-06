@@ -12,7 +12,7 @@ See proposal.md for motivation. `File` already stores bytes through `StorageServ
 
 - Claim files inside the existing message-create transaction.
 - Serve room-member bytes from a message-scoped route, not by widening `/files/:id`.
-- Keep panel sends on the session outbox; upload before enqueue so `localStorage` never holds blobs.
+- Keep panel sends on the session outbox; upload at send, before enqueue, so `localStorage` never holds blobs.
 - Purge attached `File` rows and objects when a workspace or room delete removes messages.
 - Use the Prisma Client query API for every database read and write.
 
@@ -115,9 +115,11 @@ Add required `attachments: fileSchema.array()` to `messageSchema` (empty array w
 
 `toMessage` maps join rows through the existing `toFile` helper. List/get/create/update/replies use one Prisma include ordered by `position`.
 
-### 6. Panel: upload in the composer, ids in the outbox
+### 6. Panel: local pending files, upload at send, ids in the outbox
 
-`apps/panel/src/api/files.api.ts` wraps `POST /files`. `RichMessageField` stops swallowing paste/drop and emits files; a paperclip `NButton` (tiny circle, same row as format icons) opens the file picker. A chip/preview rail uses the existing context/header slot pattern inside the dock (`DESIGN.md` Rich Message Field). Operate-mode: Naive `NButton` / `NTag` / `NImage` or `<img>`, no themeOverrides.
+`apps/panel/src/api/files.api.ts` wraps `POST /files` and `DELETE /files/:id`. `RichMessageField` stops swallowing paste/drop and emits files; a paperclip `NButton` (tiny circle, same row as format icons) opens the file picker. A chip/preview rail uses the existing context/header slot pattern inside the dock (`DESIGN.md` Rich Message Field). Operate-mode: Naive `NButton` / `NTag` / `NImage` or `<img>`, no themeOverrides.
+
+The composer keeps chosen `File` objects in memory. `POST /files` runs when the member sends, immediately before outbox enqueue, so `localStorage` still never holds blobs. Removing a chip, changing rooms, or unmounting drops the local file and does not upload. If send-time upload already returned an id and that chip is then removed, the panel deletes the unattached file.
 
 Pending images use a local object URL only until send or remove, then revoke. Confirmed images use same-origin `src` on the wrapper content URL with the session cookie, matching `PersonAvatar`.
 
@@ -131,7 +133,7 @@ Panel UI tasks use the Impeccable workflow at apply time against the composer an
 
 - [No per-message count cap] → A member can attach many 10 MiB files. Accepted for v1; MIME and per-file size still apply.
 - [Original image bytes in the stream] → A 10 MiB PNG is downloaded per viewer. Immutable private cache and later `md` variants can land without changing the join.
-- [Unsent uploads remain as File rows] → Same orphan class as the files primitive. v1 has no GC.
+- [Send-time upload then failed enqueue] → A `File` row can remain unattached if upload succeeds and message create fails until retry claims it. Composer attach/remove no longer uploads. v1 has no GC for other orphans.
 - [Storage delete after room delete fails] → Room is gone; blob may remain. Best-effort `deleteObjects`; File rows are still removed so `uploadedById` Restrict does not pin the user.
 - [Private/group rooms have no delete path] → Those blobs live with the room. No new message-delete API.
 - [Unique violation on concurrent claim] → Map to `FILE_NOT_FOUND`; do not leave a message without attachments.

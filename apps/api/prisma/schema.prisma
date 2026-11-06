@@ -17,9 +17,7 @@ enum UserRole {
   ADMIN
 }
 
-/**
- * User-chosen availability preference (not the computed public presence).
- */
+/// User-chosen availability preference (not the computed public presence).
 enum UserAvailability {
   AVAILABLE
   AWAY
@@ -47,9 +45,7 @@ model User {
   name            String?
   role            UserRole         @default(USER)
   emailVerified   Boolean          @default(false)
-  /**
-   * Null = no avatar; set when profile-owned avatar objects exist.
-   */
+  /// Null = no avatar; set when profile-owned avatar objects exist.
   avatarUpdatedAt DateTime?
   availability    UserAvailability @default(AVAILABLE)
   createdAt       DateTime         @default(now())
@@ -149,6 +145,7 @@ model Project {
 }
 
 model JoinToken {
+  /// prisma-lint-ignore-model require-field-index createdById
   id          String    @id @default(cuid())
   projectId   String
   token       String    @unique
@@ -180,6 +177,7 @@ model TimesheetEntry {
 }
 
 model Timesheet {
+  /// prisma-lint-ignore-model require-field-index timesheetEntryId
   id               String   @id @default(cuid())
   userId           String
   timesheetEntryId String

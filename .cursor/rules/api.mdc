@@ -97,8 +97,10 @@ throw new Error("user row missing in db");
   interpolate untrusted input into the SQL string.
 - Schema: ids `@default(cuid())`, `createdAt`/`updatedAt` where meaningful, `@@map("...")` snake_case
   tables, `@@index` on FKs/hot lookups, `onDelete: Cascade` on ownership relations.
-- After changing `schema.prisma`, create a migration (see below) and regenerate
-  (`pnpm --filter @app/api db:generate`).
+  `prisma-lint` (`apps/api/.prismalintrc.json`) enforces these conventions; Prettier formats
+  `.prisma` via `prettier-plugin-prisma`. Both run through `pnpm lint` / `pnpm format`.
+- After changing `schema.prisma`, create a migration (see below), regenerate
+  (`pnpm --filter @app/api db:generate`), and keep `prisma-lint` passing.
 
 ### Migrations — create-only, never apply, never hand-edit
 - **Never** create or write migration files by hand (`prisma/migrations/**/migration.sql`, folders, etc.).

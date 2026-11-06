@@ -23,7 +23,7 @@ import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { firstLineMessagePreview } from "@/lib/message-preview";
-import { type OutboxFileRef } from "@/lib/outbox-files";
+import { type OutboxFileRef, toOutboxFileRef } from "@/lib/outbox-files";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOutboxStore } from "@/stores/outbox.store";
 
@@ -360,12 +360,7 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
     author: item.author,
     body: item.body,
     mentions: item.mentions,
-    attachments: item.attachments.map((file) => ({
-      id: file.id,
-      originalName: file.originalName,
-      mimeType: file.mimeType,
-      previewUrl: null,
-    })),
+    attachments: item.attachments.map(toOutboxFileRef),
     quote: quoteFromReplyTo(item.replyTo),
     time: formatMessageTime(item.createdAt, locale.value),
     edited: item.editedAt != null,

@@ -36,7 +36,7 @@ A private-room composer MUST preserve recognized mention tokens that are loaded 
 - **THEN** an attach control sits in the format icon row and the field and send control stay on one row
 
 ### Requirement: Compact Enter sends and Shift+Enter breaks the line
-In the compact composer, Enter MUST submit a valid payload and MUST NOT insert a line break, except when the caret is inside a fenced code block. A valid payload MUST be a trimmed body of 1 to 4000 characters, or at least one pending file id with a body that does not exceed 4000 characters. Inside a fenced code block, Enter MUST insert a newline and MUST NOT submit. Shift+Enter MUST insert a line break and MUST NOT submit.
+In the compact composer, Enter MUST submit a valid payload and MUST NOT insert a line break, except when the caret is inside a fenced code block. A valid payload MUST be a trimmed body of 1 to 4000 characters, or at least one pending file with a body that does not exceed 4000 characters. Inside a fenced code block, Enter MUST insert a newline and MUST NOT submit. Shift+Enter MUST insert a line break and MUST NOT submit.
 
 #### Scenario: Enter sends a paragraph
 - **WHEN** a member presses Enter in a compact composer whose caret is in a non-empty paragraph outside a code block
@@ -51,11 +51,11 @@ In the compact composer, Enter MUST submit a valid payload and MUST NOT insert a
 - **THEN** the body gains a line break and no message is submitted
 
 #### Scenario: Enter sends a file-only payload
-- **WHEN** a member presses Enter in a compact composer whose body is empty and one pending file has a file id
+- **WHEN** a member presses Enter in a compact composer whose body is empty and one pending file is in the rail
 - **THEN** that payload is submitted and no line break is inserted
 
 ### Requirement: Length limits apply to the serialized markdown
-The panel MUST apply the existing body limits to the trimmed markdown string, not to a separate rich-text document. A compact or reply body MUST be at most 4000 characters. A thread body MUST be at most 4000 characters. A compact or reply body whose trimmed markdown exceeds 4000 characters MUST NOT be submitted. A compact or reply body that trims to empty MUST NOT be submitted unless at least one pending file has a file id. The field MUST show the existing validation message for an over-length body, and for an empty body with no pending files.
+The panel MUST apply the existing body limits to the trimmed markdown string, not to a separate rich-text document. A compact or reply body MUST be at most 4000 characters. A thread body MUST be at most 4000 characters. A compact or reply body whose trimmed markdown exceeds 4000 characters MUST NOT be submitted. A compact or reply body that trims to empty MUST NOT be submitted unless at least one pending file is in the rail. The field MUST show the existing validation message for an over-length body, and for an empty body with no pending files.
 
 #### Scenario: Empty compact body is not sent
 - **WHEN** a member submits a compact composer whose trimmed markdown is empty and that has no pending files
@@ -66,7 +66,7 @@ The panel MUST apply the existing body limits to the trimmed markdown string, no
 - **THEN** the panel does not send a message and the field shows validation
 
 #### Scenario: Empty compact body with files is sent
-- **WHEN** a member submits a compact composer whose trimmed markdown is empty and that has one pending file id
+- **WHEN** a member submits a compact composer whose trimmed markdown is empty and that has one pending file
 - **THEN** the panel sends that payload with `fileIds`
 
 ### Requirement: Composer can edit one existing message
@@ -120,5 +120,22 @@ The compact composer for a `CHAT`, `PRIVATE`, or `GROUP` room MUST enter quote m
 - **THEN** the quote banner is gone and the composer is in edit mode for that own message
 
 #### Scenario: File-only quote send
-- **WHEN** a member in quote mode submits an empty body with one pending file id
+- **WHEN** a member in quote mode submits an empty body with one pending file
 - **THEN** the send includes that confirmed message's id as `parentId` and that `fileIds` array
+
+## ADDED Requirements
+
+### Requirement: Pending files stay local until send
+The composer MUST keep a chosen file in the pending rail without uploading it. Submit MUST upload remaining pending files through `POST /files` and then enqueue the returned ids. Removing a pending file MUST drop it from the rail and MUST NOT leave a new stored object for that file. A failed upload MUST stay in the composer, MUST NOT enqueue, and MUST show `errors.*`.
+
+#### Scenario: Attach does not upload
+- **WHEN** a member attaches a PNG to a compact composer
+- **THEN** the rail shows that file and no file upload request is sent
+
+#### Scenario: Remove before send does not upload
+- **WHEN** a member attaches a PNG and removes it before sending
+- **THEN** the rail is empty and no stored file remains for that attach
+
+#### Scenario: Send uploads then enqueues
+- **WHEN** a member submits a compact composer with one pending PNG
+- **THEN** that file is uploaded and the outbox entry has that file id

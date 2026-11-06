@@ -2,7 +2,25 @@ export interface OutboxFileRef {
   id: string;
   originalName: string;
   mimeType: string;
+  byteSize: number | null;
   previewUrl: string | null;
+}
+
+export function toOutboxFileRef(file: {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  byteSize?: number | null;
+  previewUrl?: string | null;
+}): OutboxFileRef {
+  return {
+    id: file.id,
+    originalName: file.originalName,
+    mimeType: file.mimeType,
+    byteSize:
+      typeof file.byteSize === "number" && Number.isFinite(file.byteSize) ? file.byteSize : null,
+    previewUrl: file.previewUrl ?? null,
+  };
 }
 
 export function sameFileIds(left: readonly string[], right: readonly string[]): boolean {
@@ -14,6 +32,7 @@ export function persistedOutboxFiles(files: readonly OutboxFileRef[]): OutboxFil
     id: file.id,
     originalName: file.originalName,
     mimeType: file.mimeType,
+    byteSize: file.byteSize,
     previewUrl: null,
   }));
 }
@@ -49,12 +68,14 @@ export function parseOutboxFiles(value: unknown): OutboxFileRef[] {
     ) {
       continue;
     }
-    files.push({
-      id: file.id,
-      originalName: file.originalName,
-      mimeType: file.mimeType,
-      previewUrl: null,
-    });
+    files.push(
+      toOutboxFileRef({
+        id: file.id,
+        originalName: file.originalName,
+        mimeType: file.mimeType,
+        byteSize: typeof file.byteSize === "number" ? file.byteSize : null,
+      }),
+    );
   }
   return files;
 }

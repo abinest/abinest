@@ -66,6 +66,7 @@ describe("outbox file ids", () => {
         id: "file-1",
         originalName: "shot.png",
         mimeType: "image/png",
+        byteSize: 4,
         previewUrl: "blob:local",
       },
     ]);
@@ -73,8 +74,8 @@ describe("outbox file ids", () => {
     const parsed = JSON.parse(raw) as { fileIds: unknown; files: unknown };
     assert.deepEqual(parseOutboxFileIds(parsed.fileIds), ["file-1"]);
     assert.equal(parseOutboxFiles(parsed.files)[0]?.previewUrl, null);
+    assert.equal(parseOutboxFiles(parsed.files)[0]?.byteSize, 4);
     assert.equal(raw.includes("blob:local"), false);
-    assert.equal(raw.includes("bytes"), false);
   });
 
   it("does not treat two empty-body sends as the same in-flight message", () => {

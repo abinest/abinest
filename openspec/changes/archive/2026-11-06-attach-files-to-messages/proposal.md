@@ -7,7 +7,7 @@ Ekip sohbeti ve konu odalarında ekran görüntüsü, PDF ve ofis dosyası payla
 ## What Changes
 
 - Prisma'ya `MessageAttachment` join modeli eklenir: `messageId`, `fileId`, `position`. `fileId` unique (bir dosya en fazla bir mesaja bağlanır). `File` üzerinde `roomId`, `visibility`, `purpose` veya status kolonu yoktur. Delta spec her kolon, ilişki, indeks, cascade, unique ve create-only migration kuralını sayar. Backfill yoktur; mevcut mesajların eki boş kalır.
-- Kullanıcı önce mevcut `POST /files` ile yükler, sonra `POST /rooms/:roomId/messages` gövdesinde `fileIds` ile claim eder. Claim aynı transaction'da mesaj + join satırlarını yazar. Yalnızca yükleyenin, henüz bağlanmamış dosyası kabul edilir.
+- Kullanıcı dosyayı composer'da seçer; `POST /files` gönderim anında çalışır, sonra `POST /rooms/:roomId/messages` gövdesinde `fileIds` ile claim eder. Claim aynı transaction'da mesaj + join satırlarını yazar. Yalnızca yükleyenin, henüz bağlanmamış dosyası kabul edilir. Seçilip gönderilmeden kaldırılan dosya yüklenmez.
 - **BREAKING** Mesaj create/list/get/patch ve realtime `message.created` / `message.updated` gövdeleri zorunlu `attachments[]` taşır (eki yoksa boş dizi). `storageKey` ve `uploadedById` dönülmez.
 - Sohbet, özel oda, grup ve thread yanıtı, gövde boşken en az bir dosya ile gönderilebilir. Thread kökünde başlık zorunlu kalır; gövde ve ek ikisi de boş olabilir (bugünkü kök).
 - Oda üyesi baytı `GET /messages/:messageId/files/:fileId/content` wrapper'ından okur. `GET /files/:id` ve content'i yükleyene özel kalır.

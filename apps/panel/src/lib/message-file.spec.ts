@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { messageFileContentUrl, parseUploadedFile } from "./message-file.ts";
+import {
+  attachmentKindLabel,
+  attachmentMeta,
+  formatByteSize,
+  messageFileContentUrl,
+  parseUploadedFile,
+} from "./message-file.ts";
 
 describe("message file client", () => {
   it("parses upload metadata and omits storage fields", () => {
@@ -23,5 +29,15 @@ describe("message file client", () => {
     assert.equal(url.toLowerCase().includes("authorization"), false);
     const headers = {};
     assert.equal("Authorization" in headers, false);
+  });
+
+  it("labels mime types and formats sizes for the attachment chip", () => {
+    assert.equal(attachmentKindLabel("application/pdf"), "PDF");
+    assert.equal(attachmentKindLabel("application/octet-stream"), "FILE");
+    assert.match(formatByteSize(4, "en"), /4/);
+    assert.match(formatByteSize(2048, "en"), /2/);
+    assert.equal(attachmentMeta("application/pdf", null, "en"), "PDF");
+    assert.match(attachmentMeta("application/pdf", 2048, "en"), /PDF/);
+    assert.match(attachmentMeta("application/pdf", 2048, "en"), /2/);
   });
 });
