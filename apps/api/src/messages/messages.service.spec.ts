@@ -1,15 +1,26 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import {
   createAnnouncementReplySchema,
   createAnnouncementRootSchema,
   createChatMessageSchema,
   createMessageSchema,
+  defaultStatusForCode,
   ErrorCode,
+  messageSchema,
   type MessageListQuery,
+  updateAnnouncementRootSchema,
   updateChatMessageSchema,
+  updateMessageSchema,
 } from "@app/contracts";
+import { Reflector } from "@nestjs/core";
 
+import { IS_PUBLIC_KEY } from "../auth/decorators/public.decorator";
+import { SessionGuard } from "../auth/guards/session.guard";
 import { type PrismaService } from "../prisma/prisma.service";
 
+import { MessageFilesService } from "./message-files.service";
 import { MessagesController } from "./messages.controller";
 import { MessagesService } from "./messages.service";
 
@@ -136,6 +147,55 @@ describe("message body schemas", () => {
     expect(createMessageSchema.safeParse({ title: "Ogle yemegi" }).success).toBe(true);
     expect(createMessageSchema.safeParse({ parentId: "root-1", body: "ok" }).success).toBe(true);
   });
+
+  it("maps FILE_IN_USE to 409", () => {
+    expect(ErrorCode.FILE_IN_USE).toBe("FILE_IN_USE");
+    expect(defaultStatusForCode(ErrorCode.FILE_IN_USE)).toBe(409);
+  });
+
+  it("accepts a file-only chat, a body-only chat, and an empty attachments array", () => {
+    expect(createChatMessageSchema.safeParse({ body: "", fileIds: ["file-1"] }).success).toBe(true);
+    expect(createChatMessageSchema.safeParse({ fileIds: ["file-1"] }).success).toBe(true);
+    expect(createChatMessageSchema.safeParse({ body: "merhaba" }).success).toBe(true);
+    expect(createChatMessageSchema.safeParse({ body: "" }).success).toBe(false);
+    expect(createChatMessageSchema.safeParse({ fileIds: ["file-1", "file-1"] }).success).toBe(
+      false,
+    );
+    expect(createMessageSchema.safeParse({ fileIds: ["file-1", "file-1"] }).success).toBe(false);
+    expect(
+      createAnnouncementReplySchema.safeParse({ parentId: "root-1", fileIds: ["file-1"] }).success,
+    ).toBe(true);
+
+    const parsed = messageSchema.safeParse({
+      id: "m",
+      roomId: "r",
+      parentId: null,
+      title: "",
+      body: "hi",
+      sequence: 1,
+      lastActivityAt: "2026-01-02T00:00:00.000Z",
+      author: { id: "u", email: "u@example.com", name: "U", avatarUpdatedAt: null },
+      mentions: [],
+      replyTo: null,
+      attachments: [],
+      createdAt: "2026-01-02T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+      editedAt: null,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects fileIds on patch schemas", () => {
+    expect(
+      updateChatMessageSchema.safeParse({ body: "merhaba", fileIds: ["file-1"] }).success,
+    ).toBe(false);
+    expect(updateMessageSchema.safeParse({ body: "merhaba", fileIds: ["file-1"] }).success).toBe(
+      false,
+    );
+    expect(
+      updateAnnouncementRootSchema.safeParse({ title: "Baslik", fileIds: ["file-1"] }).success,
+    ).toBe(false);
+  });
 });
 
 describe("MessagesService", () => {
@@ -157,6 +217,13 @@ describe("MessagesService", () => {
       groupBy: jest.fn(),
     },
     messageMention: { createMany: jest.fn(), deleteMany: jest.fn() },
+    messageAttachment: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      createMany: jest.fn(),
+      deleteMany: jest.fn(),
+    },
+    file: { findMany: jest.fn(), deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -166,11 +233,23 @@ describe("MessagesService", () => {
     emitMessageUpdated: jest.fn(),
     emitDirectoryChanged: jest.fn(),
   };
+  const storage = { getObject: jest.fn(), deleteObjects: jest.fn() };
   const mentionNotifier = { messageMentioned: jest.fn().mockResolvedValue(undefined) };
+  const messageFiles = new MessageFilesService(
+    prisma as unknown as PrismaService,
+    storage as never,
+  );
   const service = new MessagesService(
     prisma as unknown as PrismaService,
     realtime as never,
     mentionNotifier as never,
+    messageFiles,
+  );
+  const serviceWithoutStorage = new MessagesService(
+    prisma as unknown as PrismaService,
+    realtime as never,
+    mentionNotifier as never,
+    new MessageFilesService(prisma as unknown as PrismaService, undefined),
   );
 
   beforeEach(() => {
@@ -922,5 +1001,275 @@ describe("MessagesService", () => {
     });
     expect(prisma.messageMention.createMany).not.toHaveBeenCalled();
     expect(mentionNotifier.messageMentioned).not.toHaveBeenCalled();
+  });
+
+  function ownedFile(id: string) {
+    return {
+      id,
+      uploadedById: "user-a",
+      attachments: [] as { id: string }[],
+    };
+  }
+
+  it("claims caller-owned files in request order", async () => {
+    stubWorkspaceRoom();
+    const row = messageRow({
+      body: "bak",
+      attachments: [
+        {
+          position: 0,
+          file: {
+            id: "file-1",
+            originalName: "a.png",
+            mimeType: "image/png",
+            byteSize: 4,
+            createdAt,
+          },
+        },
+        {
+          position: 1,
+          file: {
+            id: "file-2",
+            originalName: "b.pdf",
+            mimeType: "application/pdf",
+            byteSize: 8,
+            createdAt,
+          },
+        },
+      ],
+    });
+    prisma.file.findMany.mockResolvedValue([ownedFile("file-2"), ownedFile("file-1")]);
+    prisma.messageAttachment.createMany.mockResolvedValue({ count: 2 });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+
+    const message = await service.create("user-a", "room-chat", {
+      body: "bak",
+      fileIds: ["file-1", "file-2"],
+    });
+
+    expect(message.attachments.map((file) => file.id)).toEqual(["file-1", "file-2"]);
+    expect(message.attachments[0]).not.toHaveProperty("storageKey");
+    expect(prisma.messageAttachment.createMany).toHaveBeenCalledWith({
+      data: [
+        { messageId: "msg-1", fileId: "file-1", position: 0 },
+        { messageId: "msg-1", fileId: "file-2", position: 1 },
+      ],
+    });
+  });
+
+  it("rejects duplicate file ids before writing a message", async () => {
+    stubWorkspaceRoom();
+
+    await expect(
+      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1", "file-1"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing, foreign, or already attached file and writes no message", async () => {
+    stubWorkspaceRoom();
+    prisma.file.findMany.mockResolvedValueOnce([]);
+    await expect(
+      service.create("user-a", "room-chat", { body: "bak", fileIds: ["missing"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
+
+    prisma.file.findMany.mockResolvedValueOnce([
+      { id: "file-1", uploadedById: "user-b", attachments: [] },
+    ]);
+    await expect(
+      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
+
+    prisma.file.findMany.mockResolvedValueOnce([
+      { id: "file-1", uploadedById: "user-a", attachments: [{ id: "att-1" }] },
+    ]);
+    await expect(
+      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
+
+    expect(prisma.message.create).not.toHaveBeenCalled();
+    expect(realtime.emitMessageCreated).not.toHaveBeenCalled();
+  });
+
+  it("maps a unique attach violation to FILE_NOT_FOUND and does not publish", async () => {
+    stubWorkspaceRoom();
+    prisma.file.findMany.mockResolvedValue([ownedFile("file-1")]);
+    prisma.message.create.mockResolvedValue(messageRow());
+    prisma.messageAttachment.createMany.mockRejectedValue({ code: "P2002" });
+
+    await expect(
+      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
+    expect(realtime.emitMessageCreated).not.toHaveBeenCalled();
+  });
+
+  it("rejects file ids when storage is disabled", async () => {
+    stubWorkspaceRoom();
+
+    await expect(
+      serviceWithoutStorage.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("stores a file-only chat, quote, and reply without mention rows", async () => {
+    stubWorkspaceRoom();
+    const chat = messageRow({ body: "", parentId: "parent-1" });
+    prisma.file.findMany.mockResolvedValue([ownedFile("file-1")]);
+    prisma.messageAttachment.createMany.mockResolvedValue({ count: 1 });
+    prisma.message.create.mockResolvedValue(chat);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(chat);
+    prisma.message.findFirst.mockResolvedValue(messageRow({ id: "parent-1" }));
+
+    const quoted = await service.create("user-a", "room-chat", {
+      body: "",
+      fileIds: ["file-1"],
+      parentId: "parent-1",
+    });
+    expect(quoted.body).toBe("");
+    expect(quoted.parentId).toBe("parent-1");
+    expect(prisma.messageMention.createMany).not.toHaveBeenCalled();
+
+    stubWorkspaceRoom(announcementRoom());
+    prisma.message.findFirst.mockResolvedValue(
+      messageRow({ id: "root-1", roomId: "room-announce", parentId: null }),
+    );
+    prisma.message.update.mockResolvedValue(messageRow({ id: "root-1", roomId: "room-announce" }));
+    const replyRow = messageRow({ roomId: "room-announce", parentId: "root-1", body: "" });
+    prisma.message.create.mockResolvedValue(replyRow);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(replyRow);
+
+    const reply = await service.create("user-a", "room-announce", {
+      parentId: "root-1",
+      body: "",
+      fileIds: ["file-1"],
+    });
+    expect(reply.body).toBe("");
+    expect(reply.parentId).toBe("root-1");
+  });
+
+  it("rejects an empty chat that has no files", async () => {
+    stubWorkspaceRoom();
+
+    await expect(service.create("user-a", "room-chat", { body: "" })).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+    });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("clears private hiddenAt for a file-only message", async () => {
+    stubPrivate({ id: "part-a", role: "MEMBER" });
+    const row = messageRow({ roomId: "priv-1", body: "" });
+    prisma.file.findMany.mockResolvedValue([ownedFile("file-1")]);
+    prisma.messageAttachment.createMany.mockResolvedValue({ count: 1 });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+    prisma.roomParticipant.findMany.mockResolvedValue([{ userId: "user-a" }, { userId: "user-b" }]);
+    prisma.roomParticipant.updateMany.mockResolvedValue({ count: 2 });
+
+    await service.create("user-a", "priv-1", { body: "", fileIds: ["file-1"] });
+
+    expect(prisma.roomParticipant.updateMany).toHaveBeenCalledWith({
+      where: { roomId: "priv-1" },
+      data: { hiddenAt: null },
+    });
+    expect(realtime.emitMessageCreated).toHaveBeenCalled();
+  });
+
+  it("rejects fileIds on patch and keeps join rows", async () => {
+    stubWorkspaceRoom();
+
+    await expect(
+      service.update("user-a", "msg-1", { body: "merhaba", fileIds: ["file-1"] } as never),
+    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    expect(prisma.message.update).not.toHaveBeenCalled();
+    expect(prisma.messageAttachment.createMany).not.toHaveBeenCalled();
+    expect(prisma.messageAttachment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("lets a file-backed chat save an empty body without changing attachments", async () => {
+    stubWorkspaceRoom();
+    const existing = messageRow({
+      body: "bak",
+      attachments: [{ id: "att-1" }],
+    });
+    const updated = messageRow({
+      body: "",
+      editedAt: new Date("2026-01-04T00:00:00.000Z"),
+      attachments: [
+        {
+          position: 0,
+          file: {
+            id: "file-1",
+            originalName: "a.png",
+            mimeType: "image/png",
+            byteSize: 4,
+            createdAt,
+          },
+        },
+      ],
+    });
+    prisma.message.findUnique.mockResolvedValueOnce(existing);
+    prisma.message.update.mockResolvedValue(updated);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
+
+    const message = await service.update("user-a", "msg-1", { body: "" });
+
+    expect(message.body).toBe("");
+    expect(message.attachments).toEqual([
+      {
+        id: "file-1",
+        originalName: "a.png",
+        mimeType: "image/png",
+        byteSize: 4,
+        createdAt: createdAt.toISOString(),
+      },
+    ]);
+    expect(prisma.messageAttachment.createMany).not.toHaveBeenCalled();
+    expect(prisma.messageAttachment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("requires a session for attachment content", async () => {
+    const fileContent: unknown = Object.getOwnPropertyDescriptor(
+      MessagesController.prototype,
+      "fileContent",
+    )?.value;
+    if (typeof fileContent !== "function") {
+      throw new Error("fileContent handler is missing");
+    }
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, fileContent)).not.toBe(true);
+    const guard = new SessionGuard(
+      new Reflector(),
+      { authenticate: jest.fn().mockRejectedValue(new Error("no session")) } as never,
+      { isProduction: false } as never,
+    );
+    const context = {
+      getHandler: () => fileContent,
+      getClass: () => MessagesController,
+      switchToHttp: () => ({
+        getRequest: () => ({ cookies: {} }),
+        getResponse: () => ({ cookie: jest.fn(), clearCookie: jest.fn() }),
+      }),
+    };
+    await expect(guard.canActivate(context as never)).rejects.toMatchObject({
+      code: ErrorCode.UNAUTHORIZED,
+    });
+  });
+
+  it("uses Prisma Client query APIs for claim, list, content, and purge", () => {
+    const files = [
+      "message-files.service.ts",
+      "messages.service.ts",
+      "messages.controller.ts",
+      "../files/files.service.ts",
+      "../workspaces/workspaces.service.ts",
+    ];
+    for (const file of files) {
+      const source = readFileSync(join(__dirname, file), "utf8");
+      expect(source).not.toContain("$queryRaw");
+      expect(source).not.toContain("$executeRaw");
+    }
   });
 });

@@ -56,6 +56,7 @@ export const errorCodeSchema = z.enum([
 
   // File domain
   "FILE_NOT_FOUND",
+  "FILE_IN_USE",
 
   // Profile / avatar domain
   "AVATAR_NOT_FOUND",
@@ -127,6 +128,7 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   MENTION_INVALID: 422,
 
   FILE_NOT_FOUND: 404,
+  FILE_IN_USE: 409,
 
   AVATAR_NOT_FOUND: 404,
 

@@ -14,6 +14,7 @@ import { Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { allocateSlug, isUniqueViolation, slugifyName } from "../common/slug";
 import { type Prisma } from "../generated/prisma/client";
+import { MessageFilesService } from "../messages/message-files.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { createWorkspaceRoomParticipants } from "../rooms/room-unread";
@@ -33,6 +34,7 @@ export class WorkspacesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimePublisher,
+    private readonly messageFiles: MessageFilesService,
   ) {}
 
   async create(
@@ -109,14 +111,12 @@ export class WorkspacesService {
   async remove(userId: string, projectSlug: string, workspaceSlug: string): Promise<void> {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const workspace = await this.requireWorkspace(project.id, workspaceSlug);
+    const stored = await this.messageFiles.listStoredForWorkspace(workspace.id);
     await this.prisma.workspace.delete({ where: { id: workspace.id } });
+    await this.messageFiles.purgeStored(stored);
   }
 
-  async reorder(
-    userId: string,
-    projectSlug: string,
-    input: ReorderWorkspacesInput,
-  ): Promise<void> {
+  async reorder(userId: string, projectSlug: string, input: ReorderWorkspacesInput): Promise<void> {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const siblings = await this.prisma.workspace.findMany({
       where: { projectId: project.id },
@@ -309,7 +309,9 @@ export class WorkspacesService {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const workspace = await this.requireWorkspace(project.id, workspaceSlug);
     const room = await this.requireWorkspaceRoom(workspace.id, roomSlug);
+    const stored = await this.messageFiles.listStoredForRoom(room.id);
     await this.prisma.room.delete({ where: { id: room.id } });
+    await this.messageFiles.purgeStored(stored);
     await this.emitDirectoryChangedForProject(project.id, room.id);
   }
 

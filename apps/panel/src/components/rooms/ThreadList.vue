@@ -1,26 +1,20 @@
 <script setup lang="ts">
-import {
-  type CreateAnnouncementRootInput as CreateThreadInput,
-  type Message,
-  type MessageListPage,
-} from "@app/contracts";
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/vue-query";
-import { NButton, NFlex, NText, useMessage } from "naive-ui";
+import { type Message } from "@app/contracts";
+import { useInfiniteQuery } from "@tanstack/vue-query";
+import { NButton, NFlex, NText } from "naive-ui";
 import { computed, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
+import PendingThreadRoot from "@/components/rooms/PendingThreadRoot.vue";
 import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import ThreadCard from "@/components/rooms/ThreadCard.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
+import { type OutboxFileRef } from "@/lib/outbox-files";
+import { useOutboxStore } from "@/stores/outbox.store";
 
 const props = withDefaults(defineProps<{ roomId: string; readOnly?: boolean }>(), {
   readOnly: false,
@@ -28,14 +22,12 @@ const props = withDefaults(defineProps<{ roomId: string; readOnly?: boolean }>()
 
 const roomId = toRef(props, "roomId");
 const { t } = useI18n();
-const message = useMessage();
-const queryClient = useQueryClient();
+const outbox = useOutboxStore();
 const { messageFor } = useErrorMessage();
 
 const composerOpen = ref(false);
 const title = ref("");
 const body = ref("");
-const writeError = ref<string | null>(null);
 
 const rootsQuery = useInfiniteQuery({
   queryKey: computed(() => queryKeys.rooms.messages(roomId.value)),
@@ -87,56 +79,19 @@ function onThreadRenderedSequence(threadId: string, sequence: number): void {
   threadSequences.value = next;
 }
 
-const postRoot = useMutation({
-  mutationFn: (input: CreateThreadInput) => messagesApi.createThread(roomId.value, input),
-  onSuccess: (created) => {
-    writeError.value = null;
-    title.value = "";
-    body.value = "";
-    composerOpen.value = false;
-    prependRoot(created);
-    message.success(t("rooms.threadPosted"));
-  },
-  onError: (error: unknown) => {
-    writeError.value = messageFor(error);
-  },
-});
+const pendingRoots = computed(() =>
+  outbox.items
+    .filter((item) => item.roomId === roomId.value && item.kind === "thread")
+    .slice()
+    .reverse(),
+);
 
 watch(roomId, () => {
-  writeError.value = null;
   title.value = "";
   body.value = "";
   composerOpen.value = false;
   threadSequences.value = new Map();
 });
-
-function prependRoot(created: Message): void {
-  queryClient.setQueryData<InfiniteData<MessageListPage>>(
-    queryKeys.rooms.messages(roomId.value),
-    (current) => {
-      if (current?.pages.some((page) => page.data.some((row) => row.id === created.id))) {
-        return current;
-      }
-      if (!current || current.pages.length === 0) {
-        return {
-          pages: [{ data: [created], nextCursor: null, hasMore: false }],
-          pageParams: [undefined],
-        };
-      }
-      const [first, ...rest] = current.pages;
-      if (!first) {
-        return {
-          pages: [{ data: [created], nextCursor: null, hasMore: false }],
-          pageParams: [undefined],
-        };
-      }
-      return {
-        ...current,
-        pages: [{ ...first, data: [created, ...first.data] }, ...rest],
-      };
-    },
-  );
-}
 
 function loadMore(): void {
   void rootsQuery.fetchNextPage();
@@ -146,9 +101,23 @@ function closeComposer(): void {
   composerOpen.value = false;
 }
 
-function onSubmit(value: { title: string; body?: string }): void {
-  writeError.value = null;
-  postRoot.mutate(value);
+function onSubmit(value: {
+  title: string;
+  body?: string;
+  fileIds: string[];
+  files: OutboxFileRef[];
+}): void {
+  outbox.enqueue({
+    kind: "thread",
+    roomId: roomId.value,
+    title: value.title,
+    body: value.body ?? "",
+    fileIds: value.fileIds,
+    files: value.files,
+  });
+  title.value = "";
+  body.value = "";
+  composerOpen.value = false;
 }
 </script>
 
@@ -164,8 +133,6 @@ function onSubmit(value: { title: string; body?: string }): void {
         v-model:body="body"
         dismissible
         :room-id="roomId"
-        :busy="postRoot.isPending.value"
-        :error="writeError"
         @submit="onSubmit"
         @dismiss="closeComposer"
       />
@@ -176,7 +143,15 @@ function onSubmit(value: { title: string; body?: string }): void {
       {{ messageFor(rootsQuery.error.value) }}
     </NText>
     <template v-else>
-      <NText v-if="roots.length === 0" depth="3">{{ t("rooms.rootsEmpty") }}</NText>
+      <NText v-if="roots.length === 0 && pendingRoots.length === 0" depth="3">
+        {{ t("rooms.rootsEmpty") }}
+      </NText>
+      <PendingThreadRoot
+        v-for="item in pendingRoots"
+        :key="item.clientId"
+        :item="item"
+        @retry="outbox.retry(item.clientId)"
+      />
       <ThreadCard
         v-for="root in roots"
         :key="root.id"

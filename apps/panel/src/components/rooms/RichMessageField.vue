@@ -8,6 +8,7 @@ import {
   ListOrderedIcon,
   Maximize2Icon,
   Minimize2Icon,
+  PaperclipIcon,
   SquareCodeIcon,
 } from "@lucide/vue";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
@@ -29,6 +30,7 @@ import {
   type MentionSuggestionItem,
 } from "@/components/rooms/messageMention";
 import { isAllowedMessageLink } from "@/components/rooms/renderMessageMarkdown";
+import { attachmentAccept } from "@/lib/message-file";
 
 const props = withDefaults(
   defineProps<{
@@ -39,15 +41,23 @@ const props = withDefaults(
     mentionsEnabled?: boolean;
     /** userId → label map used when parsing stored `@<user:id>` tokens into the editor. */
     mentionLabels?: Readonly<Record<string, string>>;
+    /** When false, file paste and drop stay swallowed and no attach control is shown. */
+    attachmentsEnabled?: boolean;
   }>(),
-  { disabled: false, mentionsEnabled: true, mentionLabels: () => ({}) },
+  {
+    disabled: false,
+    mentionsEnabled: true,
+    mentionLabels: () => ({}),
+    attachmentsEnabled: false,
+  },
 );
 
-const emit = defineEmits<{ submit: []; escape: [] }>();
+const emit = defineEmits<{ submit: []; escape: []; files: [files: File[]] }>();
 
 defineSlots<{
   context(): unknown;
   header(): unknown;
+  rail(): unknown;
   actions(props: { expanded: boolean }): unknown;
 }>();
 
@@ -69,6 +79,7 @@ const mentionMenuOpen = ref(false);
 const dockFocused = ref(false);
 const expanded = ref(false);
 const savedSelection = ref<{ from: number; to: number } | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
 
 const canExpand = computed(() => props.density === "compact");
 const activeDensity = computed<"compact" | "thread">(() =>
@@ -123,10 +134,10 @@ const editor = useEditor({
       return onEditorKeyDown(event);
     },
     handlePaste(_view, event) {
-      return ignoreFilePaste(event);
+      return onFilePaste(event);
     },
     handleDrop(_view, event) {
-      return ignoreFileDrop(event);
+      return onFileDrop(event);
     },
   },
   onTransaction: () => {
@@ -359,7 +370,14 @@ function onEditorKeyDown(event: KeyboardEvent): boolean {
   return true;
 }
 
-function ignoreFilePaste(event: ClipboardEvent): boolean {
+function emitChosenFiles(files: File[]): void {
+  if (!props.attachmentsEnabled || files.length === 0) {
+    return;
+  }
+  emit("files", files);
+}
+
+function onFilePaste(event: ClipboardEvent): boolean {
   const files = event.clipboardData?.files;
   if (!files || files.length === 0) {
     return false;
@@ -369,15 +387,35 @@ function ignoreFilePaste(event: ClipboardEvent): boolean {
     return false;
   }
   event.preventDefault();
+  emitChosenFiles([...files]);
   return true;
 }
 
-function ignoreFileDrop(event: DragEvent): boolean {
-  if ((event.dataTransfer?.files.length ?? 0) === 0) {
+function onFileDrop(event: DragEvent): boolean {
+  const files = event.dataTransfer?.files;
+  if (!files || files.length === 0) {
     return false;
   }
   event.preventDefault();
+  emitChosenFiles([...files]);
   return true;
+}
+
+function openFilePicker(): void {
+  if (props.disabled || !props.attachmentsEnabled) {
+    return;
+  }
+  fileInput.value?.click();
+}
+
+function onPicked(event: Event): void {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) {
+    return;
+  }
+  const files = input.files ? [...input.files] : [];
+  input.value = "";
+  emitChosenFiles(files);
 }
 
 function onDockFocusIn(): void {
@@ -471,6 +509,9 @@ function toggleExpanded(): void {
     <div v-if="$slots.header" class="rich-message-header">
       <slot name="header" />
     </div>
+    <div v-if="$slots.rail" class="rich-message-rail">
+      <slot name="rail" />
+    </div>
     <EditorContent class="rich-message-editor" :editor="editor" />
     <div class="rich-message-toolbar">
       <div class="rich-message-formats">
@@ -520,6 +561,28 @@ function toggleExpanded(): void {
             </NFlex>
           </NFlex>
         </NPopover>
+        <NButton
+          v-if="attachmentsEnabled"
+          quaternary
+          circle
+          size="tiny"
+          :disabled="disabled"
+          :aria-label="t('rooms.attach')"
+          @mousedown.prevent="openFilePicker"
+        >
+          <PaperclipIcon :size="14" />
+        </NButton>
+        <input
+          v-if="attachmentsEnabled"
+          ref="fileInput"
+          class="rich-message-file-input"
+          type="file"
+          multiple
+          :accept="attachmentAccept()"
+          :disabled="disabled"
+          tabindex="-1"
+          @change="onPicked"
+        />
       </div>
       <div class="rich-message-actions">
         <NButton
@@ -544,6 +607,7 @@ function toggleExpanded(): void {
 
 <style scoped>
 .rich-message-field {
+  position: relative;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -569,6 +633,23 @@ function toggleExpanded(): void {
 .rich-message-header {
   min-width: 0;
   border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.rich-message-rail {
+  min-width: 0;
+  padding: 8px 12px 0;
+}
+
+.rich-message-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .rich-message-editor {

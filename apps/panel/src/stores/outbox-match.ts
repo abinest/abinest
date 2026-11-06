@@ -1,5 +1,9 @@
 import { type MessageCreatedEvent } from "@app/contracts";
 
+function sameFileIds(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
 interface InFlightCandidate {
   status: "queued" | "sending" | "failed";
   roomId: string;
@@ -8,6 +12,7 @@ interface InFlightCandidate {
   parentId: string | null;
   title: string | null;
   body: string;
+  fileIds: readonly string[];
 }
 
 /** True when a live event is the caller's single in-flight send for that room. */
@@ -23,6 +28,11 @@ export function matchesInFlight(
     return false;
   }
   if (event.message.body !== item.body) {
+    return false;
+  }
+
+  const attachmentIds = event.message.attachments.map((file) => file.id);
+  if (!sameFileIds(item.fileIds, attachmentIds)) {
     return false;
   }
 

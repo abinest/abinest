@@ -1,0 +1,39 @@
+meta {
+  name: Create with files
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/rooms/{{roomId}}/messages
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "body": "bak",
+    "fileIds": ["{{fileId}}"]
+  }
+}
+
+docs {
+  Claims uploaded file ids onto a chat message. Upload first (`files/upload`),
+  then send those ids here. An empty body with a non-empty `fileIds` array is
+  a file-only chat. Response `attachments` follows `fileIds` order and omits
+  `storageKey` and `uploadedById`.
+}
+
+tests {
+  test("posts a chat message with attachments", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.attachments).to.be.an("array").that.is.not.empty;
+    expect(body.attachments[0].id).to.equal(bru.getVar("fileId"));
+    expect(body.attachments[0]).to.not.have.property("storageKey");
+  });
+}

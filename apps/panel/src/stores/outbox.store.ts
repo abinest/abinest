@@ -6,10 +6,21 @@ import { ref, watch } from "vue";
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
 import { prependConfirmedMessage } from "@/lib/message-cache";
+import {
+  chatCreatePayload,
+  type OutboxFileRef,
+  parseOutboxFileIds,
+  parseOutboxFiles,
+  persistedOutboxFiles,
+  replyCreatePayload,
+  threadCreatePayload,
+} from "@/lib/outbox-files";
 import { normalizeError } from "@/lib/problem-detail";
 import { queryClient } from "@/plugins/query";
 import { useAuthStore } from "@/stores/auth.store";
 import { matchesInFlight } from "@/stores/outbox-match";
+
+export type { OutboxFileRef };
 
 export type OutboxKind = "chat" | "thread" | "reply";
 
@@ -32,6 +43,8 @@ export interface OutboxItem {
   quoteBodyPreview: string | null;
   title: string | null;
   body: string;
+  fileIds: string[];
+  files: OutboxFileRef[];
   author: OutboxAuthor;
   enqueuedAt: string;
   status: OutboxStatus;
@@ -46,9 +59,25 @@ export type OutboxDraft =
       parentId?: string;
       quoteAuthorLabel?: string;
       quoteBodyPreview?: string;
+      fileIds?: string[];
+      files?: OutboxFileRef[];
     }
-  | { kind: "thread"; roomId: string; title: string; body: string }
-  | { kind: "reply"; roomId: string; threadId: string; body: string };
+  | {
+      kind: "thread";
+      roomId: string;
+      title: string;
+      body: string;
+      fileIds?: string[];
+      files?: OutboxFileRef[];
+    }
+  | {
+      kind: "reply";
+      roomId: string;
+      threadId: string;
+      body: string;
+      fileIds?: string[];
+      files?: OutboxFileRef[];
+    };
 
 const FAILED_KEY_PREFIX = "abitrack.outbox.failed.";
 
@@ -115,6 +144,10 @@ function parseFailedItems(
     if (item.errorCode !== null && item.errorCode !== errorCode) {
       continue;
     }
+    const fileIds = parseOutboxFileIds(item.fileIds);
+    if (!fileIds) {
+      continue;
+    }
     parsed.push({
       clientId: item.clientId,
       roomId: item.roomId,
@@ -125,6 +158,8 @@ function parseFailedItems(
       quoteBodyPreview: item.kind === "chat" ? quoteBodyPreview : null,
       title: item.kind === "thread" ? title : null,
       body: item.body,
+      fileIds,
+      files: parseOutboxFiles(item.files),
       author: { id: userId, email: authorRow.email, name, avatarUpdatedAt },
       enqueuedAt: item.enqueuedAt,
       status: "failed",
@@ -148,9 +183,24 @@ function readFailed(userId: string, avatarUpdatedAt: string | Date | null): Outb
 
 function writeFailed(userId: string, failed: OutboxItem[]): void {
   try {
-    localStorage.setItem(failedStorageKey(userId), JSON.stringify(failed));
+    const stored = failed.map((item) => ({
+      ...item,
+      files: persistedOutboxFiles(item.files),
+    }));
+    localStorage.setItem(failedStorageKey(userId), JSON.stringify(stored));
   } catch {
     // The row stays in memory when storage is full or blocked.
+  }
+}
+
+function revokePreviews(item: OutboxItem | undefined): void {
+  if (!item || typeof URL === "undefined") {
+    return;
+  }
+  for (const file of item.files) {
+    if (file.previewUrl) {
+      URL.revokeObjectURL(file.previewUrl);
+    }
   }
 }
 
@@ -230,6 +280,8 @@ export const useOutboxStore = defineStore("outbox", () => {
       quoteBodyPreview: draft.kind === "chat" ? (draft.quoteBodyPreview ?? null) : null,
       title: draft.kind === "thread" ? draft.title : null,
       body: draft.body,
+      fileIds: draft.fileIds ? [...draft.fileIds] : [],
+      files: draft.files ? draft.files.map((file) => ({ ...file })) : [],
       author: {
         id: user.id,
         email: user.email,
@@ -264,6 +316,7 @@ export const useOutboxStore = defineStore("outbox", () => {
     if (!match) {
       return;
     }
+    revokePreviews(match);
     items.value = items.value.filter((item) => item.clientId !== match.clientId);
     acknowledge(event.message.id);
   }
@@ -295,6 +348,7 @@ export const useOutboxStore = defineStore("outbox", () => {
     if (auth.user?.id !== userId) {
       return;
     }
+    revokePreviews(items.value.find((item) => item.clientId === clientId));
     items.value = items.value.filter((item) => item.clientId !== clientId);
     acknowledge(created.id);
     writeConfirmed(created, kind, threadId);
@@ -316,22 +370,12 @@ export const useOutboxStore = defineStore("outbox", () => {
 
   async function send(item: OutboxItem): Promise<Message> {
     if (item.kind === "chat") {
-      return messagesApi.createChat(item.roomId, {
-        body: item.body,
-        ...(item.parentId ? { parentId: item.parentId } : {}),
-      });
+      return messagesApi.createChat(item.roomId, chatCreatePayload(item));
     }
     if (item.kind === "reply") {
-      return messagesApi.createReply(item.roomId, {
-        parentId: item.threadId ?? "",
-        body: item.body,
-      });
+      return messagesApi.createReply(item.roomId, replyCreatePayload(item));
     }
-    const title = item.title ?? "";
-    if (item.body.length === 0) {
-      return messagesApi.createThread(item.roomId, { title });
-    }
-    return messagesApi.createThread(item.roomId, { title, body: item.body });
+    return messagesApi.createThread(item.roomId, threadCreatePayload(item));
   }
 
   async function pump(roomId: string): Promise<void> {

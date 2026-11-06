@@ -1,10 +1,6 @@
 import { Readable } from "node:stream";
 
-import {
-  defaultStatusForCode,
-  ErrorCode,
-  FILE_MAX_BYTE_SIZE,
-} from "@app/contracts";
+import { defaultStatusForCode, ErrorCode, FILE_MAX_BYTE_SIZE } from "@app/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";
@@ -44,8 +40,9 @@ function fileRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe("defaultStatusForCode FILE_NOT_FOUND", () => {
-  it("maps FILE_NOT_FOUND to 404", () => {
+  it("maps FILE_NOT_FOUND to 404 and FILE_IN_USE to 409", () => {
     expect(defaultStatusForCode(ErrorCode.FILE_NOT_FOUND)).toBe(404);
+    expect(defaultStatusForCode(ErrorCode.FILE_IN_USE)).toBe(409);
   });
 });
 
@@ -56,6 +53,7 @@ describe("FilesService", () => {
       findUnique: jest.fn(),
       delete: jest.fn(),
     },
+    messageAttachment: { findUnique: jest.fn() },
   };
 
   const storage: jest.Mocked<
@@ -76,6 +74,7 @@ describe("FilesService", () => {
     jest.clearAllMocks();
     storage.putObject.mockResolvedValue({ key: "files/x" });
     storage.deleteObject.mockResolvedValue(undefined);
+    prisma.messageAttachment.findUnique.mockResolvedValue(null);
   });
 
   it("uploads a file and omits storageKey", async () => {
@@ -167,5 +166,16 @@ describe("FilesService", () => {
     await expect(service.delete("other", "file-1")).rejects.toMatchObject({
       code: ErrorCode.FILE_NOT_FOUND,
     });
+  });
+
+  it("rejects deleting a file that is attached to a message", async () => {
+    prisma.file.findUnique.mockResolvedValue(fileRow());
+    prisma.messageAttachment.findUnique.mockResolvedValue({ id: "att-1" });
+
+    await expect(service.delete("user-a", "file-1")).rejects.toMatchObject({
+      code: ErrorCode.FILE_IN_USE,
+    });
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(prisma.file.delete).not.toHaveBeenCalled();
   });
 });
