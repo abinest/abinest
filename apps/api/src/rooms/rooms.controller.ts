@@ -18,6 +18,7 @@ import { AddRoomParticipantDto } from "./dto/add-room-participant.dto";
 import { CreateGroupRoomDto } from "./dto/create-group-room.dto";
 import { HideRoomDto } from "./dto/hide-room.dto";
 import { ListMentionCandidatesDto } from "./dto/list-mention-candidates.dto";
+import { MuteRoomDto } from "./dto/mute-room.dto";
 import { OpenPrivateRoomParamsDto } from "./dto/open-private-room.dto";
 import { PrivateUserSearchDto } from "./dto/private-user-search.dto";
 import { RoomsService } from "./rooms.service";
@@ -87,5 +88,10 @@ export class RoomsController {
   @Patch("rooms/:id/hidden")
   markHidden(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() dto: HideRoomDto) {
     return this.rooms.markHidden(user.userId, id, dto);
+  }
+
+  @Patch("rooms/:id/mute")
+  mute(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() dto: MuteRoomDto) {
+    return this.rooms.mute(user.userId, id, dto);
   }
 }

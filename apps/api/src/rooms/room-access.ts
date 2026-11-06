@@ -21,6 +21,7 @@ export interface VisibleRoomParticipant {
   lastReadAt: Date | null;
   lastReadSequence: number;
   hiddenAt: Date | null;
+  mutedAt: Date | null;
 }
 
 export type VisibleRoom = Prisma.RoomGetPayload<{ include: typeof visibleRoomInclude }> & {
@@ -66,6 +67,7 @@ export async function loadVisibleRoom(
             lastReadAt: participant.lastReadAt,
             lastReadSequence: participant.lastReadSequence,
             hiddenAt: participant.hiddenAt,
+            mutedAt: participant.mutedAt,
           }
         : undefined,
     };
@@ -85,6 +87,7 @@ export async function loadVisibleRoom(
       lastReadAt: participant.lastReadAt,
       lastReadSequence: participant.lastReadSequence,
       hiddenAt: participant.hiddenAt,
+      mutedAt: participant.mutedAt,
     },
   };
 }
