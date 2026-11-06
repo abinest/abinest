@@ -5,6 +5,7 @@ import { NAvatar, NButton, NIcon, NTag, NText } from "naive-ui";
 import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
+import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PresenceStatusCaption from "@/components/presence/PresenceStatusCaption.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
@@ -114,9 +115,11 @@ function personLabel(person: MessageAuthor | null): string {
 <template>
   <header class="room-header" :data-kind="room.kind" aria-labelledby="room-header-title">
     <div v-if="isPrivate && peer" class="room-header-mark">
-      <PresenceIndicator :user-id="peer.id">
-        <PersonAvatar :person="peer" :size="28" />
-      </PresenceIndicator>
+      <PersonHotspot :person="peer">
+        <PresenceIndicator :user-id="peer.id">
+          <PersonAvatar :person="peer" :size="28" />
+        </PresenceIndicator>
+      </PersonHotspot>
     </div>
     <div v-else-if="isGroup" class="room-header-stack" aria-hidden="true">
       <PresenceIndicator
@@ -140,7 +143,12 @@ function personLabel(person: MessageAuthor | null): string {
 
     <div class="room-header-copy">
       <div class="room-header-heading">
-        <h1 id="room-header-title" class="room-header-title">{{ title }}</h1>
+        <h1 id="room-header-title" class="room-header-title">
+          <PersonHotspot v-if="isPrivate && peer" :person="peer">
+            <span>{{ title }}</span>
+          </PersonHotspot>
+          <template v-else>{{ title }}</template>
+        </h1>
         <NTag size="small" :bordered="false">{{ kindLabel }}</NTag>
         <NTag v-if="archived" size="small" round :bordered="false" type="warning">
           {{ t("rooms.archived") }}

@@ -168,6 +168,14 @@ Naive UI components are the first choice for every standard control and containe
 - **Style:** An action-footer writing dock: one 8px-radius card holds an optional 28px edit/quote context rail, an optional thread title line, the editor, and a ~28px footer. Quaternary tiny circle format icons sit left; a small primary Send or Save sits right. Compose from `NButton`, `NInput`, `NPopover`, `NFlex`, and `NText` around ProseMirror content rather than overlay toolbars or stacked cards.
 - **Behavior:** Formatting and Send stay visible. Compact density starts at one line (1.5rem) and grows to 12rem; a maximize control on compact docks switches to thread density (4.5rem–16rem, Enter inserts a line). Thread composers stay at 4.5rem–16rem with the title inside the same card. Focus-within turns the theme border to `--primary-color`. Edit and quote are a thin rail on the dock, not a separate surface.
 
+### Person Preview
+- **Style:** A compact Naive `NPopover` card anchored to an identity hotspot (face, author name, USER mention tag, roster label, Direct face, private-header title, Spotlight face). Identity row: 40px avatar beside display name and localized presence caption, with a quaternary circle icon action on the trailing edge when applicable (message square for Message, pencil for Edit profile). No email line and no full-width action button. Soft 8–10px radius; identity hover uses a primary tint.
+- **Behavior:** Opens on hover only when `(hover: hover)` matches. Activating the identity row opens the person dialog and closes the popover. The icon runs Message (private-room open) or Edit profile without opening the dialog first; hide Message on self and when already in that peer's private room. Coarse pointers skip the preview.
+
+### Person Dialog
+- **Style:** A centered Naive `NModal` card (about 360px) composed as a room-header cousin: no card-header title chrome; the accessible name is the person’s display name. A 56px face sits beside a copy column — room-title-weight name, email (when it differs from the name), then localized presence caption — with a strip-pinned close control. One full-width primary action sits under a hairline. Message for another user, or Edit profile for self. Compose from `NModal`, `NButton`, `NText`, and the shared person card.
+- **Behavior:** Opens from hotspot activation (click / Enter / Space). Message reuses the private-room open write; Edit profile navigates to `/profile`. Hide Message on self and when already in that peer's private room. Hide the action dock when no primary action applies. No person route.
+
 ### Named Rules
 
 **The Component First Rule.** Before writing CSS for a control, verify that a named Naive UI component and its props cannot express the requirement.

@@ -41,7 +41,7 @@ const rootsQuery = useInfiniteQuery({
   queryKey: computed(() => queryKeys.rooms.messages(roomId.value)),
   queryFn: ({ pageParam }) =>
     messagesApi.list(roomId.value, {
-      limit: 20,
+      limit: 5,
       cursor: pageParam,
       sort: "lastActivityAt:desc",
     }),

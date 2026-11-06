@@ -308,12 +308,14 @@ async function loadMentionItems(query: string): Promise<MentionSuggestionItem[]>
   try {
     const page = await roomsApi.mentionSearch(props.roomId, query);
     const users: MentionSuggestionItem[] = page.users.map((user) => {
-      const name = user.name?.trim();
+      const name = user.name?.trim() || null;
       return {
         kind: "user" as const,
         id: user.id,
         label: name && name.length > 0 ? name : user.email,
+        name,
         email: user.email,
+        avatarUpdatedAt: user.avatarUpdatedAt,
       };
     });
     return [...everyone, ...users];

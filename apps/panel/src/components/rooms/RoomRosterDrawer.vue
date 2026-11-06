@@ -4,6 +4,7 @@ import { NDrawer, NDrawerContent, NEmpty, NTag, NText } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PresenceStatusCaption from "@/components/presence/PresenceStatusCaption.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
@@ -51,12 +52,30 @@ const memberCountLabel = computed(() => t("rooms.memberCount", { count: people.v
       />
       <ul v-else class="room-roster-list">
         <li v-for="person in people" :key="person.id" class="room-roster-row">
-          <PresenceIndicator :user-id="person.id">
-            <PersonAvatar :person="person" :size="32" />
-          </PresenceIndicator>
+          <PersonHotspot
+            :person="{
+              id: person.id,
+              email: person.email,
+              name: person.name,
+              avatarUpdatedAt: person.avatarUpdatedAt,
+            }"
+          >
+            <PresenceIndicator :user-id="person.id">
+              <PersonAvatar :person="person" :size="32" />
+            </PresenceIndicator>
+          </PersonHotspot>
           <div class="room-roster-copy">
             <div class="room-roster-name-line">
-              <NText class="room-roster-label">{{ person.label }}</NText>
+              <PersonHotspot
+                :person="{
+                  id: person.id,
+                  email: person.email,
+                  name: person.name,
+                  avatarUpdatedAt: person.avatarUpdatedAt,
+                }"
+              >
+                <NText class="room-roster-label">{{ person.label }}</NText>
+              </PersonHotspot>
               <NTag v-if="person.owner" size="small" :bordered="false">
                 {{ t("rooms.owner") }}
               </NTag>

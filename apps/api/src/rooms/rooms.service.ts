@@ -208,6 +208,7 @@ export class RoomsService {
         id: row.user.id,
         email: row.user.email,
         name: row.user.name,
+        avatarUpdatedAt: row.user.avatarUpdatedAt?.toISOString() ?? null,
       })),
     };
   }

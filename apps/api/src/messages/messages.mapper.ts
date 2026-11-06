@@ -10,6 +10,7 @@ interface MentionUserRow {
   id: string;
   email: string;
   name: string | null;
+  avatarUpdatedAt: Date | string | null;
 }
 
 interface MentionRow {
@@ -51,6 +52,12 @@ export function toMessageMentions(rows: MentionRow[] | undefined): MessageMentio
     views.push({
       userId: row.userId,
       label: mentionLabel(row.user),
+      email: row.user.email,
+      name: row.user.name,
+      avatarUpdatedAt:
+        row.user.avatarUpdatedAt instanceof Date
+          ? row.user.avatarUpdatedAt.toISOString()
+          : row.user.avatarUpdatedAt,
     });
   }
   return views;

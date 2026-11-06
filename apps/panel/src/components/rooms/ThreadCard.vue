@@ -19,6 +19,7 @@ import { RouterLink } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
+import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
@@ -352,11 +353,15 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
     <NCard size="small">
       <NFlex vertical :size="8">
         <NFlex align="center" :size="10" :wrap="false">
-          <PresenceIndicator :user-id="thread.author.id">
-            <PersonAvatar :person="thread.author" />
-          </PresenceIndicator>
+          <PersonHotspot :person="thread.author">
+            <PresenceIndicator :user-id="thread.author.id">
+              <PersonAvatar :person="thread.author" />
+            </PresenceIndicator>
+          </PersonHotspot>
           <NFlex class="thread-author" justify="space-between" align="baseline" :wrap="false">
-            <NText strong>{{ authorLabel(thread.author) }}</NText>
+            <PersonHotspot :person="thread.author">
+              <NText strong>{{ authorLabel(thread.author) }}</NText>
+            </PersonHotspot>
             <NFlex align="center" :size="6" :wrap="false">
               <MessagePermalinkTime
                 class="thread-time"
@@ -458,12 +463,16 @@ function onRootEditSubmit(value: { title: string; body?: string }): void {
                 },
               ]"
             >
-              <PresenceIndicator :user-id="reply.author.id">
-                <PersonAvatar :person="reply.author" :size="24" />
-              </PresenceIndicator>
+              <PersonHotspot :person="reply.author">
+                <PresenceIndicator :user-id="reply.author.id">
+                  <PersonAvatar :person="reply.author" :size="24" />
+                </PresenceIndicator>
+              </PersonHotspot>
               <NFlex class="thread-reply" vertical :size="2">
                 <NFlex justify="space-between" align="baseline" :wrap="false">
-                  <NText strong>{{ authorLabel(reply.author) }}</NText>
+                  <PersonHotspot :person="reply.author">
+                    <NText strong>{{ authorLabel(reply.author) }}</NText>
+                  </PersonHotspot>
                   <NFlex align="center" :size="6" :wrap="false">
                     <MessagePermalinkTime
                       class="thread-time"

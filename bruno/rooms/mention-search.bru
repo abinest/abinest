@@ -21,5 +21,8 @@ tests {
     const body = res.getBody();
     expect(body.everyone).to.equal(true);
     expect(body.users).to.be.an("array");
+    body.users.forEach(function (user) {
+      expect(user).to.have.property("avatarUpdatedAt");
+    });
   });
 }

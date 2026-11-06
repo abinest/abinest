@@ -97,6 +97,12 @@ const tr: MessageSchema = {
     avatarRemoved: "Fotoğraf kaldırıldı.",
     passwordChanged: "Parola değiştirildi.",
   },
+  person: {
+    dialogTitle: "Profil",
+    message: "Mesaj gönder",
+    editProfile: "Profili düzenle",
+    messageOpened: "Özel sohbet açıldı.",
+  },
   dashboard: {
     title: "Panel",
     welcome: "Hoş geldin, {name}",

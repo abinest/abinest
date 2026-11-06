@@ -3,6 +3,7 @@ import { type MessageMentionView } from "@app/contracts";
 import { NTag } from "naive-ui";
 import { computed, h, nextTick, onBeforeUnmount, ref, render, watch } from "vue";
 
+import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import {
   renderMessageBody,
   type MessageMentionMeta,
@@ -19,6 +20,13 @@ const props = withDefaults(
 );
 
 const root = ref<HTMLElement | null>(null);
+const mentionByUserId = computed(() => {
+  const map = new Map<string, MessageMentionView>();
+  for (const mention of props.mentions) {
+    map.set(mention.userId, mention);
+  }
+  return map;
+});
 const labelByUserId = computed(() => {
   const map = new Map<string, string>();
   for (const mention of props.mentions) {
@@ -64,7 +72,7 @@ function createMentionTag(mention: MessageMentionMeta) {
       : mention.label.startsWith("@")
         ? mention.label
         : `@${mention.label}`;
-  return h(
+  const tag = h(
     NTag,
     {
       size: "small",
@@ -74,10 +82,29 @@ function createMentionTag(mention: MessageMentionMeta) {
     },
     { default: () => label },
   );
+  if (mention.kind !== "USER" || !mention.userId) {
+    return tag;
+  }
+  const identity = mentionByUserId.value.get(mention.userId);
+  if (!identity) {
+    return tag;
+  }
+  return h(
+    PersonHotspot,
+    {
+      person: {
+        id: identity.userId,
+        email: identity.email,
+        name: identity.name,
+        avatarUpdatedAt: identity.avatarUpdatedAt,
+      },
+    },
+    { default: () => tag },
+  );
 }
 
 watch(
-  [html, () => rendered.value.mentions],
+  [html, () => rendered.value.mentions, mentionByUserId],
   () => {
     void mountMentionTags();
   },

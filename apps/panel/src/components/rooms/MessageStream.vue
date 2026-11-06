@@ -9,6 +9,7 @@ import { useRouter } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
+import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import { formatMessageTime } from "@/components/rooms/format-message-time";
 import MessageBody from "@/components/rooms/MessageBody.vue";
@@ -658,9 +659,11 @@ function openQuotePermalink(parentId: string): void {
                 },
               ]"
             >
-              <PresenceIndicator v-if="row.lead" :user-id="row.author.id">
-                <PersonAvatar :person="row.author" />
-              </PresenceIndicator>
+              <PersonHotspot v-if="row.lead" :person="row.author">
+                <PresenceIndicator :user-id="row.author.id">
+                  <PersonAvatar :person="row.author" />
+                </PresenceIndicator>
+              </PersonHotspot>
               <div v-else class="message-avatar-placeholder" />
               <NFlex class="message-body" vertical :size="2">
                 <NFlex
@@ -670,7 +673,9 @@ function openQuotePermalink(parentId: string): void {
                   align="baseline"
                   :wrap="false"
                 >
-                  <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
+                  <PersonHotspot :person="row.author">
+                    <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
+                  </PersonHotspot>
                   <NFlex class="message-meta" align="center" :size="6" :wrap="false">
                     <MessagePermalinkTime
                       v-if="row.messageId"
@@ -763,9 +768,11 @@ function openQuotePermalink(parentId: string): void {
                 },
               ]"
             >
-              <PresenceIndicator v-if="row.lead" :user-id="row.author.id">
-                <PersonAvatar :person="row.author" />
-              </PresenceIndicator>
+              <PersonHotspot v-if="row.lead" :person="row.author">
+                <PresenceIndicator :user-id="row.author.id">
+                  <PersonAvatar :person="row.author" />
+                </PresenceIndicator>
+              </PersonHotspot>
               <div v-else class="message-avatar-placeholder" />
               <NFlex class="message-body" vertical :size="2">
                 <NFlex
@@ -775,7 +782,9 @@ function openQuotePermalink(parentId: string): void {
                   align="baseline"
                   :wrap="false"
                 >
-                  <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
+                  <PersonHotspot :person="row.author">
+                    <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
+                  </PersonHotspot>
                   <NFlex class="message-meta" align="center" :size="6" :wrap="false">
                     <MessagePermalinkTime
                       v-if="row.messageId"

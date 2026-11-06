@@ -103,6 +103,10 @@ export function findMentionMatches(
 export const messageMentionViewSchema = z.object({
   userId: z.string().min(1),
   label: z.string().min(1),
+  email: z.email(),
+  name: z.string().nullable(),
+  /** Null when the mentioned user has no avatar; ISO datetime or Date when set. */
+  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
 });
 
 export type MessageMentionView = z.infer<typeof messageMentionViewSchema>;
@@ -122,6 +126,8 @@ export const mentionCandidatesSchema = z.object({
       id: z.string(),
       email: z.email(),
       name: z.string().nullish(),
+      /** Null when the candidate has no avatar; ISO datetime or Date when set. */
+      avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
     }),
   ),
 });

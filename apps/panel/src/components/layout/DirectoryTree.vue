@@ -27,6 +27,7 @@ import { workspacesApi } from "@/api/workspaces.api";
 import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
 import DirectoryRenameDialog from "@/components/layout/DirectoryRenameDialog.vue";
 import DirectPrivateSearch from "@/components/layout/DirectPrivateSearch.vue";
+import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
@@ -598,31 +599,36 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
           <DirectPrivateSearch @navigate="emit('navigate')" />
         </NFlex>
         <div class="directory-private-list">
-          <NButton
+          <div
             v-for="room in privateRooms"
             :key="room.id"
-            quaternary
-            block
-            size="small"
-            class="directory-private-button"
-            :type="isActive(room.id) ? 'primary' : 'default'"
-            @click="openRoom(room.id)"
+            class="directory-private-entry"
+            :class="{ 'directory-private-entry--active': isActive(room.id) }"
           >
-            <NFlex
-              justify="space-between"
-              align="center"
-              :wrap="false"
-              class="directory-private-row"
+            <PersonHotspot :person="room.otherUser" class="directory-private-face">
+              <PresenceIndicator :user-id="room.otherUser.id">
+                <PersonAvatar :person="room.otherUser" :size="22" />
+              </PresenceIndicator>
+            </PersonHotspot>
+            <NButton
+              quaternary
+              block
+              size="small"
+              class="directory-private-button"
+              :type="isActive(room.id) ? 'primary' : 'default'"
+              @click="openRoom(room.id)"
             >
-              <NFlex align="center" :size="8" :wrap="false" class="directory-private-main">
-                <PresenceIndicator :user-id="room.otherUser.id">
-                  <PersonAvatar :person="room.otherUser" :size="22" />
-                </PresenceIndicator>
+              <NFlex
+                justify="space-between"
+                align="center"
+                :wrap="false"
+                class="directory-private-row"
+              >
                 <span class="directory-label">{{ personLabel(room.otherUser) }}</span>
+                <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
               </NFlex>
-              <NBadge :value="room.unreadCount" :max="99" :show="room.unreadCount > 0" />
-            </NFlex>
-          </NButton>
+            </NButton>
+          </div>
         </div>
       </section>
 
@@ -722,11 +728,32 @@ function roomKindLabel(kind: WorkspaceRoomKind): string {
   min-width: 0;
 }
 
+.directory-private-entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border-radius: 3px;
+}
+
+.directory-private-entry--active {
+  background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+
+.directory-private-face {
+  flex: 0 0 auto;
+  margin-inline-start: 4px;
+}
+
 .directory-private-button,
 .directory-groups-button {
   width: 100%;
   min-width: 0;
   justify-content: flex-start;
+}
+
+.directory-private-entry .directory-private-button {
+  flex: 1 1 auto;
 }
 
 .directory-private-row,

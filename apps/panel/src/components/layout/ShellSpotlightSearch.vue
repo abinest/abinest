@@ -39,6 +39,7 @@ import { useRouter } from "vue-router";
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
 import { searchApi } from "@/api/search.api";
+import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
@@ -521,9 +522,18 @@ function rowId(index: number): string {
               @click="activateRow({ kind: 'person', item })"
             >
               <NFlex align="center" :size="10" :wrap="false" class="shell-spotlight-row-inner">
-                <PresenceIndicator :user-id="item.id">
-                  <PersonAvatar :person="item" :size="28" />
-                </PresenceIndicator>
+                <PersonHotspot
+                  :person="{
+                    id: item.id,
+                    email: item.email,
+                    name: item.name,
+                    avatarUpdatedAt: item.avatarUpdatedAt,
+                  }"
+                >
+                  <PresenceIndicator :user-id="item.id">
+                    <PersonAvatar :person="item" :size="28" />
+                  </PresenceIndicator>
+                </PersonHotspot>
                 <NFlex vertical :size="0" class="shell-spotlight-copy" align="start">
                   <NText class="shell-spotlight-title">{{ personLabel(item) }}</NText>
                   <NText depth="3" class="shell-spotlight-meta">{{ item.email }}</NText>

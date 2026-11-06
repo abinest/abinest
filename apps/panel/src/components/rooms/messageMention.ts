@@ -11,7 +11,14 @@ export const EVERYONE_MENTION_ID = "everyone";
 
 export type MentionSuggestionItem =
   | { kind: "everyone"; id: typeof EVERYONE_MENTION_ID; label: string }
-  | { kind: "user"; id: string; label: string; email: string };
+  | {
+      kind: "user";
+      id: string;
+      label: string;
+      name: string | null;
+      email: string;
+      avatarUpdatedAt: string | Date | null;
+    };
 
 interface MentionListRef {
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -190,10 +197,12 @@ export function createMessageMention(suggestion: SuggestionApi) {
 
 function listProps(props: SuggestionProps<MentionSuggestionItem>): {
   items: MentionSuggestionItem[];
+  loading: boolean;
   command: (item: MentionSuggestionItem) => void;
 } {
   return {
     items: props.items,
+    loading: props.loading,
     command: (item) => {
       props.command(item);
     },

@@ -19,6 +19,7 @@ import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
+import PersonProfileDialog from "@/components/person/PersonProfileDialog.vue";
 import {
   DIRECTORY_SIDEBAR_MAX_WIDTH,
   DIRECTORY_SIDEBAR_MIN_WIDTH,
@@ -136,6 +137,7 @@ onUnmounted(() => {
   </NLayout>
 
   <ShellSpotlightSearch />
+  <PersonProfileDialog />
 
   <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="sidebarWidth">
     <NDrawerContent body-content-class="app-directory-drawer-content">

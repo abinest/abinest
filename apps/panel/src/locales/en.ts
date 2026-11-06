@@ -95,6 +95,12 @@ export default {
     avatarRemoved: "Photo removed.",
     passwordChanged: "Password changed.",
   },
+  person: {
+    dialogTitle: "Profile",
+    message: "Message",
+    editProfile: "Edit profile",
+    messageOpened: "Private chat opened.",
+  },
   dashboard: {
     title: "Dashboard",
     welcome: "Welcome, {name}",

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Action dock — person dialog</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1440px; height: 900px; overflow: hidden;
+      font: 14px/1.6 v-sans, system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: rgb(31, 34, 37); background: #eef0f3;
+      display: grid; grid-template-columns: 240px 1fr;
+    }
+    .sider { background: #fff; border-right: 1px solid rgb(224, 224, 230); padding: 16px; }
+    .sider .brand { font-weight: 650; letter-spacing: -0.02em; margin-bottom: 20px; }
+    .sider .row { padding: 8px 10px; border-radius: 3px; color: rgba(31,34,37,.78); margin-bottom: 4px; }
+    .sider .row.on { background: color-mix(in srgb, #18a058 12%, transparent); color: #18a058; }
+    .main { position: relative; display: flex; flex-direction: column; }
+    .room-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #fff; border-bottom: 1px solid rgb(224, 224, 230); }
+    .room-head h1 { font-size: 1.125rem; font-weight: 650; letter-spacing: -0.02em; }
+    .stream { flex: 1; padding: 20px 24px; }
+    .msg { display: flex; gap: 10px; max-width: 42rem; }
+    .av { width: 32px; height: 32px; border-radius: 50%; background: #c8e6d4; flex: none; }
+    .author { font-weight: 600; font-size: 13px; }
+    .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.36); display: flex; align-items: center; justify-content: center; }
+    .card { width: 360px; background: #fff; border-radius: 3px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 18px; }
+    .head { display: flex; gap: 12px; align-items: center; }
+    .face { width: 48px; height: 48px; border-radius: 50%; background: #9fd4b5; position: relative; flex: none; }
+    .dot { position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: #18a058; border: 2px solid #fff; }
+    .name { font-weight: 650; }
+    .email { font-size: 12px; color: rgba(31,34,37,.72); }
+    .presence { font-size: 12px; color: rgba(31,34,37,.78); margin-top: 2px; }
+    .dock {
+      display: flex; flex-direction: column; justify-content: flex-end; min-height: 120px;
+      padding-top: 12px; border-top: 1px solid rgb(224, 224, 230);
+    }
+    .btn {
+      display: block; width: 100%; text-align: center; padding: 14px 16px;
+      background: #18a058; color: #fff; border: 0; border-radius: 3px;
+      font: inherit; font-weight: 600; font-size: 15px;
+    }
+    .hint { font-size: 12px; color: rgba(31,34,37,.72); margin-bottom: 10px; text-align: center; }
+  </style>
+</head>
+<body>
+  <aside class="sider">
+    <div class="brand">abitrack</div>
+    <div class="row on"># ürün</div>
+  </aside>
+  <div class="main">
+    <header class="room-head"><div class="av"></div><h1>ürün</h1></header>
+    <div class="stream">
+      <div class="msg"><div class="av"></div><div><div class="author">Ayşe Kaya</div><div>Sprint board’u güncelledim.</div></div></div>
+    </div>
+    <div class="scrim">
+      <div class="card">
+        <div class="head">
+          <div class="face"><span class="dot"></span></div>
+          <div>
+            <div class="name">Ayşe Kaya</div>
+            <div class="email">ayse.kaya@abitrack.dev</div>
+            <div class="presence">Çevrimiçi</div>
+          </div>
+        </div>
+        <div class="dock">
+          <div class="hint">Direkt mesaj odası açılır</div>
+          <div class="btn">Mesaj</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

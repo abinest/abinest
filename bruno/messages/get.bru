@@ -10,6 +10,13 @@ get {
   auth: none
 }
 
+docs {
+  Successful body includes `mentions` (USER only). Each item has `userId`, `label`,
+  `email`, `name`, and `avatarUpdatedAt`.
+  Example:
+  `{ "userId": "user_2", "label": "Ada", "email": "ada@example.com", "name": "Ada", "avatarUpdatedAt": null }`
+}
+
 vars:pre-request {
   messageId: cmvfv09cb000otilwcctpfym1
 }
@@ -23,5 +30,13 @@ tests {
     expect(body).to.have.property("parentId");
     expect(body).to.have.property("sequence");
     expect(body).to.have.property("author");
+    expect(body).to.have.property("mentions");
+    for (const mention of body.mentions) {
+      expect(mention).to.have.property("userId");
+      expect(mention).to.have.property("label");
+      expect(mention).to.have.property("email");
+      expect(mention).to.have.property("name");
+      expect(mention).to.have.property("avatarUpdatedAt");
+    }
   });
 }
