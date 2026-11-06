@@ -7,6 +7,7 @@ import {
   ErrorCode,
   type HideRoomInput,
   type MarkRoomReadInput,
+  type MuteRoomInput,
   type MentionCandidates,
   type MentionCandidatesQuery,
   type PrivateUserSearchQuery,
@@ -97,16 +98,14 @@ export class RoomsService {
     const workspaceIds = workspaceRooms.map((room) => room.id);
     const workspaceCursors = await this.prisma.roomParticipant.findMany({
       where: { userId, roomId: { in: workspaceIds } },
-      select: { roomId: true, lastReadSequence: true },
+      select: { roomId: true, lastReadSequence: true, mutedAt: true },
     });
-    const cursorByRoom = new Map(
-      workspaceCursors.map((row) => [row.roomId, row.lastReadSequence] as const),
-    );
+    const cursorByRoom = new Map(workspaceCursors.map((row) => [row.roomId, row] as const));
 
     const unreadRooms = [
       ...workspaceRooms.map((room) => ({
         roomId: room.id,
-        lastReadSequence: cursorByRoom.get(room.id) ?? 0,
+        lastReadSequence: cursorByRoom.get(room.id)?.lastReadSequence ?? 0,
       })),
       ...participations.map((row) => ({
         roomId: row.roomId,
@@ -157,7 +156,8 @@ export class RoomsService {
               .map((room) =>
                 toDirectoryWorkspaceRoom(room, {
                   unreadCount: unreadByRoom.get(room.id) ?? 0,
-                  lastReadSequence: cursorByRoom.get(room.id) ?? 0,
+                  lastReadSequence: cursorByRoom.get(room.id)?.lastReadSequence ?? 0,
+                  mutedAt: cursorByRoom.get(room.id)?.mutedAt ?? null,
                 }),
               ),
           })),
@@ -525,6 +525,41 @@ export class RoomsService {
     return this.get(userId, room.id);
   }
 
+  async mute(userId: string, roomId: string, input: MuteRoomInput): Promise<Room> {
+    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const current = room.participant?.mutedAt ?? null;
+    const next = input.muted ? (current ?? new Date()) : null;
+    const changed = (current?.getTime() ?? null) !== (next?.getTime() ?? null);
+
+    if (room.participant) {
+      if (changed) {
+        await this.prisma.roomParticipant.update({
+          where: { id: room.participant.id },
+          data: { mutedAt: next },
+        });
+      }
+    } else if (next) {
+      await this.prisma.roomParticipant.create({
+        data: {
+          roomId: room.id,
+          userId,
+          role: "MEMBER",
+          mutedAt: next,
+        },
+      });
+    }
+
+    const updated = await this.get(userId, room.id);
+    if (changed || (!room.participant && next !== null)) {
+      this.realtime.emitToUser(userId, {
+        type: "room.mute.updated",
+        roomId: room.id,
+        mutedAt: updated.mutedAt,
+      });
+    }
+    return updated;
+  }
+
   private async toVisibleRoom(room: VisibleRoom, userId: string): Promise<Room> {
     const participants = await this.loadRoster(room);
     return this.toMappedRoom({ ...room, participants }, userId);
@@ -576,6 +611,7 @@ export class RoomsService {
         lastReadAt?: Date | null;
         lastReadSequence?: number;
         hiddenAt?: Date | null;
+        mutedAt?: Date | null;
         user: { id: string; email: string; name: string | null; avatarUpdatedAt: Date | null };
       }[];
     },
@@ -599,6 +635,7 @@ export class RoomsService {
       lastReadSequence,
       lastReadAt: cursorRow?.lastReadAt ?? null,
       hiddenAt: cursorRow?.hiddenAt ?? null,
+      mutedAt: cursorRow?.mutedAt ?? null,
     });
   }
 

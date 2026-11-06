@@ -4,6 +4,7 @@ import {
   type MessageUpdatedEvent,
   type PresenceSelfUpdatedEvent,
   type PresenceUpdatedEvent,
+  type RoomMuteUpdatedEvent,
   type RoomReadUpdatedEvent,
   type RoomUnreadUpdatedEvent,
 } from "@app/contracts";
@@ -11,7 +12,11 @@ import { Injectable } from "@nestjs/common";
 import { type Server } from "socket.io";
 
 export type PersonalRealtimeEvent =
-  RoomUnreadUpdatedEvent | RoomReadUpdatedEvent | DirectoryChangedEvent | PresenceSelfUpdatedEvent;
+  | RoomUnreadUpdatedEvent
+  | RoomReadUpdatedEvent
+  | RoomMuteUpdatedEvent
+  | DirectoryChangedEvent
+  | PresenceSelfUpdatedEvent;
 
 /** Fan-out helper used after successful HTTP commits. No-ops until the gateway binds a server. */
 @Injectable()

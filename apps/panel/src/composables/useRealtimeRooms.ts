@@ -22,6 +22,7 @@ import {
   prependConfirmedMessage,
   replaceConfirmedMessage,
 } from "@/lib/message-cache";
+import { applyRoomMute } from "@/lib/room-mute";
 import { isRoomRouteName } from "@/router";
 import { useOutboxStore } from "@/stores/outbox.store";
 
@@ -163,6 +164,16 @@ export function useRealtimeRooms(): void {
     stopEvents = onRealtimeEvent((event) => {
       if (event.type === "directory.changed") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.directory });
+        return;
+      }
+
+      if (event.type === "room.mute.updated") {
+        queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
+          current ? applyRoomMute(current, event.roomId, event.mutedAt) : current,
+        );
+        queryClient.setQueryData<Room>(queryKeys.rooms.detail(event.roomId), (current) =>
+          current ? { ...current, mutedAt: event.mutedAt } : current,
+        );
         return;
       }
 

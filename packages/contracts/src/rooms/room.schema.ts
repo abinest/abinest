@@ -43,6 +43,7 @@ export const workspaceRoomSchema = z.object({
   archivedAt: z.string().datetime().nullable(),
   unreadCount: z.number().int().nonnegative(),
   lastReadSequence: z.number().int().nonnegative(),
+  mutedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -135,6 +136,14 @@ export const hideRoomSchema = z
 
 export type HideRoomInput = z.infer<typeof hideRoomSchema>;
 
+export const muteRoomSchema = z
+  .object({
+    muted: z.boolean(),
+  })
+  .strict();
+
+export type MuteRoomInput = z.infer<typeof muteRoomSchema>;
+
 export const markRoomReadSchema = z
   .object({
     throughSequence: z.number().int().positive().optional(),
@@ -170,6 +179,7 @@ export const directoryPrivateRoomSchema = z.object({
   lastReadAt: z.string().datetime().nullable(),
   unreadCount: z.number().int().nonnegative(),
   lastReadSequence: z.number().int().nonnegative(),
+  mutedAt: z.string().datetime().nullable(),
   otherUser: messageAuthorSchema,
   participants: z.array(messageAuthorSchema),
 });
@@ -185,6 +195,7 @@ export const directoryGroupRoomSchema = z.object({
   lastReadAt: z.string().datetime().nullable(),
   unreadCount: z.number().int().nonnegative(),
   lastReadSequence: z.number().int().nonnegative(),
+  mutedAt: z.string().datetime().nullable(),
   participants: z.array(messageAuthorSchema),
 });
 
@@ -211,6 +222,7 @@ export const roomSchema = z.object({
   unreadCount: z.number().int().nonnegative(),
   lastReadSequence: z.number().int().nonnegative(),
   lastMessageSequence: z.number().int().nonnegative(),
+  mutedAt: z.string().datetime().nullable(),
   otherUser: messageAuthorSchema.nullable(),
   participants: z.array(roomParticipantSchema),
   createdAt: z.string().datetime(),

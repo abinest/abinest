@@ -31,9 +31,10 @@ export function toWorkspaceRoom(
     createdAt: Date;
     updatedAt: Date;
   },
-  cursor: { unreadCount: number; lastReadSequence: number } = {
+  cursor: { unreadCount: number; lastReadSequence: number; mutedAt?: Date | null } = {
     unreadCount: 0,
     lastReadSequence: 0,
+    mutedAt: null,
   },
 ): WorkspaceRoom {
   return {
@@ -45,6 +46,7 @@ export function toWorkspaceRoom(
     archivedAt: row.archivedAt?.toISOString() ?? null,
     unreadCount: cursor.unreadCount,
     lastReadSequence: cursor.lastReadSequence,
+    mutedAt: cursor.mutedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

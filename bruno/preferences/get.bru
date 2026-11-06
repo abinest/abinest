@@ -1,0 +1,25 @@
+meta {
+  name: Get Preferences
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/preferences
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns preference keys", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("appearance.theme");
+    expect(body).to.have.property("appearance.locale");
+    expect(body).to.have.property("notifications.soundMode");
+    expect(body).to.have.property("notifications.soundId");
+    expect(body).to.have.property("notifications.mentionSoundId");
+    expect(body).to.not.have.property("notificationSound");
+    expect(body).to.not.have.property("preferences");
+  });
+}

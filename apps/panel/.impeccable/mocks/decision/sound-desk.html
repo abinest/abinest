@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>Ses masası</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: flex; background: #fff; color: rgb(31, 34, 37); font: 14px/1.45 system-ui, sans-serif; }
+  aside { width: 240px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { font-weight: 650; letter-spacing: -0.03em; margin: 0 8px 16px; }
+  .room { padding: 6px 8px; border-radius: 3px; }
+  .room.on { background: color-mix(in srgb, #18a058 12%, #fff); }
+  .who { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(224, 224, 230); font-size: 13px; }
+  main { flex: 1; padding: 28px 32px; }
+  h1 { margin: 0 0 18px; font-size: 1.5rem; font-weight: 500; }
+  .switch { display: flex; border: 1px solid rgb(224, 224, 230); border-radius: 3px; overflow: hidden; margin-bottom: 20px; }
+  .switch span { flex: 1; text-align: center; padding: 10px 8px; border-right: 1px solid rgb(224, 224, 230); }
+  .switch span:last-child { border-right: 0; }
+  .switch .on { background: #0e5c34; color: #fff; }
+  .desk { display: flex; gap: 16px; }
+  .station { flex: 1; border: 1px solid rgb(224, 224, 230); border-radius: 3px; min-height: 280px; padding: 22px; display: flex; flex-direction: column; }
+  .station small { color: rgb(55, 60, 66); font-size: 13px; }
+  .station strong { margin-top: 12px; font-size: 42px; font-weight: 650; letter-spacing: -0.03em; }
+  .station p { margin: 8px 0 0; color: rgb(55, 60, 66); }
+  button { margin-top: auto; align-self: flex-start; background: #0e5c34; color: #fff; border: 0; border-radius: 3px; padding: 8px 16px; font: inherit; }
+</style>
+</head>
+<body>
+  <aside>
+    <p class="brand">abitrack</p>
+    <div class="room on"># genel</div>
+    <div class="room"># tasarım</div>
+    <div class="room">Ada Yılmaz</div>
+    <div class="who">Kerem Demir</div>
+  </aside>
+  <main>
+    <h1>Tercihler</h1>
+    <div class="switch">
+      <span class="on">Tüm mesajlar</span>
+      <span>Yalnızca bahsetmeler</span>
+      <span>Sessiz</span>
+    </div>
+    <div class="desk">
+      <section class="station">
+        <small>Mesaj sesi</small>
+        <strong>Pop</strong>
+        <p>Bahsetme dışı mesajlarda çalar.</p>
+        <button>Dinle</button>
+      </section>
+      <section class="station">
+        <small>Bahsetme sesi</small>
+        <strong>Glass</strong>
+        <p>Adın geçtiğinde çalar.</p>
+        <button>Dinle</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

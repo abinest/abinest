@@ -37,6 +37,7 @@ interface ParticipantRow {
   lastReadAt?: Date | null;
   lastReadSequence?: number;
   hiddenAt?: Date | null;
+  mutedAt?: Date | null;
   user: AuthorRow;
 }
 
@@ -70,7 +71,7 @@ export function toDirectoryWorkspaceRoom(
     createdAt: Date;
     updatedAt: Date;
   },
-  cursor: { unreadCount: number; lastReadSequence: number },
+  cursor: { unreadCount: number; lastReadSequence: number; mutedAt: Date | null },
 ): WorkspaceRoom {
   return {
     id: row.id,
@@ -81,6 +82,7 @@ export function toDirectoryWorkspaceRoom(
     archivedAt: row.archivedAt?.toISOString() ?? null,
     unreadCount: cursor.unreadCount,
     lastReadSequence: cursor.lastReadSequence,
+    mutedAt: cursor.mutedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -106,6 +108,7 @@ export function toRoom(
     lastReadSequence: number;
     lastReadAt: Date | null;
     hiddenAt: Date | null;
+    mutedAt: Date | null;
   },
 ): Room {
   const isDirect = room.kind === "PRIVATE" || room.kind === "GROUP";
@@ -124,6 +127,7 @@ export function toRoom(
     unreadCount: cursor.unreadCount,
     lastReadSequence: cursor.lastReadSequence,
     lastMessageSequence: room.lastMessageSequence,
+    mutedAt: cursor.mutedAt?.toISOString() ?? null,
     otherUser: room.kind === "PRIVATE" && other ? toMessageAuthor(other.user) : null,
     participants: room.participants.map(toRoomParticipant),
     createdAt: room.createdAt.toISOString(),
@@ -133,7 +137,12 @@ export function toRoom(
 
 export function toDirectoryPrivateRoom(
   room: { id: string; participants: ParticipantRow[] },
-  mine: { hiddenAt: Date | null; lastReadAt: Date | null; lastReadSequence: number },
+  mine: {
+    hiddenAt: Date | null;
+    lastReadAt: Date | null;
+    lastReadSequence: number;
+    mutedAt?: Date | null;
+  },
   callerId: string,
   unreadCount: number,
 ): DirectoryPrivateRoom | null {
@@ -149,6 +158,7 @@ export function toDirectoryPrivateRoom(
     lastReadAt: mine.lastReadAt?.toISOString() ?? null,
     unreadCount,
     lastReadSequence: mine.lastReadSequence,
+    mutedAt: mine.mutedAt?.toISOString() ?? null,
     otherUser: toMessageAuthor(other.user),
     participants: room.participants.map((row) => toMessageAuthor(row.user)),
   };
@@ -156,7 +166,12 @@ export function toDirectoryPrivateRoom(
 
 export function toDirectoryGroupRoom(
   room: { id: string; name: string; slug: string; participants: ParticipantRow[] },
-  mine: { hiddenAt: Date | null; lastReadAt: Date | null; lastReadSequence: number },
+  mine: {
+    hiddenAt: Date | null;
+    lastReadAt: Date | null;
+    lastReadSequence: number;
+    mutedAt?: Date | null;
+  },
   unreadCount: number,
 ): DirectoryGroupRoom {
   return {
@@ -168,6 +183,7 @@ export function toDirectoryGroupRoom(
     lastReadAt: mine.lastReadAt?.toISOString() ?? null,
     unreadCount,
     lastReadSequence: mine.lastReadSequence,
+    mutedAt: mine.mutedAt?.toISOString() ?? null,
     participants: room.participants.map((row) => toMessageAuthor(row.user)),
   };
 }

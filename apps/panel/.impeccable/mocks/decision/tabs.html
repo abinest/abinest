@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>Aile sekmeleri</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: flex; background: #fff; color: rgb(31, 34, 37); font: 14px/1.45 system-ui, sans-serif; }
+  aside { width: 240px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { font-weight: 650; letter-spacing: -0.03em; margin: 0 8px 16px; }
+  .room { padding: 6px 8px; border-radius: 3px; }
+  .room.on { background: color-mix(in srgb, #18a058 14%, #fff); }
+  .who { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(224, 224, 230); font-size: 13px; }
+  main { flex: 1; padding: 28px 32px; }
+  h1 { margin: 0 0 18px; font-size: 1.5rem; font-weight: 500; }
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid rgb(224, 224, 230); margin-bottom: 22px; }
+  .tab { padding: 10px 16px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab.on { border-bottom-color: #0e5c34; }
+  .tab small { display: block; color: rgb(55, 60, 66); font-size: 12px; }
+  .field { margin-bottom: 18px; }
+  .field b { display: block; margin-bottom: 8px; font-weight: 500; }
+  .choices { display: flex; gap: 16px; }
+  .choice { display: flex; gap: 8px; align-items: center; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(180, 180, 186); }
+  .dot.on { border: 4px solid #0e5c34; }
+  .row { display: flex; align-items: center; gap: 12px; max-width: 560px; }
+  .row em { flex: 1; font-style: normal; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+  button { border: 1px solid rgb(224, 224, 230); background: #fff; border-radius: 3px; padding: 6px 12px; font: inherit; color: rgb(31, 34, 37); }
+</style>
+</head>
+<body>
+  <aside>
+    <p class="brand">abitrack</p>
+    <div class="room on"># genel</div>
+    <div class="room"># tasarım</div>
+    <div class="room">Ada Yılmaz</div>
+    <div class="who">Kerem Demir</div>
+  </aside>
+  <main>
+    <h1>Tercihler</h1>
+    <div class="tabs">
+      <div class="tab on">Bildirimler<small>Tüm mesajlar</small></div>
+    </div>
+    <div class="field">
+      <b>Ses</b>
+      <div class="choices">
+        <div class="choice"><i class="dot on"></i> Tüm mesajlar</div>
+        <div class="choice"><i class="dot"></i> Yalnızca bahsetmeler</div>
+        <div class="choice"><i class="dot"></i> Sessiz</div>
+      </div>
+    </div>
+    <div class="field">
+      <b>Mesaj sesi</b>
+      <div class="row"><em>Pop</em><button>Dinle</button></div>
+    </div>
+    <div class="field">
+      <b>Bahsetme sesi</b>
+      <div class="row"><em>Glass</em><button>Dinle</button></div>
+    </div>
+  </main>
+</body>
+</html>
