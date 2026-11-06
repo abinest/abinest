@@ -30,6 +30,7 @@ export default {
     searchPeople: "People",
     searchRooms: "Rooms",
     searchMessages: "Messages",
+    searchFiles: "Files",
     searchEmpty: "Nothing matched. Try another name, room, email, or phrase.",
     searchLoadMore: "Load more",
     searchRetry: "Try again",

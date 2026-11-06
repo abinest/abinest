@@ -279,6 +279,7 @@ model File {
   attachments MessageAttachment[]
 
   @@index([uploadedById])
+  @@index([originalName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("files")
 }
 

@@ -2,6 +2,7 @@ import {
   SEARCH_MIN_QUERY_LENGTH,
   type GlobalSearchQuery,
   type GlobalSearchResponse,
+  type SearchFileItem,
   type SearchMessageItem,
   type SearchPersonItem,
   type SearchRoomItem,
@@ -16,6 +17,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import {
   decodeSearchCursor,
   encodeSearchCursor,
+  type FilesSearchCursor,
   type MessagesSearchCursor,
   type PeopleSearchCursor,
   type RoomsSearchCursor,
@@ -37,6 +39,20 @@ interface RoomRow {
   name: string;
   kind: RoomKind;
   archivedAt: Date | null;
+  score: number;
+}
+
+interface FileRow {
+  id: string;
+  originalName: string;
+  messageId: string;
+  body: string;
+  title: string | null;
+  parentId: string | null;
+  parentTitle: string | null;
+  roomId: string;
+  roomName: string;
+  roomKind: RoomKind;
   score: number;
 }
 
@@ -77,13 +93,14 @@ export class SearchService {
       return emptyResponse();
     }
 
-    const [people, rooms, messages] = await Promise.all([
+    const [people, rooms, messages, files] = await Promise.all([
       this.searchPeople(callerId, q, query.peopleLimit, query.peopleCursor),
       this.searchRooms(callerId, q, query.roomsLimit, query.roomsCursor),
       this.searchMessages(callerId, q, query.messagesLimit, query.messagesCursor),
+      this.searchFiles(callerId, q, query.filesLimit, query.filesCursor),
     ]);
 
-    return { people, rooms, messages };
+    return { people, rooms, messages, files };
   }
 
   private async searchPeople(
@@ -493,6 +510,149 @@ export class SearchService {
     return { items, nextCursor };
   }
 
+  private async searchFiles(
+    callerId: string,
+    q: string,
+    limit: number,
+    cursorRaw: string | undefined,
+  ): Promise<GlobalSearchResponse["files"]> {
+    if (limit <= 0) {
+      return { items: [], nextCursor: null };
+    }
+
+    const cursor = decodeSearchCursor(
+      this.config.jwtAccessSecret,
+      cursorRaw,
+      "files",
+      q,
+    ) as FilesSearchCursor | null;
+    if (cursorRaw && !cursor) {
+      return { items: [], nextCursor: null };
+    }
+
+    const take = limit + 1;
+    // Prisma cannot express similarity() or the score/id seek.
+    const rows = cursor
+      ? await this.prisma.$queryRaw<FileRow[]>`
+          SELECT
+            f.id,
+            f."originalName",
+            m.id AS "messageId",
+            m.body,
+            m.title,
+            m."parentId",
+            parent.title AS "parentTitle",
+            r.id AS "roomId",
+            r.name AS "roomName",
+            r.kind AS "roomKind",
+            similarity(f."originalName", ${q}) AS score
+          FROM "files" f
+          INNER JOIN "message_attachments" ma ON ma."fileId" = f.id
+          INNER JOIN "messages" m ON m.id = ma."messageId"
+          INNER JOIN "rooms" r ON r.id = m."roomId"
+          LEFT JOIN "messages" parent ON parent.id = m."parentId"
+          WHERE similarity(f."originalName", ${q}) > ${MIN_SIMILARITY}
+            AND (
+              (
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "workspaces" w
+                  INNER JOIN "memberships" mem
+                    ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
+                  WHERE w.id = r."workspaceId"
+                )
+              )
+              OR (
+                r.kind IN ('PRIVATE'::"RoomKind", 'GROUP'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "room_participants" rp
+                  WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                )
+              )
+            )
+            AND (
+              similarity(f."originalName", ${q}) < ${cursor.score}
+              OR (
+                similarity(f."originalName", ${q}) = ${cursor.score}
+                AND f.id > ${cursor.id}
+              )
+            )
+          ORDER BY score DESC, f.id ASC
+          LIMIT ${take}
+        `
+      : await this.prisma.$queryRaw<FileRow[]>`
+          SELECT
+            f.id,
+            f."originalName",
+            m.id AS "messageId",
+            m.body,
+            m.title,
+            m."parentId",
+            parent.title AS "parentTitle",
+            r.id AS "roomId",
+            r.name AS "roomName",
+            r.kind AS "roomKind",
+            similarity(f."originalName", ${q}) AS score
+          FROM "files" f
+          INNER JOIN "message_attachments" ma ON ma."fileId" = f.id
+          INNER JOIN "messages" m ON m.id = ma."messageId"
+          INNER JOIN "rooms" r ON r.id = m."roomId"
+          LEFT JOIN "messages" parent ON parent.id = m."parentId"
+          WHERE similarity(f."originalName", ${q}) > ${MIN_SIMILARITY}
+            AND (
+              (
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "workspaces" w
+                  INNER JOIN "memberships" mem
+                    ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
+                  WHERE w.id = r."workspaceId"
+                )
+              )
+              OR (
+                r.kind IN ('PRIVATE'::"RoomKind", 'GROUP'::"RoomKind")
+                AND EXISTS (
+                  SELECT 1
+                  FROM "room_participants" rp
+                  WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                )
+              )
+            )
+          ORDER BY score DESC, f.id ASC
+          LIMIT ${take}
+        `;
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page.at(-1);
+    const nextCursor =
+      hasMore && last
+        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+            kind: "files",
+            score: Number(last.score),
+            id: last.id,
+            q,
+          })
+        : null;
+
+    const items: SearchFileItem[] = page.map((row) => ({
+      id: row.id,
+      originalName: row.originalName,
+      messageId: row.messageId,
+      preview: filePreview(row),
+      room: {
+        id: row.roomId,
+        name: row.roomName,
+        kind: row.roomKind,
+      },
+    }));
+
+    return { items, nextCursor };
+  }
+
   /** Prefer greatest updatedAt, then id desc — same pair rule as private-user search. */
   private async loadPrivateRoomIdsForPeers(
     callerId: string,
@@ -553,5 +713,16 @@ function emptyResponse(): GlobalSearchResponse {
     people: { items: [], nextCursor: null },
     rooms: { items: [], nextCursor: null },
     messages: { items: [], nextCursor: null },
+    files: { items: [], nextCursor: null },
   };
+}
+
+function filePreview(row: FileRow): string {
+  if (row.roomKind === "ANNOUNCEMENT") {
+    if (row.parentId) {
+      return row.parentTitle ?? "";
+    }
+    return row.title ?? "";
+  }
+  return bodyPreview(row.body);
 }

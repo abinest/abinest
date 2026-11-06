@@ -18,6 +18,21 @@ describe("search-cursor", () => {
     });
   });
 
+  it("round-trips a files cursor", () => {
+    const encoded = encodeSearchCursor(secret, {
+      kind: "files",
+      score: 0.33,
+      id: "file-1",
+      q: "notes",
+    });
+    expect(decodeSearchCursor(secret, encoded, "files", "notes")).toEqual({
+      kind: "files",
+      score: 0.33,
+      id: "file-1",
+      q: "notes",
+    });
+  });
+
   it("round-trips a rooms cursor", () => {
     const encoded = encodeSearchCursor(secret, {
       kind: "rooms",
@@ -54,5 +69,17 @@ describe("search-cursor", () => {
     expect(decodeSearchCursor(secret, encoded, "people", "bob")).toBeNull();
     expect(decodeSearchCursor(secret, encoded, "messages", "ada")).toBeNull();
     expect(decodeSearchCursor(secret, encoded, "rooms", "ada")).toBeNull();
+    expect(decodeSearchCursor(secret, encoded, "files", "ada")).toBeNull();
+  });
+
+  it("rejects a files cursor checked as another kind", () => {
+    const encoded = encodeSearchCursor(secret, {
+      kind: "files",
+      score: 0.33,
+      id: "file-1",
+      q: "notes",
+    });
+    expect(decodeSearchCursor(secret, encoded, "rooms", "notes")).toBeNull();
+    expect(decodeSearchCursor(secret, encoded, "files", "other")).toBeNull();
   });
 });

@@ -16,8 +16,10 @@ jest.mock("../prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
 }));
 
+type QueryCall = [readonly string[], ...unknown[]];
+
 describe("SearchService", () => {
-  const $queryRaw = jest.fn();
+  const $queryRaw = jest.fn<Promise<unknown>, QueryCall>();
   const findMany = jest.fn();
   const prisma = {
     $queryRaw,
@@ -37,7 +39,12 @@ describe("SearchService", () => {
     expect(globalSearchQuerySchema.safeParse({ peopleLimit: -1 }).success).toBe(false);
     expect(globalSearchQuerySchema.parse({ peopleLimit: 0 }).peopleLimit).toBe(0);
     expect(globalSearchQuerySchema.parse({ roomsLimit: 0 }).roomsLimit).toBe(0);
+    expect(globalSearchQuerySchema.parse({ filesLimit: 0 }).filesLimit).toBe(0);
+    expect(globalSearchQuerySchema.parse({ filesLimit: "0" }).filesLimit).toBe(0);
     expect(globalSearchQuerySchema.parse({}).roomsLimit).toBe(8);
+    expect(globalSearchQuerySchema.parse({}).filesLimit).toBe(8);
+    expect(globalSearchQuerySchema.parse({ filesCursor: "abc" }).filesCursor).toBe("abc");
+    expect(globalSearchQuerySchema.safeParse({ filesLimit: 21 }).success).toBe(false);
     expect(
       searchPersonItemSchema.safeParse({
         id: "u-1",
@@ -55,13 +62,28 @@ describe("SearchService", () => {
         archivedAt: null,
       }).success,
     ).toBe(true);
+    const fileHit = {
+      id: "file-1",
+      originalName: "notes.pdf",
+      messageId: "msg-1",
+      preview: "hello",
+      room: { id: "room-1", name: "general", kind: "CHAT" as const },
+    };
+    expect(
+      globalSearchResponseSchema.safeParse({
+        people: { items: [], nextCursor: null },
+        rooms: { items: [], nextCursor: null },
+        messages: { items: [], nextCursor: null },
+        files: { items: [fileHit], nextCursor: null },
+      }).success,
+    ).toBe(true);
     expect(
       globalSearchResponseSchema.safeParse({
         people: { items: [], nextCursor: null },
         rooms: { items: [], nextCursor: null },
         messages: { items: [], nextCursor: null },
       }).success,
-    ).toBe(true);
+    ).toBe(false);
     expect(
       globalSearchResponseSchema.safeParse({
         people: { items: [], nextCursor: null },
@@ -76,11 +98,13 @@ describe("SearchService", () => {
       peopleLimit: 8,
       roomsLimit: 8,
       messagesLimit: 8,
+      filesLimit: 8,
     });
     expect(result).toEqual({
       people: { items: [], nextCursor: null },
       rooms: { items: [], nextCursor: null },
       messages: { items: [], nextCursor: null },
+      files: { items: [], nextCursor: null },
     });
     expect($queryRaw).not.toHaveBeenCalled();
     expect(findMany).not.toHaveBeenCalled();
@@ -103,11 +127,13 @@ describe("SearchService", () => {
       peopleLimit: 8,
       roomsLimit: 0,
       messagesLimit: 0,
+      filesLimit: 0,
     });
 
     expect($queryRaw).toHaveBeenCalledTimes(1);
     expect(result.rooms).toEqual({ items: [], nextCursor: null });
     expect(result.messages).toEqual({ items: [], nextCursor: null });
+    expect(result.files).toEqual({ items: [], nextCursor: null });
     expect(result.people.items).toEqual([
       {
         id: "u-1",
@@ -158,6 +184,7 @@ describe("SearchService", () => {
       peopleLimit: 8,
       roomsLimit: 0,
       messagesLimit: 0,
+      filesLimit: 0,
     });
 
     expect(result.people.items).toEqual([
@@ -214,6 +241,7 @@ describe("SearchService", () => {
       peopleLimit: 0,
       roomsLimit: 8,
       messagesLimit: 8,
+      filesLimit: 0,
     });
     expect(ok.rooms.items).toEqual([
       {
@@ -235,6 +263,7 @@ describe("SearchService", () => {
       peopleLimit: 0,
       roomsLimit: 0,
       messagesLimit: 8,
+      filesLimit: 0,
       messagesCursor: "not-a-cursor",
     });
     expect(bad.messages).toEqual({ items: [], nextCursor: null });
@@ -281,6 +310,7 @@ describe("SearchService", () => {
       peopleLimit: 1,
       roomsLimit: 1,
       messagesLimit: 0,
+      filesLimit: 0,
     });
 
     expect(result.people.items).toHaveLength(1);
@@ -302,4 +332,280 @@ describe("SearchService", () => {
       }),
     );
   });
+
+  it("returns a readable attachment whose name matches", async () => {
+    $queryRaw.mockResolvedValueOnce([
+      fileRow({
+        id: "file-1",
+        originalName: "roadmap.pdf",
+        messageId: "msg-1",
+        roomKind: "CHAT",
+        body: "see the roadmap",
+      }),
+    ]);
+
+    const result = await service.search("caller", {
+      q: "roadmap",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 8,
+    });
+
+    const sql = sqlText($queryRaw.mock.calls[0]);
+    const values = callValues($queryRaw.mock.calls[0]);
+    expect(sql).toContain('similarity(f."originalName"');
+    expect(sql).not.toContain("roadmap");
+    expect(values).toContain("roadmap");
+    expect(values).toContain("caller");
+    expect(result.files.items).toEqual([
+      {
+        id: "file-1",
+        originalName: "roadmap.pdf",
+        messageId: "msg-1",
+        preview: "see the roadmap",
+        room: { id: "room-1", name: "general", kind: "CHAT" },
+      },
+    ]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it("excludes unattached files by inner-joining attachments", async () => {
+    $queryRaw.mockResolvedValueOnce([]);
+    await service.search("caller", {
+      q: "orphan",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 8,
+    });
+    const sql = sqlText($queryRaw.mock.calls[0]);
+    expect(sql).toContain('INNER JOIN "message_attachments" ma ON ma."fileId" = f.id');
+    expect(sql).not.toContain('LEFT JOIN "message_attachments"');
+    expect(sql).not.toContain('"storageKey"');
+  });
+
+  it("excludes files in rooms the caller cannot read", async () => {
+    $queryRaw.mockResolvedValueOnce([]);
+    await service.search("caller", {
+      q: "secret",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 8,
+    });
+    const sql = sqlText($queryRaw.mock.calls[0]);
+    expect(sql).toContain(`r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")`);
+    expect(sql).toContain(`r.kind IN ('PRIVATE'::"RoomKind", 'GROUP'::"RoomKind")`);
+    expect(sql).toContain('INNER JOIN "memberships" mem');
+    expect(sql).toContain('FROM "room_participants" rp');
+    expect(sql).toContain('mem."userId"');
+    expect(sql).toContain('rp."userId"');
+    expect(callValues($queryRaw.mock.calls[0])).toContain("caller");
+  });
+
+  it("keeps archived and hidden readable rooms by not filtering those columns", async () => {
+    $queryRaw.mockResolvedValueOnce([]);
+    await service.search("caller", {
+      q: "archive",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 8,
+    });
+    const sql = sqlText($queryRaw.mock.calls[0]);
+    expect(sql).not.toContain("archivedAt");
+    expect(sql).not.toContain("hiddenAt");
+    expect(sql).toContain('INNER JOIN "memberships" mem');
+    expect(sql).toContain('FROM "room_participants" rp');
+  });
+
+  it("maps announcement, chat, quote, and empty previews without storage fields", async () => {
+    const longLine = "b".repeat(90);
+    $queryRaw.mockResolvedValueOnce([
+      fileRow({
+        id: "file-root",
+        originalName: "root.pdf",
+        messageId: "msg-root",
+        roomKind: "ANNOUNCEMENT",
+        title: "Launch plan",
+        parentId: null,
+        parentTitle: null,
+        body: "not the preview",
+      }),
+      fileRow({
+        id: "file-reply",
+        originalName: "reply.pdf",
+        messageId: "msg-reply",
+        roomKind: "ANNOUNCEMENT",
+        title: null,
+        parentId: "msg-root",
+        parentTitle: "Launch plan",
+        body: "reply body",
+      }),
+      fileRow({
+        id: "file-chat",
+        originalName: "chat.pdf",
+        messageId: "msg-chat",
+        roomKind: "CHAT",
+        body: `${longLine}\nmore`,
+      }),
+      fileRow({
+        id: "file-private",
+        originalName: "private.pdf",
+        messageId: "msg-private",
+        roomKind: "PRIVATE",
+        parentId: "quoted-parent",
+        parentTitle: "not a title",
+        body: "see the quote",
+      }),
+      fileRow({
+        id: "file-group",
+        originalName: "group.pdf",
+        messageId: "msg-group",
+        roomKind: "GROUP",
+        parentId: "quoted-group",
+        parentTitle: "also not a title",
+        body: "group note",
+      }),
+      fileRow({
+        id: "file-empty",
+        originalName: "empty.pdf",
+        messageId: "msg-empty",
+        roomKind: "CHAT",
+        body: "  \n  ",
+      }),
+    ]);
+
+    const result = await service.search("caller", {
+      q: "preview",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 8,
+    });
+    const items = result.files.items;
+    expect(items.map((item) => [item.messageId, item.preview])).toEqual([
+      ["msg-root", "Launch plan"],
+      ["msg-reply", "Launch plan"],
+      ["msg-chat", `${"b".repeat(80)}…`],
+      ["msg-private", "see the quote"],
+      ["msg-group", "group note"],
+      ["msg-empty", ""],
+    ]);
+    for (const item of items) {
+      expect(item).not.toHaveProperty("storageKey");
+      expect(item).not.toHaveProperty("uploadedById");
+    }
+  });
+
+  it("returns an empty files page when the files limit is zero", async () => {
+    const result = await service.search("caller", {
+      q: "notes",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 0,
+    });
+    expect(result).toEqual({
+      people: { items: [], nextCursor: null },
+      rooms: { items: [], nextCursor: null },
+      messages: { items: [], nextCursor: null },
+      files: { items: [], nextCursor: null },
+    });
+    expect($queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("pages files with a files cursor and leaves the other groups empty", async () => {
+    $queryRaw.mockResolvedValueOnce([
+      fileRow({ id: "file-a", originalName: "a.pdf", score: 0.9 }),
+      fileRow({ id: "file-b", originalName: "b.pdf", score: 0.8 }),
+      fileRow({ id: "file-c", originalName: "c.pdf", score: 0.7 }),
+    ]);
+
+    const first = await service.search("caller", {
+      q: "notes",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 2,
+    });
+    expect(first.people.items).toEqual([]);
+    expect(first.rooms.items).toEqual([]);
+    expect(first.messages.items).toEqual([]);
+    expect(first.files.items.map((item) => item.id)).toEqual(["file-a", "file-b"]);
+    expect(first.files.nextCursor).toEqual(
+      encodeSearchCursor(config.jwtAccessSecret, {
+        kind: "files",
+        score: 0.8,
+        id: "file-b",
+        q: "notes",
+      }),
+    );
+    expect(sqlText($queryRaw.mock.calls[0])).not.toContain("f.id >");
+
+    $queryRaw.mockResolvedValueOnce([fileRow({ id: "file-c", originalName: "c.pdf", score: 0.7 })]);
+    const more = await service.search("caller", {
+      q: "notes",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 8,
+      filesCursor: first.files.nextCursor ?? undefined,
+    });
+    expect(more.people).toEqual({ items: [], nextCursor: null });
+    expect(more.rooms).toEqual({ items: [], nextCursor: null });
+    expect(more.messages).toEqual({ items: [], nextCursor: null });
+    expect(more.files.items.map((item) => item.id)).toEqual(["file-c"]);
+    expect(sqlText($queryRaw.mock.calls[1])).toContain("f.id >");
+    expect(callValues($queryRaw.mock.calls[1])).toContain("file-b");
+
+    const bad = await service.search("caller", {
+      q: "notes",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 8,
+      filesCursor: "not-a-cursor",
+    });
+    expect(bad.files).toEqual({ items: [], nextCursor: null });
+    expect($queryRaw).toHaveBeenCalledTimes(2);
+  });
 });
+
+function sqlText(call: QueryCall | undefined): string {
+  return call ? [...call[0]].join(" ") : "";
+}
+
+function callValues(call: QueryCall | undefined): unknown[] {
+  return call ? call.slice(1) : [];
+}
+
+function fileRow(
+  overrides: Partial<{
+    id: string;
+    originalName: string;
+    messageId: string;
+    body: string;
+    title: string | null;
+    parentId: string | null;
+    parentTitle: string | null;
+    roomId: string;
+    roomName: string;
+    roomKind: "ANNOUNCEMENT" | "CHAT" | "PRIVATE" | "GROUP";
+    score: number;
+  }> & { id: string; originalName: string },
+) {
+  return {
+    messageId: "msg-1",
+    body: "hello",
+    title: null,
+    parentId: null,
+    parentTitle: null,
+    roomId: "room-1",
+    roomName: "general",
+    roomKind: "CHAT" as const,
+    score: 0.8,
+    ...overrides,
+  };
+}
