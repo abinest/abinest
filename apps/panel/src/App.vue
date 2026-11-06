@@ -14,10 +14,12 @@ import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { useAccountAppearance } from "@/composables/useAccountAppearance";
 import { useThemeStore } from "@/stores/theme.store";
 
 const { locale } = useI18n();
 const { isDark } = storeToRefs(useThemeStore());
+useAccountAppearance();
 
 const theme = computed(() => (isDark.value ? darkTheme : undefined));
 const naiveLocale = computed(() => (locale.value === "tr" ? trTR : enUS));

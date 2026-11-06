@@ -100,14 +100,16 @@ export function findMentionMatches(
 }
 
 /** Resolved USER mention for message list/create responses. */
-export const messageMentionViewSchema = z.object({
-  userId: z.string().min(1),
-  label: z.string().min(1),
-  email: z.email(),
-  name: z.string().nullable(),
-  /** Null when the mentioned user has no avatar; ISO datetime or Date when set. */
-  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
-});
+export const messageMentionViewSchema = z
+  .object({
+    userId: z.string().min(1),
+    label: z.string().min(1),
+    email: z.email(),
+    name: z.string().nullable(),
+    /** Null when the mentioned user has no avatar; ISO datetime or Date when set. */
+    avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
+  })
+  .strict();
 
 export type MessageMentionView = z.infer<typeof messageMentionViewSchema>;
 
@@ -119,18 +121,22 @@ export const mentionCandidatesQuerySchema = z
 
 export type MentionCandidatesQuery = z.infer<typeof mentionCandidatesQuerySchema>;
 
-export const mentionCandidatesSchema = z.object({
-  everyone: z.literal(true),
-  users: z.array(
-    z.object({
-      id: z.string(),
-      email: z.email(),
-      name: z.string().nullish(),
-      /** Null when the candidate has no avatar; ISO datetime or Date when set. */
-      avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
-    }),
-  ),
-});
+export const mentionCandidatesSchema = z
+  .object({
+    everyone: z.literal(true),
+    users: z.array(
+      z
+        .object({
+          id: z.string(),
+          email: z.email(),
+          name: z.string().nullish(),
+          /** Null when the candidate has no avatar; ISO datetime or Date when set. */
+          avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
 
 export type MentionCandidates = z.infer<typeof mentionCandidatesSchema>;
 

@@ -37,7 +37,8 @@ export const adminUserSchema = publicUserSchema
     emailVerified: z.boolean(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
-  });
+  })
+  .strict();
 
 export type AdminUser = z.infer<typeof adminUserSchema>;
 

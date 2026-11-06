@@ -8,6 +8,7 @@ import { LoggerAppModule } from "./logger/logger.module";
 import { MailModule } from "./mail/mail.module";
 import { MessagesModule } from "./messages/messages.module";
 import { NotificationModule } from "./notification/notification.module";
+import { PreferencesModule } from "./preferences/preferences.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { RealtimeModule } from "./realtime/realtime.module";
@@ -36,6 +37,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     PrismaModule,
     SeedModule,
     AuthModule,
+    PreferencesModule,
     UsersModule,
     TimesheetModule,
     ProjectsModule,

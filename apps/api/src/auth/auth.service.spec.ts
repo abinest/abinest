@@ -95,10 +95,25 @@ describe("AuthService profile", () => {
     expect(result).not.toHaveProperty("passwordHash");
     expect(result.avatarUpdatedAt).toBeNull();
     expect(result.availability).toBe("AVAILABLE");
+    expect(result).not.toHaveProperty("preferences");
+  });
+
+  it("returns me without preferences", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow);
+
+    const me = await service.me("user-1");
+
+    expect(me.email).toBe("ada@example.com");
+    expect(me).not.toHaveProperty("preferences");
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it("does not change availability when updating name only", async () => {
-    prisma.user.update.mockResolvedValue({ ...userRow, name: "Ada Lovelace", availability: "BUSY" });
+    prisma.user.update.mockResolvedValue({
+      ...userRow,
+      name: "Ada Lovelace",
+      availability: "BUSY",
+    });
 
     await service.updateProfile("user-1", { name: "Ada Lovelace" });
 
@@ -162,8 +177,11 @@ describe("AuthService profile", () => {
       { userAgent: "ua" },
     );
 
-    expect(issued.session).toEqual({ user: expect.not.objectContaining({ passwordHash: expect.anything() }) });
+    expect(issued.session).toEqual({
+      user: expect.not.objectContaining({ passwordHash: expect.anything() }),
+    });
     expect(issued.session.user.email).toBe("ada@example.com");
+    expect(issued.session.user).not.toHaveProperty("preferences");
     expect(issued.rawToken).toBe("raw-sid");
     expect(issued.session).not.toHaveProperty("accessToken");
     expect(issued.session).not.toHaveProperty("refreshToken");

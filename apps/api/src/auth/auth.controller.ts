@@ -1,15 +1,5 @@
 import { type AuthUser } from "@app/contracts";
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Patch,
-  Post,
-  Req,
-  Res,
-} from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req, Res } from "@nestjs/common";
 import { type Request, type Response } from "express";
 
 import { AppConfigService } from "../config/app-config.service";

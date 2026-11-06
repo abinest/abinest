@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { type MessageAuthor } from "@app/contracts";
-import { useQuery } from "@tanstack/vue-query";
-import { NText } from "naive-ui";
+import { type Directory, type MessageAuthor } from "@app/contracts";
+import { BellIcon, BellOffIcon } from "@lucide/vue";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { NButton, NFlex, NIcon, NPopconfirm, NText, useMessage } from "naive-ui";
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { messagesApi } from "@/api/messages.api";
@@ -17,9 +19,13 @@ import ThreadDetail from "@/components/rooms/ThreadDetail.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
+import { applyRoomMute } from "@/lib/room-mute";
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
+const message = useMessage();
+const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
 const { navError } = useNotificationNavError();
 
@@ -94,7 +100,33 @@ const focusError = computed(() => {
 const showRoom = computed(() => !pagePending.value && pageError.value == null);
 
 const room = computed(() => roomQuery.data.value ?? null);
+const muteError = ref<string | null>(null);
 const rosterOpen = ref(false);
+
+const muteRoom = useMutation({
+  mutationFn: (muted: boolean) => roomsApi.mute(roomId.value, { muted }),
+  onSuccess: (next) => {
+    muteError.value = null;
+    queryClient.setQueryData(queryKeys.rooms.detail(next.id), next);
+    queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
+      current ? applyRoomMute(current, next.id, next.mutedAt) : current,
+    );
+    message.success(next.mutedAt ? t("rooms.muted") : t("rooms.unmuted"));
+  },
+  onError: (error: unknown) => {
+    muteError.value = messageFor(error);
+  },
+});
+
+function toggleMute(): boolean {
+  const current = room.value;
+  if (!current || muteRoom.isPending.value) {
+    return false;
+  }
+  muteError.value = null;
+  muteRoom.mutate(current.mutedAt == null);
+  return true;
+}
 const showsRoster = computed(() => {
   const kind = room.value?.kind;
   return kind === "GROUP" || kind === "ANNOUNCEMENT" || kind === "CHAT";
@@ -118,7 +150,39 @@ function personLabel(person: MessageAuthor | null): string {
 
 <template>
   <div class="room-view">
-    <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true" />
+    <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true">
+      <template #actions>
+        <NFlex align="center" :size="8" :wrap="false">
+          <NPopconfirm
+            :positive-text="room.mutedAt ? t('rooms.unmute') : t('rooms.mute')"
+            :negative-text="t('common.cancel')"
+            @positive-click="toggleMute"
+          >
+            <template #trigger>
+              <NButton
+                quaternary
+                circle
+                :loading="muteRoom.isPending.value"
+                :disabled="muteRoom.isPending.value"
+                :aria-pressed="room.mutedAt != null"
+                :aria-label="room.mutedAt ? t('rooms.unmute') : t('rooms.mute')"
+              >
+                <template #icon>
+                  <NIcon>
+                    <BellOffIcon v-if="room.mutedAt" />
+                    <BellIcon v-else />
+                  </NIcon>
+                </template>
+              </NButton>
+            </template>
+            <span class="room-mute-confirm">
+              {{ room.mutedAt ? t("rooms.unmuteConfirm") : t("rooms.muteConfirm") }}
+            </span>
+          </NPopconfirm>
+          <NText v-if="muteError" type="error">{{ muteError }}</NText>
+        </NFlex>
+      </template>
+    </RoomHeader>
     <PageTitle v-else-if="headerTitle" :title="headerTitle" />
     <RoomPendingState v-if="pagePending" class="room-view-pending" />
     <NText v-else-if="pageError" type="error">{{ pageError }}</NText>
@@ -177,6 +241,12 @@ function personLabel(person: MessageAuthor | null): string {
 .room-view-threads {
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+.room-mute-confirm {
+  display: block;
+  max-width: 16rem;
+  line-height: 1.45;
 }
 
 .room-view-stream :deep(.message-stream-scroller),

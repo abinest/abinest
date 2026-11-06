@@ -1,0 +1,36 @@
+meta {
+  name: Update Preferences
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/preferences
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "notifications.soundMode": "SILENT",
+    "notifications.soundId": "bounce",
+    "notifications.mentionSoundId": "glass"
+  }
+}
+
+tests {
+  test("upserts preference keys", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body["notifications.soundMode"]).to.equal("SILENT");
+    expect(body["notifications.soundId"]).to.equal("bounce");
+    expect(body["notifications.mentionSoundId"]).to.equal("glass");
+    expect(body).to.have.property("appearance.theme");
+    expect(body).to.have.property("appearance.locale");
+    expect(body).to.not.have.property("id");
+  });
+}

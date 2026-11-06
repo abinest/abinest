@@ -162,10 +162,10 @@ function personLabel(person: MessageAuthor | null): string {
     </div>
 
     <div v-if="showsRoster || $slots.actions" class="room-header-actions">
+      <slot name="actions" />
       <NButton
         v-if="showsRoster"
         quaternary
-        size="small"
         class="room-header-people"
         :aria-label="t('rooms.rosterOpen', { count: room.participants.length })"
         @click="emit('openRoster')"
@@ -177,7 +177,6 @@ function personLabel(person: MessageAuthor | null): string {
         </template>
         <span class="room-header-people-count">{{ memberCountLabel }}</span>
       </NButton>
-      <slot name="actions" />
     </div>
   </header>
 </template>

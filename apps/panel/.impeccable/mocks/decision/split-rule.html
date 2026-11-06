@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>Bölünmüş kural</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: flex; background: #fff; color: rgb(31, 34, 37); font: 14px/1.45 system-ui, sans-serif; }
+  aside { width: 240px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { font-weight: 650; letter-spacing: -0.03em; margin: 0 8px 16px; }
+  .room { padding: 6px 8px; border-radius: 3px; color: rgb(51, 54, 57); }
+  .room.on { background: color-mix(in srgb, #18a058 12%, #fff); }
+  .who { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(224, 224, 230); font-size: 13px; }
+  main { flex: 1; padding: 28px 32px; display: flex; flex-direction: column; min-width: 0; }
+  h1 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 500; }
+  .lead { margin: 0 0 22px; color: rgb(55, 60, 66); }
+  .split { display: flex; gap: 28px; align-items: flex-start; }
+  .rules { width: 320px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+  .rule { border: 1px solid rgb(224, 224, 230); border-radius: 3px; padding: 12px 14px; background: #fff; }
+  .rule strong { display: block; font-size: 15px; }
+  .rule span { display: block; margin-top: 4px; font-size: 13px; color: rgb(55, 60, 66); }
+  .rule.live { background: #0e5c34; border-color: #0e5c34; color: #fff; }
+  .rule.live span { color: #fff; }
+  .sounds { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .sound { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgb(224, 224, 230); padding: 14px 0; }
+  .sound b { font-size: 13px; font-weight: 500; color: rgb(55, 60, 66); width: 120px; }
+  .sound em { flex: 1; font-style: normal; font-size: 18px; font-weight: 650; letter-spacing: -0.02em; }
+  button { border: 1px solid rgb(224, 224, 230); background: #fff; border-radius: 3px; padding: 6px 12px; font: inherit; }
+</style>
+</head>
+<body>
+  <aside>
+    <p class="brand">abitrack</p>
+    <div class="room on"># genel</div>
+    <div class="room"># tasarım</div>
+    <div class="room">Ada Yılmaz</div>
+    <div class="who">Kerem Demir</div>
+  </aside>
+  <main>
+    <h1>Tercihler</h1>
+    <p class="lead">Bildirim sesi bu hesap için geçerlidir.</p>
+    <div class="split">
+      <div class="rules">
+        <div class="rule live"><strong>Tüm mesajlar</strong><span>Bahsetmeler ve diğer mesajlar ses çıkarır.</span></div>
+        <div class="rule"><strong>Yalnızca bahsetmeler</strong><span>Diğer mesajlar sessiz kalır.</span></div>
+        <div class="rule"><strong>Sessiz</strong><span>Hiçbir bildirim sesi çalmaz.</span></div>
+      </div>
+      <div class="sounds">
+        <div class="sound"><b>Mesaj sesi</b><em>Pop</em><button>Dinle</button></div>
+        <div class="sound"><b>Bahsetme sesi</b><em>Glass</em><button>Dinle</button></div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

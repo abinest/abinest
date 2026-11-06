@@ -31,6 +31,7 @@ function participant(
     lastReadAt?: Date | null;
     lastReadSequence?: number;
     hiddenAt?: Date | null;
+    mutedAt?: Date | null;
     id?: string;
   } = {},
 ) {
@@ -42,6 +43,7 @@ function participant(
     lastReadAt: extras.lastReadAt ?? null,
     lastReadSequence: extras.lastReadSequence ?? 0,
     hiddenAt: extras.hiddenAt ?? null,
+    mutedAt: extras.mutedAt ?? null,
     user: user(userId),
   };
 }
@@ -172,6 +174,7 @@ describe("private and group schemas", () => {
       unreadCount: 0,
       lastReadSequence: 0,
       lastMessageSequence: 0,
+      mutedAt: null,
       otherUser: {
         id: "user-b",
         email: "user-b@example.com",
@@ -730,6 +733,8 @@ describe("RoomsService", () => {
 
     expect(room.kind).toBe("ANNOUNCEMENT");
     expect(room.projectSlug).toBe("xxx");
+    expect(room.hiddenAt).toBeNull();
+    expect(room.mutedAt).toBeNull();
     expect(room.participants).toEqual([
       {
         userId: "user-b",
@@ -905,5 +910,132 @@ describe("RoomsService", () => {
       data: { lastReadSequence: 2 },
     });
     expect(room.lastReadSequence).toBe(2);
+  });
+
+  it("mutes and unmutes only the caller and emits a personal mute event", async () => {
+    const mutedAt = new Date("2026-05-01T00:00:00.000Z");
+    stubWorkspaceVisibility(chatRoom());
+    prisma.membership.findMany.mockResolvedValue([]);
+    prisma.roomParticipant.findUnique
+      .mockResolvedValueOnce(participant("user-a", "MEMBER", { mutedAt: null }))
+      .mockResolvedValue(participant("user-a", "MEMBER", { mutedAt }));
+
+    const muted = await service.mute("user-a", "room-chat", { muted: true });
+
+    expect(prisma.roomParticipant.update).toHaveBeenCalledWith({
+      where: { id: "part-user-a" },
+      data: { mutedAt: expect.any(Date) as Date },
+    });
+    expect(muted.mutedAt).toBe(mutedAt.toISOString());
+    expect(muted.hiddenAt).toBeNull();
+    expect(realtime.emitToUser).toHaveBeenCalledWith("user-a", {
+      type: "room.mute.updated",
+      roomId: "room-chat",
+      mutedAt: mutedAt.toISOString(),
+    });
+    expect(realtime.emitToUser).not.toHaveBeenCalledWith("user-b", expect.anything());
+
+    realtime.emitToUser.mockClear();
+    prisma.roomParticipant.update.mockClear();
+    prisma.roomParticipant.findUnique
+      .mockResolvedValueOnce(participant("user-a", "MEMBER", { mutedAt }))
+      .mockResolvedValue(participant("user-a", "MEMBER", { mutedAt: null }));
+
+    const unmuted = await service.mute("user-a", "room-chat", { muted: false });
+
+    expect(prisma.roomParticipant.update).toHaveBeenCalledWith({
+      where: { id: "part-user-a" },
+      data: { mutedAt: null },
+    });
+    expect(unmuted.mutedAt).toBeNull();
+    expect(realtime.emitToUser).toHaveBeenCalledWith("user-a", {
+      type: "room.mute.updated",
+      roomId: "room-chat",
+      mutedAt: null,
+    });
+  });
+
+  it("mutes an announcement and still rejects hide", async () => {
+    const mutedAt = new Date("2026-05-02T00:00:00.000Z");
+    stubWorkspaceVisibility(announcementRoom());
+    prisma.membership.findMany.mockResolvedValue([]);
+    prisma.roomParticipant.findUnique
+      .mockResolvedValueOnce(participant("user-a", "MEMBER", { mutedAt: null }))
+      .mockResolvedValue(participant("user-a", "MEMBER", { mutedAt }));
+
+    const room = await service.mute("user-a", "room-announce", { muted: true });
+
+    expect(room.kind).toBe("ANNOUNCEMENT");
+    expect(room.mutedAt).toBe(mutedAt.toISOString());
+    expect(room.hiddenAt).toBeNull();
+    expect(realtime.emitToUser).toHaveBeenCalledWith(
+      "user-a",
+      expect.objectContaining({ type: "room.mute.updated", roomId: "room-announce" }),
+    );
+
+    realtime.emitToUser.mockClear();
+    await expect(
+      service.markHidden("user-a", "room-announce", { hidden: true }),
+    ).rejects.toMatchObject({ code: ErrorCode.ROOM_KIND_INVALID });
+    expect(realtime.emitToUser).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the room is unknown", async () => {
+    prisma.room.findUnique.mockResolvedValue(null);
+
+    await expect(service.mute("user-a", "missing", { muted: true })).rejects.toMatchObject({
+      code: ErrorCode.ROOM_NOT_FOUND,
+    });
+    expect(realtime.emitToUser).not.toHaveBeenCalled();
+    expect(prisma.roomParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("keeps mutedAt on chat, private, and group directory items", async () => {
+    const mutedAt = new Date("2026-05-03T00:00:00.000Z");
+    prisma.membership.findMany.mockResolvedValue([
+      {
+        role: "MEMBER",
+        project: {
+          id: "project-1",
+          name: "XXX",
+          slug: "xxx",
+          workspaces: [
+            {
+              id: "ws-1",
+              name: "Genel",
+              slug: "genel",
+              position: 0,
+              rooms: [chatRoom()],
+            },
+          ],
+        },
+      },
+    ]);
+    prisma.roomParticipant.findMany
+      .mockResolvedValueOnce([
+        {
+          hiddenAt: null,
+          lastReadAt: null,
+          lastReadSequence: 0,
+          mutedAt,
+          roomId: "priv-1",
+          room: privateRoomRow(),
+        },
+        {
+          hiddenAt: null,
+          lastReadAt: null,
+          lastReadSequence: 1,
+          mutedAt: null,
+          roomId: "group-1",
+          room: groupRoomRow(),
+        },
+      ])
+      .mockResolvedValueOnce([{ roomId: "room-chat", lastReadSequence: 0, mutedAt }]);
+
+    const directory = await service.directory("user-a");
+
+    expect(directory.projects[0]?.workspaces[0]?.rooms[0]?.mutedAt).toBe(mutedAt.toISOString());
+    expect(directory.privateRooms[0]?.mutedAt).toBe(mutedAt.toISOString());
+    expect(directory.groupRooms[0]?.mutedAt).toBeNull();
   });
 });

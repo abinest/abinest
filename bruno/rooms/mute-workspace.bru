@@ -1,0 +1,31 @@
+meta {
+  name: Mute workspace room
+  type: http
+  seq: 14
+}
+
+patch {
+  url: {{baseUrl}}/rooms/{{workspaceRoomId}}/mute
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "muted": true
+  }
+}
+
+tests {
+  test("mutes an announcement or chat room", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.kind === "ANNOUNCEMENT" || body.kind === "CHAT").to.equal(true);
+    expect(body.mutedAt).to.not.equal(null);
+    expect(body.hiddenAt).to.equal(null);
+  });
+}
