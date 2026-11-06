@@ -1,7 +1,19 @@
 <script setup lang="ts">
 import { type MessageMentionView } from "@app/contracts";
 import { NTag } from "naive-ui";
-import { computed, h, nextTick, onBeforeUnmount, ref, render, watch } from "vue";
+import {
+  computed,
+  getCurrentInstance,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  render,
+  watch,
+  type AppContext,
+  type ComponentInternalInstance,
+  type VNode,
+} from "vue";
 
 import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import {
@@ -19,6 +31,7 @@ const props = withDefaults(
   },
 );
 
+const host = getCurrentInstance();
 const root = ref<HTMLElement | null>(null);
 const mentionByUserId = computed(() => {
   const map = new Map<string, MessageMentionView>();
@@ -38,9 +51,22 @@ const rendered = computed(() => renderMessageBody(props.body, labelByUserId.valu
 const html = computed(() => rendered.value.html);
 const mountedHosts: HTMLElement[] = [];
 
+function hostProvides(instance: ComponentInternalInstance): AppContext["provides"] {
+  return (instance as ComponentInternalInstance & { provides: AppContext["provides"] }).provides;
+}
+
+function renderInto(el: Element, vnode: VNode | null): void {
+  if (vnode && host) {
+    // `render()` starts a new tree. Inherit the host app and ancestor
+    // provides so PersonHotspot can use i18n, Pinia, router, and Naive UI.
+    vnode.appContext = { ...host.appContext, provides: hostProvides(host) };
+  }
+  render(vnode, el);
+}
+
 async function mountMentionTags(): Promise<void> {
   for (const el of mountedHosts) {
-    render(null, el);
+    renderInto(el, null);
   }
   mountedHosts.length = 0;
 
@@ -60,7 +86,7 @@ async function mountMentionTags(): Promise<void> {
     if (!mention) {
       return;
     }
-    render(createMentionTag(mention), el);
+    renderInto(el, createMentionTag(mention));
     mountedHosts.push(el);
   });
 }
@@ -113,7 +139,7 @@ watch(
 
 onBeforeUnmount(() => {
   for (const el of mountedHosts) {
-    render(null, el);
+    renderInto(el, null);
   }
   mountedHosts.length = 0;
 });

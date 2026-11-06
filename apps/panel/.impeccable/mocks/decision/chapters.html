@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>Dikey bölümler</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: flex; background: #fff; color: rgb(31, 34, 37); font: 14px/1.45 system-ui, sans-serif; }
+  aside { width: 240px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { font-weight: 650; letter-spacing: -0.03em; margin: 0 8px 16px; }
+  .room { padding: 6px 8px; border-radius: 3px; }
+  .room.on { background: color-mix(in srgb, #18a058 14%, #fff); }
+  .who { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(224, 224, 230); font-size: 13px; }
+  main { flex: 1; display: flex; min-width: 0; }
+  .chapters { width: 240px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 28px 0 28px 20px; }
+  h1 { margin: 0 20px 18px 0; font-size: 1.5rem; font-weight: 500; }
+  .chapter { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-left: 3px solid #0e5c34; background: color-mix(in srgb, #18a058 10%, #fff); }
+  .num { font-size: 28px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; color: #0e5c34; }
+  .chapter b { display: block; font-size: 16px; }
+  .chapter small { color: rgb(55, 60, 66); }
+  .work { flex: 1; padding: 28px 32px; }
+  h2 { margin: 0 0 16px; font-size: 1.25rem; font-weight: 500; }
+  .field { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgb(224, 224, 230); max-width: 680px; }
+  .field b { width: 160px; font-weight: 500; }
+  .field em { flex: 1; font-style: normal; font-size: 20px; font-weight: 650; }
+  button { border: 1px solid rgb(224, 224, 230); background: #fff; border-radius: 3px; padding: 8px 14px; font: inherit; }
+</style>
+</head>
+<body>
+  <aside>
+    <p class="brand">abitrack</p>
+    <div class="room on"># genel</div>
+    <div class="room"># tasarım</div>
+    <div class="room">Ada Yılmaz</div>
+    <div class="who">Kerem Demir</div>
+  </aside>
+  <main>
+    <div class="chapters">
+      <h1>Tercihler</h1>
+      <div class="chapter"><span class="num">01</span><div><b>Bildirimler</b><small>Tüm mesajlar</small></div></div>
+    </div>
+    <div class="work">
+      <h2>Bildirimler</h2>
+      <div class="field"><b>Ses</b><em>Tüm mesajlar</em></div>
+      <div class="field"><b>Mesaj sesi</b><em>Pop</em><button>Dinle</button></div>
+      <div class="field"><b>Bahsetme sesi</b><em>Glass</em><button>Dinle</button></div>
+    </div>
+  </main>
+</body>
+</html>

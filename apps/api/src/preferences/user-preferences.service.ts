@@ -1,12 +1,16 @@
 import {
+  APPEARANCE_PREFERENCE_KEYS,
+  type AppearanceLocale,
+  type AppearanceTheme,
   DEFAULT_NOTIFICATION_SOUND_ID,
   NOTIFICATION_PREFERENCE_KEYS,
   NOTIFICATION_SOUND_IDS,
-  type NotificationPreferences,
+  PREFERENCE_KEYS,
   type NotificationSoundId,
   type NotificationSoundMode,
   type UpdatePreferencesInput,
-  defaultNotificationPreferences,
+  type UserPreferences,
+  defaultUserPreferences,
 } from "@app/contracts";
 import { Injectable } from "@nestjs/common";
 
@@ -19,7 +23,7 @@ function asMode(value: Prisma.JsonValue | undefined): NotificationSoundMode {
   if (value === "ALL" || value === "MENTIONS" || value === "SILENT") {
     return value;
   }
-  return defaultNotificationPreferences.notificationSound;
+  return defaultUserPreferences[NOTIFICATION_PREFERENCE_KEYS.soundMode];
 }
 
 function asSound(value: Prisma.JsonValue | undefined): NotificationSoundId {
@@ -29,14 +33,36 @@ function asSound(value: Prisma.JsonValue | undefined): NotificationSoundId {
   return DEFAULT_NOTIFICATION_SOUND_ID;
 }
 
-export function bagFromRows(
+function asTheme(value: Prisma.JsonValue | undefined): AppearanceTheme | null {
+  if (value === "light" || value === "dark") {
+    return value;
+  }
+  return null;
+}
+
+function asLocale(value: Prisma.JsonValue | undefined): AppearanceLocale | null {
+  if (value === "en" || value === "tr") {
+    return value;
+  }
+  return null;
+}
+
+export function preferencesFromRows(
   rows: { key: string; value: Prisma.JsonValue }[],
-): NotificationPreferences {
+): UserPreferences {
   const byKey = new Map(rows.map((row) => [row.key, row.value]));
   return {
-    notificationSound: asMode(byKey.get(NOTIFICATION_PREFERENCE_KEYS.soundMode)),
-    notificationSoundId: asSound(byKey.get(NOTIFICATION_PREFERENCE_KEYS.soundId)),
-    mentionSoundId: asSound(byKey.get(NOTIFICATION_PREFERENCE_KEYS.mentionSoundId)),
+    [APPEARANCE_PREFERENCE_KEYS.theme]: asTheme(byKey.get(APPEARANCE_PREFERENCE_KEYS.theme)),
+    [APPEARANCE_PREFERENCE_KEYS.locale]: asLocale(byKey.get(APPEARANCE_PREFERENCE_KEYS.locale)),
+    [NOTIFICATION_PREFERENCE_KEYS.soundMode]: asMode(
+      byKey.get(NOTIFICATION_PREFERENCE_KEYS.soundMode),
+    ),
+    [NOTIFICATION_PREFERENCE_KEYS.soundId]: asSound(
+      byKey.get(NOTIFICATION_PREFERENCE_KEYS.soundId),
+    ),
+    [NOTIFICATION_PREFERENCE_KEYS.mentionSoundId]: asSound(
+      byKey.get(NOTIFICATION_PREFERENCE_KEYS.mentionSoundId),
+    ),
   };
 }
 
@@ -44,26 +70,20 @@ export function bagFromRows(
 export class UserPreferencesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async resolve(userId: string): Promise<NotificationPreferences> {
+  async resolve(userId: string): Promise<UserPreferences> {
     const rows = await this.prisma.userPreference.findMany({
       where: { userId },
       select: { key: true, value: true },
     });
-    return bagFromRows(rows);
+    return preferencesFromRows(rows);
   }
 
-  async applyPatch(
-    userId: string,
-    patch: UpdatePreferencesInput,
-  ): Promise<NotificationPreferences> {
-    if (patch.notificationSound !== undefined) {
-      await this.upsert(userId, NOTIFICATION_PREFERENCE_KEYS.soundMode, patch.notificationSound);
-    }
-    if (patch.notificationSoundId !== undefined) {
-      await this.upsert(userId, NOTIFICATION_PREFERENCE_KEYS.soundId, patch.notificationSoundId);
-    }
-    if (patch.mentionSoundId !== undefined) {
-      await this.upsert(userId, NOTIFICATION_PREFERENCE_KEYS.mentionSoundId, patch.mentionSoundId);
+  async applyPatch(userId: string, patch: UpdatePreferencesInput): Promise<UserPreferences> {
+    for (const key of PREFERENCE_KEYS) {
+      const value = patch[key];
+      if (value !== undefined) {
+        await this.upsert(userId, key, value);
+      }
     }
     return this.resolve(userId);
   }

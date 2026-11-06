@@ -1,11 +1,11 @@
 meta {
-  name: Update Me Preferences Unauthorized
+  name: Update Preferences Unauthorized
   type: http
-  seq: 12
+  seq: 4
 }
 
 patch {
-  url: {{baseUrl}}/auth/me/preferences
+  url: {{baseUrl}}/preferences
   body: json
   auth: none
 }
@@ -16,7 +16,7 @@ headers {
 
 body:json {
   {
-    "notificationSound": "ALL"
+    "notifications.soundMode": "ALL"
   }
 }
 

@@ -19,6 +19,12 @@ function onActivate(event: MouseEvent | KeyboardEvent): void {
   event.preventDefault();
   toggle();
 }
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "Enter" || event.key === " ") {
+    onActivate(event);
+  }
+}
 </script>
 
 <template>
@@ -34,8 +40,7 @@ function onActivate(event: MouseEvent | KeyboardEvent): void {
     :aria-haspopup="true"
     :title="`${t('nav.search')} (${modKey}K)`"
     @mousedown="onActivate"
-    @keydown.enter.prevent="onActivate"
-    @keydown.space.prevent="onActivate"
+    @keydown="onKeydown"
   >
     <template #prefix>
       <NIcon :size="15" :component="SearchIcon" />

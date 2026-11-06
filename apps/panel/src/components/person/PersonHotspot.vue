@@ -6,10 +6,7 @@ import { useI18n } from "vue-i18n";
 
 import PersonCard from "@/components/person/PersonCard.vue";
 import { usePersonChatAction } from "@/composables/usePersonChatAction";
-import {
-  type PersonIdentity,
-  usePersonProfileStore,
-} from "@/stores/person-profile.store";
+import { type PersonIdentity, usePersonProfileStore } from "@/stores/person-profile.store";
 
 const props = defineProps<{
   person: PersonIdentity;
@@ -22,13 +19,8 @@ const previewOpen = ref(false);
 const actionError = ref<string | null>(null);
 
 const personRef = computed(() => props.person);
-const {
-  showMessage,
-  showEditProfile,
-  isPending,
-  messagePerson,
-  editProfile,
-} = usePersonChatAction(personRef);
+const { showMessage, showEditProfile, isPending, messagePerson, editProfile } =
+  usePersonChatAction(personRef);
 
 let hoverQuery: MediaQueryList | null = null;
 

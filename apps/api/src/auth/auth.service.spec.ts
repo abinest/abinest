@@ -1,27 +1,14 @@
 import { Readable } from "node:stream";
 
-import {
-  AVATAR_MAX_BYTE_SIZE,
-  defaultNotificationPreferences,
-  defaultStatusForCode,
-  ErrorCode,
-} from "@app/contracts";
+import { AVATAR_MAX_BYTE_SIZE, defaultStatusForCode, ErrorCode } from "@app/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type ImageProcessService } from "../image-process/image-process.service";
-import { type UserPreferencesService } from "../preferences/user-preferences.service";
 import { type PrismaService } from "../prisma/prisma.service";
 import { type StorageService } from "../storage/storage.types";
 
 import { AuthService, type UploadedAvatarPart } from "./auth.service";
 import { type SessionService } from "./session.service";
-
-function preferencesDouble(): jest.Mocked<Pick<UserPreferencesService, "resolve" | "applyPatch">> {
-  return {
-    resolve: jest.fn().mockResolvedValue({ ...defaultNotificationPreferences }),
-    applyPatch: jest.fn().mockResolvedValue({ ...defaultNotificationPreferences }),
-  };
-}
 
 jest.mock("../prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -64,7 +51,6 @@ describe("AuthService profile", () => {
       create: jest.fn(),
     },
   };
-  let preferences: ReturnType<typeof preferencesDouble>;
 
   const sessions: jest.Mocked<Pick<SessionService, "create" | "revoke" | "revokeOthers">> = {
     create: jest.fn(),
@@ -86,13 +72,11 @@ describe("AuthService profile", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    preferences = preferencesDouble();
     service = new AuthService(
       prisma as unknown as PrismaService,
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
-      preferences as unknown as UserPreferencesService,
     );
     storage.putObject.mockResolvedValue({ key: "k" });
     storage.deleteObject.mockResolvedValue(undefined);
@@ -111,23 +95,16 @@ describe("AuthService profile", () => {
     expect(result).not.toHaveProperty("passwordHash");
     expect(result.avatarUpdatedAt).toBeNull();
     expect(result.availability).toBe("AVAILABLE");
-    expect(result.preferences).toEqual(defaultNotificationPreferences);
-    expect(preferences.applyPatch).not.toHaveBeenCalled();
+    expect(result).not.toHaveProperty("preferences");
   });
 
-  it("returns the resolved bag from me and preferences patch without a name write", async () => {
+  it("returns me without preferences", async () => {
     prisma.user.findUnique.mockResolvedValue(userRow);
-    preferences.applyPatch.mockResolvedValue({
-      ...defaultNotificationPreferences,
-      notificationSound: "SILENT",
-    });
 
     const me = await service.me("user-1");
-    expect(me.preferences).toEqual(defaultNotificationPreferences);
 
-    const patched = await service.updatePreferences("user-1", { notificationSound: "SILENT" });
-    expect(preferences.applyPatch).toHaveBeenCalledWith("user-1", { notificationSound: "SILENT" });
-    expect(patched.preferences.notificationSound).toBe("SILENT");
+    expect(me.email).toBe("ada@example.com");
+    expect(me).not.toHaveProperty("preferences");
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
@@ -156,7 +133,6 @@ describe("AuthService profile", () => {
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
-      preferences as unknown as UserPreferencesService,
       presence as never,
     );
     prisma.user.update.mockResolvedValue({ ...userRow, availability: "AWAY" });
@@ -205,7 +181,7 @@ describe("AuthService profile", () => {
       user: expect.not.objectContaining({ passwordHash: expect.anything() }),
     });
     expect(issued.session.user.email).toBe("ada@example.com");
-    expect(issued.session.user.preferences).toEqual(defaultNotificationPreferences);
+    expect(issued.session.user).not.toHaveProperty("preferences");
     expect(issued.rawToken).toBe("raw-sid");
     expect(issued.session).not.toHaveProperty("accessToken");
     expect(issued.session).not.toHaveProperty("refreshToken");
@@ -258,7 +234,6 @@ describe("AuthService changePassword", () => {
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
-      preferencesDouble() as unknown as UserPreferencesService,
     );
   });
 
@@ -330,7 +305,6 @@ describe("AuthService avatar", () => {
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
-      preferencesDouble() as unknown as UserPreferencesService,
     );
     storage.putObject.mockResolvedValue({ key: "k" });
     storage.deleteObject.mockResolvedValue(undefined);
@@ -483,7 +457,6 @@ describe("AuthService avatar", () => {
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       undefined,
-      preferencesDouble() as unknown as UserPreferencesService,
     );
 
     await expect(withoutStorage.getUserAvatar("user-1", "thumb")).rejects.toMatchObject({

@@ -1,7 +1,8 @@
 import {
+  APPEARANCE_PREFERENCE_KEYS,
   DEFAULT_NOTIFICATION_SOUND_ID,
   NOTIFICATION_PREFERENCE_KEYS,
-  defaultNotificationPreferences,
+  defaultUserPreferences,
 } from "@app/contracts";
 
 import { type PrismaService } from "../prisma/prisma.service";
@@ -31,7 +32,7 @@ describe("UserPreferencesService", () => {
   it("resolves missing keys to ALL and the catalog default", async () => {
     prisma.userPreference.findMany.mockResolvedValue([]);
 
-    await expect(service.resolve("user-1")).resolves.toEqual(defaultNotificationPreferences);
+    await expect(service.resolve("user-1")).resolves.toEqual(defaultUserPreferences);
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
@@ -42,9 +43,9 @@ describe("UserPreferencesService", () => {
 
     const bag = await service.resolve("user-1");
 
-    expect(bag.notificationSound).toBe("SILENT");
-    expect(bag.notificationSoundId).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
-    expect(bag.mentionSoundId).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
+    expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundMode]).toBe("SILENT");
+    expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundId]).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
+    expect(bag[NOTIFICATION_PREFERENCE_KEYS.mentionSoundId]).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
   });
 
   it("falls back an orphan sound id on read", async () => {
@@ -54,7 +55,7 @@ describe("UserPreferencesService", () => {
 
     const bag = await service.resolve("user-1");
 
-    expect(bag.notificationSoundId).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
+    expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundId]).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
   });
 
   it("upserts only the patched key", async () => {
@@ -63,7 +64,9 @@ describe("UserPreferencesService", () => {
       { key: NOTIFICATION_PREFERENCE_KEYS.soundId, value: "bounce" },
     ]);
 
-    const bag = await service.applyPatch("user-1", { notificationSound: "MENTIONS" });
+    const bag = await service.applyPatch("user-1", {
+      [NOTIFICATION_PREFERENCE_KEYS.soundMode]: "MENTIONS",
+    });
 
     expect(prisma.userPreference.upsert).toHaveBeenCalledTimes(1);
     expect(prisma.userPreference.upsert).toHaveBeenCalledWith({
@@ -77,8 +80,41 @@ describe("UserPreferencesService", () => {
       },
       update: { value: "MENTIONS" },
     });
-    expect(bag.notificationSound).toBe("MENTIONS");
-    expect(bag.notificationSoundId).toBe("bounce");
+    expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundMode]).toBe("MENTIONS");
+    expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundId]).toBe("bounce");
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unsaved theme null and upserts a chosen locale", async () => {
+    prisma.userPreference.findMany.mockResolvedValue([
+      { key: APPEARANCE_PREFERENCE_KEYS.locale, value: "tr" },
+    ]);
+
+    const resolved = await service.resolve("user-1");
+    expect(resolved[APPEARANCE_PREFERENCE_KEYS.theme]).toBeNull();
+    expect(resolved[APPEARANCE_PREFERENCE_KEYS.locale]).toBe("tr");
+
+    prisma.userPreference.findMany.mockResolvedValue([
+      { key: APPEARANCE_PREFERENCE_KEYS.theme, value: "dark" },
+      { key: APPEARANCE_PREFERENCE_KEYS.locale, value: "tr" },
+    ]);
+
+    const bag = await service.applyPatch("user-1", {
+      [APPEARANCE_PREFERENCE_KEYS.theme]: "dark",
+    });
+
+    expect(prisma.userPreference.upsert).toHaveBeenCalledWith({
+      where: {
+        userId_key: { userId: "user-1", key: APPEARANCE_PREFERENCE_KEYS.theme },
+      },
+      create: {
+        userId: "user-1",
+        key: APPEARANCE_PREFERENCE_KEYS.theme,
+        value: "dark",
+      },
+      update: { value: "dark" },
+    });
+    expect(bag[APPEARANCE_PREFERENCE_KEYS.theme]).toBe("dark");
+    expect(bag[APPEARANCE_PREFERENCE_KEYS.locale]).toBe("tr");
   });
 });

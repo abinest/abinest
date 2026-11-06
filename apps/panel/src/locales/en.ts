@@ -95,6 +95,22 @@ export default {
     avatarRemoved: "Photo removed.",
     passwordChanged: "Password changed.",
   },
+  preferences: {
+    menu: "Preferences",
+    title: "Preferences",
+    description: "Settings that apply to your account.",
+    saved: "Preferences saved.",
+    theme: "Theme",
+    language: "Language",
+    families: {
+      appearance: "Appearance",
+      notifications: "Notifications",
+    },
+    locales: {
+      en: "English",
+      tr: "Türkçe",
+    },
+  },
   person: {
     dialogTitle: "Profile",
     message: "Message",
@@ -319,6 +335,8 @@ export default {
     archived: "Archived",
     mute: "Mute",
     unmute: "Unmute",
+    muteConfirm: "Notification sounds for this room stop. Mentions still play.",
+    unmuteConfirm: "Notification sounds for this room play again.",
     muted: "Room muted.",
     unmuted: "Room unmuted.",
     searchInRoom: "Search in room",

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { type Directory, type MessageAuthor } from "@app/contracts";
+import { BellIcon, BellOffIcon } from "@lucide/vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { NButton, NFlex, NText, useMessage } from "naive-ui";
+import { NButton, NFlex, NIcon, NPopconfirm, NText, useMessage } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -117,13 +118,14 @@ const muteRoom = useMutation({
   },
 });
 
-function toggleMute(): void {
+function toggleMute(): boolean {
   const current = room.value;
   if (!current || muteRoom.isPending.value) {
-    return;
+    return false;
   }
   muteError.value = null;
   muteRoom.mutate(current.mutedAt == null);
+  return true;
 }
 const showsRoster = computed(() => {
   const kind = room.value?.kind;
@@ -150,16 +152,33 @@ function personLabel(person: MessageAuthor | null): string {
   <div class="room-view">
     <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true">
       <template #actions>
-        <NFlex align="center" :size="8">
-          <NButton
-            size="small"
-            quaternary
-            :loading="muteRoom.isPending.value"
-            :aria-pressed="room.mutedAt != null"
-            @click="toggleMute"
+        <NFlex align="center" :size="8" :wrap="false">
+          <NPopconfirm
+            :positive-text="room.mutedAt ? t('rooms.unmute') : t('rooms.mute')"
+            :negative-text="t('common.cancel')"
+            @positive-click="toggleMute"
           >
-            {{ room.mutedAt ? t("rooms.unmute") : t("rooms.mute") }}
-          </NButton>
+            <template #trigger>
+              <NButton
+                quaternary
+                circle
+                :loading="muteRoom.isPending.value"
+                :disabled="muteRoom.isPending.value"
+                :aria-pressed="room.mutedAt != null"
+                :aria-label="room.mutedAt ? t('rooms.unmute') : t('rooms.mute')"
+              >
+                <template #icon>
+                  <NIcon>
+                    <BellOffIcon v-if="room.mutedAt" />
+                    <BellIcon v-else />
+                  </NIcon>
+                </template>
+              </NButton>
+            </template>
+            <span class="room-mute-confirm">
+              {{ room.mutedAt ? t("rooms.unmuteConfirm") : t("rooms.muteConfirm") }}
+            </span>
+          </NPopconfirm>
           <NText v-if="muteError" type="error">{{ muteError }}</NText>
         </NFlex>
       </template>
@@ -222,6 +241,12 @@ function personLabel(person: MessageAuthor | null): string {
 .room-view-threads {
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+.room-mute-confirm {
+  display: block;
+  max-width: 16rem;
+  line-height: 1.45;
 }
 
 .room-view-stream :deep(.message-stream-scroller),

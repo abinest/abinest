@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { notificationPreferencesSchema } from "../preferences/preference.schema";
 import { userAvailabilitySchema } from "../presence/presence.schema";
 
 /**
@@ -97,8 +96,6 @@ export const publicUserSchema = z.object({
   avatarUpdatedAt: z.union([z.string(), z.date()]).nullable().optional(),
   /** Raw preference for the authenticated self only; omit on other-user DTOs. */
   availability: userAvailabilitySchema.optional(),
-  /** Resolved notification bag. Present only on the authenticated self user. */
-  preferences: notificationPreferencesSchema,
   createdAt: z.union([z.string(), z.date()]).optional(),
   updatedAt: z.union([z.string(), z.date()]).optional(),
 });

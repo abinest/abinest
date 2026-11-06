@@ -7,6 +7,7 @@ import {
   ClockIcon,
   FolderKanbanIcon,
   LogOutIcon,
+  SettingsIcon,
   UserIcon,
   UsersIcon,
 } from "@lucide/vue";
@@ -29,8 +30,6 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { authApi } from "@/api/auth.api";
-import LocaleSwitcher from "@/components/layout/LocaleSwitcher.vue";
-import ThemeToggle from "@/components/layout/ThemeToggle.vue";
 import PresenceDot from "@/components/presence/PresenceDot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
@@ -124,6 +123,9 @@ const usersSelected = computed(() => route.name === "users" || route.name === "u
 const activeMenuKey = computed(() => {
   if (route.name === "profile") {
     return "profile";
+  }
+  if (route.name === "preferences") {
+    return "preferences";
   }
   if (projectsSelected.value) {
     return "projects";
@@ -290,7 +292,10 @@ const options = computed<DropdownOption[]>(() => {
       key: "group-account",
       type: "group",
       label: t("nav.account"),
-      children: [destination("profile", t("profile.menu"), UserIcon)],
+      children: [
+        destination("profile", t("profile.menu"), UserIcon),
+        destination("preferences", t("preferences.menu"), SettingsIcon),
+      ],
     },
     {
       key: "group-work",
@@ -326,23 +331,6 @@ const options = computed<DropdownOption[]>(() => {
     },
     { key: "status-divider", type: "divider" },
     ...groups,
-    {
-      key: "preferences-controls",
-      type: "render",
-      render: () =>
-        h(
-          "div",
-          {
-            class: "user-menu-pref",
-            onClick: stopMenuClose,
-            onMousedown: stopMenuClose,
-          },
-          [
-            h(NText, { depth: "3", class: "user-menu-pref-label" }, () => t("nav.preferences")),
-            h(NFlex, { align: "center", size: 8 }, () => [h(ThemeToggle), h(LocaleSwitcher)]),
-          ],
-        ),
-    },
     { key: "sign-out-divider", type: "divider" },
     {
       key: "sign-out",
@@ -396,7 +384,13 @@ function onSelect(key: string): void {
     void signOut();
     return;
   }
-  if (key === "profile" || key === "projects" || key === "time" || key === "users") {
+  if (
+    key === "profile" ||
+    key === "preferences" ||
+    key === "projects" ||
+    key === "time" ||
+    key === "users"
+  ) {
     void router.push({ name: key });
     emit("navigate");
   }
@@ -672,18 +666,5 @@ function onSelect(key: string): void {
   flex-shrink: 0;
   width: 14px;
   height: 14px;
-}
-
-:global(.user-menu-pref) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 12px 8px;
-}
-
-:global(.user-menu-pref-label) {
-  font-size: calc(var(--n-font-size) - 1px);
-  color: var(--n-group-header-text-color);
 }
 </style>

@@ -97,6 +97,22 @@ const tr: MessageSchema = {
     avatarRemoved: "Fotoğraf kaldırıldı.",
     passwordChanged: "Parola değiştirildi.",
   },
+  preferences: {
+    menu: "Tercihler",
+    title: "Tercihler",
+    description: "Hesabın için geçerli ayarlar.",
+    saved: "Tercihler kaydedildi.",
+    theme: "Tema",
+    language: "Dil",
+    families: {
+      appearance: "Görünüm",
+      notifications: "Bildirimler",
+    },
+    locales: {
+      en: "English",
+      tr: "Türkçe",
+    },
+  },
   person: {
     dialogTitle: "Profil",
     message: "Mesaj gönder",
@@ -321,6 +337,8 @@ const tr: MessageSchema = {
     archived: "Arşivlendi",
     mute: "Sessize al",
     unmute: "Sesi aç",
+    muteConfirm: "Bu odanın bildirim sesi kapanır. Bahsetmeler yine çalar.",
+    unmuteConfirm: "Bu odanın bildirim sesi yeniden açılır.",
     muted: "Oda sessize alındı.",
     unmuted: "Oda sesi açıldı.",
     searchInRoom: "Odada ara",

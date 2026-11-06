@@ -1,13 +1,15 @@
 import {
   type Directory,
-  type NotificationPreferences,
+  NOTIFICATION_PREFERENCE_KEYS,
   type Room,
-  defaultNotificationPreferences,
+  type UserPreferences,
+  defaultUserPreferences,
 } from "@app/contracts";
-import { useQueryClient } from "@tanstack/vue-query";
-import { onMounted, onUnmounted, watch } from "vue";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
+import { computed, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 
+import { preferencesApi } from "@/api/preferences.api";
 import { queryKeys } from "@/api/query-keys";
 import { onRealtimeEvent } from "@/composables/useRealtimeSocket";
 import {
@@ -21,8 +23,8 @@ import { findDirectoryRoom } from "@/lib/room-mute";
 import { isRoomRouteName } from "@/router";
 import { useAuthStore } from "@/stores/auth.store";
 
-function preferencesOf(value: NotificationPreferences | undefined): NotificationPreferences {
-  return value ?? defaultNotificationPreferences;
+function preferencesOf(value: UserPreferences | undefined): UserPreferences {
+  return value ?? defaultUserPreferences;
 }
 
 /**
@@ -33,6 +35,11 @@ export function useNotificationSound(): void {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
   const route = useRoute();
+  const preferencesQuery = useQuery({
+    queryKey: queryKeys.preferences,
+    queryFn: () => preferencesApi.get(),
+    enabled: computed(() => auth.user != null),
+  });
   const clips = new Map<string, HTMLAudioElement>();
   let unlocked = false;
   let directoryReady = false;
@@ -43,8 +50,11 @@ export function useNotificationSound(): void {
       if (!unlocked || typeof Audio === "undefined") {
         return;
       }
-      const preferences = preferencesOf(auth.user?.preferences);
-      const id = kind === "mention" ? preferences.mentionSoundId : preferences.notificationSoundId;
+      const preferences = preferencesOf(preferencesQuery.data.value);
+      const id =
+        kind === "mention"
+          ? preferences[NOTIFICATION_PREFERENCE_KEYS.mentionSoundId]
+          : preferences[NOTIFICATION_PREFERENCE_KEYS.soundId];
       const audio = ensureClip(id);
       audio.currentTime = 0;
       void audio.play().catch(() => undefined);
@@ -70,7 +80,13 @@ export function useNotificationSound(): void {
     if (typeof Audio === "undefined") {
       return;
     }
-    const paths = new Set(preloadSoundPaths(preferencesOf(auth.user?.preferences)));
+    const preferences = preferencesOf(preferencesQuery.data.value);
+    const paths = new Set(
+      preloadSoundPaths({
+        notificationSoundId: preferences[NOTIFICATION_PREFERENCE_KEYS.soundId],
+        mentionSoundId: preferences[NOTIFICATION_PREFERENCE_KEYS.mentionSoundId],
+      }),
+    );
     for (const [path, audio] of clips) {
       if (!paths.has(path)) {
         audio.pause();
@@ -89,7 +105,7 @@ export function useNotificationSound(): void {
   }
 
   watch(
-    () => auth.user?.preferences,
+    () => preferencesQuery.data.value,
     () => {
       syncPreload();
     },
@@ -142,7 +158,7 @@ export function useNotificationSound(): void {
     const mutedAt = fromDirectory?.mutedAt ?? detail?.mutedAt ?? null;
     const activeRoomId = isRoomRouteName(route.name) ? String(route.params.roomId) : null;
     const candidate = soundCandidate({
-      mode: preferencesOf(auth.user?.preferences).notificationSound,
+      mode: preferencesOf(preferencesQuery.data.value)[NOTIFICATION_PREFERENCE_KEYS.soundMode],
       mentioned: event.mentioned,
       muted: mutedAt != null,
       foreground: isForegroundRoom(
