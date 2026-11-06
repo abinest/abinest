@@ -1,5 +1,9 @@
 {
   "name": "abitrack",
   "install": "bash .cursor/cloud-agent-install.sh",
-  "start": "bash .cursor/cloud-agent-start.sh"
+  "start": "bash .cursor/cloud-agent-start.sh",
+  "ports": [
+    { "name": "api", "port": 3000 },
+    { "name": "panel", "port": 5173 }
+  ]
 }
