@@ -2,6 +2,7 @@ import { Module, forwardRef } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 
 import { ImageProcessModule } from "../image-process/image-process.module";
+import { PreferencesModule } from "../preferences/preferences.module";
 import { RealtimeModule } from "../realtime/realtime.module";
 
 import { AuthAvatarController } from "./auth-avatar.controller";
@@ -13,7 +14,7 @@ import { SessionGuard } from "./guards/session.guard";
 import { SessionService } from "./session.service";
 
 @Module({
-  imports: [ImageProcessModule, forwardRef(() => RealtimeModule)],
+  imports: [ImageProcessModule, PreferencesModule, forwardRef(() => RealtimeModule)],
   controllers: [AuthController, AuthAvatarController],
   providers: [
     AuthService,

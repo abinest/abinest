@@ -1,0 +1,27 @@
+meta {
+  name: Update Me Preferences Invalid
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/auth/me/preferences
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+  }
+}
+
+tests {
+  test("rejects an empty preferences body", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody()).to.have.property("code", "VALIDATION_FAILED");
+  });
+}

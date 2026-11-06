@@ -1,0 +1,31 @@
+meta {
+  name: Update Me Preferences Unauthorized
+  type: http
+  seq: 12
+}
+
+patch {
+  url: {{baseUrl}}/auth/me/preferences
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "notificationSound": "ALL"
+  }
+}
+
+script:pre-request {
+  bru.setCookie("{{baseUrl}}", "sid", "");
+}
+
+tests {
+  test("rejects unauthenticated preferences write", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

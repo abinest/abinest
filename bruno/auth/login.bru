@@ -38,6 +38,8 @@ tests {
   test("returns user without tokens", function () {
     expect(res.getStatus()).to.equal(200);
     expect(res.getBody()).to.have.property("user");
+    expect(res.getBody().user).to.have.property("preferences");
+    expect(res.getBody().user.preferences).to.have.property("notificationSound");
     expect(res.getBody()).to.not.have.property("accessToken");
     expect(res.getBody()).to.not.have.property("refreshToken");
   });

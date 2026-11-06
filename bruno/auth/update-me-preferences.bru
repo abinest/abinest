@@ -1,0 +1,37 @@
+meta {
+  name: Update Me Preferences
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{baseUrl}}/auth/me/preferences
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "notificationSound": "SILENT",
+    "notificationSoundId": "bounce",
+    "mentionSoundId": "glass"
+  }
+}
+
+tests {
+  test("upserts notification preferences", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("id");
+    expect(body).to.not.have.property("passwordHash");
+    expect(body.preferences).to.eql({
+      notificationSound: "SILENT",
+      notificationSoundId: "bounce",
+      mentionSoundId: "glass"
+    });
+  });
+}

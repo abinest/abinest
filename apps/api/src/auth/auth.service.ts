@@ -7,14 +7,19 @@ import {
   type AvatarSize,
   type ChangePasswordInput,
   ErrorCode,
+  type NotificationPreferences,
+  type PublicUser,
   type UpdateAvailabilityInput,
+  type UpdatePreferencesInput,
   type UpdateProfileInput,
 } from "@app/contracts";
 import { Inject, Injectable, Optional, forwardRef } from "@nestjs/common";
 import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
+import { type User } from "../generated/prisma/client";
 import { ImageProcessService } from "../image-process/image-process.service";
+import { UserPreferencesService } from "../preferences/user-preferences.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { PresenceService } from "../realtime/presence.service";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
@@ -57,6 +62,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly imageProcess: ImageProcessService,
     @Optional() @Inject(STORAGE_SERVICE) private readonly storage: StorageService | undefined,
+    private readonly preferences: UserPreferencesService,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -80,7 +86,7 @@ export class AuthService {
     });
 
     const { rawToken } = await this.sessions.create(user.id, meta);
-    return { session: { user: toPublicUser(user) }, rawToken };
+    return { session: { user: await this.present(user) }, rawToken };
   }
 
   async login(dto: LoginDto, meta: SessionMeta): Promise<AuthSessionIssue> {
@@ -94,7 +100,7 @@ export class AuthService {
     }
 
     const { rawToken } = await this.sessions.create(user.id, meta);
-    return { session: { user: toPublicUser(user) }, rawToken };
+    return { session: { user: await this.present(user) }, rawToken };
   }
 
   async logout(rawToken: string | undefined): Promise<void> {
@@ -102,7 +108,7 @@ export class AuthService {
   }
 
   async me(userId: string) {
-    return toPublicUser(await this.requireUser(userId));
+    return this.present(await this.requireUser(userId));
   }
 
   async updateProfile(userId: string, input: UpdateProfileInput) {
@@ -110,7 +116,7 @@ export class AuthService {
       where: { id: userId },
       data: { name: input.name },
     });
-    return toPublicUser(user);
+    return this.present(user);
   }
 
   async updateAvailability(userId: string, input: UpdateAvailabilityInput) {
@@ -119,7 +125,14 @@ export class AuthService {
       data: { availability: input.availability },
     });
     await this.presence?.afterAvailabilityChange(userId, input.availability);
-    return toPublicUser(user);
+    return this.present(user);
+  }
+
+  async updatePreferences(userId: string, input: UpdatePreferencesInput) {
+    await this.requireUser(userId);
+    const preferences = await this.preferences.applyPatch(userId, input);
+    const user = await this.requireUser(userId);
+    return toPublicUser(user, preferences);
   }
 
   async changePassword(
@@ -175,7 +188,7 @@ export class AuthService {
       where: { id: userId },
       data: { avatarUpdatedAt: new Date() },
     });
-    return toPublicUser(user);
+    return this.present(user);
   }
 
   async getAvatar(userId: string, size: AvatarSize): Promise<AvatarContentResult> {
@@ -275,12 +288,26 @@ export class AuthService {
   private avatarNotFound(): AppException {
     return new AppException(ErrorCode.AVATAR_NOT_FOUND, { detail: "Avatar not found." });
   }
+
+  private async present(user: User): Promise<PublicUser> {
+    return toPublicUser(user, await this.preferences.resolve(user.id));
+  }
 }
 
-/** Strips secrets (password hash) before returning a user over the wire. */
-function toPublicUser<T extends { passwordHash: string }>(user: T) {
-  const { passwordHash: _passwordHash, ...rest } = user;
-  return rest;
+/** Explicit public fields plus the resolved preferences bag. Never rest-spreads the row. */
+function toPublicUser(user: User, preferences: NotificationPreferences): PublicUser {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    emailVerified: user.emailVerified,
+    avatarUpdatedAt: user.avatarUpdatedAt,
+    availability: user.availability,
+    preferences,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
 }
 
 function avatarStorageKey(userId: string, size: AvatarSize): string {

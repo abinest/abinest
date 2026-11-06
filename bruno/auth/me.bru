@@ -17,5 +17,9 @@ tests {
     expect(res.getBody()).to.have.property("email");
     expect(res.getBody()).to.have.property("role");
     expect(res.getBody()).to.have.property("availability");
+    expect(res.getBody()).to.have.property("preferences");
+    expect(res.getBody().preferences).to.have.property("notificationSound");
+    expect(res.getBody().preferences).to.have.property("notificationSoundId");
+    expect(res.getBody().preferences).to.have.property("mentionSoundId");
   });
 }
