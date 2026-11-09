@@ -1,6 +1,6 @@
 ---
 name: abitrack Panel
-description: A Naive-first project workspace for communication, time tracking, and team administration.
+description: A Naive-first project workspace for communication and team administration.
 colors:
   naive-light-primary: "#18a058"
   naive-light-surface: "#ffffff"
@@ -45,7 +45,7 @@ rounded:
 
 **Creative North Star: "The Naive Workbench"**
 
-abitrack is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, tables, and time entry.
+abitrack is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, and tables.
 
 The shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, shell Spotlight search, room identity header, rich message editor, message focus states, and responsive shell behavior.
 

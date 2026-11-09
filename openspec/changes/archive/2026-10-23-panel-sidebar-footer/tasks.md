@@ -6,7 +6,7 @@
 
 ## 2. Dizin alt şeridi
 
-- [x] 2.1 `DirectoryFooter` ekle ve `AppDirectory` içinde `AppNav` yerine bas. Sayfalar menüsü `/projects` ve `/time` açsın, yönetim menüsü `/users` açsın, `USER` yönetim ikonunu görmesin. Seçili rota ilgili ikonu `primary` yapsın. Menüler yukarı açılsın ve biri açılınca diğeri kapansın. Panel, Projeler, Zaman kaydı ve Kullanıcılar satırları ağacın altında durmasın. `AppNav` kullanımdan kalksın. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
+- [x] 2.1 `DirectoryFooter` ekle ve `AppDirectory` içinde `AppNav` yerine bas. Sayfalar menüsü `/projects` açsın, yönetim menüsü `/users` açsın, `USER` yönetim ikonunu görmesin. Seçili rota ilgili ikonu `primary` yapsın. Menüler yukarı açılsın ve biri açılınca diğeri kapansın. Panel, Projeler ve Kullanıcılar satırları ağacın altında durmasın. `AppNav` kullanımdan kalksın. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
 - [x] 2.2 `UserMenu` tetikleyicisini `PersonAvatar` yap. Menüde e-posta satırı, platform rolü ve çıkış kalsın. Çıkış oturumu kapatıp giriş ekranını açsın. `AppTopbar` hesap menüsünü basmasın. Üst barda arama, dil, tema ve bildirim kalsın. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
 - [x] 2.3 Footer'dan bir hedef seçilince `AppDirectory` `navigate` yayınlasın. Dar çekmece bu olayla kapansın. Footer, kayan ağacın dışında kalsın. Bunu `AppLayout` çekmece kapatma akışının footer seçimine bağlı olduğunu okuyarak doğrula.
 
@@ -19,4 +19,4 @@
 ## 4. Doğrulama
 
 - [x] 4.1 `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
-- [ ] 4.2 Elle: `USER` hesapta yönetim ikonu yoktur, Zaman kaydı sayfalar menüsünden açılır, hesap menüsü alt şerittedir ve üst barda değildir. Aktif workspace odası olan hesap `/` açınca o odaya gider. Projesi olmayan hesap proje formunu görür. Yalnız `MEMBER` olduğu boş projede form görmez.
+- [ ] 4.2 Elle: `USER` hesapta yönetim ikonu yoktur, hesap menüsü alt şerittedir ve üst barda değildir. Aktif workspace odası olan hesap `/` açınca o odaya gider. Projesi olmayan hesap proje formunu görür. Yalnız `MEMBER` olduğu boş projede form görmez.

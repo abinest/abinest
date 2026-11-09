@@ -79,8 +79,8 @@ When the viewport is narrower than 1024px, the directory column MUST be hidden a
 
 ### Requirement: Directory footer pins icon menus
 
-**Reason**: Sayfalar ve yönetim ikon menüleri kalkar. Projeler, zaman kaydı ve kullanıcılar tek hesap menüsünün gruplarına iner.
-**Migration**: Projeler ve zaman kaydını hesap menüsünün çalışma grubundan aç. Kullanıcıları, platform rolü `ADMIN` olan hesapta yönetim grubundan aç. `USER` bu grubu görmez.
+**Reason**: Sayfalar ve yönetim ikon menüleri kalkar. Projeler ve kullanıcılar tek hesap menüsünün gruplarına iner.
+**Migration**: Projeleri hesap menüsünün çalışma grubundan aç. Kullanıcıları, platform rolü `ADMIN` olan hesapta yönetim grubundan aç. `USER` bu grubu görmez.
 
 ### Requirement: Account icon sits in the directory footer
 

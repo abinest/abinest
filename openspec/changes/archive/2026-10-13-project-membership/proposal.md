@@ -2,7 +2,7 @@
 
 ## Why
 
-Giriş yapmış kullanıcı panele giriyor ama proje açamıyor. Ürün, işin proje içinde dönmesini ve içeriğin yalnızca üyelere görünmesini anlatıyor; şemada proje ve üyelik yok. Davet, kanal, zaman kaydı ve poker bu zemine oturacak. İlk dilim, kullanıcının proje oluşturup kendi üyeliklerini yönetmesidir.
+Giriş yapmış kullanıcı panele giriyor ama proje açamıyor. Ürün, işin proje içinde dönmesini ve içeriğin yalnızca üyelere görünmesini anlatıyor; şemada proje ve üyelik yok. Davet, kanal ve sohbet bu zemine oturacak. İlk dilim, kullanıcının proje oluşturup kendi üyeliklerini yönetmesidir.
 
 ## What Changes
 
@@ -11,7 +11,7 @@ Giriş yapmış kullanıcı panele giriyor ama proje açamıyor. Ürün, işin p
 - Kullanıcı yalnızca üye olduğu projeleri listeler, slug ile açar, üyelik `ADMIN` ise ad ve açıklamayı günceller ve projeyi siler. Üye olmayan biri var olan bir projeyi göremez: yanıt, proje yokmuş gibi `404` olur.
 - Platform rolü `ADMIN` ile üyelik rolü `ADMIN` ayrıdır. Platform admini üye değilse projeyi görmez ve yönetmez.
 - Panelde her giriş yapmış kullanıcı için proje listesi, oluşturma ekranı ve proje sayfası vardır. Oluşturma `/projects/new` rotasındadır. Liste bu formu taşımaz. Slug `new` oluşturma adresine ayrılmıştır; bu ada düşen proje `new-2` alır.
-- Davet, üye yönetimi, rol değiştirme, kanal, sohbet, zaman kaydı ve poker bu değişikliğin dışındadır.
+- Davet, üye yönetimi, rol değiştirme, kanal ve sohbet bu değişikliğin dışındadır.
 
 ## Capabilities
 

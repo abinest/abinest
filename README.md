@@ -6,16 +6,10 @@ Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başk
   Proje
     |-- uyeler
     |-- kanallar --> sohbet
-    |-- zaman kaydi
-    |-- poker lobisi
-          |-- oda (bir puanlama)
-                |-- konu --> oy, tekrar oy
 ```
 
 - **Üyeler.** Projeyi açan kişi ilk üyedir. Üye, bir e-posta adresini davet eder. Davet kabul edilince üyelik başlar. İçeriği yalnızca üyeler görür.
 - **Kanallar ve sohbet.** Kanal, projenin odasıdır. Mesajlar kanalda zaman sırasıyla akar. Düz metindir. Yazar kendi mesajını düzenler ve siler.
-- **Zaman kaydı.** Üye, projede geçirdiği süreyi yazar veya tek bir sayaç çalıştırır. Kayıt bir işe, karta veya poker konusuna bağlanmaz. Projedeki kayıtları üyeler görür; herkes yalnızca kendi kaydını değiştirir.
-- **Poker.** Lobi, projedeki odaları listeler. Bir oda bir puanlamadır. İçinde konular sırayla oylanır. Aynı konu aynı odada yeniden oylanabilir. Yeni bir puanlama yeni bir odadır. Konu yalnızca o odada yaşar.
 
 ---
 

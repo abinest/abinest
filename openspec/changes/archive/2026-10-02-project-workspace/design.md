@@ -21,7 +21,7 @@
 
 ### README iskeleti
 
-1. Ürün: proje, üyeler, kanallar ve sohbet, işe bağlı olmayan zaman kaydı, poker lobisi ve odalar. Bir oda bir puanlamadır. Konular sırayla oylanır. Aynı konu aynı odada yeniden oylanabilir. Yeni puanlama yeni odadır.
+1. Ürün: proje, üyeler, kanallar ve sohbet.
 2. Stack ve repo düzeni. `apps/web` satırı yok.
 3. Lokal çalıştırma ve script tablosu.
 4. Bugün çalışan yüzey: kayıt, giriş, oturum, panel kabuğu. Ürün davranışı henüz API'de yok; bunu bir cümle söyler.

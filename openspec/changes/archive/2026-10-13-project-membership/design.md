@@ -14,7 +14,7 @@
 
 **Non-Goals:**
 
-- Davet, üye listesi, rol değiştirme, kanal, zaman kaydı, poker.
+- Davet, üye listesi, rol değiştirme, kanal.
 - Yeni bir slug kütüphanesi eklemek.
 
 ## Decisions

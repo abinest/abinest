@@ -26,7 +26,7 @@ Kimliği doğrulanmış kabuk `AppLayout.vue` içindedir: 240 px `AppSidebar`, 5
 
 - `components/layout/AppDirectory.vue` — sütunu dizer: ağaç, altında `AppNav`.
 - `components/layout/DirectoryTree.vue` — proje / workspace dalı ve oda satırları. Proje ve workspace seçimi yalnızca `expanded` durumunu değiştirir. Oda seçimi `rooms` rotasına gider.
-- `components/layout/AppNav.vue` — Dashboard `/`, Projeler `/projects`, Zaman `/time`, admin ise Kullanıcılar `/users`. Bugünkü rol koşulu burada kalır.
+- `components/layout/AppNav.vue` — Dashboard `/`, Projeler `/projects`, admin ise Kullanıcılar `/users`. Bugünkü rol koşulu burada kalır.
 - `components/layout/DirectorySearch.vue` — üst çubukta `NInput`. `v-model` yerel bir ref'tir; izlenmez, istek atmaz.
 - `components/layout/ContentFrame.vue` — başlık şeridi ve kaydırılan gövde. Gövde `RouterView`.
 
@@ -69,7 +69,7 @@ Başarılı yazma dönen mesajı ilgili sorguya ekler ve `useMessage().success` 
 
 ### Mevcut sayfalar
 
-Dashboard, proje listesi, proje oluşturma, proje detayı, üyeler, zaman, kullanıcı listesi ve kullanıcı detayı kendi `PageTitle` bileşenini basar. Gövdeleri ve rotaları değişmez. Zaman haftası, proje formu ve kullanıcı formu bu kabuğun içinde kalır.
+Dashboard, proje listesi, proje oluşturma, proje detayı, üyeler, kullanıcı listesi ve kullanıcı detayı kendi `PageTitle` bileşenini basar. Gövdeleri ve rotaları değişmez. Proje formu ve kullanıcı formu bu kabuğun içinde kalır.
 
 ## Risks / Trade-offs
 

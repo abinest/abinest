@@ -45,7 +45,7 @@ flowchart TD
   keys[Cmd veya Ctrl K] --> search
   footer --> menu[UserMenu]
   menu --> account[Hesap: Profil]
-  menu --> work[Calisma: Projeler ve Zaman]
+  menu --> work[Calisma: Projeler]
   menu --> admin[Yonetim: Kullanicilar]
   menu --> prefs[Tercihler: tema ve dil]
   menu --> signOut[Cikis]
