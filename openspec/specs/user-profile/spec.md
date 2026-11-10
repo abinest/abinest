@@ -46,7 +46,7 @@ A signed-in caller MUST be able to update their own `name` through the API. The 
 - **THEN** the system responds with `401` and does not change the user
 
 ### Requirement: Public user exposes avatarUpdatedAt
-`GET /auth/me` and every successful profile name, availability, or avatar mutation response MUST include `avatarUpdatedAt` as an ISO datetime string when set, or null when the user has no avatar, and MUST include the caller's raw `availability`. Clients MUST NOT receive storage keys or avatar URLs in the JSON body.
+`GET /auth/me` and every successful profile name, availability, avatar, or preferences mutation response MUST include `avatarUpdatedAt` as an ISO datetime string when set, or null when the user has no avatar, MUST include the caller's raw `availability`, and MUST include the resolved `preferences` bag from the user-preferences capability. Clients MUST NOT receive storage keys or avatar URLs in the JSON body.
 
 #### Scenario: Me includes avatar stamp
 - **WHEN** a signed-in caller with an avatar requests `GET /auth/me`
@@ -60,14 +60,9 @@ A signed-in caller MUST be able to update their own `name` through the API. The 
 - **WHEN** a signed-in caller whose stored availability is `INVISIBLE` requests `GET /auth/me`
 - **THEN** the body includes `availability` `INVISIBLE`
 
-
-#### Scenario: Me includes avatar stamp
-- **WHEN** a signed-in caller with an avatar requests `GET /auth/me`
-- **THEN** the body includes a non-null `avatarUpdatedAt` and omits storage keys
-
-#### Scenario: Me without avatar
-- **WHEN** a signed-in caller without an avatar requests `GET /auth/me`
-- **THEN** `avatarUpdatedAt` is null
+#### Scenario: Me includes preferences
+- **WHEN** a signed-in caller requests `GET /auth/me`
+- **THEN** the body includes `preferences` with `notificationSound`, `notificationSoundId`, and `mentionSoundId`
 
 ### Requirement: Caller uploads own avatar
 A signed-in caller MUST be able to upload one image as multipart bytes for their avatar. On success the system MUST decode the image, produce exactly the catalog profiles `thumb` and `sm` through the image-process capability, store those webp bytes under stable per-user object keys for those profiles, set `User.avatarUpdatedAt` to the current time, and return the public user. The system MUST NOT create a `File` row. An upload whose MIME type is not `image/jpeg`, `image/png`, `image/gif`, or `image/webp` MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change storage or `avatarUpdatedAt`. An upload larger than 5242880 bytes MUST be rejected with `422` and `VALIDATION_FAILED`. A request with no file part MUST be rejected with `422` and `VALIDATION_FAILED`. When image processing fails, the system MUST reject with `IMAGE_PROCESS_FAILED` and MUST NOT leave a partial avatar or update `avatarUpdatedAt`. A request without a valid session MUST be rejected with `401`. When storage is disabled, the avatar upload route MUST NOT be available.
@@ -150,11 +145,11 @@ A signed-in caller MUST be able to change their password by sending `currentPass
 - **THEN** the system responds with `401` and the password hash is unchanged
 
 ### Requirement: Panel profile page edits name, avatar, and password
-The panel MUST provide an authenticated `/profile` route. The page MUST show the caller's email as read-only, a form to edit `name`, controls to upload and remove the avatar with a preview of the current avatar or initials fallback, and a separate security form for password change. The account menu MUST offer a control that navigates to the profile page.
+The panel MUST provide an authenticated `/profile` route. The page MUST show the caller's email as read-only, a form to edit `name`, controls to upload and remove the avatar with a preview of the current avatar or initials fallback, a notifications card from the notification-sound capability, and a separate security form for password change. The account menu MUST offer a control that navigates to the profile page.
 
 Choosing an avatar file MUST NOT upload that file. The panel MUST open a crop dialog for the selected image whose viewport is a circular mask over a 1:1 framed region. The user MUST be able to pan and zoom the photo so a different region fills the circle. The dialog MUST NOT offer a rotate control. Confirm MUST export a square raster of the framed region, MUST use one of `image/jpeg`, `image/png`, or `image/webp`, and MUST upload that file through the existing avatar write. When the source is large enough, the exported square MUST be at least 512 pixels on each side. The exported file MUST NOT bake a transparent circular cutout; the circle is a preview mask only. Cancel or dismiss MUST close the dialog, MUST release the local preview of the selected file, and MUST NOT change the stored avatar. A rejected or unreadable selection MUST NOT open the crop dialog and MUST NOT start an upload.
 
-The saved avatar preview MUST use a same-origin `<img>` / avatar `src` pointing at `GET /auth/me/avatar` so the session cookie authenticates the request. The page MUST NOT fetch stored avatar bytes into a blob URL and MUST NOT attach an `Authorization` header. The crop dialog MAY use a temporary object URL only for the locally selected file and MUST revoke that URL when the dialog closes. The preview URL MUST include a cache-busting query derived from `avatarUpdatedAt` when an avatar exists. The password form MUST send only `currentPassword` and `newPassword`. Profile writes MUST follow panel-feedback busy, in-flow error, and success acknowledgement rules. All user-facing strings MUST go through i18n.
+The saved avatar preview MUST use a same-origin `<img>` / avatar `src` pointing at `GET /auth/me/avatar` so the session cookie authenticates the request. The page MUST NOT fetch stored avatar bytes into a blob URL and MUST NOT attach an `Authorization` header. The crop dialog MAY use a temporary object URL only for the locally selected file and MUST revoke that URL when the dialog closes. The preview URL MUST include a cache-busting query derived from `avatarUpdatedAt` when an avatar exists. The password form MUST send only `currentPassword` and `newPassword`. Profile writes, including notification preference writes, MUST follow panel-feedback busy, in-flow error, and success acknowledgement rules. All user-facing strings MUST go through i18n.
 
 #### Scenario: Open profile from account menu
 - **WHEN** a signed-in user selects the profile entry in the account menu
@@ -183,6 +178,10 @@ The saved avatar preview MUST use a same-origin `<img>` / avatar `src` pointing 
 #### Scenario: Change password
 - **WHEN** the user submits a valid password change on the profile page
 - **THEN** the write succeeds with a busy control until settle and a success acknowledgement names the password change
+
+#### Scenario: Notifications card is on the profile page
+- **WHEN** a signed-in user opens `/profile`
+- **THEN** the page shows the notifications card with mode and sound controls beside the identity and security cards
 
 #### Scenario: Rooms stay initials
 - **WHEN** a user who has an avatar appears in a room message list
