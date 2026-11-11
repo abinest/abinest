@@ -85,6 +85,18 @@ describe("validateEnv realtime redis", () => {
   });
 });
 
+describe("validateEnv plugins dir", () => {
+  it("leaves PLUGINS_DIR unset by default", () => {
+    const env = validateEnv(baseEnv);
+    expect(env.PLUGINS_DIR).toBeUndefined();
+  });
+
+  it("accepts an override path", () => {
+    const env = validateEnv({ ...baseEnv, PLUGINS_DIR: "/tmp/plugins" });
+    expect(env.PLUGINS_DIR).toBe("/tmp/plugins");
+  });
+});
+
 describe("validateEnv session and CORS", () => {
   it("defaults session absolute and idle TTLs", () => {
     const env = validateEnv(baseEnv);

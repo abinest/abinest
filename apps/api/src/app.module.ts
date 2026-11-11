@@ -8,6 +8,7 @@ import { LoggerAppModule } from "./logger/logger.module";
 import { MailModule } from "./mail/mail.module";
 import { MessagesModule } from "./messages/messages.module";
 import { NotificationModule } from "./notification/notification.module";
+import { PluginsModule } from "./plugins/plugins.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProjectsModule } from "./projects/projects.module";
@@ -47,6 +48,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     SearchModule,
     RealtimeModule,
     NotificationModule,
+    PluginsModule,
     ImageProcessModule,
     ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule, FilesModule] : []),
     ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),

@@ -1,0 +1,291 @@
+import { ErrorCode } from "@app/contracts";
+import { PluginHost } from "@app/plugin-sdk-server";
+import { type INestApplication, VersioningType } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
+import cookieParser from "cookie-parser";
+import { ZodValidationPipe } from "nestjs-zod";
+import request from "supertest";
+
+import { createCsrfToken } from "../auth/csrf";
+import { CsrfGuard } from "../auth/guards/csrf.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { SessionGuard } from "../auth/guards/session.guard";
+import { SessionService } from "../auth/session.service";
+import { AppException } from "../common/errors/app.exception";
+import { AllExceptionsFilter } from "../common/filters/all-exceptions.filter";
+import { AppConfigService } from "../config/app-config.service";
+import { PrismaService } from "../prisma/prisma.service";
+
+import { PluginGatewayController } from "./plugin-gateway.controller";
+import { PluginsController } from "./plugins.controller";
+import { PluginsService } from "./plugins.service";
+
+jest.mock("../prisma/prisma.service", () => ({
+  PrismaService: class PrismaService {},
+}));
+
+const SECRET = "x".repeat(32);
+
+describe("plugins HTTP", () => {
+  let app: INestApplication;
+  let host: PluginHost;
+
+  const sessions = {
+    authenticate: jest.fn(),
+  };
+  const prisma = {
+    pluginInstall: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      upsert: jest.fn(),
+    },
+  };
+
+  beforeAll(async () => {
+    host = new PluginHost({
+      info() {},
+      warn() {},
+      error() {},
+    });
+    const moduleRef = await Test.createTestingModule({
+      controllers: [PluginsController, PluginGatewayController],
+      providers: [
+        { provide: APP_GUARD, useClass: CsrfGuard },
+        { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: RolesGuard },
+        {
+          provide: AppConfigService,
+          useValue: {
+            isProduction: false,
+            jwtAccessSecret: SECRET,
+            corsOrigins: [],
+            pluginsDir: "/tmp/unused-plugins",
+          },
+        },
+        { provide: SessionService, useValue: sessions },
+        { provide: PrismaService, useValue: prisma },
+        { provide: PluginHost, useValue: host },
+        PluginsService,
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    app.setGlobalPrefix("api");
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
+    app.useGlobalPipes(new ZodValidationPipe());
+    app.useGlobalFilters(new AllExceptionsFilter());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  function http() {
+    return request(app.getHttpServer() as never);
+  }
+
+  function body(res: { body: unknown }): Record<string, unknown> {
+    return res.body as Record<string, unknown>;
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    host.registry.removeAll("hello");
+    host.registry.register("hello", {
+      method: "GET",
+      path: "/ping",
+      auth: "session",
+      handle: (req) => ({ userId: req.auth.user?.userId }),
+    });
+  });
+
+  it("returns userId for a signed-in hello ping", async () => {
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role: "USER",
+      sessionId: "s1",
+    });
+    const res = await http().get("/api/v1/ext/hello/ping").set("Cookie", "sid=raw");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ userId: "u1" });
+  });
+
+  it("rejects anonymous hello ping with 401", async () => {
+    sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+    const res = await http().get("/api/v1/ext/hello/ping");
+    expect(res.status).toBe(401);
+  });
+
+  it("does not serve hello at /api/v1/ping", async () => {
+    const res = await http().get("/api/v1/ping");
+    expect(res.status).toBeGreaterThanOrEqual(404);
+  });
+
+  it("does not bind a plugin root at /api/v1/ext/hello", async () => {
+    const res = await http().get("/api/v1/ext/hello");
+    expect(res.status).toBeGreaterThanOrEqual(404);
+  });
+
+  it("forbids a USER from listing plugins", async () => {
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role: "USER",
+      sessionId: "s1",
+    });
+    const res = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(res.status).toBe(403);
+    expect(body(res).code).toBe(ErrorCode.AUTH_INSUFFICIENT_ROLE);
+  });
+
+  it("rejects unauthenticated plugin list with 401", async () => {
+    sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+    const res = await http().get("/api/v1/plugins");
+    expect(res.status).toBe(401);
+  });
+
+  it("returns PLUGIN_NOT_FOUND for an unknown patch id", async () => {
+    sessions.authenticate.mockResolvedValue({
+      userId: "admin",
+      email: "admin@example.com",
+      role: "ADMIN",
+      sessionId: "s1",
+    });
+    prisma.pluginInstall.findUnique.mockResolvedValue(null);
+    const csrf = createCsrfToken(SECRET);
+    const res = await http()
+      .patch("/api/v1/plugins/missing")
+      .set("Cookie", `sid=raw; csrf=${csrf}`)
+      .set("X-CSRF-Token", csrf)
+      .send({ enabled: true });
+    expect(res.status).toBe(404);
+    expect(body(res).code).toBe(ErrorCode.PLUGIN_NOT_FOUND);
+  });
+
+  it("runs a public GET fixture unauthenticated", async () => {
+    host.registry.register("hello", {
+      method: "GET",
+      path: "/health",
+      auth: "public",
+      handle: (req) => ({ user: req.auth.user }),
+    });
+    const res = await http().get("/api/v1/ext/hello/health");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ user: null });
+    expect(sessions.authenticate).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 problem+json without leaking a thrown handle message", async () => {
+    host.registry.register("hello", {
+      method: "GET",
+      path: "/boom",
+      auth: "public",
+      handle: () => {
+        throw new Error("secret-token-xyz");
+      },
+    });
+    const res = await http().get("/api/v1/ext/hello/boom");
+    expect(res.status).toBe(500);
+    expect(body(res).code).toBe(ErrorCode.INTERNAL_ERROR);
+    expect(JSON.stringify(res.body)).not.toContain("secret-token-xyz");
+  });
+
+  it("lists running hello for an admin", async () => {
+    jest.spyOn(host, "isRunning").mockReturnValue(true);
+    prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "hello", enabled: true }]);
+    sessions.authenticate.mockResolvedValue({
+      userId: "admin",
+      email: "admin@example.com",
+      role: "ADMIN",
+      sessionId: "s1",
+    });
+    const res = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(res.status).toBe(200);
+    expect(body(res).data).toEqual([
+      expect.objectContaining({ pluginId: "hello", enabled: true, running: true }),
+    ]);
+    jest.restoreAllMocks();
+  });
+
+  it("forbids a USER from patching plugins", async () => {
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role: "USER",
+      sessionId: "s1",
+    });
+    const csrf = createCsrfToken(SECRET);
+    const res = await http()
+      .patch("/api/v1/plugins/hello")
+      .set("Cookie", `sid=raw; csrf=${csrf}`)
+      .set("X-CSRF-Token", csrf)
+      .send({ enabled: false });
+    expect(res.status).toBe(403);
+    expect(body(res).code).toBe(ErrorCode.AUTH_INSUFFICIENT_ROLE);
+    expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
+  });
+
+  it("does not handle ping after disable", async () => {
+    sessions.authenticate.mockResolvedValue({
+      userId: "admin",
+      email: "admin@example.com",
+      role: "ADMIN",
+      sessionId: "s1",
+    });
+    prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
+    prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: false });
+    const csrf = createCsrfToken(SECRET);
+    const patch = await http()
+      .patch("/api/v1/plugins/hello")
+      .set("Cookie", `sid=raw; csrf=${csrf}`)
+      .set("X-CSRF-Token", csrf)
+      .send({ enabled: false });
+    expect(patch.status).toBe(200);
+    expect(body(patch).enabled).toBe(false);
+
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role: "USER",
+      sessionId: "s1",
+    });
+    const ping = await http().get("/api/v1/ext/hello/ping").set("Cookie", "sid=raw");
+    expect(ping.status).toBe(404);
+  });
+
+  it("serves ping after re-enable without a second start when already running", async () => {
+    const start = jest.spyOn(host, "start");
+    jest.spyOn(host, "isRunning").mockReturnValue(true);
+    sessions.authenticate.mockResolvedValue({
+      userId: "admin",
+      email: "admin@example.com",
+      role: "ADMIN",
+      sessionId: "s1",
+    });
+    prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
+    const csrf = createCsrfToken(SECRET);
+    const patch = await http()
+      .patch("/api/v1/plugins/hello")
+      .set("Cookie", `sid=raw; csrf=${csrf}`)
+      .set("X-CSRF-Token", csrf)
+      .send({ enabled: true });
+    expect(patch.status).toBe(200);
+    expect(start).not.toHaveBeenCalled();
+
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role: "USER",
+      sessionId: "s1",
+    });
+    const ping = await http().get("/api/v1/ext/hello/ping").set("Cookie", "sid=raw");
+    expect(ping.status).toBe(200);
+    expect(ping.body).toEqual({ userId: "u1" });
+    jest.restoreAllMocks();
+  });
+});

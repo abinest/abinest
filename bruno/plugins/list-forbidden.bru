@@ -1,0 +1,18 @@
+meta {
+  name: List Forbidden
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/plugins
+  body: none
+  auth: none
+}
+
+tests {
+  test("forbids a non-admin from listing plugins", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().code).to.equal("AUTH_INSUFFICIENT_ROLE");
+  });
+}

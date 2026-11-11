@@ -19,6 +19,7 @@
     "db:migrate": "pnpm --filter @app/api db:migrate",
     "panel:dev": "turbo run dev --filter=@app/panel",
     "panel:build": "turbo run build --filter=@app/panel",
+    "packages:build": "turbo run build --filter=\"./packages/*\"",
     "contracts:build": "turbo run build --filter=@app/contracts",
     "logger:build": "turbo run build --filter=@app/logger",
     "lint": "pnpm --filter @app/api exec prisma-lint && eslint .",

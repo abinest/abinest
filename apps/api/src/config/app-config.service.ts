@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
@@ -147,6 +149,14 @@ export class AppConfigService {
       from: this.config.get("MAIL_FROM", { infer: true }),
       appName: this.config.get("MAIL_APP_NAME", { infer: true }),
     };
+  }
+
+  get pluginsDir(): string {
+    const override = this.config.get("PLUGINS_DIR", { infer: true });
+    if (override) {
+      return resolve(override);
+    }
+    return resolve(process.cwd(), "../../plugins");
   }
 
   get notification(): NotificationConfig {

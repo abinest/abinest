@@ -1,0 +1,18 @@
+meta {
+  name: Hello Ping
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/ext/hello/ping
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns the session userId", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.property("userId");
+  });
+}

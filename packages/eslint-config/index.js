@@ -106,6 +106,17 @@ export default tseslint.config(
     },
   },
 
+  {
+    name: "app/specs",
+    files: ["**/*.spec.ts"],
+    rules: {
+      "@typescript-eslint/no-empty-function": "off",
+      "@typescript-eslint/no-floating-promises": "off",
+      "@typescript-eslint/require-await": "off",
+      "@typescript-eslint/unbound-method": "off",
+    },
+  },
+
   // Non-typechecked JS config/tooling files (e.g. this package's own configs).
   {
     name: "app/js-files",

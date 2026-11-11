@@ -1,0 +1,24 @@
+{
+  "name": "@app/plugin-hello",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Proof plugin: session GET /ping returns userId",
+  "scripts": {
+    "build": "plugin-cli build",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@app/plugin-sdk-server": "workspace:*"
+  },
+  "devDependencies": {
+    "@app/eslint-config": "workspace:*",
+    "@app/plugin-cli": "workspace:*",
+    "@app/tsconfig": "workspace:*",
+    "eslint": "^10.7.0",
+    "typescript": "^5.9.3"
+  }
+}

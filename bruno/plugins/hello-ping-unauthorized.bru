@@ -1,0 +1,21 @@
+meta {
+  name: Hello Ping Unauthorized
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/ext/hello/ping
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  bru.setCookie("{{baseUrl}}", "sid", "");
+}
+
+tests {
+  test("rejects anonymous hello ping", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

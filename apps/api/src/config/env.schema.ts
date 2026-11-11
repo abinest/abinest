@@ -89,6 +89,9 @@ export const envSchema = z
     NOTIFICATION_QUEUE_NAME: z.string().min(1).default("notifications"),
     NOTIFICATION_EMAIL_ENABLED: boolFromEnv("false"),
     NOTIFICATION_SMS_ENABLED: boolFromEnv("false"),
+
+    // First-party plugins directory. Default is resolved from cwd in AppConfigService.
+    PLUGINS_DIR: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.CORS_ORIGINS.length === 0) {

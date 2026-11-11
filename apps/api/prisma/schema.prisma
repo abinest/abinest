@@ -370,6 +370,17 @@ model MessageMention {
   @@map("message_mentions")
 }
 
+/// First-party plugin enablement. Code lives on disk under /plugins; this row is "should it run?".
+model PluginInstall {
+  id        String   @id @default(cuid())
+  pluginId  String   @unique @db.VarChar(64)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("plugin_installs")
+}
+
 model MessageAttachment {
   id        String   @id @default(cuid())
   messageId String

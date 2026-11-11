@@ -1,0 +1,28 @@
+meta {
+  name: Patch Forbidden
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/plugins/hello
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "enabled": false
+  }
+}
+
+tests {
+  test("forbids a non-admin from patching plugins", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().code).to.equal("AUTH_INSUFFICIENT_ROLE");
+  });
+}

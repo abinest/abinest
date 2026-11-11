@@ -38,6 +38,7 @@
   "dependencies": {
     "@app/contracts": "workspace:*",
     "@app/logger": "workspace:*",
+    "@app/plugin-sdk-server": "workspace:*",
     "@aws-sdk/client-s3": "^3.1095.0",
     "@aws-sdk/s3-request-presigner": "^3.1095.0",
     "@nestjs/bullmq": "^11.0.4",
