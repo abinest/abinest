@@ -18,6 +18,10 @@ export interface CreatePinoOptionsInput {
   environment?: string;
   /** Human-readable, colorized output for local dev (never enable in prod). */
   pretty?: boolean;
+  /** pino-pretty destination (fd or path). Defaults to stdout. */
+  prettyDestination?: number | string;
+  /** Comma-separated fields pino-pretty should omit. Defaults to pid,hostname. */
+  prettyIgnore?: string;
   /** Extra redaction paths merged with {@link DEFAULT_REDACT_PATHS}. */
   redact?: readonly string[];
 }
@@ -28,7 +32,15 @@ export interface CreatePinoOptionsInput {
  * redaction. Framework-agnostic so every app (API, workers, ...) logs alike.
  */
 export function createPinoOptions(input: CreatePinoOptionsInput): LoggerOptions {
-  const { name, level, environment, pretty = false, redact = [] } = input;
+  const {
+    name,
+    level,
+    environment,
+    pretty = false,
+    prettyDestination,
+    prettyIgnore,
+    redact = [],
+  } = input;
 
   const options: LoggerOptions = {
     level: level ?? (environment === "production" ? "info" : "debug"),
@@ -52,8 +64,9 @@ export function createPinoOptions(input: CreatePinoOptionsInput): LoggerOptions 
       options: {
         colorize: true,
         translateTime: "SYS:HH:MM:ss.l",
-        ignore: "pid,hostname",
+        ignore: prettyIgnore ?? "pid,hostname",
         singleLine: false,
+        ...(prettyDestination !== undefined ? { destination: prettyDestination } : {}),
       },
     };
   }

@@ -1,6 +1,6 @@
 import base from "@app/eslint-config";
 
-/** Plugin CLI ESLint config — delegates to shared base config. */
+/** Plugin bundler ESLint config — delegates to shared base config. */
 export default [
   { ignores: ["eslint.config.mjs", "dist/**"] },
   ...base,

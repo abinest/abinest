@@ -3,14 +3,20 @@ import { join } from "node:path";
 
 import { ErrorCode, type PluginInstallItem, type PluginInstallList } from "@app/contracts";
 import { PLUGIN_ENTRY, PluginHost, pluginManifestSchema } from "@app/plugin-sdk-server";
-import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
-export class PluginsService implements OnModuleInit {
+export class PluginsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PluginsService.name);
 
   constructor(
@@ -21,6 +27,10 @@ export class PluginsService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.reconcile();
+  }
+
+  onModuleDestroy(): void {
+    this.host.closeWatchers();
   }
 
   async reconcile(): Promise<void> {
@@ -59,6 +69,7 @@ export class PluginsService implements OnModuleInit {
         continue;
       }
       await this.startIfPossible(pluginId, manifest.version, root);
+      this.watchIfDevelopment(pluginId, manifest.version, root);
     }
   }
 
@@ -86,12 +97,22 @@ export class PluginsService implements OnModuleInit {
     if (enabled) {
       const root = join(this.config.pluginsDir, pluginId);
       const manifest = await this.readManifest(root);
-      await this.startIfPossible(pluginId, manifest?.version ?? "0.0.0", root);
+      const version = manifest?.version ?? "0.0.0";
+      await this.startIfPossible(pluginId, version, root);
+      this.watchIfDevelopment(pluginId, version, root);
     } else {
+      this.host.unwatchPlugin(pluginId);
       await this.host.stop(pluginId);
     }
 
     return this.toItem(pluginId, enabled);
+  }
+
+  private watchIfDevelopment(pluginId: string, version: string, root: string): void {
+    if (this.config.nodeEnv !== "development") {
+      return;
+    }
+    this.host.watchPlugin(pluginId, version, root);
   }
 
   private async startIfPossible(pluginId: string, version: string, root: string): Promise<void> {

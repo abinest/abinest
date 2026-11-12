@@ -442,8 +442,11 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  packages/plugin-cli:
+  packages/plugin-bundler:
     dependencies:
+      '@app/logger':
+        specifier: workspace:*
+        version: link:../logger
       '@app/plugin-sdk-server':
         specifier: workspace:*
         version: link:../plugin-sdk-server
@@ -503,9 +506,9 @@ importers:
       '@app/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@app/plugin-cli':
+      '@app/plugin-bundler':
         specifier: workspace:*
-        version: link:../../packages/plugin-cli
+        version: link:../../packages/plugin-bundler
       '@app/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig

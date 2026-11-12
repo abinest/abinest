@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Proof plugin: session GET /ping returns userId",
   "scripts": {
-    "build": "plugin-cli build",
+    "build": "abitrack build",
+    "dev": "abitrack watch",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -16,7 +17,7 @@
   },
   "devDependencies": {
     "@app/eslint-config": "workspace:*",
-    "@app/plugin-cli": "workspace:*",
+    "@app/plugin-bundler": "workspace:*",
     "@app/tsconfig": "workspace:*",
     "eslint": "^10.7.0",
     "typescript": "^5.9.3"

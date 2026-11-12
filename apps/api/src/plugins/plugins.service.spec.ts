@@ -49,21 +49,28 @@ describe("PluginsService", () => {
     isRunning: jest.fn().mockReturnValue(false),
     start: jest.fn(),
     stop: jest.fn(),
+    watchPlugin: jest.fn(),
+    unwatchPlugin: jest.fn(),
+    closeWatchers: jest.fn(),
     registry: { lookup: jest.fn() },
   };
   let pluginsDir = "";
   let service: PluginsService;
+
+  function createService(nodeEnv: "development" | "test" | "production" = "test"): PluginsService {
+    return new PluginsService(
+      prisma as unknown as PrismaService,
+      { pluginsDir, nodeEnv } as AppConfigService,
+      host as unknown as PluginHost,
+    );
+  }
 
   beforeEach(() => {
     jest.clearAllMocks();
     host.isRunning.mockReturnValue(false);
     host.start.mockResolvedValue(undefined);
     host.stop.mockResolvedValue(undefined);
-    service = new PluginsService(
-      prisma as unknown as PrismaService,
-      { pluginsDir } as AppConfigService,
-      host as unknown as PluginHost,
-    );
+    service = createService("test");
   });
 
   afterEach(async () => {
@@ -79,11 +86,7 @@ describe("PluginsService", () => {
     await mkdir(join(root, "dist"), { recursive: true });
     await writeFile(join(root, "plugin.json"), JSON.stringify({ id: "hello", version: "0.0.1" }));
     await writeFile(join(root, "dist/index.js"), "export default { start() {} };\n");
-    service = new PluginsService(
-      prisma as unknown as PrismaService,
-      { pluginsDir } as AppConfigService,
-      host as unknown as PluginHost,
-    );
+    service = createService("test");
     prisma.pluginInstall.upsert.mockResolvedValue({ pluginId: "hello", enabled: enabledUpsert });
     return root;
   }
@@ -116,19 +119,16 @@ describe("PluginsService", () => {
     const root = join(pluginsDir, "hello");
     await mkdir(root, { recursive: true });
     await writeFile(join(root, "plugin.json"), JSON.stringify({ id: "other", version: "0.0.1" }));
-    service = new PluginsService(
-      prisma as unknown as PrismaService,
-      { pluginsDir } as AppConfigService,
-      host as unknown as PluginHost,
-    );
+    service = createService("test");
     await service.reconcile();
     expect(prisma.pluginInstall.upsert).not.toHaveBeenCalled();
   });
 
-  it("setEnabled false stops a running plugin", async () => {
+  it("setEnabled false unwatches then stops a running plugin", async () => {
     prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
     prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: false });
     const item = await service.setEnabled("hello", false);
+    expect(host.unwatchPlugin).toHaveBeenCalledWith("hello");
     expect(host.stop).toHaveBeenCalledWith("hello");
     expect(item.enabled).toBe(false);
   });
@@ -156,5 +156,34 @@ describe("PluginsService", () => {
     await expect(service.list()).resolves.toEqual({
       data: [{ pluginId: "hello", enabled: true, running: true, version: "0.0.1" }],
     });
+  });
+
+  it("does not watch on boot when nodeEnv is test", async () => {
+    await writeHello(true);
+    await service.reconcile();
+    expect(host.watchPlugin).not.toHaveBeenCalled();
+  });
+
+  it("watches enabled plugins on boot only when nodeEnv is development", async () => {
+    await writeHello(true);
+    service = createService("development");
+    await service.reconcile();
+    expect(host.watchPlugin).toHaveBeenCalledWith("hello", "0.0.1", join(pluginsDir, "hello"));
+  });
+
+  it("does not watch on boot when nodeEnv is production", async () => {
+    await writeHello(true);
+    service = createService("production");
+    await service.reconcile();
+    expect(host.watchPlugin).not.toHaveBeenCalled();
+  });
+
+  it("watches after enable in development", async () => {
+    await writeHello(true);
+    service = createService("development");
+    prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: false });
+    prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: true });
+    await service.setEnabled("hello", true);
+    expect(host.watchPlugin).toHaveBeenCalledWith("hello", "0.0.1", join(pluginsDir, "hello"));
   });
 });

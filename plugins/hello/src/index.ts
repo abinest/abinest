@@ -11,6 +11,7 @@ export default definePlugin({
         if (!user) {
           throw new Error("session route missing user");
         }
+        app.log.info(`[PING]: ping from ${user.userId}`);
         return { userId: user.userId };
       },
     });
