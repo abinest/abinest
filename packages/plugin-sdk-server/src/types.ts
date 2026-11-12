@@ -36,10 +36,18 @@ export interface PluginCommand {
   handle: (cmd: PluginCommandCtx) => unknown;
 }
 
+export interface PluginDb {
+  readonly url: string;
+  readonly schema: string;
+  readonly migrate: boolean;
+}
+
 export interface PluginAppCtx {
   readonly pluginId: string;
   readonly version: string;
+  readonly root: string;
   readonly log: PluginLogger;
+  readonly db: PluginDb;
   readonly routes: {
     register(route: PluginRoute): void;
   };

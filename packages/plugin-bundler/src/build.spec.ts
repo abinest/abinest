@@ -5,7 +5,13 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { buildPlugin, PluginBuildError, watchPlugin } from "./build.js";
+import {
+  buildPlugin,
+  generatePrismaIfPresent,
+  PLUGIN_BUNDLE_EXTERNALS,
+  PluginBuildError,
+  watchPlugin,
+} from "./build.js";
 
 describe("buildPlugin", () => {
   it("emits dist/index.js for a valid plugin", async () => {
@@ -33,6 +39,42 @@ describe("buildPlugin", () => {
     }
   });
 
+  it("externalizes the plugin SDK and Prisma adapter packages", () => {
+    assert.deepEqual(PLUGIN_BUNDLE_EXTERNALS, [
+      "@app/plugin-sdk-server",
+      "@prisma/adapter-pg",
+      "@prisma/client",
+      "@prisma/client/*",
+      "pg",
+    ]);
+  });
+
+  it("does not bundle @prisma/client into the ESM output", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    try {
+      await mkdir(join(pluginRoot, "src"), { recursive: true });
+      await writeFile(
+        join(pluginRoot, "plugin.json"),
+        JSON.stringify({ id: "hello", version: "0.0.1" }),
+      );
+      await writeFile(
+        join(pluginRoot, "src/index.ts"),
+        `import * as runtime from "@prisma/client/runtime/client";
+export default { start() { void runtime; } };
+`,
+      );
+      await buildPlugin(pluginRoot, undefined, async () => {
+        return;
+      });
+      const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
+      assert.match(js, /@prisma\/client\/runtime\/client/);
+      assert.doesNotMatch(js, /Dynamic require of/);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
   it("does not write a bundle when folder and id mismatch", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
     const pluginRoot = join(parent, "hello");
@@ -45,6 +87,46 @@ describe("buildPlugin", () => {
       await writeFile(join(pluginRoot, "src/index.ts"), `export default { start() {} };\n`);
       await assert.rejects(() => buildPlugin(pluginRoot), PluginBuildError);
       await assert.rejects(() => readFile(join(pluginRoot, "dist/index.js")));
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("generatePrismaIfPresent", () => {
+  it("skips generate when prisma/schema.prisma is absent", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    const ran: string[][] = [];
+    try {
+      await mkdir(pluginRoot, { recursive: true });
+      const generated = await generatePrismaIfPresent(pluginRoot, async (args) => {
+        ran.push(args);
+      });
+      assert.equal(generated, false);
+      assert.deepEqual(ran, []);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("runs prisma generate when prisma/schema.prisma exists", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    const ran: { args: string[]; cwd: string }[] = [];
+    try {
+      await mkdir(join(pluginRoot, "prisma"), { recursive: true });
+      await writeFile(
+        join(pluginRoot, "prisma/schema.prisma"),
+        'datasource db { provider = "postgresql" }\n',
+      );
+      const generated = await generatePrismaIfPresent(pluginRoot, async (args, cwd) => {
+        ran.push({ args, cwd });
+      });
+      assert.equal(generated, true);
+      assert.deepEqual(ran, [
+        { args: ["generate", "--config", "prisma.config.ts"], cwd: pluginRoot },
+      ]);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }

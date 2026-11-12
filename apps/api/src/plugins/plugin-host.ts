@@ -7,6 +7,7 @@ import {
   parsePluginDefinition,
   type PluginAppCtx,
   type PluginCommand,
+  type PluginDb,
   type PluginDefinition,
   type PluginRoute,
 } from "@app/plugin-sdk-server";
@@ -40,6 +41,7 @@ export class PluginHost {
   private readonly loaded = new Map<string, LoadedPlugin>();
   private readonly running = new Set<string>();
   private readonly watches = new Map<string, PluginWatch>();
+  private readonly dbByPlugin = new Map<string, PluginDb>();
 
   constructor(
     private readonly routes: PluginRouteRegistry,
@@ -55,11 +57,12 @@ export class PluginHost {
     return this.watches.has(pluginId);
   }
 
-  async start(pluginId: string, version: string, pluginRoot: string): Promise<void> {
+  async start(pluginId: string, version: string, pluginRoot: string, db: PluginDb): Promise<void> {
     if (this.running.has(pluginId)) {
       return;
     }
 
+    this.dbByPlugin.set(pluginId, db);
     this.loaded.delete(pluginId);
     const root = pluginRoot.replace(/\/$/, "");
     const entry = join(root, PLUGIN_ENTRY);
@@ -72,7 +75,7 @@ export class PluginHost {
     };
     this.loaded.set(pluginId, loaded);
 
-    const ctx = this.createAppCtx(loaded);
+    const ctx = this.createAppCtx(loaded, db, root);
     try {
       await loaded.definition.start(ctx);
       this.running.add(pluginId);
@@ -164,19 +167,28 @@ export class PluginHost {
       return;
     }
     await this.stop(current.pluginId);
+    const db = this.dbByPlugin.get(current.pluginId);
+    if (!db) {
+      return;
+    }
     try {
-      await this.start(current.pluginId, current.version, current.root);
+      await this.start(current.pluginId, current.version, current.root, {
+        ...db,
+        migrate: false,
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`plugin ${current.pluginId} start failed: ${message}`);
     }
   }
 
-  private createAppCtx(loaded: LoadedPlugin): PluginAppCtx {
+  private createAppCtx(loaded: LoadedPlugin, db: PluginDb, root: string): PluginAppCtx {
     const prefix = `[plugin:${loaded.pluginId}] `;
     return {
       pluginId: loaded.pluginId,
       version: loaded.version,
+      root,
+      db,
       log: {
         info: (message) => {
           this.logger.log(prefix + message);

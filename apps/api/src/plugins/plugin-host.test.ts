@@ -9,6 +9,12 @@ import { PluginHost } from "./plugin-host";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
+const TEST_DB = {
+  url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
+  schema: "plugin_hello",
+  migrate: false,
+};
+
 function createHost(send?: (pluginId: string, input: { roomId: string; body: string }) => unknown) {
   const routes = new PluginRouteRegistry();
   const commands = new PluginCommandRegistry();
@@ -29,6 +35,28 @@ async function writePlugin(source: string): Promise<{ parent: string; root: stri
 }
 
 describe("PluginHost", () => {
+  it("passes db url, schema, migrate, and root into start", async () => {
+    const { parent, root } = await writePlugin(`
+      export default {
+        start(app) {
+          globalThis.__pluginDb = { ...app.db, root: app.root };
+        },
+      };
+    `);
+    const { host } = createHost();
+    try {
+      await host.start("hello", "0.0.1", root, { ...TEST_DB, migrate: true });
+      assert.deepEqual((globalThis as { __pluginDb?: unknown }).__pluginDb, {
+        ...TEST_DB,
+        migrate: true,
+        root,
+      });
+    } finally {
+      delete (globalThis as { __pluginDb?: unknown }).__pluginDb;
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
   it("loads dist/index.js default export and registers routes", async () => {
     const { parent, root } = await writePlugin(`
       export default {
@@ -39,7 +67,7 @@ describe("PluginHost", () => {
     `);
     const { host, routes } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       assert.equal(host.isRunning("hello"), true);
       assert.ok(routes.lookup("hello", "GET", "/ping"));
     } finally {
@@ -58,7 +86,7 @@ describe("PluginHost", () => {
     `);
     const { host, routes } = createHost();
     try {
-      await assert.rejects(() => host.start("hello", "0.0.1", root), /boom/);
+      await assert.rejects(() => host.start("hello", "0.0.1", root, TEST_DB), /boom/);
       assert.equal(host.isRunning("hello"), false);
       assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
     } finally {
@@ -79,7 +107,7 @@ describe("PluginHost", () => {
     `);
     const { host, routes } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       await assert.doesNotReject(() => host.stop("hello"));
       assert.equal(host.isRunning("hello"), false);
       assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
@@ -98,7 +126,7 @@ describe("PluginHost", () => {
     `);
     const { host, routes } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       await host.stop("hello");
       await writeFile(
         join(root, "dist/index.js"),
@@ -110,7 +138,7 @@ describe("PluginHost", () => {
           };
         `,
       );
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       const route = routes.lookup("hello", "GET", "/ping");
       assert.deepEqual(route?.handle({ auth: { user: null }, query: {}, body: {} }), { v: 2 });
     } finally {
@@ -128,7 +156,7 @@ describe("PluginHost", () => {
     `);
     const { host, routes } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       host.watchPlugin("hello", "0.0.1", root);
       await writeFile(
         join(root, "dist/index.js"),
@@ -151,6 +179,43 @@ describe("PluginHost", () => {
         );
       });
     } finally {
+      host.closeWatchers();
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("reloads a watched plugin with migrate false", async () => {
+    const { parent, root } = await writePlugin(`
+      export default {
+        start(app) {
+          globalThis.__pluginMigrate = (globalThis.__pluginMigrate ?? []).concat(app.db.migrate);
+        },
+      };
+    `);
+    const { host } = createHost();
+    try {
+      await host.start("hello", "0.0.1", root, { ...TEST_DB, migrate: true });
+      host.watchPlugin("hello", "0.0.1", root);
+      await writeFile(
+        join(root, "dist/index.js"),
+        `
+          export default {
+            start(app) {
+              globalThis.__pluginMigrate = (globalThis.__pluginMigrate ?? []).concat(app.db.migrate);
+            },
+          };
+        `,
+      );
+      await waitFor(async () => {
+        const flags = (globalThis as { __pluginMigrate?: boolean[] }).__pluginMigrate ?? [];
+        return flags.length >= 2 && flags[1] === false;
+      });
+      assert.deepEqual((globalThis as { __pluginMigrate?: boolean[] }).__pluginMigrate, [
+        true,
+        false,
+      ]);
+    } finally {
+      delete (globalThis as { __pluginMigrate?: boolean[] }).__pluginMigrate;
       host.closeWatchers();
       await rm(parent, { recursive: true, force: true });
     }
@@ -199,7 +264,7 @@ describe("PluginHost", () => {
     `);
     const { host, commands } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       assert.equal(commands.lookup("hello")?.pluginId, "hello");
       await host.stop("hello");
       assert.equal(commands.lookup("hello"), undefined);
@@ -227,9 +292,9 @@ describe("PluginHost", () => {
     `);
     const { host, routes, commands } = createHost();
     try {
-      await host.start("hello", "0.0.1", first.root);
+      await host.start("hello", "0.0.1", first.root, TEST_DB);
       await assert.rejects(
-        () => host.start("other", "0.0.1", second.root),
+        () => host.start("other", "0.0.1", second.root, TEST_DB),
         /Duplicate plugin command/,
       );
       assert.equal(host.isRunning("hello"), true);
@@ -252,7 +317,10 @@ describe("PluginHost", () => {
     `);
     const { host, commands } = createHost();
     try {
-      await assert.rejects(() => host.start("hello", "0.0.1", root), /command name must match/);
+      await assert.rejects(
+        () => host.start("hello", "0.0.1", root, TEST_DB),
+        /command name must match/,
+      );
       assert.equal(host.isRunning("hello"), false);
       assert.equal(commands.lookup("hello"), undefined);
     } finally {
@@ -270,7 +338,7 @@ describe("PluginHost", () => {
     `);
     const { host } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       await host.stop("hello");
       const app = (globalThis as { __pluginApp?: { commands: { register(cmd: unknown): void } } })
         .__pluginApp;
@@ -298,7 +366,7 @@ describe("PluginHost", () => {
       sent.push({ pluginId, ...input });
     });
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       assert.deepEqual(sent, [{ pluginId: "hello", roomId: "room-1", body: "selam" }]);
     } finally {
       await rm(parent, { recursive: true, force: true });
@@ -315,7 +383,7 @@ describe("PluginHost", () => {
     `);
     const { host, routes } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       assert.equal(host.isRunning("hello"), true);
       assert.ok(routes.lookup("hello", "GET", "/ping"));
     } finally {
@@ -333,7 +401,7 @@ describe("PluginHost", () => {
     `);
     const { host, routes } = createHost();
     try {
-      await host.start("hello", "0.0.1", root);
+      await host.start("hello", "0.0.1", root, TEST_DB);
       host.watchPlugin("hello", "0.0.1", root);
       await writeFile(
         join(root, "dist/index.js"),

@@ -13,6 +13,7 @@ export const pluginManifestSchema = z
       })
       .strict()
       .optional(),
+    storage: z.boolean().optional(),
   })
   .strict();
 

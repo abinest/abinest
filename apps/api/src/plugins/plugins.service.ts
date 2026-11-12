@@ -14,6 +14,11 @@ import { PrismaService } from "../prisma/prisma.service";
 
 import { PluginHost } from "./plugin-host";
 import { PluginMessageGateway } from "./plugin-message-gateway";
+import {
+  ensurePluginPostgresSchema,
+  pluginDatabaseUrl,
+  pluginPostgresSchema,
+} from "./plugin-schema";
 
 @Injectable()
 export class PluginsService implements OnModuleInit, OnModuleDestroy {
@@ -78,7 +83,7 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
       if (!row.enabled) {
         continue;
       }
-      await this.startIfPossible(pluginId, manifest.version, root);
+      await this.startIfPossible(pluginId, manifest.version, root, manifest.storage === true);
       this.watchIfDevelopment(pluginId, manifest.version, root);
     }
   }
@@ -115,7 +120,7 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
           return this.toItem(pluginId, enabled);
         }
       }
-      await this.startIfPossible(pluginId, version, root);
+      await this.startIfPossible(pluginId, version, root, manifest?.storage === true);
       this.watchIfDevelopment(pluginId, version, root);
     } else {
       this.host.unwatchPlugin(pluginId);
@@ -132,7 +137,12 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
     this.host.watchPlugin(pluginId, version, root);
   }
 
-  private async startIfPossible(pluginId: string, version: string, root: string): Promise<void> {
+  private async startIfPossible(
+    pluginId: string,
+    version: string,
+    root: string,
+    storage: boolean,
+  ): Promise<void> {
     const entry = join(root, PLUGIN_ENTRY);
     try {
       await access(entry);
@@ -141,8 +151,25 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    const schema = pluginPostgresSchema(pluginId);
+    const db = {
+      schema,
+      url: pluginDatabaseUrl(this.config.databaseUrl, schema),
+      migrate: storage,
+    };
+
+    if (storage) {
+      try {
+        await ensurePluginPostgresSchema(this.prisma, schema);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.error(`plugin ${pluginId} migrate failed: ${message}`);
+        return;
+      }
+    }
+
     try {
-      await this.host.start(pluginId, version, root);
+      await this.host.start(pluginId, version, root, db);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`plugin ${pluginId} start failed: ${message}`);

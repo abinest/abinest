@@ -9,17 +9,23 @@
     "dev": "abitrack watch",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "clean": "rm -rf dist"
+    "typecheck": "prisma generate --config prisma.config.ts && tsc --noEmit -p tsconfig.json",
+    "test": "prisma generate --config prisma.config.ts && node --test --experimental-strip-types src/*.spec.ts",
+    "clean": "rm -rf dist src/generated"
   },
   "dependencies": {
-    "@app/plugin-sdk-server": "workspace:*"
+    "@app/plugin-sdk-server": "workspace:*",
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.10.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@app/eslint-config": "workspace:*",
     "@app/plugin-bundler": "workspace:*",
     "@app/tsconfig": "workspace:*",
+    "@types/node": "^24.19.1",
     "eslint": "^10.7.0",
+    "prisma": "^7.10.0",
     "typescript": "^5.9.3"
   }
 }

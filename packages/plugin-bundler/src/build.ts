@@ -1,10 +1,36 @@
-import { readFile, mkdir } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { access, mkdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { promisify } from "node:util";
 
 import { pluginManifestSchema } from "@app/plugin-sdk-server";
 import * as esbuild from "esbuild";
 
 import { silentBundlerLogger, type BundlerLogger } from "./log.js";
+
+const execFileAsync = promisify(execFile);
+
+export const PLUGIN_BUNDLE_EXTERNALS = [
+  "@app/plugin-sdk-server",
+  "@prisma/adapter-pg",
+  "@prisma/client",
+  "@prisma/client/*",
+  "pg",
+];
+
+export type PrismaCliRunner = (args: string[], cwd: string) => Promise<void>;
+
+export async function runPrismaCli(args: string[], cwd: string): Promise<void> {
+  try {
+    await execFileAsync("prisma", args, { cwd });
+  } catch (error) {
+    const stderr = error instanceof Error && "stderr" in error ? String(error.stderr) : "";
+    const stdout = error instanceof Error && "stdout" in error ? String(error.stdout) : "";
+    const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(detail ? `${message}\n${detail}` : message, { cause: error });
+  }
+}
 
 export class PluginBuildError extends Error {
   constructor(message: string) {
@@ -13,11 +39,34 @@ export class PluginBuildError extends Error {
   }
 }
 
+export async function generatePrismaIfPresent(
+  root: string,
+  run: PrismaCliRunner = runPrismaCli,
+): Promise<boolean> {
+  try {
+    await access(join(root, "prisma/schema.prisma"));
+  } catch {
+    return false;
+  }
+  await run(["generate", "--config", "prisma.config.ts"], root);
+  return true;
+}
+
+export async function createOnlyMigration(
+  root: string,
+  name: string,
+  run: PrismaCliRunner = runPrismaCli,
+): Promise<void> {
+  await run(["migrate", "dev", "--create-only", "--name", name], root);
+}
+
 export async function buildPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
+  run: PrismaCliRunner = runPrismaCli,
 ): Promise<void> {
   const { root, id } = await preparePluginRoot(pluginRoot);
+  await generatePrismaIfPresent(root, run);
   await esbuild.build(esbuildOptions(root));
   log.info("built dist/index.js", { pluginId: id, out: "dist/index.js" });
 }
@@ -25,14 +74,16 @@ export async function buildPlugin(
 export async function watchPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
+  run: PrismaCliRunner = runPrismaCli,
 ): Promise<esbuild.BuildContext> {
   const { root, id } = await preparePluginRoot(pluginRoot);
+  await generatePrismaIfPresent(root, run);
   log.info("watching plugin", {
     pluginId: id,
     root,
     src: "src/index.ts",
     out: "dist/index.js",
-    external: "@app/plugin-sdk-server",
+    external: PLUGIN_BUNDLE_EXTERNALS.join(","),
   });
 
   let builds = 0;
@@ -88,6 +139,6 @@ function esbuildOptions(root: string): esbuild.BuildOptions {
     platform: "node",
     target: "node22",
     logLevel: "silent",
-    external: ["@app/plugin-sdk-server"],
+    external: PLUGIN_BUNDLE_EXTERNALS,
   };
 }

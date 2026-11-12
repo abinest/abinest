@@ -134,6 +134,68 @@ describe("plugins HTTP", () => {
     expect(res.status).toBe(401);
   });
 
+  it("returns hello calls for a signed-in user", async () => {
+    let read = false;
+    routes.register("hello", {
+      method: "GET",
+      path: "/calls",
+      auth: "session",
+      handle: () => {
+        read = true;
+        return {
+          data: [
+            {
+              id: "c1",
+              roomId: "room-1",
+              messageId: "msg-1",
+              userId: "u1",
+              args: "",
+              createdAt: "2026-11-12T00:00:00.000Z",
+            },
+          ],
+        };
+      },
+    });
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role: "USER",
+      sessionId: "s1",
+    });
+    const res = await http().get("/api/v1/ext/hello/calls").set("Cookie", "sid=raw");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      data: [
+        {
+          id: "c1",
+          roomId: "room-1",
+          messageId: "msg-1",
+          userId: "u1",
+          args: "",
+          createdAt: "2026-11-12T00:00:00.000Z",
+        },
+      ],
+    });
+    expect(read).toBe(true);
+  });
+
+  it("rejects anonymous hello calls with 401 without reading the table", async () => {
+    let read = false;
+    routes.register("hello", {
+      method: "GET",
+      path: "/calls",
+      auth: "session",
+      handle: () => {
+        read = true;
+        return { data: [] };
+      },
+    });
+    sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+    const res = await http().get("/api/v1/ext/hello/calls");
+    expect(res.status).toBe(401);
+    expect(read).toBe(false);
+  });
+
   it("does not serve hello at /api/v1/ping", async () => {
     const res = await http().get("/api/v1/ping");
     expect(res.status).toBeGreaterThanOrEqual(404);

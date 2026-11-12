@@ -46,9 +46,32 @@ describe("pluginManifestSchema", () => {
     assert.equal(pluginManifestSchema.safeParse({ id: "Hello", version: "0.0.1" }).success, false);
   });
 
+  it("accepts storage true and false", () => {
+    assert.deepEqual(pluginManifestSchema.parse({ id: "hello", version: "0.0.1", storage: true }), {
+      id: "hello",
+      version: "0.0.1",
+      storage: true,
+    });
+    assert.deepEqual(
+      pluginManifestSchema.parse({ id: "hello", version: "0.0.1", storage: false }),
+      { id: "hello", version: "0.0.1", storage: false },
+    );
+  });
+
   it("rejects extra fields", () => {
     assert.equal(
       pluginManifestSchema.safeParse({ id: "hello", version: "0.0.1", name: "Hello" }).success,
+      false,
+    );
+  });
+
+  it("rejects non-boolean storage", () => {
+    assert.equal(
+      pluginManifestSchema.safeParse({ id: "hello", version: "0.0.1", storage: "yes" }).success,
+      false,
+    );
+    assert.equal(
+      pluginManifestSchema.safeParse({ id: "hello", version: "0.0.1", storage: 1 }).success,
       false,
     );
   });

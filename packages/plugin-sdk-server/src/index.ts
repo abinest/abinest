@@ -1,4 +1,5 @@
 export { definePlugin, parsePluginDefinition } from "./define-plugin.js";
+export { runPrismaMigration } from "./run-prisma-migration.js";
 export {
   PLUGIN_ENTRY,
   PLUGIN_ID_PATTERN,
@@ -10,6 +11,7 @@ export type {
   PluginAppCtx,
   PluginCommand,
   PluginCommandCtx,
+  PluginDb,
   PluginDefinition,
   PluginHttpMethod,
   PluginLogger,
