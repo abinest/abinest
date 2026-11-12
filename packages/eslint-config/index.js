@@ -108,7 +108,7 @@ export default tseslint.config(
 
   {
     name: "app/specs",
-    files: ["**/*.spec.ts"],
+    files: ["**/*.spec.ts", "**/*.test.ts"],
     rules: {
       "@typescript-eslint/no-empty-function": "off",
       "@typescript-eslint/no-floating-promises": "off",

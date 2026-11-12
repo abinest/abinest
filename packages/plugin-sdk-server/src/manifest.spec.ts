@@ -11,6 +11,37 @@ describe("pluginManifestSchema", () => {
     });
   });
 
+  it("accepts persona name", () => {
+    assert.deepEqual(
+      pluginManifestSchema.parse({
+        id: "hello",
+        version: "0.0.1",
+        persona: { name: "Hello" },
+      }),
+      { id: "hello", version: "0.0.1", persona: { name: "Hello" } },
+    );
+  });
+
+  it("rejects boolean persona, extra persona keys, and empty name", () => {
+    assert.equal(
+      pluginManifestSchema.safeParse({ id: "hello", version: "0.0.1", persona: true }).success,
+      false,
+    );
+    assert.equal(
+      pluginManifestSchema.safeParse({
+        id: "hello",
+        version: "0.0.1",
+        persona: { name: "Hello", avatar: "x" },
+      }).success,
+      false,
+    );
+    assert.equal(
+      pluginManifestSchema.safeParse({ id: "hello", version: "0.0.1", persona: { name: "" } })
+        .success,
+      false,
+    );
+  });
+
   it("rejects Hello", () => {
     assert.equal(pluginManifestSchema.safeParse({ id: "Hello", version: "0.0.1" }).success, false);
   });

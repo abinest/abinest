@@ -116,7 +116,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private logException(exception: unknown, problem: ProblemDetail): void {
-    const line = `[${problem.traceId}] ${problem.code} ${problem.status} ${problem.instance ?? ""}`;
+    const line = `${problem.code} | ${problem.instance ?? ""} | ${problem.detail}`;
 
     // 5xx are real faults → log with stack. 4xx are expected → keep them quiet.
     if (problem.status >= SERVER_ERROR_STATUS) {

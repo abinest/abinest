@@ -4,14 +4,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { PluginHost } from "./host.js";
+import { PluginCommandRegistry } from "./plugin-command-registry";
+import { PluginHost } from "./plugin-host";
+import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRouteRegistry } from "./plugin-route-registry";
 
-function silentLogger(): { info(): void; warn(): void; error(): void } {
-  return {
-    info() {},
-    warn() {},
-    error() {},
-  };
+function createHost(send?: (pluginId: string, input: { roomId: string; body: string }) => unknown) {
+  const routes = new PluginRouteRegistry();
+  const commands = new PluginCommandRegistry();
+  const messages = new PluginMessageGateway();
+  if (send) {
+    messages.configure(send);
+  }
+  return { host: new PluginHost(routes, commands, messages), routes, commands };
 }
 
 async function writePlugin(source: string): Promise<{ parent: string; root: string }> {
@@ -32,11 +37,11 @@ describe("PluginHost", () => {
         },
       };
     `);
-    const host = new PluginHost(silentLogger());
+    const { host, routes } = createHost();
     try {
       await host.start("hello", "0.0.1", root);
       assert.equal(host.isRunning("hello"), true);
-      assert.ok(host.registry.lookup("hello", "GET", "/ping"));
+      assert.ok(routes.lookup("hello", "GET", "/ping"));
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
@@ -51,11 +56,11 @@ describe("PluginHost", () => {
         },
       };
     `);
-    const host = new PluginHost(silentLogger());
+    const { host, routes } = createHost();
     try {
       await assert.rejects(() => host.start("hello", "0.0.1", root), /boom/);
       assert.equal(host.isRunning("hello"), false);
-      assert.equal(host.registry.lookup("hello", "GET", "/ping"), undefined);
+      assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
@@ -72,12 +77,12 @@ describe("PluginHost", () => {
         },
       };
     `);
-    const host = new PluginHost(silentLogger());
+    const { host, routes } = createHost();
     try {
       await host.start("hello", "0.0.1", root);
       await assert.doesNotReject(() => host.stop("hello"));
       assert.equal(host.isRunning("hello"), false);
-      assert.equal(host.registry.lookup("hello", "GET", "/ping"), undefined);
+      assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
@@ -91,7 +96,7 @@ describe("PluginHost", () => {
         },
       };
     `);
-    const host = new PluginHost(silentLogger());
+    const { host, routes } = createHost();
     try {
       await host.start("hello", "0.0.1", root);
       await host.stop("hello");
@@ -106,7 +111,7 @@ describe("PluginHost", () => {
         `,
       );
       await host.start("hello", "0.0.1", root);
-      const route = host.registry.lookup("hello", "GET", "/ping");
+      const route = routes.lookup("hello", "GET", "/ping");
       assert.deepEqual(route?.handle({ auth: { user: null }, query: {}, body: {} }), { v: 2 });
     } finally {
       await rm(parent, { recursive: true, force: true });
@@ -121,7 +126,7 @@ describe("PluginHost", () => {
         },
       };
     `);
-    const host = new PluginHost(silentLogger());
+    const { host, routes } = createHost();
     try {
       await host.start("hello", "0.0.1", root);
       host.watchPlugin("hello", "0.0.1", root);
@@ -136,7 +141,7 @@ describe("PluginHost", () => {
         `,
       );
       await waitFor(async () => {
-        const route = host.registry.lookup("hello", "GET", "/ping");
+        const route = routes.lookup("hello", "GET", "/ping");
         if (!route) {
           return false;
         }
@@ -159,7 +164,7 @@ describe("PluginHost", () => {
         },
       };
     `);
-    const host = new PluginHost(silentLogger());
+    const { host, routes } = createHost();
     try {
       host.watchPlugin("hello", "0.0.1", root);
       host.unwatchPlugin("hello");
@@ -177,9 +182,143 @@ describe("PluginHost", () => {
         setTimeout(resolve, 150);
       });
       assert.equal(host.isRunning("hello"), false);
-      assert.equal(host.registry.lookup("hello", "GET", "/ping"), undefined);
+      assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
     } finally {
       host.closeWatchers();
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("registers a command and drops it on stop", async () => {
+    const { parent, root } = await writePlugin(`
+      export default {
+        start(app) {
+          app.commands.register({ name: "hello", handle: () => undefined });
+        },
+      };
+    `);
+    const { host, commands } = createHost();
+    try {
+      await host.start("hello", "0.0.1", root);
+      assert.equal(commands.lookup("hello")?.pluginId, "hello");
+      await host.stop("hello");
+      assert.equal(commands.lookup("hello"), undefined);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("fails start on a duplicate command and keeps the first owner", async () => {
+    const first = await writePlugin(`
+      export default {
+        start(app) {
+          app.commands.register({ name: "hello", handle: () => undefined });
+          app.routes.register({ method: "GET", path: "/ping", handle: () => ({ ok: true }) });
+        },
+      };
+    `);
+    const second = await writePlugin(`
+      export default {
+        start(app) {
+          app.commands.register({ name: "hello", handle: () => undefined });
+          app.routes.register({ method: "GET", path: "/ping", handle: () => ({ ok: true }) });
+        },
+      };
+    `);
+    const { host, routes, commands } = createHost();
+    try {
+      await host.start("hello", "0.0.1", first.root);
+      await assert.rejects(
+        () => host.start("other", "0.0.1", second.root),
+        /Duplicate plugin command/,
+      );
+      assert.equal(host.isRunning("hello"), true);
+      assert.equal(host.isRunning("other"), false);
+      assert.equal(commands.lookup("hello")?.pluginId, "hello");
+      assert.equal(routes.lookup("other", "GET", "/ping"), undefined);
+    } finally {
+      await rm(first.parent, { recursive: true, force: true });
+      await rm(second.parent, { recursive: true, force: true });
+    }
+  });
+
+  it("fails start on an invalid command name", async () => {
+    const { parent, root } = await writePlugin(`
+      export default {
+        start(app) {
+          app.commands.register({ name: "Hello", handle: () => undefined });
+        },
+      };
+    `);
+    const { host, commands } = createHost();
+    try {
+      await assert.rejects(() => host.start("hello", "0.0.1", root), /command name must match/);
+      assert.equal(host.isRunning("hello"), false);
+      assert.equal(commands.lookup("hello"), undefined);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects command register after stop", async () => {
+    const { parent, root } = await writePlugin(`
+      export default {
+        start(app) {
+          globalThis.__pluginApp = app;
+        },
+      };
+    `);
+    const { host } = createHost();
+    try {
+      await host.start("hello", "0.0.1", root);
+      await host.stop("hello");
+      const app = (globalThis as { __pluginApp?: { commands: { register(cmd: unknown): void } } })
+        .__pluginApp;
+      assert.ok(app);
+      assert.throws(
+        () => app.commands.register({ name: "hello", handle: () => undefined }),
+        /plugin is stopped/,
+      );
+    } finally {
+      delete (globalThis as { __pluginApp?: unknown }).__pluginApp;
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("forwards pluginId on messages.send", async () => {
+    const sent: { pluginId: string; roomId: string; body: string }[] = [];
+    const { parent, root } = await writePlugin(`
+      export default {
+        start(app) {
+          app.messages.send({ roomId: "room-1", body: "selam" });
+        },
+      };
+    `);
+    const { host } = createHost((pluginId, input) => {
+      sent.push({ pluginId, ...input });
+    });
+    try {
+      await host.start("hello", "0.0.1", root);
+      assert.deepEqual(sent, [{ pluginId: "hello", roomId: "room-1", body: "selam" }]);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("starts a plugin that does not call messages.send", async () => {
+    const { parent, root } = await writePlugin(`
+      export default {
+        start(app) {
+          app.routes.register({ method: "GET", path: "/ping", handle: () => ({ ok: true }) });
+        },
+      };
+    `);
+    const { host, routes } = createHost();
+    try {
+      await host.start("hello", "0.0.1", root);
+      assert.equal(host.isRunning("hello"), true);
+      assert.ok(routes.lookup("hello", "GET", "/ping"));
+    } finally {
       await rm(parent, { recursive: true, force: true });
     }
   });
@@ -192,7 +331,7 @@ describe("PluginHost", () => {
         },
       };
     `);
-    const host = new PluginHost(silentLogger());
+    const { host, routes } = createHost();
     try {
       await host.start("hello", "0.0.1", root);
       host.watchPlugin("hello", "0.0.1", root);
@@ -207,7 +346,7 @@ describe("PluginHost", () => {
         `,
       );
       await waitFor(async () => !host.isRunning("hello"));
-      assert.equal(host.registry.lookup("hello", "GET", "/ping"), undefined);
+      assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
       assert.equal(host.isWatching("hello"), true);
     } finally {
       host.closeWatchers();

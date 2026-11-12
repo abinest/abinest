@@ -22,7 +22,9 @@ export class SystemAdminSeed implements RuntimeSeed {
   ) {}
 
   async run(): Promise<void> {
-    const existingUsers = await this.prisma.user.count();
+    const existingUsers = await this.prisma.user.count({
+      where: { role: { in: ["USER", "ADMIN"] } },
+    });
     if (existingUsers > 0) {
       return;
     }

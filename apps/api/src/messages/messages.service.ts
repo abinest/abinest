@@ -11,6 +11,8 @@ import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
+import { PluginEventDispatcher } from "../plugins/plugin-event-dispatcher";
+import { MESSAGE_COMMAND_EVENT } from "../plugins/plugin-events";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { loadVisibleRoom, type VisibleRoom } from "../rooms/room-access";
@@ -46,6 +48,7 @@ export class MessagesService {
     private readonly realtime: RealtimePublisher,
     private readonly mentionNotifier: MentionNotifier,
     private readonly messageFiles: MessageFilesService,
+    private readonly pluginEvents: PluginEventDispatcher,
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
@@ -80,6 +83,72 @@ export class MessagesService {
       return this.createAnnouncement(userId, room, input);
     }
     return this.createChat(userId, room, input);
+  }
+
+  async createForPlugin(pluginId: string, roomId: string, body: string): Promise<Message> {
+    const install = await this.prisma.pluginInstall.findUnique({
+      where: { pluginId },
+      select: { personaUserId: true },
+    });
+    if (!install?.personaUserId) {
+      throw new AppException(ErrorCode.PLUGIN_NOT_FOUND, {
+        detail: "Plugin persona is not configured.",
+      });
+    }
+
+    const trimmed = body.trim();
+    if (trimmed.length < 1 || trimmed.length > 4000) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "Plugin messages require a body.",
+      });
+    }
+
+    const room = await this.prisma.room.findUnique({
+      where: { id: roomId },
+      select: { id: true, kind: true, archivedAt: true },
+    });
+    if (!room) {
+      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+    }
+    if (room.kind !== "CHAT" && room.kind !== "GROUP") {
+      throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
+        detail: "Plugins can only send to chat or group rooms.",
+      });
+    }
+    if (room.archivedAt !== null) {
+      throw new AppException(ErrorCode.ROOM_ARCHIVED, {
+        detail: "Archived rooms do not accept new messages.",
+      });
+    }
+
+    const authorId = install.personaUserId;
+    const committed = await this.prisma.$transaction(async (tx) => {
+      const mentionRows = await this.mentionRowsForBody(tx, room.id, authorId, trimmed);
+      const sequence = await this.allocateSequence(tx, room.id);
+      const now = new Date();
+      const created = await tx.message.create({
+        data: {
+          roomId: room.id,
+          authorId,
+          parentId: null,
+          title: "",
+          body: trimmed,
+          sequence,
+          lastActivityAt: now,
+        },
+      });
+      await this.persistMentionRows(tx, created.id, mentionRows);
+      const row = await tx.message.findUniqueOrThrow({
+        where: { id: created.id },
+        include: messageWithAuthor,
+      });
+      return { row, mentionRows };
+    });
+
+    const message = toMessage(committed.row, room.kind);
+    await this.emitAfterCommit(room, message, null, null, committed.mentionRows);
+    await this.notifyMentions(message, committed.mentionRows);
+    return message;
   }
 
   async get(userId: string, messageId: string): Promise<Message> {
@@ -486,7 +555,7 @@ export class MessagesService {
   }
 
   private async emitAfterCommit(
-    room: VisibleRoom,
+    room: Pick<VisibleRoom, "id" | "kind">,
     message: Message,
     threadId: string | null,
     threadLastActivityAt: string | null,
@@ -499,6 +568,7 @@ export class MessagesService {
       threadId,
       threadLastActivityAt,
     });
+    this.pluginEvents.emit(MESSAGE_COMMAND_EVENT, { room, message });
 
     const recipients = await this.recipientCursors(room);
     const others = recipients.filter((row) => row.userId !== message.author.id);
@@ -527,7 +597,7 @@ export class MessagesService {
   }
 
   private async recipientCursors(
-    room: VisibleRoom,
+    room: Pick<VisibleRoom, "id" | "kind">,
   ): Promise<{ userId: string; lastReadSequence: number }[]> {
     if (room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") {
       return this.prisma.roomParticipant.findMany({

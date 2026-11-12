@@ -15,5 +15,12 @@ export default definePlugin({
         return { userId: user.userId };
       },
     });
+    app.commands.register({
+      name: "hello",
+      handle: (cmd) => {
+        app.log.info(`[HELLO]: hello from ${cmd.userId}`);
+        return app.messages.send({ roomId: cmd.roomId, body: "Hello" });
+      },
+    });
   },
 });

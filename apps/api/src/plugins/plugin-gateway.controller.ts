@@ -1,6 +1,5 @@
 import { ErrorCode, type AuthUser } from "@app/contracts";
-import { PluginHost } from "@app/plugin-sdk-server";
-import { All, Controller, Inject, Param, Req } from "@nestjs/common";
+import { All, Controller, Param, Req } from "@nestjs/common";
 import { type Request } from "express";
 
 import { SID_COOKIE } from "../auth/auth-cookies";
@@ -8,11 +7,13 @@ import { Public } from "../auth/decorators/public.decorator";
 import { SessionService } from "../auth/session.service";
 import { AppException } from "../common/errors/app.exception";
 
+import { PluginRouteRegistry } from "./plugin-route-registry";
+
 @Public()
 @Controller("ext")
 export class PluginGatewayController {
   constructor(
-    @Inject(PluginHost) private readonly host: PluginHost,
+    private readonly routes: PluginRouteRegistry,
     private readonly sessions: SessionService,
   ) {}
 
@@ -23,7 +24,7 @@ export class PluginGatewayController {
     @Req() req: Request,
   ): Promise<unknown> {
     const path = normalizePluginPath(rest);
-    const route = this.host.registry.lookup(pluginId, req.method, path);
+    const route = this.routes.lookup(pluginId, req.method, path);
     if (!route) {
       throw new AppException(ErrorCode.NOT_FOUND);
     }

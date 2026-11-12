@@ -10,6 +10,7 @@ import {
   type PublicUser,
   type UpdateAvailabilityInput,
   type UpdateProfileInput,
+  userRoleSchema,
 } from "@app/contracts";
 import { Inject, Injectable, Optional, forwardRef } from "@nestjs/common";
 import * as argon2 from "argon2";
@@ -89,7 +90,7 @@ export class AuthService {
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
 
-    if (!user || !(await argon2.verify(user.passwordHash, dto.password))) {
+    if (!user || user.role === "BOT" || !(await argon2.verify(user.passwordHash, dto.password))) {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
         detail: "Invalid email or password.",
       });
@@ -289,7 +290,7 @@ function toPublicUser(user: User): PublicUser {
     id: user.id,
     email: user.email,
     name: user.name,
-    role: user.role,
+    role: userRoleSchema.parse(user.role),
     emailVerified: user.emailVerified,
     avatarUpdatedAt: user.avatarUpdatedAt,
     availability: user.availability,

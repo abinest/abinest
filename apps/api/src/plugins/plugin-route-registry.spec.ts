@@ -1,60 +1,67 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { ErrorCode } from "@app/contracts";
+import { type PluginReqCtx } from "@app/plugin-sdk-server";
 
-import {
-  DuplicatePluginRouteError,
-  InvalidPluginRouteError,
-  PluginRouteRegistry,
-} from "./registry.js";
-import { type PluginReqCtx } from "./types.js";
+import { type AppException } from "../common/errors/app.exception";
+
+import { PluginRouteRegistry } from "./plugin-route-registry";
 
 function handle(_req: PluginReqCtx): { ok: true } {
   return { ok: true };
 }
 
+function expectAppException(fn: () => void, code: ErrorCode): void {
+  try {
+    fn();
+  } catch (error) {
+    expect(error).toMatchObject({ code } satisfies Partial<AppException>);
+    return;
+  }
+  throw new Error("expected AppException");
+}
+
 describe("PluginRouteRegistry", () => {
   it("rejects .. /api :id, root, and trailing slash", () => {
     const registry = new PluginRouteRegistry();
-    assert.throws(
+    expectAppException(
       () => registry.register("hello", { method: "GET", path: "/", handle }),
-      InvalidPluginRouteError,
+      ErrorCode.VALIDATION_FAILED,
     );
-    assert.throws(
+    expectAppException(
       () => registry.register("", { method: "GET", path: "/ping", handle }),
-      InvalidPluginRouteError,
+      ErrorCode.VALIDATION_FAILED,
     );
-    assert.throws(
+    expectAppException(
       () => registry.register("hello", { method: "GET", path: "/../x", handle }),
-      InvalidPluginRouteError,
+      ErrorCode.VALIDATION_FAILED,
     );
-    assert.throws(
+    expectAppException(
       () => registry.register("hello", { method: "GET", path: "/api/x", handle }),
-      InvalidPluginRouteError,
+      ErrorCode.VALIDATION_FAILED,
     );
-    assert.throws(
+    expectAppException(
       () => registry.register("hello", { method: "GET", path: "/:id", handle }),
-      InvalidPluginRouteError,
+      ErrorCode.VALIDATION_FAILED,
     );
-    assert.throws(
+    expectAppException(
       () => registry.register("hello", { method: "GET", path: "/ping/", handle }),
-      InvalidPluginRouteError,
+      ErrorCode.VALIDATION_FAILED,
     );
   });
 
   it("rejects duplicate method+path", () => {
     const registry = new PluginRouteRegistry();
     registry.register("hello", { method: "GET", path: "/ping", handle });
-    assert.throws(
+    expectAppException(
       () => registry.register("hello", { method: "GET", path: "/ping", handle }),
-      DuplicatePluginRouteError,
+      ErrorCode.CONFLICT,
     );
   });
 
   it("rejects public on POST", () => {
     const registry = new PluginRouteRegistry();
-    assert.throws(
+    expectAppException(
       () => registry.register("hello", { method: "POST", path: "/ping", auth: "public", handle }),
-      InvalidPluginRouteError,
+      ErrorCode.VALIDATION_FAILED,
     );
   });
 
@@ -62,7 +69,7 @@ describe("PluginRouteRegistry", () => {
     const registry = new PluginRouteRegistry();
     registry.register("hello", { method: "GET", path: "/ping", handle });
     registry.register("other", { method: "GET", path: "/ping", handle });
-    assert.ok(registry.lookup("hello", "GET", "/ping"));
-    assert.ok(registry.lookup("other", "GET", "/ping"));
+    expect(registry.lookup("hello", "GET", "/ping")).toBeDefined();
+    expect(registry.lookup("other", "GET", "/ping")).toBeDefined();
   });
 });

@@ -1,5 +1,4 @@
 import { ErrorCode } from "@app/contracts";
-import { PluginHost } from "@app/plugin-sdk-server";
 import { type INestApplication, VersioningType } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -15,9 +14,14 @@ import { SessionService } from "../auth/session.service";
 import { AppException } from "../common/errors/app.exception";
 import { AllExceptionsFilter } from "../common/filters/all-exceptions.filter";
 import { AppConfigService } from "../config/app-config.service";
+import { MessagesService } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
 
+import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginGatewayController } from "./plugin-gateway.controller";
+import { PluginHost } from "./plugin-host";
+import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRouteRegistry } from "./plugin-route-registry";
 import { PluginsController } from "./plugins.controller";
 import { PluginsService } from "./plugins.service";
 
@@ -30,6 +34,7 @@ const SECRET = "x".repeat(32);
 describe("plugins HTTP", () => {
   let app: INestApplication;
   let host: PluginHost;
+  let routes: PluginRouteRegistry;
 
   const sessions = {
     authenticate: jest.fn(),
@@ -44,11 +49,10 @@ describe("plugins HTTP", () => {
   };
 
   beforeAll(async () => {
-    host = new PluginHost({
-      info() {},
-      warn() {},
-      error() {},
-    });
+    routes = new PluginRouteRegistry();
+    const commands = new PluginCommandRegistry();
+    const messageGateway = new PluginMessageGateway();
+    host = new PluginHost(routes, commands, messageGateway);
     const moduleRef = await Test.createTestingModule({
       controllers: [PluginsController, PluginGatewayController],
       providers: [
@@ -67,6 +71,15 @@ describe("plugins HTTP", () => {
         { provide: SessionService, useValue: sessions },
         { provide: PrismaService, useValue: prisma },
         { provide: PluginHost, useValue: host },
+        { provide: PluginRouteRegistry, useValue: routes },
+        { provide: PluginCommandRegistry, useValue: commands },
+        { provide: PluginMessageGateway, useValue: messageGateway },
+        {
+          provide: MessagesService,
+          useValue: {
+            createForPlugin: jest.fn(),
+          },
+        },
         PluginsService,
       ],
     }).compile();
@@ -94,8 +107,8 @@ describe("plugins HTTP", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    host.registry.removeAll("hello");
-    host.registry.register("hello", {
+    routes.removeAll("hello");
+    routes.register("hello", {
       method: "GET",
       path: "/ping",
       auth: "session",
@@ -168,7 +181,7 @@ describe("plugins HTTP", () => {
   });
 
   it("runs a public GET fixture unauthenticated", async () => {
-    host.registry.register("hello", {
+    routes.register("hello", {
       method: "GET",
       path: "/health",
       auth: "public",
@@ -181,7 +194,7 @@ describe("plugins HTTP", () => {
   });
 
   it("returns 500 problem+json without leaking a thrown handle message", async () => {
-    host.registry.register("hello", {
+    routes.register("hello", {
       method: "GET",
       path: "/boom",
       auth: "public",

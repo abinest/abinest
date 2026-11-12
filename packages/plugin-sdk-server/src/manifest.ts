@@ -7,6 +7,12 @@ export const pluginManifestSchema = z
   .object({
     id: z.string().min(1).max(64).regex(PLUGIN_ID_PATTERN),
     version: z.string().regex(PLUGIN_VERSION_PATTERN),
+    persona: z
+      .object({
+        name: z.string().trim().min(1).max(120),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

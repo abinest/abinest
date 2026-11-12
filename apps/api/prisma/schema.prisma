@@ -11,10 +11,11 @@ datasource db {
   provider = "postgresql"
 }
 
-// Platform-level role. ADMIN = platform operator.
+// Platform-level role. ADMIN = platform operator. BOT = plugin persona (no session).
 enum UserRole {
   USER
   ADMIN
+  BOT
 }
 
 /// User-chosen availability preference (not the computed public presence).
@@ -61,6 +62,7 @@ model User {
   messageMentions   MessageMention[]
   files             File[]
   preferences       UserPreference[]
+  pluginInstall     PluginInstall?
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -372,11 +374,14 @@ model MessageMention {
 
 /// First-party plugin enablement. Code lives on disk under /plugins; this row is "should it run?".
 model PluginInstall {
-  id        String   @id @default(cuid())
-  pluginId  String   @unique @db.VarChar(64)
-  enabled   Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String   @id @default(cuid())
+  pluginId      String   @unique @db.VarChar(64)
+  enabled       Boolean  @default(true)
+  personaUserId String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  personaUser User? @relation(fields: [personaUserId], references: [id], onDelete: Restrict)
 
   @@map("plugin_installs")
 }

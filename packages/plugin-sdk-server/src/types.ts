@@ -23,6 +23,19 @@ export interface PluginLogger {
   error(message: string): void;
 }
 
+export interface PluginCommandCtx {
+  name: string;
+  args: string;
+  roomId: string;
+  messageId: string;
+  userId: string;
+}
+
+export interface PluginCommand {
+  name: string;
+  handle: (cmd: PluginCommandCtx) => unknown;
+}
+
 export interface PluginAppCtx {
   readonly pluginId: string;
   readonly version: string;
@@ -30,17 +43,15 @@ export interface PluginAppCtx {
   readonly routes: {
     register(route: PluginRoute): void;
   };
+  readonly commands: {
+    register(command: PluginCommand): void;
+  };
+  readonly messages: {
+    send(input: { roomId: string; body: string }): unknown;
+  };
 }
 
 export interface PluginDefinition {
   start(app: PluginAppCtx): unknown;
   stop?(): unknown;
-}
-
-export interface RegisteredPluginRoute {
-  pluginId: string;
-  method: PluginHttpMethod;
-  path: string;
-  auth: PluginRouteAuth;
-  handle: PluginRoute["handle"];
 }

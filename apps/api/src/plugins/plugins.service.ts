@@ -1,19 +1,19 @@
+import { randomBytes } from "node:crypto";
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { ErrorCode, type PluginInstallItem, type PluginInstallList } from "@app/contracts";
-import { PLUGIN_ENTRY, PluginHost, pluginManifestSchema } from "@app/plugin-sdk-server";
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnModuleDestroy,
-  type OnModuleInit,
-} from "@nestjs/common";
+import { PLUGIN_ENTRY, pluginManifestSchema, type PluginManifest } from "@app/plugin-sdk-server";
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
+import { MessagesService } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
+
+import { PluginHost } from "./plugin-host";
+import { PluginMessageGateway } from "./plugin-message-gateway";
 
 @Injectable()
 export class PluginsService implements OnModuleInit, OnModuleDestroy {
@@ -22,8 +22,14 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
-    @Inject(PluginHost) readonly host: PluginHost,
-  ) {}
+    readonly host: PluginHost,
+    private readonly messages: MessagesService,
+    messageGateway: PluginMessageGateway,
+  ) {
+    messageGateway.configure((pluginId, input) =>
+      this.messages.createForPlugin(pluginId, input.roomId, input.body),
+    );
+  }
 
   async onModuleInit(): Promise<void> {
     await this.reconcile();
@@ -65,6 +71,10 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
         update: {},
       });
 
+      const personaOk = await this.ensurePersona(pluginId, manifest, row.personaUserId);
+      if (!personaOk) {
+        continue;
+      }
       if (!row.enabled) {
         continue;
       }
@@ -98,6 +108,13 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
       const root = join(this.config.pluginsDir, pluginId);
       const manifest = await this.readManifest(root);
       const version = manifest?.version ?? "0.0.0";
+      if (manifest) {
+        const current = await this.prisma.pluginInstall.findUnique({ where: { pluginId } });
+        const personaOk = await this.ensurePersona(pluginId, manifest, current?.personaUserId);
+        if (!personaOk) {
+          return this.toItem(pluginId, enabled);
+        }
+      }
       await this.startIfPossible(pluginId, version, root);
       this.watchIfDevelopment(pluginId, version, root);
     } else {
@@ -142,7 +159,50 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async readManifest(root: string): Promise<{ id: string; version: string } | null> {
+  private async ensurePersona(
+    pluginId: string,
+    manifest: PluginManifest,
+    personaUserId: string | null | undefined,
+  ): Promise<boolean> {
+    if (!manifest.persona) {
+      return true;
+    }
+
+    try {
+      if (personaUserId) {
+        await this.prisma.user.update({
+          where: { id: personaUserId },
+          data: { name: manifest.persona.name },
+        });
+        return true;
+      }
+
+      const passwordHash = await argon2.hash(randomBytes(32).toString("hex"));
+      const email = `${pluginId}@bot.example.com`.toLowerCase();
+      await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            email,
+            passwordHash,
+            name: manifest.persona?.name ?? pluginId,
+            role: "BOT",
+            emailVerified: true,
+          },
+        });
+        await tx.pluginInstall.update({
+          where: { pluginId },
+          data: { personaUserId: user.id },
+        });
+      });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`plugin ${pluginId} persona failed: ${message}`);
+      return false;
+    }
+  }
+
+  private async readManifest(root: string): Promise<PluginManifest | null> {
     try {
       const raw = await readFile(join(root, "plugin.json"), "utf8");
       const parsed = pluginManifestSchema.safeParse(JSON.parse(raw) as unknown);

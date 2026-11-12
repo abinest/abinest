@@ -101,6 +101,21 @@ describe("SessionService", () => {
     expect(prisma.session.update).not.toHaveBeenCalled();
   });
 
+  it("rejects a BOT session without sliding idle", async () => {
+    prisma.session.findUnique.mockResolvedValue({
+      id: "sess-bot",
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + DAY_IN_MS),
+      idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
+      user: { id: "bot-1", email: "hello@bot.example.com", role: "BOT" },
+    });
+
+    await expect(service.authenticate("raw-token")).rejects.toMatchObject({
+      code: ErrorCode.UNAUTHORIZED,
+    });
+    expect(prisma.session.update).not.toHaveBeenCalled();
+  });
+
   it("rejects a missing raw token", async () => {
     await expect(service.authenticate(undefined)).rejects.toMatchObject({
       code: ErrorCode.UNAUTHORIZED,

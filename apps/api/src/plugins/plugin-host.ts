@@ -2,15 +2,19 @@ import { mkdirSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { parsePluginDefinition } from "./define-plugin.js";
-import { PLUGIN_ENTRY } from "./manifest.js";
-import { PluginRouteRegistry } from "./registry.js";
 import {
+  PLUGIN_ENTRY,
+  parsePluginDefinition,
   type PluginAppCtx,
+  type PluginCommand,
   type PluginDefinition,
-  type PluginLogger,
   type PluginRoute,
-} from "./types.js";
+} from "@app/plugin-sdk-server";
+import { Injectable, Logger } from "@nestjs/common";
+
+import { PluginCommandRegistry } from "./plugin-command-registry";
+import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRouteRegistry } from "./plugin-route-registry";
 
 const WATCH_DEBOUNCE_MS = 50;
 
@@ -30,13 +34,18 @@ interface PluginWatch {
   reloading: Promise<void>;
 }
 
+@Injectable()
 export class PluginHost {
+  private readonly logger = new Logger(PluginHost.name);
   private readonly loaded = new Map<string, LoadedPlugin>();
   private readonly running = new Set<string>();
   private readonly watches = new Map<string, PluginWatch>();
-  readonly registry = new PluginRouteRegistry();
 
-  constructor(private readonly logger: PluginLogger) {}
+  constructor(
+    private readonly routes: PluginRouteRegistry,
+    private readonly commands: PluginCommandRegistry,
+    private readonly messages: PluginMessageGateway,
+  ) {}
 
   isRunning(pluginId: string): boolean {
     return this.running.has(pluginId);
@@ -67,10 +76,11 @@ export class PluginHost {
     try {
       await loaded.definition.start(ctx);
       this.running.add(pluginId);
+      this.logger.log(`Plugin [${pluginId}${version ? `@${version}` : ""}] started.`);
     } catch (error) {
       loaded.allowRegister = false;
       this.loaded.delete(pluginId);
-      this.registry.removeAll(pluginId);
+      this.clearRegistrations(pluginId);
       throw error;
     }
   }
@@ -81,7 +91,7 @@ export class PluginHost {
       loaded.allowRegister = false;
     }
     this.running.delete(pluginId);
-    this.registry.removeAll(pluginId);
+    this.clearRegistrations(pluginId);
     if (!loaded?.definition.stop) {
       this.loaded.delete(pluginId);
       return;
@@ -169,7 +179,7 @@ export class PluginHost {
       version: loaded.version,
       log: {
         info: (message) => {
-          this.logger.info(prefix + message);
+          this.logger.log(prefix + message);
         },
         warn: (message) => {
           this.logger.warn(prefix + message);
@@ -183,10 +193,28 @@ export class PluginHost {
           if (!loaded.allowRegister) {
             throw new Error("plugin is stopped");
           }
-          this.registry.register(loaded.pluginId, route);
+          this.routes.register(loaded.pluginId, route);
+        },
+      },
+      commands: {
+        register: (command: PluginCommand) => {
+          if (!loaded.allowRegister) {
+            throw new Error("plugin is stopped");
+          }
+          this.commands.register(loaded.pluginId, command);
+        },
+      },
+      messages: {
+        send: (input: { roomId: string; body: string }) => {
+          return this.messages.sendMessage(loaded.pluginId, input);
         },
       },
     };
+  }
+
+  private clearRegistrations(pluginId: string): void {
+    this.routes.removeAll(pluginId);
+    this.commands.removeAll(pluginId);
   }
 }
 

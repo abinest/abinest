@@ -1,32 +1,28 @@
 import { ErrorCode } from "@app/contracts";
-import { PluginHost } from "@app/plugin-sdk-server";
 import { type Request } from "express";
 
 import { type SessionService } from "../auth/session.service";
 
 import { PluginGatewayController } from "./plugin-gateway.controller";
+import { PluginRouteRegistry } from "./plugin-route-registry";
 
 describe("PluginGatewayController", () => {
-  const host = new PluginHost({
-    info() {},
-    warn() {},
-    error() {},
-  });
+  const routes = new PluginRouteRegistry();
   const sessions = {
     authenticate: jest.fn(),
   };
-  const controller = new PluginGatewayController(host, sessions as unknown as SessionService);
+  const controller = new PluginGatewayController(routes, sessions as unknown as SessionService);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    host.registry.removeAll("hello");
-    host.registry.register("hello", {
+    routes.removeAll("hello");
+    routes.register("hello", {
       method: "GET",
       path: "/ping",
       auth: "session",
       handle: (req) => ({ userId: req.auth.user?.userId }),
     });
-    host.registry.register("hello", {
+    routes.register("hello", {
       method: "GET",
       path: "/health",
       auth: "public",
@@ -74,8 +70,8 @@ describe("PluginGatewayController", () => {
   });
 
   it("returns {} when handle returns undefined", async () => {
-    host.registry.removeAll("hello");
-    host.registry.register("hello", {
+    routes.removeAll("hello");
+    routes.register("hello", {
       method: "GET",
       path: "/empty",
       auth: "public",

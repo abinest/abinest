@@ -101,6 +101,10 @@ export class SessionService {
       throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Session expired." });
     }
 
+    if (existing.user.role === "BOT") {
+      throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Invalid session." });
+    }
+
     if (slideIdle) {
       const nextIdle = new Date(
         Math.min(now + this.config.sessionIdleHours * HOUR_IN_MS, existing.expiresAt.getTime()),

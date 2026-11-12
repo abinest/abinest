@@ -8,6 +8,7 @@ import { DEFAULT_REDACT_PATHS, REDACT_CENSOR } from "./redact";
  * filtered across every log emitted while handling one request.
  */
 export const LOG_FIELD_USER_ID = "userId";
+export const LOG_FIELD_TRACE_ID = "traceId";
 
 export interface CreatePinoOptionsInput {
   /** App/service name attached to every line as `service`. */
