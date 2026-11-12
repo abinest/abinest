@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { ErrorCode, type PluginInstallItem, type PluginInstallList } from "@app/contracts";
 import { PLUGIN_ENTRY, pluginManifestSchema, type PluginManifest } from "@app/plugin-sdk-server";
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
@@ -17,7 +17,7 @@ import { PluginMessageGateway } from "./plugin-message-gateway";
 import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
 
 @Injectable()
-export class PluginsService implements OnModuleInit, OnModuleDestroy {
+export class PluginsService implements OnModuleInit {
   private readonly logger = new Logger(PluginsService.name);
 
   constructor(
@@ -34,10 +34,6 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     await this.reconcile();
-  }
-
-  onModuleDestroy(): void {
-    this.host.closeWatchers();
   }
 
   async reconcile(): Promise<void> {
@@ -80,7 +76,6 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
         continue;
       }
       await this.startIfPossible(pluginId, manifest.version, root, manifest.storage === true);
-      this.watchIfDevelopment(pluginId, manifest.version, root);
     }
   }
 
@@ -117,20 +112,11 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
         }
       }
       await this.startIfPossible(pluginId, version, root, manifest?.storage === true);
-      this.watchIfDevelopment(pluginId, version, root);
     } else {
-      this.host.unwatchPlugin(pluginId);
       await this.host.stop(pluginId);
     }
 
     return this.toItem(pluginId, enabled);
-  }
-
-  private watchIfDevelopment(pluginId: string, version: string, root: string): void {
-    if (this.config.nodeEnv !== "development") {
-      return;
-    }
-    this.host.watchPlugin(pluginId, version, root);
   }
 
   private async startIfPossible(

@@ -11,13 +11,7 @@ import { type PrismaService } from "../prisma/prisma.service";
 
 import { type PluginHost } from "./plugin-host";
 import { type PluginMessageGateway } from "./plugin-message-gateway";
-import * as pluginSchema from "./plugin-schema";
 import { PluginsService } from "./plugins.service";
-
-jest.mock("./plugin-schema", () => ({
-  ...jest.requireActual("./plugin-schema"),
-  ensurePluginPostgresSchema: jest.fn(),
-}));
 
 jest.mock("../prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -59,16 +53,10 @@ describe("PluginsService", () => {
     $transaction: jest.fn(),
     $executeRawUnsafe: jest.fn(),
   };
-  const ensureSchema = pluginSchema.ensurePluginPostgresSchema as jest.MockedFunction<
-    typeof pluginSchema.ensurePluginPostgresSchema
-  >;
   const host = {
     isRunning: jest.fn().mockReturnValue(false),
     start: jest.fn(),
     stop: jest.fn(),
-    watchPlugin: jest.fn(),
-    unwatchPlugin: jest.fn(),
-    closeWatchers: jest.fn(),
   };
   const messages = {
     createForPlugin: jest.fn(),
@@ -79,12 +67,12 @@ describe("PluginsService", () => {
   let pluginsDir = "";
   let service: PluginsService;
 
-  function createService(nodeEnv: "development" | "test" | "production" = "test"): PluginsService {
+  function createService(): PluginsService {
     return new PluginsService(
       prisma as unknown as PrismaService,
       {
         pluginsDir,
-        nodeEnv,
+        nodeEnv: "test",
         databaseUrl: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=public",
       } as AppConfigService,
       host as unknown as PluginHost,
@@ -98,12 +86,11 @@ describe("PluginsService", () => {
     host.isRunning.mockReturnValue(false);
     host.start.mockResolvedValue(undefined);
     host.stop.mockResolvedValue(undefined);
-    ensureSchema.mockResolvedValue(undefined);
     prisma.$executeRawUnsafe.mockResolvedValue(undefined);
     prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
       fn(prisma),
     );
-    service = createService("test");
+    service = createService();
   });
 
   afterEach(async () => {
@@ -125,7 +112,7 @@ describe("PluginsService", () => {
       JSON.stringify({ id: "hello", version: "0.0.1", ...manifest }),
     );
     await writeFile(join(root, "dist/index.js"), "export default { start() {} };\n");
-    service = createService("test");
+    service = createService();
     prisma.pluginInstall.upsert.mockResolvedValue({
       pluginId: "hello",
       enabled: enabledUpsert,
@@ -179,16 +166,15 @@ describe("PluginsService", () => {
     const root = join(pluginsDir, "hello");
     await mkdir(root, { recursive: true });
     await writeFile(join(root, "plugin.json"), JSON.stringify({ id: "other", version: "0.0.1" }));
-    service = createService("test");
+    service = createService();
     await service.reconcile();
     expect(prisma.pluginInstall.upsert).not.toHaveBeenCalled();
   });
 
-  it("setEnabled false unwatches then stops a running plugin", async () => {
+  it("setEnabled false stops a running plugin", async () => {
     prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
     prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: false });
     const item = await service.setEnabled("hello", false);
-    expect(host.unwatchPlugin).toHaveBeenCalledWith("hello");
     expect(host.stop).toHaveBeenCalledWith("hello");
     expect(item.enabled).toBe(false);
   });
@@ -216,26 +202,6 @@ describe("PluginsService", () => {
     await expect(service.list()).resolves.toEqual({
       data: [{ pluginId: "hello", enabled: true, running: true, version: "0.0.1" }],
     });
-  });
-
-  it("does not watch on boot when nodeEnv is test", async () => {
-    await writeHello(true);
-    await service.reconcile();
-    expect(host.watchPlugin).not.toHaveBeenCalled();
-  });
-
-  it("watches enabled plugins on boot only when nodeEnv is development", async () => {
-    await writeHello(true);
-    service = createService("development");
-    await service.reconcile();
-    expect(host.watchPlugin).toHaveBeenCalledWith("hello", "0.0.1", join(pluginsDir, "hello"));
-  });
-
-  it("does not watch on boot when nodeEnv is production", async () => {
-    await writeHello(true);
-    service = createService("production");
-    await service.reconcile();
-    expect(host.watchPlugin).not.toHaveBeenCalled();
   });
 
   it("creates a hello persona on first boot", async () => {
@@ -297,7 +263,7 @@ describe("PluginsService", () => {
   it("skips schema create when storage is omitted", async () => {
     await writeHello(true);
     await service.reconcile();
-    expect(ensureSchema).not.toHaveBeenCalled();
+    expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
     expect(host.start).toHaveBeenCalledTimes(1);
     expect(host.start).toHaveBeenCalledWith(
       "hello",
@@ -310,7 +276,7 @@ describe("PluginsService", () => {
   it("skips schema create when storage is false", async () => {
     await writeHello(true, { storage: false });
     await service.reconcile();
-    expect(ensureSchema).not.toHaveBeenCalled();
+    expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
     expect(host.start).toHaveBeenCalledTimes(1);
     expect(host.start).toHaveBeenCalledWith(
       "hello",
@@ -323,7 +289,9 @@ describe("PluginsService", () => {
   it("creates schema then starts with migrate true when storage is true", async () => {
     const root = await writeHello(true, { storage: true });
     await service.reconcile();
-    expect(ensureSchema).toHaveBeenCalledWith(prisma, "plugin_hello");
+    expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
+      'CREATE SCHEMA IF NOT EXISTS "plugin_hello"',
+    );
     expect(host.start).toHaveBeenCalledWith("hello", "0.0.1", root, {
       schema: "plugin_hello",
       url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
@@ -333,14 +301,13 @@ describe("PluginsService", () => {
 
   it("skips start when schema create throws", async () => {
     await writeHello(true, { storage: true });
-    ensureSchema.mockRejectedValue(new Error("cannot create schema"));
+    prisma.$executeRawUnsafe.mockRejectedValue(new Error("cannot create schema"));
     await expect(service.reconcile()).resolves.toBeUndefined();
     expect(host.start).not.toHaveBeenCalled();
   });
 
-  it("passes migrate true once then watches in development", async () => {
+  it("passes migrate true on boot when storage is true", async () => {
     await writeHello(true, { storage: true });
-    service = createService("development");
     await service.reconcile();
     expect(host.start).toHaveBeenCalledTimes(1);
     expect(host.start).toHaveBeenCalledWith(
@@ -349,7 +316,6 @@ describe("PluginsService", () => {
       join(pluginsDir, "hello"),
       expect.objectContaining({ migrate: true }),
     );
-    expect(host.watchPlugin).toHaveBeenCalledWith("hello", "0.0.1", join(pluginsDir, "hello"));
   });
 
   it("does not drop plugin schema on disable", async () => {
@@ -375,12 +341,11 @@ describe("PluginsService", () => {
     expect(host.start).not.toHaveBeenCalled();
   });
 
-  it("watches after enable in development", async () => {
+  it("starts after enable without watching", async () => {
     await writeHello(true);
-    service = createService("development");
     prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: false });
     prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: true });
     await service.setEnabled("hello", true);
-    expect(host.watchPlugin).toHaveBeenCalledWith("hello", "0.0.1", join(pluginsDir, "hello"));
+    expect(host.start).toHaveBeenCalledTimes(1);
   });
 });

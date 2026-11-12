@@ -1,5 +1,4 @@
-import { mkdirSync, watch, type FSWatcher } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -17,8 +16,6 @@ import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
-const WATCH_DEBOUNCE_MS = 50;
-
 interface LoadedPlugin {
   pluginId: string;
   version: string;
@@ -26,22 +23,11 @@ interface LoadedPlugin {
   allowRegister: boolean;
 }
 
-interface PluginWatch {
-  pluginId: string;
-  version: string;
-  root: string;
-  watcher: FSWatcher;
-  timer: ReturnType<typeof setTimeout> | undefined;
-  reloading: Promise<void>;
-}
-
 @Injectable()
 export class PluginHost {
   private readonly logger = new Logger(PluginHost.name);
   private readonly loaded = new Map<string, LoadedPlugin>();
   private readonly running = new Set<string>();
-  private readonly watches = new Map<string, PluginWatch>();
-  private readonly dbByPlugin = new Map<string, PluginDb>();
 
   constructor(
     private readonly routes: PluginRouteRegistry,
@@ -53,16 +39,11 @@ export class PluginHost {
     return this.running.has(pluginId);
   }
 
-  isWatching(pluginId: string): boolean {
-    return this.watches.has(pluginId);
-  }
-
   async start(pluginId: string, version: string, pluginRoot: string, db: PluginDb): Promise<void> {
     if (this.running.has(pluginId)) {
       return;
     }
 
-    this.dbByPlugin.set(pluginId, db);
     this.loaded.delete(pluginId);
     const root = pluginRoot.replace(/\/$/, "");
     const entry = join(root, PLUGIN_ENTRY);
@@ -106,80 +87,6 @@ export class PluginHost {
       this.logger.error(`plugin ${pluginId} stop failed: ${message}`);
     }
     this.loaded.delete(pluginId);
-  }
-
-  watchPlugin(pluginId: string, version: string, pluginRoot: string): void {
-    this.unwatchPlugin(pluginId);
-    const root = pluginRoot.replace(/\/$/, "");
-    const distDir = dirname(join(root, PLUGIN_ENTRY));
-    mkdirSync(distDir, { recursive: true });
-    const current: PluginWatch = {
-      pluginId,
-      version,
-      root,
-      watcher: watch(distDir, (_event, filename) => {
-        if (!isPluginEntryChange(filename)) {
-          return;
-        }
-        this.scheduleReload(pluginId);
-      }),
-      timer: undefined,
-      reloading: Promise.resolve(),
-    };
-    this.watches.set(pluginId, current);
-  }
-
-  unwatchPlugin(pluginId: string): void {
-    const current = this.watches.get(pluginId);
-    if (!current) {
-      return;
-    }
-    if (current.timer !== undefined) {
-      clearTimeout(current.timer);
-    }
-    current.watcher.close();
-    this.watches.delete(pluginId);
-  }
-
-  closeWatchers(): void {
-    for (const pluginId of [...this.watches.keys()]) {
-      this.unwatchPlugin(pluginId);
-    }
-  }
-
-  private scheduleReload(pluginId: string): void {
-    const current = this.watches.get(pluginId);
-    if (!current) {
-      return;
-    }
-    if (current.timer !== undefined) {
-      clearTimeout(current.timer);
-    }
-    current.timer = setTimeout(() => {
-      current.timer = undefined;
-      current.reloading = current.reloading.then(() => this.reloadWatched(current));
-      void current.reloading;
-    }, WATCH_DEBOUNCE_MS);
-  }
-
-  private async reloadWatched(current: PluginWatch): Promise<void> {
-    if (!this.watches.has(current.pluginId)) {
-      return;
-    }
-    await this.stop(current.pluginId);
-    const db = this.dbByPlugin.get(current.pluginId);
-    if (!db) {
-      return;
-    }
-    try {
-      await this.start(current.pluginId, current.version, current.root, {
-        ...db,
-        migrate: false,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(`plugin ${current.pluginId} start failed: ${message}`);
-    }
   }
 
   private createAppCtx(loaded: LoadedPlugin, db: PluginDb, root: string): PluginAppCtx {
@@ -228,14 +135,6 @@ export class PluginHost {
     this.routes.removeAll(pluginId);
     this.commands.removeAll(pluginId);
   }
-}
-
-function isPluginEntryChange(filename: string | Buffer | null): boolean {
-  if (filename == null) {
-    return false;
-  }
-  const name = (typeof filename === "string" ? filename : filename.toString()).replace(/\\/g, "/");
-  return name === "index.js" || name === PLUGIN_ENTRY || name.endsWith(`/${PLUGIN_ENTRY}`);
 }
 
 function defaultExport(loadedModule: unknown): unknown {

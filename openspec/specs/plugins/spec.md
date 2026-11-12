@@ -276,12 +276,34 @@ If creating the plugin schema throws, the host MUST NOT call `start`. If applyin
 - **WHEN** hello is enabled and applying `plugin_hello` migrations throws
 - **THEN** the API still listens and `GET /api/v1/ext/hello/ping` is not served by hello
 
-### Requirement: Hot reload does not migrate
-A development recycle that stops and starts a plugin because `dist/index.js` changed MUST pass `db.migrate` false and MUST NOT create a schema. The plugin MUST NOT apply migrations when `db.migrate` is false. Migrations MUST run only on boot start and on admin enable that starts a stopped plugin.
+### Requirement: Host does not recycle plugins on dist change
+The host MUST NOT watch plugin files and MUST NOT stop then start a plugin because `dist/index.js` changed. A replaced dist MUST take effect only after the API process starts again.
 
-#### Scenario: Dist rebuild skips migrate
-- **WHEN** hello is already running and its `dist/index.js` changes in development
-- **THEN** hello is started again with `db.migrate` false and without applying plugin migrations
+#### Scenario: Same process keeps old handles
+- **WHEN** hello is running and its `dist/index.js` is replaced without restarting the API process
+- **THEN** a session GET to `/api/v1/ext/hello/ping` still uses the handle from the previous `start`
+
+### Requirement: API scripts do not watch plugin files
+The API `dev`, `start:debug`, `start`, and `start:prod` scripts MUST NOT watch `PLUGINS_DIR` or first-party plugin source. Production and test starts MUST NOT watch plugin source.
+
+#### Scenario: Development start does not watch hello source
+- **WHEN** the API `dev` script is running and hello `src` changes
+- **THEN** the API process keeps running without restarting for that change
+
+#### Scenario: Production does not watch plugin source
+- **WHEN** the API is in production and hello `src` changes
+- **THEN** the API process keeps running without restarting for that change
+
+### Requirement: Abitrack watch only rebuilds dist
+The plugin bundler command `abitrack watch` MUST bundle `src/index.ts` to ESM `dist/index.js` using the same rules as `build` and MUST rebuild that file when the plugin source changes. It MUST NOT signal the API host or write files outside that plugin root.
+
+#### Scenario: Source save emits dist
+- **WHEN** `abitrack watch` is running in a valid plugin root and `src/index.ts` changes
+- **THEN** `dist/index.js` is rewritten and the process stays in watch mode
+
+#### Scenario: Watch does not notify the host
+- **WHEN** `abitrack watch` rebuilds `dist/index.js`
+- **THEN** it does not write files outside that plugin root
 
 ### Requirement: Disable keeps plugin schema and rows
 Disabling a plugin MUST NOT drop its Postgres schema or tables and MUST NOT delete its rows.

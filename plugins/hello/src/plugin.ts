@@ -74,7 +74,7 @@ export function createHelloPlugin(createPrisma: (db: PluginDb) => PrismaClient) 
               args: cmd.args,
             },
           });
-          return app.messages.send({ roomId: cmd.roomId, body: "Hello @everyone" });
+          return app.messages.send({ roomId: cmd.roomId, body: "Hello, @everyone" });
         },
       });
     },

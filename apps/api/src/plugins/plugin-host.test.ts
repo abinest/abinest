@@ -146,7 +146,7 @@ describe("PluginHost", () => {
     }
   });
 
-  it("reloads routes when a watched dist file changes", async () => {
+  it("keeps the previous handle when dist changes without a new start", async () => {
     const { parent, root } = await writePlugin(`
       export default {
         start(app) {
@@ -157,82 +157,6 @@ describe("PluginHost", () => {
     const { host, routes } = createHost();
     try {
       await host.start("hello", "0.0.1", root, TEST_DB);
-      host.watchPlugin("hello", "0.0.1", root);
-      await writeFile(
-        join(root, "dist/index.js"),
-        `
-          export default {
-            start(app) {
-              app.routes.register({ method: "GET", path: "/ping", handle: () => ({ v: 2 }) });
-            },
-          };
-        `,
-      );
-      await waitFor(async () => {
-        const route = routes.lookup("hello", "GET", "/ping");
-        if (!route) {
-          return false;
-        }
-        return (
-          JSON.stringify(route.handle({ auth: { user: null }, query: {}, body: {} })) ===
-          JSON.stringify({ v: 2 })
-        );
-      });
-    } finally {
-      host.closeWatchers();
-      await rm(parent, { recursive: true, force: true });
-    }
-  });
-
-  it("reloads a watched plugin with migrate false", async () => {
-    const { parent, root } = await writePlugin(`
-      export default {
-        start(app) {
-          globalThis.__pluginMigrate = (globalThis.__pluginMigrate ?? []).concat(app.db.migrate);
-        },
-      };
-    `);
-    const { host } = createHost();
-    try {
-      await host.start("hello", "0.0.1", root, { ...TEST_DB, migrate: true });
-      host.watchPlugin("hello", "0.0.1", root);
-      await writeFile(
-        join(root, "dist/index.js"),
-        `
-          export default {
-            start(app) {
-              globalThis.__pluginMigrate = (globalThis.__pluginMigrate ?? []).concat(app.db.migrate);
-            },
-          };
-        `,
-      );
-      await waitFor(async () => {
-        const flags = (globalThis as { __pluginMigrate?: boolean[] }).__pluginMigrate ?? [];
-        return flags.length >= 2 && flags[1] === false;
-      });
-      assert.deepEqual((globalThis as { __pluginMigrate?: boolean[] }).__pluginMigrate, [
-        true,
-        false,
-      ]);
-    } finally {
-      delete (globalThis as { __pluginMigrate?: boolean[] }).__pluginMigrate;
-      host.closeWatchers();
-      await rm(parent, { recursive: true, force: true });
-    }
-  });
-
-  it("does not start when dist changes while unwatched", async () => {
-    const { parent, root } = await writePlugin(`
-      export default {
-        start(app) {
-          app.routes.register({ method: "GET", path: "/ping", handle: () => ({ v: 1 }) });
-        },
-      };
-    `);
-    const { host, routes } = createHost();
-    try {
-      host.watchPlugin("hello", "0.0.1", root);
-      host.unwatchPlugin("hello");
       await writeFile(
         join(root, "dist/index.js"),
         `
@@ -244,12 +168,11 @@ describe("PluginHost", () => {
         `,
       );
       await new Promise((resolve) => {
-        setTimeout(resolve, 150);
+        setTimeout(resolve, 50);
       });
-      assert.equal(host.isRunning("hello"), false);
-      assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
+      const route = routes.lookup("hello", "GET", "/ping");
+      assert.deepEqual(route?.handle({ auth: { user: null }, query: {}, body: {} }), { v: 1 });
     } finally {
-      host.closeWatchers();
       await rm(parent, { recursive: true, force: true });
     }
   });
@@ -390,48 +313,4 @@ describe("PluginHost", () => {
       await rm(parent, { recursive: true, force: true });
     }
   });
-
-  it("leaves the host up when a watched dist change makes start throw", async () => {
-    const { parent, root } = await writePlugin(`
-      export default {
-        start(app) {
-          app.routes.register({ method: "GET", path: "/ping", handle: () => ({ v: 1 }) });
-        },
-      };
-    `);
-    const { host, routes } = createHost();
-    try {
-      await host.start("hello", "0.0.1", root, TEST_DB);
-      host.watchPlugin("hello", "0.0.1", root);
-      await writeFile(
-        join(root, "dist/index.js"),
-        `
-          export default {
-            start() {
-              throw new Error("boom");
-            },
-          };
-        `,
-      );
-      await waitFor(async () => !host.isRunning("hello"));
-      assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
-      assert.equal(host.isWatching("hello"), true);
-    } finally {
-      host.closeWatchers();
-      await rm(parent, { recursive: true, force: true });
-    }
-  });
 });
-
-async function waitFor(predicate: () => Promise<boolean>, timeoutMs = 8000): Promise<void> {
-  const started = Date.now();
-  while (Date.now() - started < timeoutMs) {
-    if (await predicate()) {
-      return;
-    }
-    await new Promise((resolve) => {
-      setTimeout(resolve, 50);
-    });
-  }
-  throw new Error("timed out waiting for host condition");
-}

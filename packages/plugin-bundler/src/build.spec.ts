@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -173,6 +173,7 @@ describe("watchPlugin", () => {
       await waitForLog(() =>
         captured.messages.some((line) => line.includes("rebuilt dist/index.js")),
       );
+      assert.deepEqual(await readdir(parent), ["hello"]);
       assert.equal(typeof context.dispose, "function");
     } finally {
       await context?.dispose();
