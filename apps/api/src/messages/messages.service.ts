@@ -8,10 +8,10 @@ import {
   type UpdateMessageInput,
 } from "@app/contracts";
 import { Injectable } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
-import { PluginEventDispatcher } from "../plugins/plugin-event-dispatcher";
 import { MESSAGE_COMMAND_EVENT } from "../plugins/plugin-events";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
@@ -48,7 +48,7 @@ export class MessagesService {
     private readonly realtime: RealtimePublisher,
     private readonly mentionNotifier: MentionNotifier,
     private readonly messageFiles: MessageFilesService,
-    private readonly pluginEvents: PluginEventDispatcher,
+    private readonly pluginEvents: EventEmitter2,
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
@@ -568,6 +568,8 @@ export class MessagesService {
       threadId,
       threadLastActivityAt,
     });
+
+    // fixme @kutay-celebi this is not command event, it should be message.created event.
     this.pluginEvents.emit(MESSAGE_COMMAND_EVENT, { room, message });
 
     const recipients = await this.recipientCursors(room);

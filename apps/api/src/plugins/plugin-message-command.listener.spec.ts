@@ -1,9 +1,10 @@
 import { type Message } from "@app/contracts";
+import { EventEmitter2, EventEmitterModule } from "@nestjs/event-emitter";
+import { Test, type TestingModule } from "@nestjs/testing";
 
-import { type PrismaService } from "../prisma/prisma.service";
+import { PrismaService } from "../prisma/prisma.service";
 
 import { PluginCommandRegistry } from "./plugin-command-registry";
-import { PluginEventDispatcher } from "./plugin-event-dispatcher";
 import { MESSAGE_COMMAND_EVENT } from "./plugin-events";
 import { PluginMessageCommandListener } from "./plugin-message-command.listener";
 
@@ -48,8 +49,25 @@ describe("PluginMessageCommandListener", () => {
   };
   const commands = new PluginCommandRegistry();
   const handle = jest.fn();
-  const events = new PluginEventDispatcher();
-  new PluginMessageCommandListener(events, prisma as unknown as PrismaService, commands);
+  let moduleRef: TestingModule;
+  let events: EventEmitter2;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [EventEmitterModule.forRoot({ wildcard: false })],
+      providers: [
+        PluginMessageCommandListener,
+        { provide: PrismaService, useValue: prisma },
+        { provide: PluginCommandRegistry, useValue: commands },
+      ],
+    }).compile();
+    await moduleRef.init();
+    events = moduleRef.get(EventEmitter2);
+  });
+
+  afterAll(async () => {
+    await moduleRef.close();
+  });
 
   beforeEach(() => {
     jest.clearAllMocks();

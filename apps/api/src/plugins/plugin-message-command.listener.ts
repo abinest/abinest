@@ -1,23 +1,21 @@
 import { Injectable } from "@nestjs/common";
+import { OnEvent } from "@nestjs/event-emitter";
 
 import { PrismaService } from "../prisma/prisma.service";
 
 import { PluginCommandRegistry } from "./plugin-command-registry";
-import { PluginEventDispatcher } from "./plugin-event-dispatcher";
 import { MESSAGE_COMMAND_EVENT, type MessageCommandEvent } from "./plugin-events";
 import { parseSlashCommand } from "./plugin-slash-command";
 
 @Injectable()
 export class PluginMessageCommandListener {
   constructor(
-    events: PluginEventDispatcher,
     private readonly prisma: PrismaService,
     private readonly commands: PluginCommandRegistry,
-  ) {
-    events.on(MESSAGE_COMMAND_EVENT, (payload: MessageCommandEvent) => this.handle(payload));
-  }
+  ) {}
 
-  private async handle(payload: MessageCommandEvent): Promise<void> {
+  @OnEvent(MESSAGE_COMMAND_EVENT, { async: true })
+  async handle(payload: MessageCommandEvent): Promise<void> {
     const { room, message } = payload;
     if (room.kind !== "CHAT" && room.kind !== "GROUP") {
       return;

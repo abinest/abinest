@@ -55,7 +55,7 @@ describeDb("private chat PostgreSQL flows", () => {
         messageMentioned: jest.fn().mockResolvedValue(undefined),
       } as never,
       new MessageFilesService(prisma),
-      { dispatch() {} } as never,
+      { emit() {} } as never,
     );
 
     [userA, userB, userC] = await Promise.all([

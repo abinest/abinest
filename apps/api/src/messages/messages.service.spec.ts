@@ -16,10 +16,10 @@ import {
   updateMessageSchema,
 } from "@app/contracts";
 import { Reflector } from "@nestjs/core";
+import { type EventEmitter2 } from "@nestjs/event-emitter";
 
 import { IS_PUBLIC_KEY } from "../auth/decorators/public.decorator";
 import { SessionGuard } from "../auth/guards/session.guard";
-import { type PluginEventDispatcher } from "../plugins/plugin-event-dispatcher";
 import { MESSAGE_COMMAND_EVENT } from "../plugins/plugin-events";
 import { type PrismaService } from "../prisma/prisma.service";
 
@@ -252,14 +252,14 @@ describe("MessagesService", () => {
     realtime as never,
     mentionNotifier as never,
     messageFiles,
-    pluginEvents as unknown as PluginEventDispatcher,
+    pluginEvents as unknown as EventEmitter2,
   );
   const serviceWithoutStorage = new MessagesService(
     prisma as unknown as PrismaService,
     realtime as never,
     mentionNotifier as never,
     new MessageFilesService(prisma as unknown as PrismaService, undefined),
-    pluginEvents as unknown as PluginEventDispatcher,
+    pluginEvents as unknown as EventEmitter2,
   );
 
   beforeEach(() => {
