@@ -49,7 +49,7 @@ describe("buildPlugin", () => {
     ]);
   });
 
-  it("does not bundle @prisma/client into the ESM output", async () => {
+  it("does not bundle nested @prisma/client runtime paths into the ESM output", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
     const pluginRoot = join(parent, "hello");
     try {
@@ -61,7 +61,12 @@ describe("buildPlugin", () => {
       await writeFile(
         join(pluginRoot, "src/index.ts"),
         `import * as runtime from "@prisma/client/runtime/client";
-export default { start() { void runtime; } };
+export default {
+  async start() {
+    void runtime;
+    await import("@prisma/client/runtime/query_compiler_fast_bg.postgresql.mjs");
+  },
+};
 `,
       );
       await buildPlugin(pluginRoot, undefined, async () => {
@@ -69,7 +74,9 @@ export default { start() { void runtime; } };
       });
       const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
       assert.match(js, /@prisma\/client\/runtime\/client/);
+      assert.match(js, /query_compiler_fast_bg\.postgresql/);
       assert.doesNotMatch(js, /Dynamic require of/);
+      assert.doesNotMatch(js, /node_modules\/@prisma/);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }

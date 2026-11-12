@@ -1,8 +1,4 @@
-import {
-  ensurePluginPostgresSchema,
-  pluginDatabaseUrl,
-  pluginPostgresSchema,
-} from "./plugin-schema";
+import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
 
 describe("pluginPostgresSchema", () => {
   it("maps hello to plugin_hello", () => {
@@ -21,15 +17,5 @@ describe("pluginDatabaseUrl", () => {
       "plugin_hello",
     );
     expect(new URL(url).searchParams.get("schema")).toBe("plugin_hello");
-  });
-});
-
-describe("ensurePluginPostgresSchema", () => {
-  it("creates the plugin schema with CREATE SCHEMA IF NOT EXISTS", async () => {
-    const prisma = { $executeRawUnsafe: jest.fn().mockResolvedValue(undefined) };
-    await ensurePluginPostgresSchema(prisma, "plugin_hello");
-    expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
-      'CREATE SCHEMA IF NOT EXISTS "plugin_hello"',
-    );
   });
 });

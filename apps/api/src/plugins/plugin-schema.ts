@@ -15,16 +15,3 @@ export function pluginDatabaseUrl(databaseUrl: string, schema: string): string {
   url.searchParams.set("schema", schema);
   return url.href;
 }
-
-/**
- * Prisma Client has no create-schema API. `schema` is only the validated
- * pluginId mapping (`plugin_` + id), never a request body.
- */
-export async function ensurePluginPostgresSchema(
-  prisma: {
-    $executeRawUnsafe(query: string, ...values: unknown[]): Promise<unknown>;
-  },
-  schema: string,
-): Promise<void> {
-  await prisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
-}

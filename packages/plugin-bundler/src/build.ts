@@ -139,6 +139,11 @@ function esbuildOptions(root: string): esbuild.BuildOptions {
     platform: "node",
     target: "node22",
     logLevel: "silent",
+    // Prisma 7 generated client imports nested paths such as
+    // `@prisma/client/runtime/client`. esbuild `*` does not match `/`, so an
+    // `external` glob of `@prisma/client/*` still bundles that CJS runtime and
+    // turns `require("node:path")` into a throw in ESM.
+    packages: "external",
     external: PLUGIN_BUNDLE_EXTERNALS,
   };
 }

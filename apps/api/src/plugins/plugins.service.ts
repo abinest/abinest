@@ -14,11 +14,7 @@ import { PrismaService } from "../prisma/prisma.service";
 
 import { PluginHost } from "./plugin-host";
 import { PluginMessageGateway } from "./plugin-message-gateway";
-import {
-  ensurePluginPostgresSchema,
-  pluginDatabaseUrl,
-  pluginPostgresSchema,
-} from "./plugin-schema";
+import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
 
 @Injectable()
 export class PluginsService implements OnModuleInit, OnModuleDestroy {
@@ -160,7 +156,7 @@ export class PluginsService implements OnModuleInit, OnModuleDestroy {
 
     if (storage) {
       try {
-        await ensurePluginPostgresSchema(this.prisma, schema);
+        await this.prisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         this.logger.error(`plugin ${pluginId} migrate failed: ${message}`);
