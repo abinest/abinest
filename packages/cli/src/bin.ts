@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { runAbitrack } from "./cli.js";
+import { runAbinest } from "./cli.js";
 
-void runAbitrack(
+void runAbinest(
   process.argv[2],
   process.cwd(),
   process.stderr,

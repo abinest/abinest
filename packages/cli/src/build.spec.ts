@@ -41,7 +41,7 @@ describe("buildPlugin", () => {
 
   it("externalizes the plugin SDK and Prisma adapter packages", () => {
     assert.deepEqual(PLUGIN_BUNDLE_EXTERNALS, [
-      "@app/plugin-sdk-server",
+      "@abinest/plugin-sdk-server",
       "@prisma/adapter-pg",
       "@prisma/client",
       "@prisma/client/*",

@@ -1,4 +1,4 @@
-import { createLogger } from "@app/logger";
+import { createLogger } from "@abinest/logger";
 
 export interface BundlerLogger {
   info(message: string, fields?: Record<string, unknown>): void;
@@ -44,7 +44,7 @@ export function wrapPino(logger: PinoLogger): BundlerLogger {
 export function createBundlerLogger(): BundlerLogger {
   return wrapPino(
     createLogger({
-      name: "abitrack",
+      name: "abinest",
       pretty: true,
       prettyDestination: 2,
       prettyIgnore: "pid,hostname,service,env",

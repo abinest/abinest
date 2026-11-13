@@ -3,7 +3,7 @@ import { access, mkdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 
-import { pluginManifestSchema } from "@app/plugin-sdk-server";
+import { pluginManifestSchema } from "@abinest/plugin-sdk-server";
 import * as esbuild from "esbuild";
 
 import { silentBundlerLogger, type BundlerLogger } from "./log.js";
@@ -11,7 +11,7 @@ import { silentBundlerLogger, type BundlerLogger } from "./log.js";
 const execFileAsync = promisify(execFile);
 
 export const PLUGIN_BUNDLE_EXTERNALS = [
-  "@app/plugin-sdk-server",
+  "@abinest/plugin-sdk-server",
   "@prisma/adapter-pg",
   "@prisma/client",
   "@prisma/client/*",
@@ -91,7 +91,7 @@ export async function watchPlugin(
     ...esbuildOptions(root),
     plugins: [
       {
-        name: "plugin-bundler-watch-log",
+        name: "cli-watch-log",
         setup(build) {
           build.onEnd((result) => {
             builds += 1;

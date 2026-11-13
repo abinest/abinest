@@ -8,9 +8,9 @@ import {
 } from "./build.js";
 import { createBundlerLogger, type BundlerLogger } from "./log.js";
 
-export const ABITRACK_USAGE = "usage: abitrack build|watch|migrate --create-only --name <name>\n";
+export const ABINEST_USAGE = "usage: abinest build|watch|migrate --create-only --name <name>\n";
 
-export async function runAbitrack(
+export async function runAbinest(
   command: string | undefined,
   cwd: string,
   stderr: { write(chunk: string): void },
@@ -19,7 +19,7 @@ export async function runAbitrack(
   run: PrismaCliRunner = runPrismaCli,
 ): Promise<number> {
   if (command !== "build" && command !== "watch" && command !== "migrate") {
-    stderr.write(ABITRACK_USAGE);
+    stderr.write(ABINEST_USAGE);
     return 1;
   }
 
@@ -29,7 +29,7 @@ export async function runAbitrack(
     if (command === "migrate") {
       const name = migrateCreateOnlyName(args);
       if (!name) {
-        stderr.write(ABITRACK_USAGE);
+        stderr.write(ABINEST_USAGE);
         return 1;
       }
       await createOnlyMigration(cwd, name, run);

@@ -1,4 +1,4 @@
-import base from "@app/eslint-config";
+import base from "@abinest/eslint-config";
 
 /** Plugin bundler ESLint config — delegates to shared base config. */
 export default [

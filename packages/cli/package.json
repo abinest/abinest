@@ -1,10 +1,10 @@
 {
-  "name": "@app/plugin-bundler",
+  "name": "@abinest/cli",
   "version": "0.0.0",
   "private": true,
   "description": "Bundle first-party server plugins to dist/index.js",
   "bin": {
-    "abitrack": "./dist/bin.js"
+    "abinest": "./dist/bin.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -21,13 +21,13 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@app/logger": "workspace:*",
-    "@app/plugin-sdk-server": "workspace:*",
+    "@abinest/logger": "workspace:*",
+    "@abinest/plugin-sdk-server": "workspace:*",
     "esbuild": "^0.28.2"
   },
   "devDependencies": {
-    "@app/eslint-config": "workspace:*",
-    "@app/tsconfig": "workspace:*",
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
     "@types/node": "^24.0.0",
     "eslint": "^10.7.0",
     "typescript": "^5.9.3"
