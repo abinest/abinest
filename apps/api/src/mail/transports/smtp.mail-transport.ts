@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 import nodemailer, { type Transporter } from "nodemailer";
 

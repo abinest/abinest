@@ -28,6 +28,6 @@ Users already upload a profile avatar, but room message faces still show initial
 ## Impact
 
 - `apps/api`: public avatar GET (not on the admin `UsersController`), reuse of existing avatar storage keys and `AuthService.getAvatar`, Bruno. No schema change.
-- `@app/contracts`: `messageAuthorSchema` gains `avatarUpdatedAt`.
+- `@abinest/contracts`: `messageAuthorSchema` gains `avatarUpdatedAt`.
 - `apps/panel`: `PersonAvatar` `src` + fallback, outbox author stamp from the session user. No axios/blob avatar fetch.
 - Storage disabled: the new GET is unavailable the same way `/auth/me/avatar` is; rooms keep initials.

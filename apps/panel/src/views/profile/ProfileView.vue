@@ -4,7 +4,7 @@ import {
   type UpdateProfileInput,
   changePasswordSchema,
   updateProfileSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { useMutation } from "@tanstack/vue-query";
 import {
   type FormInst,

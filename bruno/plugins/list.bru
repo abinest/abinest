@@ -1,0 +1,26 @@
+meta {
+  name: List
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/plugins
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns plugin installs without a cursor", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("data");
+    expect(body).to.not.have.property("nextCursor");
+    if (body.data.length > 0) {
+      expect(body.data[0]).to.have.property("pluginId");
+      expect(body.data[0]).to.have.property("enabled");
+      expect(body.data[0]).to.have.property("running");
+      expect(body.data[0]).to.have.property("version");
+    }
+  });
+}

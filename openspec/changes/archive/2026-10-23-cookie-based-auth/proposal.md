@@ -31,7 +31,7 @@ Panel oturumu JWT access + refresh token’ları `localStorage`’da tutuyor ve 
 ## Impact
 
 - DB: `Session` add + `RefreshToken` drop; create-only migration; backfill yok. Delta spec her şema değişikliğini saymak zorundadır.
-- `@app/contracts`: `authSession` yalnız `{ user }`; refresh sözleşmesi kalkar; change-password’dan `refreshToken` kalkar.
+- `@abinest/contracts`: `authSession` yalnız `{ user }`; refresh sözleşmesi kalkar; change-password’dan `refreshToken` kalkar.
 - `apps/api`: `SessionService`, cookie `sid`/`csrf`, CSRF guard, session guard (JWT strategy yerine), production `CORS_ORIGINS`, Socket.IO session cookie, Bruno cookie jar. `TokenService` issue/rotate kalkar.
 - `apps/panel`: token’sız store; `withCredentials`; 401 → login; socket cookie.
 - `files` / `admin-users` iş kuralları değişmez; kimlik session’dan gelir.

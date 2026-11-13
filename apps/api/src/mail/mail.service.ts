@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import mjml2html from "mjml";
 

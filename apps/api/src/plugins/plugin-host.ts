@@ -1,0 +1,212 @@
+import { access, readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import {
+  PLUGIN_ENTRY,
+  pluginManifestSchema,
+  type PluginDb,
+  type PluginManifest,
+} from "@abinest/plugin-sdk-server";
+import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
+
+import { AppConfigService } from "../config/app-config.service";
+
+import { PluginCommandRegistry } from "./plugin-command-registry";
+import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRouteRegistry } from "./plugin-route-registry";
+import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
+import { PluginSupervisor } from "./plugin-supervisor";
+import { type HostFns, type PluginLogLevel } from "./worker/plugin-worker.protocol";
+
+/** Executes a DDL statement. Bound to Prisma in `PluginHostModule`; the host itself stays Prisma-free. */
+export type PluginDdl = (statement: string) => Promise<unknown>;
+export const PLUGIN_DDL = Symbol("PLUGIN_DDL");
+
+export interface LaunchOptions {
+  /** Defaults to true for plugins with `storage`. Reload passes false to skip plugin migrations. */
+  migrate?: boolean;
+}
+
+export interface DiscoveredPlugin {
+  pluginId: string;
+  root: string;
+  manifest: PluginManifest;
+}
+
+@Injectable()
+export class PluginHost implements OnModuleDestroy {
+  private readonly logger = new Logger(PluginHost.name);
+  private readonly supervisors = new Map<string, PluginSupervisor>();
+
+  constructor(
+    private readonly routes: PluginRouteRegistry,
+    private readonly commands: PluginCommandRegistry,
+    private readonly messages: PluginMessageGateway,
+    private readonly config: AppConfigService,
+    @Inject(PLUGIN_DDL) private readonly ddl: PluginDdl,
+  ) {}
+
+  isRunning(pluginId: string): boolean {
+    return this.supervisors.get(pluginId)?.isRunning() === true;
+  }
+
+  /** Plugin folders under the plugins dir whose manifest is valid and whose id matches the folder. */
+  async discover(): Promise<DiscoveredPlugin[]> {
+    let entries: { name: string; isDirectory(): boolean }[];
+    try {
+      entries = await readdir(this.config.pluginsDir, { withFileTypes: true });
+    } catch (error) {
+      this.logger.warn(`plugins dir unreadable: ${errorMessage(error)}`);
+      return [];
+    }
+
+    const found: DiscoveredPlugin[] = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) {
+        continue;
+      }
+      const plugin = await this.load(entry.name);
+      if (!plugin) {
+        continue;
+      }
+      if (plugin.manifest.id !== entry.name) {
+        this.logger.warn(`skip plugin folder ${entry.name}: manifest id is ${plugin.manifest.id}`);
+        continue;
+      }
+      found.push(plugin);
+    }
+    return found;
+  }
+
+  async find(pluginId: string): Promise<DiscoveredPlugin | null> {
+    const plugin = await this.load(pluginId);
+    return plugin?.manifest.id === pluginId ? plugin : null;
+  }
+
+  /**
+   * Starts a discovered plugin and reports whether it is running. Never throws: a missing entry,
+   * a failed schema creation, or a failed start is logged and leaves the plugin not running.
+   * The entry check runs first so a plugin that cannot start never gets a schema created.
+   */
+  async launch(plugin: DiscoveredPlugin, options: LaunchOptions = {}): Promise<boolean> {
+    const { pluginId, root, manifest } = plugin;
+    if (this.isRunning(pluginId)) {
+      return true;
+    }
+
+    try {
+      await access(join(root, PLUGIN_ENTRY));
+    } catch {
+      this.logger.warn(`plugin ${pluginId} is enabled but ${PLUGIN_ENTRY} is missing`);
+      return false;
+    }
+
+    const schema = pluginPostgresSchema(pluginId);
+    const hasStorage = manifest.storage === true;
+    const migrate = hasStorage && options.migrate !== false;
+    if (hasStorage) {
+      try {
+        // Prisma Client has no DDL API; the schema name is derived from a validated plugin id.
+        await this.ddl(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
+      } catch (error) {
+        this.logger.error(`plugin ${pluginId} migrate failed: ${errorMessage(error)}`);
+        return false;
+      }
+    }
+
+    try {
+      await this.startSupervisor(pluginId, manifest.version, root, {
+        schema,
+        url: pluginDatabaseUrl(this.config.databaseUrl, schema),
+        migrate,
+      });
+      return true;
+    } catch (error) {
+      this.logger.error(`plugin ${pluginId} start failed: ${errorMessage(error)}`);
+      return false;
+    }
+  }
+
+  private async startSupervisor(
+    pluginId: string,
+    version: string,
+    root: string,
+    db: PluginDb,
+  ): Promise<void> {
+    const supervisor: PluginSupervisor = new PluginSupervisor({
+      data: {
+        pluginId,
+        version,
+        root,
+        entry: join(root, PLUGIN_ENTRY),
+        db: { url: db.url, schema: db.schema, migrate: db.migrate },
+      },
+      config: this.config.pluginWorker,
+      routes: this.routes,
+      commands: this.commands,
+      hostFns: this.createHostFns(pluginId),
+      onExit: (reason, expected) => {
+        if (this.supervisors.get(pluginId) === supervisor) {
+          this.supervisors.delete(pluginId);
+        }
+        if (!expected) {
+          this.logger.error(`plugin ${pluginId} worker is gone: ${reason.message}`);
+        }
+      },
+    });
+
+    await supervisor.start();
+    this.supervisors.set(pluginId, supervisor);
+    this.logger.log(`Plugin [${pluginId}${version ? `@${version}` : ""}] started.`);
+  }
+
+  async stop(pluginId: string): Promise<void> {
+    const supervisor = this.supervisors.get(pluginId);
+    this.supervisors.delete(pluginId);
+    this.routes.removeAll(pluginId);
+    this.commands.removeAll(pluginId);
+    await supervisor?.stop();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await Promise.all([...this.supervisors.keys()].map((pluginId) => this.stop(pluginId)));
+  }
+
+  private async load(folder: string): Promise<DiscoveredPlugin | null> {
+    const root = join(this.config.pluginsDir, folder);
+    try {
+      const raw = await readFile(join(root, "plugin.json"), "utf8");
+      const parsed = pluginManifestSchema.safeParse(JSON.parse(raw) as unknown);
+      return parsed.success ? { pluginId: folder, root, manifest: parsed.data } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private createHostFns(pluginId: string): HostFns {
+    const prefix = `[plugin:${pluginId}] `;
+    return {
+      log: (level: PluginLogLevel, message: string) => {
+        if (level === "warn") {
+          this.logger.warn(prefix + message);
+        } else if (level === "error") {
+          this.logger.error(prefix + message);
+        } else {
+          this.logger.log(prefix + message);
+        }
+      },
+      sendMessage: async (input) => {
+        try {
+          return await this.messages.sendMessage(pluginId, input);
+        } catch (error) {
+          // Only a plain message crosses the boundary; rich exceptions may not be cloneable.
+          throw new Error(error instanceof Error ? error.message : String(error), { cause: error });
+        }
+      },
+    };
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

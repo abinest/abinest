@@ -5,11 +5,16 @@
       "name": "API: Attach",
       "type": "node",
       "request": "attach",
+      "address": "127.0.0.1",
       "port": 9229,
       "restart": true,
+      "timeout": 30000,
+      "continueOnAttach": true,
       "skipFiles": ["<node_internals>/**"],
       "cwd": "${workspaceFolder}/apps/api",
+      "localRoot": "${workspaceFolder}/apps/api",
       "outFiles": ["${workspaceFolder}/apps/api/dist/**/*.js"],
+      "autoAttachChildProcesses": true,
       "sourceMaps": true
     }
   ]

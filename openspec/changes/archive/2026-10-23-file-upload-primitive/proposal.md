@@ -25,7 +25,7 @@ Storage katmanı (`StorageService` + RustFS/S3) duruyor; dosya kaydı ve HTTP y�
 
 ## Impact
 
-- `@app/contracts`: `fileSchema`, mime/size sabitleri; `FILE_NOT_FOUND`.
+- `@abinest/contracts`: `fileSchema`, mime/size sabitleri; `FILE_NOT_FOUND`.
 - `apps/api`: `File` + create-only migration; `src/files/` (`STORAGE_ENABLED` ile opt-in); birim testleri; `bruno/files/`.
 - `apps/panel`: yalnız `FILE_NOT_FOUND` i18n. Dosya ekranı, composer, avatar yok.
 - `room-messages`, `message-composer`, `workspace-rooms`, `admin-users` değişmez.

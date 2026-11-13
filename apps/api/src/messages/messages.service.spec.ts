@@ -14,11 +14,13 @@ import {
   updateAnnouncementRootSchema,
   updateChatMessageSchema,
   updateMessageSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Reflector } from "@nestjs/core";
+import { type EventEmitter2 } from "@nestjs/event-emitter";
 
 import { IS_PUBLIC_KEY } from "../auth/decorators/public.decorator";
 import { SessionGuard } from "../auth/guards/session.guard";
+import { MESSAGE_COMMAND_EVENT } from "../plugins/plugin-events";
 import { type PrismaService } from "../prisma/prisma.service";
 
 import { MessageFilesService } from "./message-files.service";
@@ -203,6 +205,8 @@ describe("MessagesService", () => {
   const prisma = {
     room: { findUnique: jest.fn(), update: jest.fn() },
     membership: { findUnique: jest.fn() },
+    pluginInstall: { findUnique: jest.fn() },
+    user: { findUnique: jest.fn() },
     roomParticipant: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -240,21 +244,27 @@ describe("MessagesService", () => {
     prisma as unknown as PrismaService,
     storage as never,
   );
+  const pluginEvents = {
+    emit: jest.fn(),
+  };
   const service = new MessagesService(
     prisma as unknown as PrismaService,
     realtime as never,
     mentionNotifier as never,
     messageFiles,
+    pluginEvents as unknown as EventEmitter2,
   );
   const serviceWithoutStorage = new MessagesService(
     prisma as unknown as PrismaService,
     realtime as never,
     mentionNotifier as never,
     new MessageFilesService(prisma as unknown as PrismaService, undefined),
+    pluginEvents as unknown as EventEmitter2,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    pluginEvents.emit.mockReset();
     prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
       fn(prisma),
     );
@@ -375,6 +385,114 @@ describe("MessagesService", () => {
       }),
     );
     expect(realtime.emitMessageCreated).toHaveBeenCalled();
+  });
+
+  it("lets a plugin persona send in chat without membership", async () => {
+    prisma.pluginInstall.findUnique.mockResolvedValue({ personaUserId: "bot-1" });
+    prisma.room.findUnique.mockResolvedValue(chatRoom());
+    const row = messageRow({
+      id: "msg-bot",
+      authorId: "bot-1",
+      body: "Hello",
+      author: author("bot-1"),
+    });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+
+    const message = await service.createForPlugin("hello", "room-chat", "Hello");
+
+    expect(message.body).toBe("Hello");
+    expect(message.author.id).toBe("bot-1");
+    expect(prisma.membership.findUnique).not.toHaveBeenCalled();
+    expect(prisma.message.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          roomId: "room-chat",
+          authorId: "bot-1",
+          body: "Hello",
+        }) as unknown,
+      }),
+    );
+    expect(realtime.emitMessageCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "message.created", roomId: "room-chat" }),
+    );
+  });
+
+  it("does not persist a plugin send without persona, in private, or in archived chat", async () => {
+    prisma.pluginInstall.findUnique.mockResolvedValue({ personaUserId: null });
+    await expect(service.createForPlugin("hello", "room-chat", "Hello")).rejects.toMatchObject({
+      code: ErrorCode.PLUGIN_NOT_FOUND,
+    });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+
+    prisma.pluginInstall.findUnique.mockResolvedValue({ personaUserId: "bot-1" });
+    prisma.room.findUnique.mockResolvedValue(privateRoom());
+    await expect(service.createForPlugin("hello", "priv-1", "Hello")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_KIND_INVALID,
+    });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+
+    prisma.room.findUnique.mockResolvedValue(
+      chatRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }),
+    );
+    await expect(service.createForPlugin("hello", "room-chat", "Hello")).rejects.toMatchObject({
+      code: ErrorCode.ROOM_ARCHIVED,
+    });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it("returns the member /hello and later persists the hello persona reply", async () => {
+    stubWorkspaceRoom();
+    prisma.pluginInstall.findUnique.mockResolvedValue({ personaUserId: "bot-1" });
+    const memberRow = messageRow({ body: "/hello" });
+    const botRow = messageRow({
+      id: "msg-bot",
+      authorId: "bot-1",
+      body: "Hello",
+      author: author("bot-1"),
+      sequence: 2,
+    });
+    prisma.message.create.mockResolvedValueOnce(memberRow).mockResolvedValueOnce(botRow);
+    prisma.message.findUniqueOrThrow.mockResolvedValueOnce(memberRow).mockResolvedValueOnce(botRow);
+    prisma.room.update
+      .mockResolvedValueOnce({ lastMessageSequence: 1 })
+      .mockResolvedValueOnce({ lastMessageSequence: 2 });
+
+    let reply: Promise<unknown> = Promise.resolve();
+    pluginEvents.emit.mockImplementation(
+      (event: string, payload: { room: { id: string }; message: { body: string } }) => {
+        if (event === MESSAGE_COMMAND_EVENT && payload.message.body.trim() === "/hello") {
+          reply = service.createForPlugin("hello", payload.room.id, "Hello");
+        }
+      },
+    );
+
+    const member = await service.create("user-a", "room-chat", { body: "/hello" });
+    expect(member.body).toBe("/hello");
+    expect(member.author.id).toBe("user-a");
+    await reply;
+
+    expect(prisma.message.create).toHaveBeenCalledTimes(2);
+    expect(realtime.emitMessageCreated).toHaveBeenCalledTimes(2);
+  });
+
+  it("emits message.command after a chat create", async () => {
+    stubWorkspaceRoom();
+    const row = messageRow({ body: "/hello" });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+
+    const created = await service.create("user-a", "room-chat", { body: "/hello" });
+    expect(created.body).toBe("/hello");
+    expect(pluginEvents.emit).toHaveBeenCalledTimes(1);
+    const emitArg: unknown = (pluginEvents.emit.mock.calls as unknown[][])[0];
+    expect(emitArg).toMatchObject([
+      MESSAGE_COMMAND_EVENT,
+      {
+        room: { id: "room-chat", kind: "CHAT" },
+        message: { body: "/hello", author: { id: "user-a" } },
+      },
+    ]);
   });
 
   it("sets mentioned from in-transaction mention rows and skips the author", async () => {

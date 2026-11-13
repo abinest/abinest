@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type UpdateAdminUserInput, type UserRole, updateAdminUserSchema } from "@app/contracts";
+import { type UpdateAdminUserInput, type UserRole, updateAdminUserSchema } from "@abinest/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
   type FormInst,

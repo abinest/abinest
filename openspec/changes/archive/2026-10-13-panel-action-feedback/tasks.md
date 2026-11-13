@@ -20,4 +20,4 @@
 
 ## 4. Doğrulama
 
-- [ ] 4.1 `pnpm --filter @app/panel typecheck` geçtiğini doğrula. Giriş hatası, proje kaydı, proje oluşturma, proje silme ve kullanıcı kaydında butonun meşgul olduğunu, hatanın sayfada kaldığını ve başarının kısa onay olarak göründüğünü tarayıcıda doğrula.
+- [ ] 4.1 `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula. Giriş hatası, proje kaydı, proje oluşturma, proje silme ve kullanıcı kaydında butonun meşgul olduğunu, hatanın sayfada kaldığını ve başarının kısa onay olarak göründüğünü tarayıcıda doğrula.

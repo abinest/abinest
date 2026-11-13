@@ -12,7 +12,7 @@
 ## 3. Isolated detail route
 
 - [x] 3.1 Add `apps/panel/src/components/rooms/ThreadDetail.vue`: take `roomId`, `readOnly`, and the focused `Message` from `RoomView`; resolve the root (`parentId` or `GET /messages/:parentId`); on parent 404 show `errors.MESSAGE_NOT_FOUND` and no composer; render `RouterLink` `{ name: "rooms" }` with `t("rooms.back")` then one `ThreadCard` `isolated` with `focusRoot` / `focusReplyId`; call `useActiveRoomMarkRead` from `rendered-sequence`; pending uses `RoomPendingState` `variant="replies"`. Verify a reply focus message loads its parent and does not query `queryKeys.rooms.messages`.
-- [x] 3.2 In `RoomView`, when the room is `ANNOUNCEMENT` and `focusMessageId` is set and `focusError` is empty, mount `ThreadDetail` with the focused query data instead of `ThreadList`; while that query is pending, show `RoomPendingState` `variant="replies"` and do not mount `ThreadList`. Keep chat/private/group on `MessageStream`. Verify `pnpm --filter @app/panel typecheck` passes and that an announcement permalink does not trigger `GET /rooms/:id/messages` for roots.
+- [x] 3.2 In `RoomView`, when the room is `ANNOUNCEMENT` and `focusMessageId` is set and `focusError` is empty, mount `ThreadDetail` with the focused query data instead of `ThreadList`; while that query is pending, show `RoomPendingState` `variant="replies"` and do not mount `ThreadList`. Keep chat/private/group on `MessageStream`. Verify `pnpm --filter @abinest/panel typecheck` passes and that an announcement permalink does not trigger `GET /rooms/:id/messages` for roots.
 - [x] 3.3 Remove `focusMessageId`, the focused `messages.detail` query, prepend-on-focus, and scroll-to-card from `ThreadList`. Verify `ThreadList` only renders on `/rooms/:roomId` (no `messageId`) and no longer reads `queryKeys.messages.detail`.
 
 ## 4. Time label copy
@@ -21,5 +21,5 @@
 
 ## 5. Verification
 
-- [x] 5.1 Run `pnpm --filter @app/panel typecheck` and `pnpm --filter @app/panel lint` and verify both pass.
+- [x] 5.1 Run `pnpm --filter @abinest/panel typecheck` and `pnpm --filter @abinest/panel lint` and verify both pass.
 - [ ] 5.2 Manually confirm at desktop and `<1024px`, light and dark: list title and open control open `/rooms/:roomId/messages/:rootId` as the isolated card; show-all and in-place reply stay on `/rooms/:roomId`; root permalink shows one distinguished thread, no other threads, no new-thread composer, back returns to the list; a reply permalink not in the latest three shows that reply distinguished; archived list still has title/open links and no composers; time label from the list copies and stays on the list; chat permalink still uses the around window; mention and Spotlight message hits still use `room-message`.

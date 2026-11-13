@@ -6,4 +6,4 @@
 
 ## 2. Doğrulama
 
-- [x] 2.1 `pnpm --filter @app/panel typecheck` geçsin. Tarayıcıda bir workspace altında bir konu ve bir sohbet satırının farklı ikonlar, görünen oda adları ve okunmamış rozeti gösterdiğini, satır seçiminin `/rooms/:roomId` açtığını, direkt ve grup satırlarında bu ikonların olmadığını doğrula.
+- [x] 2.1 `pnpm --filter @abinest/panel typecheck` geçsin. Tarayıcıda bir workspace altında bir konu ve bir sohbet satırının farklı ikonlar, görünen oda adları ve okunmamış rozeti gösterdiğini, satır seçiminin `/rooms/:roomId` açtığını, direkt ve grup satırlarında bu ikonların olmadığını doğrula.

@@ -1,32 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
-import { TRACE_ID_HEADER } from "@app/contracts";
-import { createPinoOptions, LOG_FIELD_USER_ID } from "@app/logger";
+import { TRACE_ID_HEADER } from "@abinest/contracts";
+import { createPinoOptions, LOG_FIELD_TRACE_ID, LOG_FIELD_USER_ID } from "@abinest/logger";
 import { Module } from "@nestjs/common";
 import { LoggerModule, type Params } from "nestjs-pino";
-import { type Level } from "pino";
 
 import { AppConfigService } from "../config/app-config.service";
-
-/** Server-side fault threshold — logged at `error`. */
-const SERVER_ERROR_STATUS = 500;
-/** Client-error threshold — logged at `warn`. */
-const CLIENT_ERROR_STATUS = 400;
-
-/** Paths excluded from automatic HTTP request logging (probes, noise). */
-const IGNORED_PATHS = new Set([
-  "/api/health",
-  "/api/health/live",
-  "/api/health/ready",
-  "/favicon.ico",
-]);
 
 /**
  * Wires Pino as the app-wide logger via `nestjs-pino`. Every request gets a
  * correlation id (reused from `x-request-id` or minted) surfaced on both the log
  * lines and the response header, plus user id once the caller is known —
  * so a single trace can be followed across all logs of one request.
+ *
+ * Access logs stay off (`autoLogging: false`). 4xx/5xx are owned by
+ * `AllExceptionsFilter` so a fault is not doubled with pino-http's synthetic
+ * "failed with status code N" stack.
  */
 @Module({
   imports: [
@@ -42,10 +32,7 @@ const IGNORED_PATHS = new Set([
           }),
           genReqId,
           customProps,
-          customLogLevel,
-          autoLogging: { ignore: (req) => shouldIgnore(req) },
-          customSuccessMessage: () => "request completed",
-          customErrorMessage: () => "request failed",
+          autoLogging: false,
           serializers: { req: serializeRequest, res: serializeResponse },
         },
       }),
@@ -71,23 +58,10 @@ function customProps(req: IncomingMessage): Record<string, string> {
     props[LOG_FIELD_USER_ID] = user.userId;
   }
 
+  if (req.id) {
+    props[LOG_FIELD_TRACE_ID] = req.id as string;
+  }
   return props;
-}
-
-/** 5xx → error, 4xx → warn, otherwise info. */
-function customLogLevel(_req: IncomingMessage, res: ServerResponse, err?: Error): Level {
-  if (err || res.statusCode >= SERVER_ERROR_STATUS) {
-    return "error";
-  }
-  if (res.statusCode >= CLIENT_ERROR_STATUS) {
-    return "warn";
-  }
-  return "info";
-}
-
-function shouldIgnore(req: IncomingMessage): boolean {
-  const url = req.url?.split("?")[0];
-  return url !== undefined && IGNORED_PATHS.has(url);
 }
 
 /** Keeps request logs concise; headers are intentionally dropped to avoid leaks. */

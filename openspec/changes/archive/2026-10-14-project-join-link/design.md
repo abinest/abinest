@@ -84,7 +84,7 @@ Hata metinleri `en` ve `tr` içinde `errors.JOIN_TOKEN_NOT_FOUND` ve `errors.JOI
 
 ## Migration Plan
 
-1. Migration yalnızca `pnpm --filter @app/api db:create-migration -- --name add-join-tokens` ile üretilir. Uygulama ve `db:push` bu değişikliğin parçası değildir.
+1. Migration yalnızca `pnpm --filter @abinest/api db:create-migration -- --name add-join-tokens` ile üretilir. Uygulama ve `db:push` bu değişikliğin parçası değildir.
 2. Geri alma: migration uygulanmadıysa şema ve uçlar geri alınır. Uygulandıysa `join_tokens` boşken down yeterlidir. Üyelik tablosu bu dilimde değişmez.
 
 ## Open Questions

@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 
 export type ThemeMode = "light" | "dark";
 
-const THEME_STORAGE_KEY = "abitrack.theme";
+const THEME_STORAGE_KEY = "abinest.theme";
 
 /** Naive UI default common.primaryColor (light / darkTheme). */
 const PRIMARY_BY_MODE: Record<ThemeMode, { bg: string; fg: string }> = {

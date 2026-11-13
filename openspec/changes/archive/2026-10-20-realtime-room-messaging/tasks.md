@@ -9,7 +9,7 @@
 ## 2. Persistence and migration
 
 - [x] 2.1 Implement the delta-spec database requirements: `Room.lastMessageSequence`, required `Message.sequence` / `Message.lastActivityAt` with `(roomId, sequence)` unique and listed indexes, `RoomParticipant.lastReadSequence` default `0`, and remove any `RoomReadState`, `RealtimeOutbox`, or `RealtimeOutboxKind`; regenerate the Prisma client and verify schema validation succeeds.
-- [ ] 2.2 Generate the create-only migration for those schema requirements via `pnpm --filter @app/api db:create-migration -- --name realtime_room_state`; verify the generated migration matches the Prisma diff and is neither applied nor hand-edited.
+- [ ] 2.2 Generate the create-only migration for those schema requirements via `pnpm --filter @abinest/api db:create-migration -- --name realtime_room_state`; verify the generated migration matches the Prisma diff and is neither applied nor hand-edited.
 - [ ] 2.3 Apply the schema locally via DB hard reset as required by the delta specs (no message or unread backfill); verify no backfill service or historical data migration is introduced.
 
 ## 3. Participant cursor and unread domain services

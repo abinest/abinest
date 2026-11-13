@@ -68,7 +68,7 @@ Hafta değiştirmek aynı rotadır, ayrılma guard'ı çalışmaz. Kirliyse Naiv
 
 ### API modülü ve Bruno
 
-Controller iş kuralı taşımaz. Servis Prisma kullanır. Migration yalnız `pnpm --filter @app/api db:create-migration -- --name add-timesheet` ile üretilir ve uygulanmaz.
+Controller iş kuralı taşımaz. Servis Prisma kullanır. Migration yalnız `pnpm --filter @abinest/api db:create-migration -- --name add-timesheet` ile üretilir ve uygulanmaz.
 
 Bruno: `bruno/projects/time-get.bru` ve `bruno/projects/time-save.bru`. `{{baseUrl}}`, `{{accessToken}}`, `{{projectSlug}}`.
 

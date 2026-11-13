@@ -1,4 +1,4 @@
-import { type Room } from "@app/contracts";
+import { type Room } from "@abinest/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { useMessage } from "naive-ui";
 import {

@@ -1,6 +1,6 @@
 import { type Readable } from "node:stream";
 
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import {
   DeleteObjectCommand,
   DeleteObjectsCommand,

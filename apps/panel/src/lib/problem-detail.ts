@@ -1,4 +1,4 @@
-import { type ErrorCode, type ProblemDetail, problemDetailSchema } from "@app/contracts";
+import { type ErrorCode, type ProblemDetail, problemDetailSchema } from "@abinest/contracts";
 import { AxiosError } from "axios";
 
 /** Non-domain outcomes we still want to surface with a stable key. */

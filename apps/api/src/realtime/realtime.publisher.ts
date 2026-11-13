@@ -7,7 +7,7 @@ import {
   type RoomMuteUpdatedEvent,
   type RoomReadUpdatedEvent,
   type RoomUnreadUpdatedEvent,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 import { type Server } from "socket.io";
 

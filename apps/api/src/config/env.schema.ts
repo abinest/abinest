@@ -80,8 +80,8 @@ export const envSchema = z
     MAIL_USER: z.string().default(""),
     MAIL_PASSWORD: z.string().default(""),
     // Sender address, optionally "Display Name <email@example.com>".
-    MAIL_FROM: z.string().min(1).default("abitrack <noreply@localhost>"),
-    MAIL_APP_NAME: z.string().min(1).default("abitrack"),
+    MAIL_FROM: z.string().min(1).default("abinest <noreply@localhost>"),
+    MAIL_APP_NAME: z.string().min(1).default("abinest"),
 
     // Notifications — queue + channel flags. The module always loads.
     // Redis and the worker are wired only when NOTIFICATION_ENABLED.
@@ -89,6 +89,20 @@ export const envSchema = z
     NOTIFICATION_QUEUE_NAME: z.string().min(1).default("notifications"),
     NOTIFICATION_EMAIL_ENABLED: boolFromEnv("false"),
     NOTIFICATION_SMS_ENABLED: boolFromEnv("false"),
+
+    // First-party plugins directory. Default is resolved from cwd in AppConfigService.
+    PLUGINS_DIR: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+
+    // Dev hot reload of plugins. Unset: on in development, off in production and test.
+    PLUGINS_WATCH: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
+
+    // Plugin worker limits. Timers run on the host; only the heap limit is applied to the worker.
+    PLUGIN_START_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+    PLUGIN_STOP_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
+    PLUGIN_INVOKE_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+    PLUGIN_PING_INTERVAL_MS: z.coerce.number().int().positive().default(5_000),
+    PLUGIN_PING_MAX_MISSES: z.coerce.number().int().positive().default(3),
+    PLUGIN_WORKER_MAX_OLD_GEN_MB: z.coerce.number().int().positive().default(256),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.CORS_ORIGINS.length === 0) {

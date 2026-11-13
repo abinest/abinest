@@ -1,4 +1,4 @@
-import { type DisplayedPresence, presenceWatchAckSchema } from "@app/contracts";
+import { type DisplayedPresence, presenceWatchAckSchema } from "@abinest/contracts";
 import { computed, onUnmounted, reactive, watch, type Ref } from "vue";
 
 import { getRealtimeSocket, onRealtimeEvent, onRealtimeConnect } from "./useRealtimeSocket";

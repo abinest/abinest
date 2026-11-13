@@ -22,7 +22,7 @@ Sohbet, thread kökü ve thread yanıtı ayrı `useMutation` tutar. Composer tas
 
 ### Kutu Pinia'da durur, önbellekte durmaz
 
-`apps/panel/src/stores/outbox.store.ts` setup store'udur. Kayıtlar `items` dizisindedir. Onaylanan sunucu id'leri `acknowledgedIds` dizisindedir. İkisi de bellektedir. `failed` kayıtlar `localStorage` anahtarı `abitrack.outbox.failed.<userId>` altında durur. Store, kullanıcı id'si belli olunca bu listeyi geri yükler. Çıkış anahtarı siler. `queued` ve `sending` yazılmaz; yenilemede düşer.
+`apps/panel/src/stores/outbox.store.ts` setup store'udur. Kayıtlar `items` dizisindedir. Onaylanan sunucu id'leri `acknowledgedIds` dizisindedir. İkisi de bellektedir. `failed` kayıtlar `localStorage` anahtarı `abinest.outbox.failed.<userId>` altında durur. Store, kullanıcı id'si belli olunca bu listeyi geri yükler. Çıkış anahtarı siler. `queued` ve `sending` yazılmaz; yenilemede düşer.
 
 Onaylanmamış kayıt `queryKeys.rooms.messages` veya `queryKeys.messages.replies` içine yazılmaz. O önbellekteki `sequence` okundu imini sürer. Canlı olay ve sayfa yenileme sahte id'yi düşürür veya çiftler.
 

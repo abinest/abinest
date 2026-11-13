@@ -1,4 +1,4 @@
-import { defaultStatusForCode, ErrorCode, updateAdminUserSchema } from "@app/contracts";
+import { defaultStatusForCode, ErrorCode, updateAdminUserSchema } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";
@@ -40,6 +40,10 @@ describe("updateAdminUserSchema", () => {
     expect(updateAdminUserSchema.safeParse({ name: "Ada" }).success).toBe(true);
     expect(updateAdminUserSchema.safeParse({ role: "USER" }).success).toBe(true);
     expect(updateAdminUserSchema.safeParse({ name: null }).success).toBe(true);
+  });
+
+  it("rejects role BOT", () => {
+    expect(updateAdminUserSchema.safeParse({ role: "BOT" }).success).toBe(false);
   });
 });
 
@@ -104,11 +108,31 @@ describe("UsersService", () => {
     expect(page.data[0]?.role).toBe("ADMIN");
   });
 
+  it("omits BOT accounts from an unfiltered list", async () => {
+    prisma.user.findMany.mockResolvedValue([userRow()]);
+
+    await service.list({ limit: 20, sort: [] });
+
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { role: { not: "BOT" } },
+      }),
+    );
+  });
+
   it("returns USER_NOT_FOUND when the user does not exist", async () => {
     prisma.user.findUnique.mockResolvedValue(null);
 
     await expect(service.get("missing")).rejects.toBeInstanceOf(AppException);
     await expect(service.get("missing")).rejects.toMatchObject({
+      code: ErrorCode.USER_NOT_FOUND,
+    });
+  });
+
+  it("returns USER_NOT_FOUND for a BOT id", async () => {
+    prisma.user.findUnique.mockResolvedValue(userRow({ id: "bot-1", role: "BOT" }));
+
+    await expect(service.get("bot-1")).rejects.toMatchObject({
       code: ErrorCode.USER_NOT_FOUND,
     });
   });

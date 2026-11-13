@@ -3,7 +3,7 @@ import {
   DEFAULT_NOTIFICATION_SOUND_ID,
   NOTIFICATION_PREFERENCE_KEYS,
   defaultUserPreferences,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { type PrismaService } from "../prisma/prisma.service";
 

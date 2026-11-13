@@ -6,7 +6,7 @@ import {
   type Room,
   type RoomParticipant,
   type WorkspaceRoom,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { type Prisma } from "../generated/prisma/client";
 

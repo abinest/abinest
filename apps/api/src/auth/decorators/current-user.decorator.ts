@@ -1,4 +1,4 @@
-import { type AuthUser } from "@app/contracts";
+import { type AuthUser } from "@abinest/contracts";
 import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 
 /** Injects the authenticated user (set by SessionGuard) into a handler param. */

@@ -4,7 +4,7 @@
 # Usage:
 #   cp infra/docker/swarm/.env.example infra/docker/swarm/.env   # fill in values
 #   docker compose --env-file infra/docker/swarm/.env \
-#     -f infra/docker/swarm/stack.yml config | docker stack deploy -c - abitrack
+#     -f infra/docker/swarm/stack.yml config | docker stack deploy -c - abinest
 #
 # Images must already be built/pushed (see infra/docker/{api,panel}/Dockerfile).
 
@@ -25,7 +25,7 @@ x-deploy-defaults: &deploy_defaults
 
 services:
   api:
-    image: ${API_IMAGE:-abitrack-api:latest}
+    image: ${API_IMAGE:-abinest-api:latest}
     networks:
       - dokploy-network
     ports:
@@ -57,8 +57,8 @@ services:
       MAIL_SECURE: ${MAIL_SECURE:-false}
       MAIL_USER: ${MAIL_USER:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM: ${MAIL_FROM:-abitrack <noreply@example.com>}
-      MAIL_APP_NAME: ${MAIL_APP_NAME:-abitrack}
+      MAIL_FROM: ${MAIL_FROM:-abinest <noreply@example.com>}
+      MAIL_APP_NAME: ${MAIL_APP_NAME:-abinest}
       NOTIFICATION_ENABLED: ${NOTIFICATION_ENABLED:-false}
       REDIS_URL: ${REDIS_URL:-}
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
@@ -75,9 +75,9 @@ services:
           memory: 512M
 
   panel:
-    image: ${PANEL_IMAGE:-abitrack-panel:latest}
+    image: ${PANEL_IMAGE:-abinest-panel:latest}
     networks:
-      - abitrack
+      - abinest
     ports:
       - target: 8080
         published: 8080

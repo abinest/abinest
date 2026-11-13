@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { updateWorkspaceSchema } from "@app/contracts";
+import { updateWorkspaceSchema } from "@abinest/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import {
   type FormInst,

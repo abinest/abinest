@@ -1,4 +1,4 @@
-import { type AuthUser } from "@app/contracts";
+import { type AuthUser } from "@abinest/contracts";
 import { Body, Controller, Delete, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";

@@ -38,7 +38,7 @@ const emit = defineEmits<{ submit: [id: string] }>();
   composables like `useUsersQuery()`, not `fetch`/`axios` directly.
 
 ## Contracts & types
-- Reuse **`@app/contracts`** Zod schemas for request/response shapes, form validation and query
+- Reuse **`@abinest/contracts`** Zod schemas for request/response shapes, form validation and query
   types — never hand-declare interfaces that duplicate the API. Derive types with `z.infer`.
 - Map API errors by the shared `ErrorCode` enum to i18n messages; never render raw server strings.
 
@@ -51,7 +51,7 @@ const emit = defineEmits<{ submit: [id: string] }>();
 ## UI & i18n
 - Use Naive UI components by named import (`NButton`, `NForm`, `NDataTable`, and the rest).
   Keep the default light/dark theme. Drive it from `theme.store` through `NConfigProvider`.
-- Form rules call `@app/contracts` Zod schemas and show `validation.*` locale text. Do not render
+- Form rules call `@abinest/contracts` Zod schemas and show `validation.*` locale text. Do not render
   Zod's built-in issue text.
 - No hardcoded user-facing strings — everything goes through `vue-i18n` (`t('...')`).
 - A user-initiated API write keeps the control that started it busy until the write settles.

@@ -13,7 +13,7 @@ import {
   type PrivateUserSearchQuery,
   type PrivateUserSearchResponse,
   type Room,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";

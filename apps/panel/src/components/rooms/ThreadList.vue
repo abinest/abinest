@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Message } from "@app/contracts";
+import { type Message } from "@abinest/contracts";
 import { useInfiniteQuery } from "@tanstack/vue-query";
 import { NButton, NFlex, NText } from "naive-ui";
 import { computed, ref, toRef, watch } from "vue";

@@ -1,4 +1,4 @@
-import { ErrorCode, serializeUserMention } from "@app/contracts";
+import { ErrorCode, serializeUserMention } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 

@@ -3,7 +3,7 @@ import {
   defaultStatusForCode,
   ErrorCode,
   updateProjectSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";

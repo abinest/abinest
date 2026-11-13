@@ -1,4 +1,4 @@
-import base from "@app/eslint-config";
+import base from "@abinest/eslint-config";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 import pluginVue from "eslint-plugin-vue";
 import tseslint from "typescript-eslint";

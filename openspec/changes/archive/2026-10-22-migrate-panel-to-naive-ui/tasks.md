@@ -7,7 +7,7 @@
 
 ## 2. Tema, mesaj ve form kuralı
 
-- [x] 2.1 `App.vue` içinde `NConfigProvider` ve onun altında `NMessageProvider` kur. Koyu modda `darkTheme` ver, açık modda tema prop'unu boş bırak. `themeOverrides` kullanma. vue-i18n `tr` iken `trTR` / `dateTrTR`, aksi halde `enUS` / `dateEnUS` bağla. `theme.store` `abitrack.theme` ve sistem tercihini okumaya devam etsin, `classList` yazmasın. `App.vue` ve `theme.store.ts` içinde `classList` ve `themeOverrides` olmadığını doğrula.
+- [x] 2.1 `App.vue` içinde `NConfigProvider` ve onun altında `NMessageProvider` kur. Koyu modda `darkTheme` ver, açık modda tema prop'unu boş bırak. `themeOverrides` kullanma. vue-i18n `tr` iken `trTR` / `dateTrTR`, aksi halde `enUS` / `dateEnUS` bağla. `theme.store` `abinest.theme` ve sistem tercihini okumaya devam etsin, `classList` yazmasın. `App.vue` ve `theme.store.ts` içinde `classList` ve `themeOverrides` olmadığını doğrula.
 - [x] 2.2 `src/composables/useZodForm.ts` ekle: Zod `safeParse` başarısız olunca `t("validation.email" | "validation.password" | "validation.name")` dönsün, `issue.message` dönmesin. `en.ts` ve `tr.ts` içine bu üç anahtarı ekle. Composable'ın `issue.message` içermediğini doğrula.
 - [x] 2.3 `useErrorToast` `useMessage().error` kullansın. Başlık `common.error`, gövde `errors.<ErrorCode>` kalsın. Dosyada `vue-sonner` importu olmadığını doğrula.
 
@@ -29,5 +29,5 @@
 
 ## 6. Doğrulama
 
-- [x] 6.1 `pnpm --filter @app/panel typecheck` ve `pnpm --filter @app/panel lint` komutlarının geçtiğini doğrula.
+- [x] 6.1 `pnpm --filter @abinest/panel typecheck` ve `pnpm --filter @abinest/panel lint` komutlarının geçtiğini doğrula.
 - [x] 6.2 `apps/panel` kaynaklarında `tailwind`, `shadcn`, `reka-ui`, `vee-validate`, `vue-sonner` ve Vue şablonlarında `class=` aramasının boş döndüğünü doğrula.

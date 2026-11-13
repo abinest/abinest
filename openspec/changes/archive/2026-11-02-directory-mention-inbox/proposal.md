@@ -30,6 +30,6 @@
 
 ## Impact
 
-- `@app/contracts`: `notificationListFilterSchema` iki opsiyonel tür alanı. Yeni persist şekli yoktur.
+- `@abinest/contracts`: `notificationListFilterSchema` iki opsiyonel tür alanı. Yeni persist şekli yoktur.
 - `apps/api`: `NotificationService.listForUser` where koşulu, service spec, `bruno/notifications/list.bru`. Mark-read ucu aynı kalır.
 - `apps/panel`: araç çubuğuna mention popover, `notificationsApi.list` tür parametresi, ayrı query anahtarları, zil sorgularından mention çıkarma, `en`/`tr` metinleri. Dizin sorgusu etiketi çözmek için yeniden kullanılır. `useNotificationNavError` kalır.

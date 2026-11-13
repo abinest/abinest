@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 
@@ -98,6 +98,21 @@ describe("SessionService", () => {
     const auth = await service.authenticate("raw-token", { slideIdle: false });
 
     expect(auth.sessionId).toBe("sess-1");
+    expect(prisma.session.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a BOT session without sliding idle", async () => {
+    prisma.session.findUnique.mockResolvedValue({
+      id: "sess-bot",
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + DAY_IN_MS),
+      idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
+      user: { id: "bot-1", email: "hello@bot.example.com", role: "BOT" },
+    });
+
+    await expect(service.authenticate("raw-token")).rejects.toMatchObject({
+      code: ErrorCode.UNAUTHORIZED,
+    });
     expect(prisma.session.update).not.toHaveBeenCalled();
   });
 

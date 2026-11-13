@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 import sharp from "sharp";
 

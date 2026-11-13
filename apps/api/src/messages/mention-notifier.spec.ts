@@ -3,7 +3,7 @@ import {
   MESSAGE_MENTIONED_NOTIFICATION_TYPE,
   NotificationChannel,
   type NotifyInput,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type NotificationService } from "../notification/notification.service";

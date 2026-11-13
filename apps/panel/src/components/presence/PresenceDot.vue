@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type DisplayedPresence, type UserAvailability } from "@app/contracts";
+import { type DisplayedPresence, type UserAvailability } from "@abinest/contracts";
 import { computed } from "vue";
 
 import { presenceTone } from "@/lib/presence-tone";

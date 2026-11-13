@@ -67,8 +67,23 @@ describe("SystemAdminSeed", () => {
     expect(typeof passwordHash).toBe("string");
     expect(passwordHash).not.toBe(password);
     await expect(argon2.verify(String(passwordHash), password)).resolves.toBe(true);
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: { role: { in: ["USER", "ADMIN"] } },
+    });
     expect(loggedText()).toContain("admin@example.com");
     expect(loggedText()).not.toContain(password);
+  });
+
+  it("creates an admin when the only users are BOT", async () => {
+    prisma.user.count.mockResolvedValue(0);
+    prisma.user.create.mockResolvedValue({ id: "admin" });
+
+    await seed.run();
+
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: { role: { in: ["USER", "ADMIN"] } },
+    });
+    expect(prisma.user.create).toHaveBeenCalled();
   });
 
   it("does not write when a user already exists", async () => {
@@ -85,6 +100,18 @@ describe("SystemAdminSeed", () => {
     config.adminPassword = undefined;
 
     await expect(seed.run()).rejects.toThrow(/ADMIN_EMAIL and ADMIN_PASSWORD are required/);
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("fails startup when only BOT users exist and credentials are missing", async () => {
+    prisma.user.count.mockResolvedValue(0);
+    config.adminEmail = undefined;
+    config.adminPassword = undefined;
+
+    await expect(seed.run()).rejects.toThrow(/ADMIN_EMAIL and ADMIN_PASSWORD are required/);
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: { role: { in: ["USER", "ADMIN"] } },
+    });
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 

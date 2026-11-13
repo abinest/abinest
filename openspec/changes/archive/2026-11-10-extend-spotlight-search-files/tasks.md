@@ -26,4 +26,4 @@
 
 ## 5. Verify
 
-- [ ] 5.1 Run `pnpm exec turbo run lint typecheck test --filter @app/contracts --filter @app/api --filter @app/panel` and verify they pass
+- [ ] 5.1 Run `pnpm exec turbo run lint typecheck test --filter @abinest/contracts --filter @abinest/api --filter @abinest/panel` and verify they pass

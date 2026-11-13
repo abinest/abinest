@@ -9,7 +9,7 @@
 ## 2. Database schema
 
 - [x] 2.1 Add the `MessageAttachment` Prisma model and Message/File relations exactly as `specs/message-attachments/spec.md` requires (`message_attachments`, Restrict on `fileId`, Cascade on `messageId`, unique `fileId`, unique `(messageId, position)`, index `messageId`). Do not add `roomId`/`visibility`/`purpose` on `File`. Verify `schema.prisma` matches those fields and cascades.
-- [x] 2.2 Produce the migration only with `pnpm --filter @app/api db:create-migration -- --name add-message-attachments` and regenerate the client. Do not hand-edit SQL and do not add a backfill. Verify the new migration folder exists and contains only generated SQL.
+- [x] 2.2 Produce the migration only with `pnpm --filter @abinest/api db:create-migration -- --name add-message-attachments` and regenerate the client. Do not hand-edit SQL and do not add a backfill. Verify the new migration folder exists and contains only generated SQL.
 
 ## 3. Claim, persist, and message payloads
 

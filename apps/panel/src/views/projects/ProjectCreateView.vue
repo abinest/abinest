@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type CreateProjectInput, createProjectSchema } from "@app/contracts";
+import { type CreateProjectInput, createProjectSchema } from "@abinest/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import {
   type FormInst,

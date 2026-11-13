@@ -7,7 +7,7 @@ import {
   defaultUserPreferences,
   publicUserSchema,
   userPreferencesSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 describe("preference keys", () => {
   it("parses the key document and keeps it off the public user", () => {

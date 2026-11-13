@@ -76,6 +76,10 @@ export const errorCodeSchema = z.enum([
   "NOTIFICATION_NOT_FOUND",
   "NOTIFICATION_CHANNEL_FAILED",
   "NOTIFICATION_QUEUE_FAILED",
+
+  // Plugin domain
+  "PLUGIN_NOT_FOUND",
+  "PLUGIN_TIMEOUT",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
@@ -143,6 +147,9 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   NOTIFICATION_NOT_FOUND: 404,
   NOTIFICATION_CHANNEL_FAILED: 502,
   NOTIFICATION_QUEUE_FAILED: 503,
+
+  PLUGIN_NOT_FOUND: 404,
+  PLUGIN_TIMEOUT: 504,
 };
 
 /** Resolves the conventional HTTP status for a given error code. */

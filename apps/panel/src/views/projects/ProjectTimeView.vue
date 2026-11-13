@@ -11,7 +11,7 @@ import {
   weekIsoFromTimestamp,
   weekStartIso,
   weekTimestamp,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { ChevronLeftIcon, ChevronRightIcon, Trash2Icon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {

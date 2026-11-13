@@ -1,4 +1,4 @@
-import { EVERYONE_MENTION_TOKEN, serializeUserMention } from "@app/contracts";
+import { EVERYONE_MENTION_TOKEN, serializeUserMention } from "@abinest/contracts";
 import Mention from "@tiptap/extension-mention";
 import { PluginKey } from "@tiptap/pm/state";
 import { type SuggestionProps } from "@tiptap/suggestion";

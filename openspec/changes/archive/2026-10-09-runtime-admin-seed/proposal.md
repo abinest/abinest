@@ -26,5 +26,5 @@
 
 - `apps/api`: yeni seed modülü, `AppModule` kaydı, `env.schema.ts`, `AppConfigService`, `.env.example`.
 - Prisma şeması ve migration gerekmez. `UserRole.ADMIN` zaten var.
-- `@app/contracts`, panel ve Bruno koleksiyonu değişmez.
+- `@abinest/contracts`, panel ve Bruno koleksiyonu değişmez.
 - `db:seed` script'i bu değişiklikle bağlanmaz; runtime seed Prisma CLI seed'inden ayrıdır.

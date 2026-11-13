@@ -4,7 +4,7 @@ import {
   type Room,
   type UserPreferences,
   defaultUserPreferences,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";

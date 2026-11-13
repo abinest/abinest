@@ -1,4 +1,4 @@
-import { type GlobalSearchQuery } from "@app/contracts";
+import { type GlobalSearchQuery } from "@abinest/contracts";
 
 /** Limits are strings so a numeric `0` is not dropped by query serialization. */
 export function searchRequestParams(params: GlobalSearchQuery): Record<string, string> {

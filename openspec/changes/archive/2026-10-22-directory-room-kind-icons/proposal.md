@@ -9,7 +9,7 @@ Workspace altındaki konu ve sohbet odaları dizinde aynı satır olarak duruyor
 - Her `ANNOUNCEMENT` workspace oda satırı, adın önünde bir konu ikonu gösterir. Her `CHAT` workspace oda satırı, adın önünde farklı bir sohbet ikonu gösterir.
 - İkon, etkin dildeki mevcut konu ve sohbet etiketini erişilebilir ad olarak taşır. Oda adı, okunmamış rozeti ve `/rooms/:roomId` açılışı aynı kalır.
 - `PRIVATE` ve `GROUP` satırları bölüm başlıklarıyla kalır; bu ikonları almaz. Odalar tür başlıklarına bölünmez.
-- Kalıcı veri değişmez. API, Prisma ve `@app/contracts` aynı kalır.
+- Kalıcı veri değişmez. API, Prisma ve `@abinest/contracts` aynı kalır.
 - `design.md` dizin satırının türden ikona giden akış diyagramını içerir.
 
 ## Capabilities

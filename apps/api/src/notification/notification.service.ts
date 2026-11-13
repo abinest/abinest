@@ -7,7 +7,7 @@ import {
   type NotificationListQuery,
   type NotifyInput,
   notifyInputSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { type Queue } from "bullmq";

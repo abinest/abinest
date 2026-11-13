@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { defaultStatusForCode, ErrorCode, FILE_MAX_BYTE_SIZE } from "@app/contracts";
+import { defaultStatusForCode, ErrorCode, FILE_MAX_BYTE_SIZE } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";

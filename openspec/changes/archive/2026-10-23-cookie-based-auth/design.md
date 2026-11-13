@@ -48,7 +48,7 @@ Create-only `replace_refresh_with_sessions` (veya eşdeğer ad). SQL elle yazıl
 
 ### Panel / Socket / Bruno
 
-`withCredentials`, CSRF header, `Authorization` yok. Store: `user` + `sessionReady`. Boot eski `abitrack.accessToken` / `refreshToken` siler. Socket handshake `sid` cookie; `auth.token` yok sayılır. Bruno cookie jar; `refresh.bru` silinir.
+`withCredentials`, CSRF header, `Authorization` yok. Store: `user` + `sessionReady`. Boot eski `abinest.accessToken` / `refreshToken` siler. Socket handshake `sid` cookie; `auth.token` yok sayılır. Bruno cookie jar; `refresh.bru` silinir.
 
 ```mermaid
 sequenceDiagram

@@ -24,7 +24,7 @@
 
 ## Impact
 
-- `@app/contracts`: haftalık ızgara şeması ve kaydetme gövdesi. Süre ve hafta hataları mevcut `VALIDATION_FAILED` kodunu, üyelik kapısı mevcut `PROJECT_NOT_FOUND` kodunu kullanır.
+- `@abinest/contracts`: haftalık ızgara şeması ve kaydetme gövdesi. Süre ve hafta hataları mevcut `VALIDATION_FAILED` kodunu, üyelik kapısı mevcut `PROJECT_NOT_FOUND` kodunu kullanır.
 - `apps/api`: zaman satırı ve gün hücresi, üyelik kontrolüyle okuma ve çağıranın haftasını değiştiren yazma, Bruno koleksiyonu.
 - `apps/panel`: `/projects/:slug/time`, hafta seçici, ızgara, tek kaydetme, kaydedilmemiş değişiklik uyarısı ve çıkış onayı, `en` / `tr` metinleri. Yazma geri bildirimi mevcut panel kuralına uyar: buton yüklenir, hata sayfa akışında kalır, başarı tek onay mesajıdır.
 - Davet, üye yönetimi, kanal ve sohbet değişmez.

@@ -25,7 +25,7 @@ Katılım, proje adminine `in_app` bildirim satırı yazıyor. Liste, tekil okun
 
 ## Impact
 
-- `@app/contracts`: `notificationListFilterSchema` içinde `unread: false` yalnız okunmuş demektir. Yeni alan yoktur.
+- `@abinest/contracts`: `notificationListFilterSchema` içinde `unread: false` yalnız okunmuş demektir. Yeni alan yoktur.
 - `apps/api`: `listForUser` filtresi, katılım bildiriminin `data` alanına `projectName` ve `joinedUserEmail`, bu davranışın birim testi, `bruno/notifications/list.bru`. Yeni tablo veya migration yoktur. `readAt` okundu halidir.
 - `apps/panel`: zil, iki sekme, sayfa başına 10, göz, `en` / `tr` kabuk metinleri. Yazma hatası dropdown içinde kalır. Başarı onayı bu yazmada basılmaz; `.cursor/rules/panel.mdc` aynı istisnayı söyler.
 - `project-membership`, `weekly-time-entry`, `admin-users` ve `runtime-seed` bu davranışı kapsamaz. `project-join-link` satır yazmayı tanımlar; kutu o değişikliğin dışındaydı.

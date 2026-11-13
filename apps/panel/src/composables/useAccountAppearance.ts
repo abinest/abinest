@@ -1,4 +1,4 @@
-import { APPEARANCE_PREFERENCE_KEYS } from "@app/contracts";
+import { APPEARANCE_PREFERENCE_KEYS } from "@abinest/contracts";
 import { useQuery } from "@tanstack/vue-query";
 import { computed, watch } from "vue";
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Project } from "@app/contracts";
+import { type Project } from "@abinest/contracts";
 import { useInfiniteQuery } from "@tanstack/vue-query";
 import { type DataTableColumns, NButton, NDataTable, NFlex, NText } from "naive-ui";
 import { computed, h } from "vue";

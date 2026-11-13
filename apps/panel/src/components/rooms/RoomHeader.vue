@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type MessageAuthor, type Room } from "@app/contracts";
+import { type MessageAuthor, type Room } from "@abinest/contracts";
 import { HashIcon, MessagesSquareIcon, UsersIcon } from "@lucide/vue";
 import { NAvatar, NButton, NIcon, NTag, NText } from "naive-ui";
 import { computed, type Component } from "vue";

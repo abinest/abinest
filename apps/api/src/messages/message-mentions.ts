@@ -1,4 +1,4 @@
-import { ErrorCode, parseMessageMentions } from "@app/contracts";
+import { ErrorCode, parseMessageMentions } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type MessageMentionKind, type Prisma } from "../generated/prisma/client";

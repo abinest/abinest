@@ -5,7 +5,7 @@ import {
   ErrorCode,
   updateWorkspaceRoomSchema,
   updateWorkspaceSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { MessageFilesService } from "../messages/message-files.service";
 import { type PrismaService } from "../prisma/prisma.service";

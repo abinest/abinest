@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type UserAvailability } from "@app/contracts";
+import { type UserAvailability } from "@abinest/contracts";
 import {
   CheckIcon,
   ChevronDownIcon,

@@ -21,7 +21,7 @@ alwaysApply: false
 ## Validation & contracts (Zod-first)
 - Request/response shapes, DTOs, job payloads and events are **Zod schemas**. Never hand-write a
   TS `interface` duplicating a schema — derive types with `z.infer`.
-- Shapes shared with the frontend MUST live in `@app/contracts`; feature-only shapes may stay in the
+- Shapes shared with the frontend MUST live in `@abinest/contracts`; feature-only shapes may stay in the
   feature's `dto/`. Validate at the boundary (controller `@Body()`), then pass typed data inward.
 - Define a Zod schema, then wrap it with `createZodDto` (nestjs-zod); the global `ZodValidationPipe`
   (registered in `main.ts`) enforces it.
@@ -48,7 +48,7 @@ export class RegisterDto extends createZodDto(registerSchema) {}
 - Errors surface through a single global exception filter — no ad-hoc error responses in
   controllers/services. Client responses use RFC 7807 `application/problem+json`:
   `{ type, title, status, detail, code, traceId }`.
-- Use the shared `ErrorCode` enum from `@app/contracts` (frontend consumes the same codes for i18n).
+- Use the shared `ErrorCode` enum from `@abinest/contracts` (frontend consumes the same codes for i18n).
   Throw typed exceptions (`AppException` / Nest `HttpException` subclasses), never plain strings; add
   the `ErrorCode` in contracts before using it.
 - Never expose stack traces, SQL or internal messages in client `detail`. Log the full error with
@@ -100,7 +100,7 @@ throw new Error("user row missing in db");
   `prisma-lint` (`apps/api/.prismalintrc.json`) enforces these conventions; Prettier formats
   `.prisma` via `prettier-plugin-prisma`. Both run through `pnpm lint` / `pnpm format`.
 - After changing `schema.prisma`, create a migration (see below), regenerate
-  (`pnpm --filter @app/api db:generate`), and keep `prisma-lint` passing.
+  (`pnpm --filter @abinest/api db:generate`), and keep `prisma-lint` passing.
 
 ### Migrations — create-only, never apply, never hand-edit
 - **Never** create or write migration files by hand (`prisma/migrations/**/migration.sql`, folders, etc.).
@@ -110,7 +110,7 @@ throw new Error("user row missing in db");
 - **Never** apply migrations. Do **not** run `db:migrate`, `db:deploy`, `db:push`, `db:reset`, or raw
   `prisma migrate dev` / `prisma migrate deploy` / `prisma db push`.
 - The only way to add or change migration SQL is the create-only script:
-  `pnpm --filter @app/api db:create-migration -- --name <name>`
+  `pnpm --filter @abinest/api db:create-migration -- --name <name>`
 - **Narrow exception — `pg_trgm` only:** After create-only generates the migration that adds GIN
   trigram indexes (`gin_trgm_ops`), you MAY add exactly one hand-edited line at the top of that
   migration's SQL: `CREATE EXTENSION IF NOT EXISTS pg_trgm;`. No other hand edits, no data SQL, and

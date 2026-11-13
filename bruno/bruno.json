@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "name": "abitrack",
+  "name": "abinest",
   "type": "collection",
   "ignore": ["node_modules", ".git"]
 }

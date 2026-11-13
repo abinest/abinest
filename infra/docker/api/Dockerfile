@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7
 
-# Production image for @app/api (NestJS).
+# Production image for @abinest/api (NestJS).
 # Build from the monorepo root:
-#   docker build -f infra/docker/api/Dockerfile -t abitrack-api .
+#   docker build -f infra/docker/api/Dockerfile -t abinest-api .
 #
 # Skip boot-time migrations:
 #   docker run -e skip_migration=true ...
@@ -42,7 +42,7 @@ WORKDIR /app
 
 COPY . .
 
-RUN turbo prune @app/api --docker
+RUN turbo prune @abinest/api --docker
 
 # Install, then overlay source (cache-friendly order).
 WORKDIR /app/out/json
@@ -53,10 +53,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   && cp -a /app/out/full/. /app/out/json/
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm turbo run build --filter=@app/api...
+    pnpm turbo run build --filter=@abinest/api...
 
 # Self-contained production package (includes prisma CLI for migrate-on-boot).
-RUN pnpm --filter=@app/api deploy --prod --legacy /prod/api
+RUN pnpm --filter=@abinest/api deploy --prod --legacy /prod/api
 
 # -----------------------------------------------------------------------------
 # runner — minimal runtime, non-root, migrate-on-boot entrypoint

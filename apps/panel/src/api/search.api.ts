@@ -2,7 +2,7 @@ import {
   type GlobalSearchQuery,
   type GlobalSearchResponse,
   globalSearchResponseSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { http } from "./http";
 

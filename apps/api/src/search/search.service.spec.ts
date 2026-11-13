@@ -4,7 +4,7 @@ import {
   globalSearchResponseSchema,
   searchPersonItemSchema,
   searchRoomItemSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { type AppConfigService } from "../config/app-config.service";
 import { type PrismaService } from "../prisma/prisma.service";

@@ -25,7 +25,7 @@
 
 Alternatif: uçları `AuthController` altına koymak. `auth/me` oturan kişiyi, bu uçlar başkasını yönetir.
 
-### Sözleşme `@app/contracts` içinde
+### Sözleşme `@abinest/contracts` içinde
 
 Yeni `users` şeması `publicUserSchema` öğesini tekrarlar, liste sorgusunu `createCursorQuerySchema` ile kurar. Sıralanabilir alanlar `createdAt` ve `email`. Filtre: `role` (`USER` | `ADMIN`, opsiyonel) ve `email` (opsiyonel alt dizgi). Güncelleme gövdesi `name` (trim, 1–120 veya `null`) ve `role` alanlarından en az birini ister. `USER_LAST_ADMIN`, `errorCodeSchema` ve `DEFAULT_STATUS_BY_CODE` içinde `409` olur.
 

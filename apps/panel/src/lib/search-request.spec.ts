@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { globalSearchResponseSchema } from "@app/contracts";
+import { globalSearchResponseSchema } from "@abinest/contracts";
 
 import { searchRequestParams } from "./search-request.ts";
 

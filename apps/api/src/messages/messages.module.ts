@@ -11,6 +11,6 @@ import { MessagesService } from "./messages.service";
   imports: [RealtimeModule],
   controllers: [MessagesController],
   providers: [MessagesService, MentionNotifier, MessageFilesService],
-  exports: [MessageFilesService],
+  exports: [MessageFilesService, MessagesService],
 })
 export class MessagesModule {}

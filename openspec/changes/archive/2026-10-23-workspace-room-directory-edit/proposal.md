@@ -30,7 +30,7 @@ Veri tarafında delta spec'ler şunları tek tek yazar: `Workspace.position`, `R
 ## Impact
 
 - Prisma `Workspace` ve `Room`, bir migration ve mevcut satırlar için sıra backfill'i.
-- `@app/contracts` dizin şeması, sıra ve arşiv uçları. Mevcut ad güncelleme şemaları kalır.
+- `@abinest/contracts` dizin şeması, sıra ve arşiv uçları. Mevcut ad güncelleme şemaları kalır.
 - `apps/api` workspace ve oda yazmaları, mesaj oluşturma reddi, `directory.changed` yayını.
 - `apps/panel` dizin araç çubuğu, proje satırı, sürükleme, ad diyaloğu, `en` / `tr` metinleri. Yeni bağımlılık: `sortablejs`.
 - Özel ve grup oda sırası, oda türü ve sert silme davranışı değişmez.

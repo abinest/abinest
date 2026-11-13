@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type AdminUser, type UserRole } from "@app/contracts";
+import { type AdminUser, type UserRole } from "@abinest/contracts";
 import { useInfiniteQuery } from "@tanstack/vue-query";
 import { refDebounced } from "@vueuse/core";
 import {

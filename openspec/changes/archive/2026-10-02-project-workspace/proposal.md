@@ -2,7 +2,7 @@
 
 ## Why
 
-README hâlâ bu repoyu bir GitHub şablonu olarak anlatıyor. abitrack bir ürün: proje, üyelik ve kanal sohbeti. Okuyan kişi bunu ilk sayfada görmeli.
+README hâlâ bu repoyu bir GitHub şablonu olarak anlatıyor. abinest bir ürün: proje, üyelik ve kanal sohbeti. Okuyan kişi bunu ilk sayfada görmeli.
 
 ## What Changes
 

@@ -1,4 +1,4 @@
-import { type File as UploadedFile } from "@app/contracts";
+import { type File as UploadedFile } from "@abinest/contracts";
 
 export interface PendingFile {
   clientKey: string;

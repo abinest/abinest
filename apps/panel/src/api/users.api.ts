@@ -6,7 +6,7 @@ import {
   type UserRole,
   adminUserListPageSchema,
   adminUserSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { API_BASE_URL, http } from "./http";
 

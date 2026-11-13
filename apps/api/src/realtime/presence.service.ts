@@ -3,7 +3,7 @@ import {
   type PresenceSelfUpdatedEvent,
   type PresenceUpdatedEvent,
   type UserAvailability,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 import { type Server } from "socket.io";
 

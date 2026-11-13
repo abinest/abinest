@@ -30,7 +30,7 @@ Sohbet, özel ve grup akışında bir mesaja bağlanmanın yolu yok. `parentId` 
 
 ## Impact
 
-- `@app/contracts`: `createChatMessageSchema.parentId` isteğe bağlı; `messageSchema.replyTo`; PATCH şeması `parentId` almamaya devam eder (`updateChatMessageSchema` create ile alias kalmamalı).
+- `@abinest/contracts`: `createChatMessageSchema.parentId` isteğe bağlı; `messageSchema.replyTo`; PATCH şeması `parentId` almamaya devam eder (`updateChatMessageSchema` create ile alias kalmamalı).
 - `apps/api`: `MessagesService.createChat` parent doğrular ve persist eder; `toMessage` parent’ı join eder; Bruno create örneği. Prisma / migration yok.
 - `apps/panel`: `MessageStream` hover + şerit + quote satırı, outbox, `matchesInFlight`, `applyMessageUpdated` çocuk `replyTo` yaması, i18n.
 - Duyuru thread’i, mention inbox, bildirim tipleri, mesaj silme ve dizin rozeti bu turun dışında.

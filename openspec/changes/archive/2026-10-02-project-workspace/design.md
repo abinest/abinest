@@ -8,7 +8,7 @@
 
 **Goals:**
 
-- README, abitrack'i proje çalışma alanı olarak anlatsın.
+- README, abinest'i proje çalışma alanı olarak anlatsın.
 - Lokal kurulum (env, migrate, `pnpm dev`) durur.
 - Şablon türetme anlatımı kalkar.
 
@@ -25,7 +25,7 @@
 2. Stack ve repo düzeni. `apps/web` satırı yok.
 3. Lokal çalıştırma ve script tablosu.
 4. Bugün çalışan yüzey: kayıt, giriş, oturum, panel kabuğu. Ürün davranışı henüz API'de yok; bunu bir cümle söyler.
-5. Ortam dosyaları, Docker/sürüm ve `@app/contracts` kısa notu.
+5. Ortam dosyaları, Docker/sürüm ve `@abinest/contracts` kısa notu.
 
 Alternatif: README'yi yalnızca ürün hikâyesi yapmak. Geliştirici kurulumu kaybolur; elendi.
 

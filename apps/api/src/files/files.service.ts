@@ -6,7 +6,7 @@ import {
   FILE_ALLOWED_MIME_TYPES,
   FILE_MAX_BYTE_SIZE,
   type File as FileContract,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";

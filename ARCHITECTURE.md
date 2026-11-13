@@ -1,4 +1,4 @@
-# abitrack — SaaS Boilerplate Mimari & Plan
+# abinest — SaaS Boilerplate Mimari & Plan
 
 > Bu doküman, çok-projede yeniden kullanılacak SaaS boilerplate'in mimari kararlarını,
 > stack'ini ve fazlı uygulama planını içerir. Kararlar netleştikçe güncellenir.
@@ -61,13 +61,13 @@
 - **Orchestrator:** Turborepo.
 - **CMS:** Nuxt Content (landing içerikleri). Panelde CRM yok.
 - **Panel UI:** Naive UI, varsayılan açık/koyu tema. Utility sınıfı ve özel görsel sınıf yok.
-- **Tip paylaşımı:** Zod-first — `@app/contracts` tek doğruluk kaynağı.
+- **Tip paylaşımı:** Zod-first — `@abinest/contracts` tek doğruluk kaynağı.
 - **Yetkilendirme:** Tek katmanlı basit rol modeli (permission RBAC YOK):
   - **Platform (`User.role`):** `USER` | `ADMIN` — JWT claim `role`; `@Roles(...)` guard.
 - **Panel layout:** Temel app shell + auth layout template'te hazır gelir.
 - **Email templating:** MJML (hardcoded template'ler), API içindeki mail modülünde.
   Transport provider-agnostic. Görsel editör ileride gerekirse eklenir — şimdilik YOK.
-- **Versiyonlama:** Changesets (`fixed: @app/*`). Akış: `pnpm changeset` →
+- **Versiyonlama:** Changesets (`fixed: @abinest/*`). Akış: `pnpm changeset` →
   `pnpm version-packages` → commit → `pnpm release` (root `package.json` version → tag + push).
 - **Landing SEO:** `@nuxtjs/seo` tek kurulum; Content frontmatter ile sayfa SEO'su;
   staging/dev noindex (`NUXT_SITE_ENV`).
@@ -83,7 +83,7 @@
 ## 4. Repo Yapısı
 
 ```
-abitrack/
+abinest/
 ├── apps/
 │   ├── api/           # NestJS
 │   ├── panel/         # Vue 3 SPA (Vite + Naive UI)
@@ -123,13 +123,13 @@ abitrack/
   tutarlı formatta döner. `try/catch` dağınıklığı yok.
 - **Standart hata formatı:** RFC 7807 `application/problem+json`
   (`type`, `title`, `status`, `detail`, `code`, `traceId`).
-- **Paylaşılan hata kodları:** `@app/contracts` içinde merkezi `ErrorCode` enum'u
+- **Paylaşılan hata kodları:** `@abinest/contracts` içinde merkezi `ErrorCode` enum'u
   (ör. `AUTH_INVALID_CREDENTIALS`, `USER_NOT_FOUND`, `VALIDATION_FAILED`). API ve
   frontend aynı kodları paylaşır → i18n mesaj eşlemesi ve tip güvenli hata yönetimi.
 - **Pagination standardı:** Tüm liste endpoint'leri aynı sözleşme.
   - Cursor-based (varsayılan): `?limit=` + `?cursor=`; yanıt `{ data, nextCursor, hasMore }`.
   - Filtre/sort konvansiyonu: `?sort=field:asc|desc`, `?filter[field]=value`.
-  - Yanıt zarfı ve parametreler `@app/contracts` şemalarıyla tiplenir.
+  - Yanıt zarfı ve parametreler `@abinest/contracts` şemalarıyla tiplenir.
 - **Idempotency:** Kritik mutation'larda `Idempotency-Key` header desteği (opsiyonel, ileride).
 
 ### Altyapı
@@ -187,14 +187,14 @@ abitrack/
 
 ## 7. Paylaşılan Paketler
 
-- **`@app/contracts`** — Zod şemaları → hem NestJS (nestjs-zod) hem frontend form
+- **`@abinest/contracts`** — Zod şemaları → hem NestJS (nestjs-zod) hem frontend form
   validation hem TanStack Query tipleri. Job payload, event, config şemaları da burada.
   Ayrıca **paylaşılan `ErrorCode` enum'u** + pagination/hata yanıt zarfı şemaları
   (modüller ve frontend arası ortak sözleşme).
-- **`@app/config`** — env schema + parse/validate.
-- **`@app/logger`** — Pino instance + context helpers.
-- **`@app/eslint-config`** — detaylı ESLint + Prettier.
-- **`@app/tsconfig`** — base/nest/vue/nuxt tsconfig'leri.
+- **`@abinest/config`** — env schema + parse/validate.
+- **`@abinest/logger`** — Pino instance + context helpers.
+- **`@abinest/eslint-config`** — detaylı ESLint + Prettier.
+- **`@abinest/tsconfig`** — base/nest/vue/nuxt tsconfig'leri.
 
 ---
 
@@ -256,7 +256,7 @@ abitrack/
 - [ ] Audit log
 
 ### Faz 3 — Contracts & Panel
-- [x] `@app/contracts` (Zod) + nestjs-zod entegrasyonu
+- [x] `@abinest/contracts` (Zod) + nestjs-zod entegrasyonu
 - [x] Panel iskeleti (Vite + Vue + Naive UI)
 - [x] Temel layout (app shell: sidebar + topbar, auth layout, light/dark)
 - [x] Auth akışları + org switcher + role-aware menü/guard
@@ -292,15 +292,15 @@ abitrack/
 - `2026-07-23` — Panelde temel layout (app shell + auth layout) kapsama eklendi.
 - `2026-07-24` — Email templating: MJML secildi
 - `2026-07-24` — Versiyonlama: Changesets seçildi (Faz 0'a taşındı, çekirdek tooling).
-- `2026-07-26` — Changesets kuruldu (`fixed: @app/*`, privatePackages version). Root scriptler:
+- `2026-07-26` — Changesets kuruldu (`fixed: @abinest/*`, privatePackages version). Root scriptler:
   `changeset` / `version-packages` / `release` (root `package.json` version → tag + push).
 - `2026-07-24` — API standartları eklendi: merkezi exception handler + RFC 7807, paylaşılan
   `ErrorCode` enum (contracts), cursor-based pagination standardı.
 - `2026-07-24` — Environment stratejisi (dev/staging/prod) + `.env.example` kararlaştırıldı.
-- `2026-07-25` — Generic pagination/filter/sort standardı `@app/contracts`'a eklendi:
+- `2026-07-25` — Generic pagination/filter/sort standardı `@abinest/contracts`'a eklendi:
   cursor-based query (`limit`/`cursor`/`sort`/`filter`) + `{ data, nextCursor, hasMore }`
   yanıt zarfı factory'leri, `buildCursorPage` helper'ı.
-- `2026-07-25` — Pino logging kuruldu: `@app/logger` (structured JSON / dev pretty, secret
+- `2026-07-25` — Pino logging kuruldu: `@abinest/logger` (structured JSON / dev pretty, secret
   redaction) + API'de `nestjs-pino`. `x-request-id` korelasyonu (log + response header) ve
   authenticated isteklerde `tenantId`/`userId` alanları; exception filter aynı `traceId`'yi paylaşır.
 - `2026-07-25` — Storage modülü kuruldu: backend-agnostic `StorageService` arayüzü +
@@ -312,7 +312,7 @@ abitrack/
 - `2026-07-26` — Panel UI: PrimeVue **5** + `@primeuix/themes`; lisans `VITE_PRIMEUI_LICENSE` ile.
 - `2026-07-26` — Panel UI: PrimeVue lisansından çıkıldı.
 - `2026-07-26` — Landing (`apps/web`) initialize: Nuxt 4 + Nuxt Content (`content` template),
-  paket `@app/web`, port `3001`, shared ESLint/Prettier + turbo (`web:dev` / `web:build`).
+  paket `@abinest/web`, port `3001`, shared ESLint/Prettier + turbo (`web:dev` / `web:build`).
   Node `engines` **>= 22.19** (Nuxt 4.5); Content için `better-sqlite3` eklendi.
 - `2026-07-26` — Landing i18n: `@nuxtjs/i18n` (`en`/`tr`, `prefix_except_default`) + Nuxt
   Content locale koleksiyonları (`content_en` / `content_tr`, fallback default locale).
@@ -331,7 +331,7 @@ abitrack/
   `Default.satori` OG template; `NUXT_SITE_*` env (dev/staging noindex, prod index).
   Canonical/hreflang i18n ile.
 - `2026-07-26` — Root `README.md`: template odaklı kurulum, uygulama özeti, Docker/CI/release
-  ve yeni repo türetirken `abitrack` rename checklist'i eklendi.
+  ve yeni repo türetirken `abinest` rename checklist'i eklendi.
 - `2026-08-05` — Multi-tenancy template’ten tamamen kaldırıldı (Organization / Membership /
   JWT org claim / switch-org / MembershipRoles). Auth = User + `UserRole` only.
   Gerekirse proje bazında eklenir.
@@ -344,3 +344,23 @@ abitrack/
 - `2026-10-14` — Notification modülü her zaman yüklenir. `NOTIFICATION_ENABLED` kapalıyken
   `NotificationService` iş yapmaz ve disabled loglar; BullMQ ve Redis bağlanmaz. Proje
   bildirimleri `ProjectNotifier` üzerinden gider. `DisabledJoinNotifier` ve `JOIN_NOTIFIER` kalktı.
+- `2026-11-13` — Plugin runtime: her çalışan plugin API process'inde kendi `worker_threads`
+  worker'ında çalışır (host `apps/api/src/plugins`, RPC `birpc`). Bu bir **hata izolasyonu**dur,
+  güvenlik sınırı değil: worker aynı process'te `fs` / `env` / `child_process` erişimini korur.
+  Route/command kaydı `start` boyunca worker'da buffer'lanır, `start` bitince host tek seferde
+  doğrular (ya hepsi ya hiçbiri). Zaman aşımı ve liveness ayarları `PLUGIN_*` env'leri ile
+  host config'inde; worker ölünce otomatik restart yok, `enabled` değişmez. Dev hot reload: `PLUGINS_WATCH` (verilmezse `development`'ta açık, production/test'te kapalı) açıkken chokidar her plugin'in `dist/index.js` ve `plugin.json` dosyasını izler; değişimde (300 ms debounce, plugin başına seri) yalnız o plugin stop-then-start ile yeniden yüklenir. Reload'da `db.migrate` false'tur (yeni migration için API restart ya da plugin'i kapat/aç). Kök `pnpm dev` yalnız API + panel çalıştırır; plugin source'unu derletmek için plugin klasöründe `pnpm dev` (`abinest watch`) çalıştırılır.
+- `2026-11-13` — **Rebrand: abitrack → abinest.** Ürün ve GitHub org/repo (`abinest/abinest`)
+  `abinest` oldu; workspace scope'u `@app/*` yerine `@abinest/*`. Plugin bundler
+  `packages/cli` altına taşındı (`@abinest/cli`, bin `abinest`). Tarayıcı storage anahtarları
+  (`abinest.theme`, `abinest.locale` vb.) migration olmadan yeniden adlandırıldı; gerçek kullanıcı
+  yok, bu yüzden tercihler bir kez sıfırlanır. `auth.store.ts` içindeki eski token temizliği
+  (`LEGACY_*_TOKEN_KEY`, `purgeLegacyTokenStorage`) kaldırıldı. Eski adla derlenmiş
+  plugin `dist` çıktıları `@app/plugin-sdk-server`'ı import eder ve yeniden derlenmelidir.
+- `2026-11-13` — **Paket dağıtımı: GitHub Packages.** `packages/*` (altı paket) `X.Y.Z` tag'inde
+  GitHub Packages npm registry'sine (`https://npm.pkg.github.com`) yayınlanır. Yayın
+  `pnpm -r --filter "./packages/*" publish --no-git-checks` ile yapılır; `changeset publish`
+  per-package tag ürettiği için kullanılmaz. `scripts/check-release-versions.mjs` upload'dan önce
+  tüm sürümlerin tag ile eşleştiğini ve manifest metadata'sını (`publishConfig.registry`,
+  `repository`, `private` yok) doğrular. Görünürlük `repository` bağlantısı üzerinden repo'dan
+  (private) gelir. Aynı sürüm yeniden yayınlanmaz; hatalı sürüm yeni patch ile düzeltilir.

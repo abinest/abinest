@@ -1,4 +1,4 @@
-# abitrack
+# abinest
 
 Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başkalarını e-posta ile davet eder ve iş o projenin içinde döner.
 
@@ -20,11 +20,11 @@ Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başk
 | Monorepo      | pnpm workspaces + Turborepo                       |
 | API           | NestJS + Prisma (PostgreSQL)                      |
 | Panel         | Vue 3 SPA (Vite + Naive UI)                       |
-| Contracts     | Zod-first `@app/contracts` (tek doğruluk kaynağı) |
+| Contracts     | Zod-first `@abinest/contracts` (tek doğruluk kaynağı) |
 | Queue / cache | Redis + BullMQ                                    |
 | Storage       | S3 uyumlu (MinIO / AWS S3)                        |
 | Mail          | SMTP + MJML                                       |
-| Logging       | Pino (`@app/logger`)                              |
+| Logging       | Pino (`@abinest/logger`)                              |
 | CI / release  | GitHub Actions + Changesets + GHCR                |
 
 **Gereksinimler:** Node `>= 22.19`, pnpm `>= 10`.
@@ -47,7 +47,7 @@ infra/docker/   Dockerfile'lar + Swarm stack
 bruno/          API koleksiyonu
 ```
 
-Paket adları `@app/*` şeklindedir (`@app/api`, `@app/panel`, …).
+Paket adları `@abinest/*` şeklindedir (`@abinest/api`, `@abinest/panel`, …).
 
 ---
 
@@ -75,10 +75,10 @@ Postgres yerel olarak ayakta olmalıdır. Redis, MinIO ve Mailpit yalnızca ilgi
 ### 3. Veritabanı
 
 ```bash
-pnpm --filter @app/api db:generate
-pnpm --filter @app/api db:migrate
+pnpm --filter @abinest/api db:generate
+pnpm --filter @abinest/api db:migrate
 # isteğe bağlı:
-pnpm --filter @app/api db:seed
+pnpm --filter @abinest/api db:seed
 ```
 
 ### 4. Geliştirme sunucuları
@@ -103,7 +103,7 @@ Panel, Vite üzerinden `/api` yolunu API'ye proxy eder. `VITE_API_BASE_URL=/api/
 | `pnpm test`                         | Turbo test             |
 | `pnpm build`                        | Tüm paketleri derle    |
 | `pnpm changeset`                    | Changeset ekle         |
-| `pnpm version-packages`             | Sürüm + CHANGELOG bump |
+| `pnpm changeset:version`             | Sürüm + CHANGELOG bump |
 | `pnpm release`                      | Tag (`X.Y.Z`) + push   |
 
 ---
@@ -150,16 +150,55 @@ Repoda yalnızca `.env.example` dosyaları commit edilir.
 İmajlar: `infra/docker/api/Dockerfile`, `infra/docker/panel/Dockerfile`.
 
 `main` üzerindeki [`.github/workflows/build.yml`](./.github/workflows/build.yml) değişen paketleri derler.
-Tag akışı: `pnpm changeset` → `pnpm version-packages` → commit → `pnpm release`.
-[`.github/workflows/release.yml`](./.github/workflows/release.yml) `api` ve `panel` imajlarını GHCR'ye gönderir.
+Tag akışı: `pnpm changeset` → `pnpm changeset:version` → commit → `pnpm release`.
+[`.github/workflows/release.yml`](./.github/workflows/release.yml) `api` ve `panel` imajlarını GHCR'ye gönderir; ayrıca `packages/*` altındaki paketleri GitHub Packages'a yayınlar (tag ile paket sürümleri eşleşmezse job başlamadan fail olur).
 
-Changesets, `@app/*` paketlerini birlikte bump eder. Root `package.json` `version` alanı tag kaynağıdır.
+Changesets, `@abinest/*` paketlerini birlikte bump eder. Root `package.json` `version` alanı tag kaynağıdır.
+
+### Release
+
+1. **Hazırlık:** `main` güncel ve working tree temiz olsun. `pnpm exec turbo run lint`, `pnpm typecheck` ve `pnpm test` geçmeli.
+2. **Changeset ekle:** `pnpm changeset` çalıştır, değişen paketleri ve bump türünü (patch / minor / major) seç, özeti yaz. Oluşan `.changeset/*.md` dosyasını commit'le. Paketler tek grupta (`fixed`) olduğu için hepsi aynı sürüme çıkar.
+3. **Sürümü yükselt:** `pnpm changeset:version` çalıştır. `packages/*`, `apps/*` ve `plugins/*` sürümleri ile `CHANGELOG.md` dosyaları güncellenir.
+4. **Root sürümünü eşitle:** Root `package.json` `version` alanını Changesets bump etmez; elle aynı sürüme (`X.Y.Z`) çek. Tag bu alandan üretilir ve release workflow'u paket sürümleri tag ile eşleşmezse fail olur.
+5. **Commit'le:** `git commit -am "Release X.Y.Z"`. Working tree temiz olmalı.
+6. **Tag at ve push et:** `pnpm release` çalıştır. `X.Y.Z` tag'ini (başında `v` yok) oluşturur, `HEAD` ve tag'i `origin`'e gönderir.
+7. **Workflow'u izle** (GitHub → Actions → Release):
+   - `publish-packages`: sürümleri tag ile karşılaştırır, `packages/*` paketlerini GitHub Packages'a yayınlar.
+   - `github-release`: paket yayınından sonra `CHANGELOG.md` notlarıyla GitHub Release'i oluşturur. Image onayını beklemez.
+   - `build-and-push`: `docker-release` environment'ında onay bekler. **Review deployments** ile onaylayınca `api` ve `panel` imajları GHCR'ye gider.
+8. **Doğrula:** Repo → Packages altında altı paketi, Releases altında `X.Y.Z` sürümünü ve onaydan sonra GHCR imajlarını kontrol et.
+
+Hata olursa: yayınlanmış bir paket sürümü ezilemez, düzeltmeyi yeni bir patch sürümüyle çıkar. Job'ı yeniden çalıştırmak güvenlidir; zaten yayınlanmış sürümler atlanır.
+
+---
+
+## Paketleri kullanma
+
+`packages/*` paketleri (`@abinest/contracts`, `logger`, `plugin-sdk-server`, `cli`, `eslint-config`, `tsconfig`) GitHub Packages npm registry'sine yayınlanır (`https://npm.pkg.github.com`). Repo private olduğu için paketlere yalnız `abinest` org üyeleri erişir; GitHub Packages public paketlerde bile token ister.
+
+1. `read:packages` yetkisi olan bir PAT (classic) oluşturun ve `GITHUB_TOKEN` ortam değişkenine koyun.
+2. Projenizin `.npmrc` dosyasına ekleyin:
+
+   ```
+   @abinest:registry=https://npm.pkg.github.com
+   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+   ```
+
+3. Kurun:
+
+   ```bash
+   pnpm add @abinest/plugin-sdk-server
+   pnpm add -D @abinest/cli
+   ```
+
+Scope satırı zorunludur: `@abinest/cli` bağımlılıkları (`@abinest/logger` vb.) de aynı registry'den çözülür.
 
 ---
 
 ## Contracts
 
-`@app/contracts` tek kaynaktır: istek ve yanıt Zod şemaları, `ErrorCode`, cursor sayfalama (`limit` / `cursor` / `sort` / `filter` → `{ data, nextCursor, hasMore }`).
+`@abinest/contracts` tek kaynaktır: istek ve yanıt Zod şemaları, `ErrorCode`, cursor sayfalama (`limit` / `cursor` / `sort` / `filter` → `{ data, nextCursor, hasMore }`).
 
 Yeni bir DTO önce contracts'a eklenir. API ve panel oradan türetir.
 

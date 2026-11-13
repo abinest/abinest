@@ -2,8 +2,8 @@
 
 ## 1. Contracts and schema
 
-- [x] 1.1 Drop `accessToken` and `refreshToken` from `authSessionSchema`. Remove `refreshSchema` (or stop exporting it). Remove `refreshToken` from `changePasswordSchema`. Verify with `pnpm --filter @app/contracts typecheck` that auth session is only `{ user }` and change-password accepts only `currentPassword` + `newPassword`.
-- [x] 1.2 Replace Prisma `RefreshToken` with `Session` exactly as `specs/auth-session` requires (`tokenHash` unique, `expiresAt`, `idleExpiresAt`, nullable `revokedAt`/`userAgent`/`ip`, `createdAt`, `User` Cascade, `@@index([userId])`, `@@index([expiresAt])`, `@@map("sessions")`; `User.sessions`; no `family` / `updatedAt`; drop `refresh_tokens`). Create the migration only via `pnpm --filter @app/api db:create-migration -- --name replace_refresh_with_sessions`, then `pnpm --filter @app/api db:generate`. Verify `prisma validate` and that generated SQL matches the delta spec (no hand-edited SQL, no backfill).
+- [x] 1.1 Drop `accessToken` and `refreshToken` from `authSessionSchema`. Remove `refreshSchema` (or stop exporting it). Remove `refreshToken` from `changePasswordSchema`. Verify with `pnpm --filter @abinest/contracts typecheck` that auth session is only `{ user }` and change-password accepts only `currentPassword` + `newPassword`.
+- [x] 1.2 Replace Prisma `RefreshToken` with `Session` exactly as `specs/auth-session` requires (`tokenHash` unique, `expiresAt`, `idleExpiresAt`, nullable `revokedAt`/`userAgent`/`ip`, `createdAt`, `User` Cascade, `@@index([userId])`, `@@index([expiresAt])`, `@@map("sessions")`; `User.sessions`; no `family` / `updatedAt`; drop `refresh_tokens`). Create the migration only via `pnpm --filter @abinest/api db:create-migration -- --name replace_refresh_with_sessions`, then `pnpm --filter @abinest/api db:generate`. Verify `prisma validate` and that generated SQL matches the delta spec (no hand-edited SQL, no backfill).
 
 ## 2. API session, cookies, CSRF, CORS
 
@@ -24,7 +24,7 @@
 
 ## 5. Panel
 
-- [x] 5.1 `http`: `withCredentials: true`, no `Authorization`, attach `X-CSRF-Token` from the `csrf` cookie. Remove token persistence and `refreshSession` from `auth.store`. Hydrate via `GET /auth/csrf` then `GET /auth/me`; `401` → signed out (no refresh). `isAuthenticated` from `user != null`. Boot deletes leftover `abitrack.accessToken` / `abitrack.refreshToken`. Verify typecheck and that the store exports no token fields.
+- [x] 5.1 `http`: `withCredentials: true`, no `Authorization`, attach `X-CSRF-Token` from the `csrf` cookie. Remove token persistence and `refreshSession` from `auth.store`. Hydrate via `GET /auth/csrf` then `GET /auth/me`; `401` → signed out (no refresh). `isAuthenticated` from `user != null`. Boot deletes leftover `abinest.accessToken` / `abinest.refreshToken`. Verify typecheck and that the store exports no token fields.
 - [x] 5.2 Router waits for session hydrate. Login/register/logout and `ProfileView` send no refresh token. Avatar preview uses same-origin `src` to `GET /auth/me/avatar` (session cookie; no blob fetch). Verify login → reload stays signed in without storage keys, logout returns to auth screens, password form body has only the two password fields.
 - [x] 5.3 `useRealtimeSocket` connects with `withCredentials` and no `auth.token`; watch `user` instead of `accessToken`. Verify the composable no longer reads a token from the store.
 
@@ -34,4 +34,4 @@
 
 ## 7. Verification
 
-- [x] 7.1 Run `pnpm --filter @app/contracts typecheck`, `pnpm --filter @app/api typecheck`, `pnpm --filter @app/api test`, and `pnpm --filter @app/panel typecheck`; fix failures until all pass.
+- [x] 7.1 Run `pnpm --filter @abinest/contracts typecheck`, `pnpm --filter @abinest/api typecheck`, `pnpm --filter @abinest/api test`, and `pnpm --filter @abinest/panel typecheck`; fix failures until all pass.

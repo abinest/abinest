@@ -26,6 +26,6 @@ Sohbet, özel oda, grup ve thread gövdesi düz textarea. Kalın, kod, liste ve 
 ## Impact
 
 - `apps/panel`: `MessageComposer`, `ThreadComposer`, `MessageStream`, `ThreadCard`. `en` / `tr` metinleri. Yeni editör bağımlılığı. Akıştaki düz `NText` gövde basımı kalkar.
-- API, Prisma ve `@app/contracts` değişmez. Yeni tablo, kolon veya migration yoktur.
+- API, Prisma ve `@abinest/contracts` değişmez. Yeni tablo, kolon veya migration yoktur.
 - `design.md` bu akışın diyagramını içermelidir: iki composer yoğunluğu, tek alan, markdown string, ayrı renderer.
 - Sürmekte olan `panel-directory-shell` composer'ı düz textarea ve gövdeyi düz metin olarak yazar. Bu değişiklik o ekran davranışının yerine geçer; o change'in spec dosyası burada düzenlenmez.

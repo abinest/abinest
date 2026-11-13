@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 /**
  * Shared base ESLint flat config: TypeScript (type-aware) + import hygiene + Prettier.
  * Framework-specific rules (Vue, Nest, …) live in each app's own eslint.config.
- * Consumers: `import base from "@app/eslint-config"` then spread/extend.
+ * Consumers: `import base from "@abinest/eslint-config"` then spread/extend.
  */
 export default tseslint.config(
   {
@@ -103,6 +103,17 @@ export default tseslint.config(
       "no-console": ["warn", { allow: ["warn", "error"] }],
       "prefer-const": "error",
       "object-shorthand": "error",
+    },
+  },
+
+  {
+    name: "app/specs",
+    files: ["**/*.spec.ts", "**/*.test.ts"],
+    rules: {
+      "@typescript-eslint/no-empty-function": "off",
+      "@typescript-eslint/no-floating-promises": "off",
+      "@typescript-eslint/require-await": "off",
+      "@typescript-eslint/unbound-method": "off",
     },
   },
 

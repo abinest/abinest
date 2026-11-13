@@ -30,7 +30,7 @@ The implementation crosses the shell, API, database, and authorization boundarie
 
 ## Impact
 
-- `@app/contracts`: strict search query, opaque group cursors, people/message result schemas, preview, room context, and a single grouped response schema.
+- `@abinest/contracts`: strict search query, opaque group cursors, people/message result schemas, preview, room context, and a single grouped response schema.
 - `apps/api`: a search controller/service, parameterized trigram queries, room-access predicates, result mapping, unit/integration tests, and Bruno requests.
 - `apps/api/prisma/schema.prisma`: four GIN trigram indexes; no persisted columns or relations.
 - `apps/api/prisma/migrations`: one create-only migration enabling `pg_trgm` and creating the generated indexes; no data backfill.

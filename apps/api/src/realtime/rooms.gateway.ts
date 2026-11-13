@@ -7,7 +7,7 @@ import {
   roomSubscribeErrorSchema,
   roomSubscribeSchema,
   roomUnsubscribeSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Logger } from "@nestjs/common";
 import {
   ConnectedSocket,

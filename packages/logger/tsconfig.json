@@ -1,5 +1,5 @@
 {
-  "extends": "@app/tsconfig/base.json",
+  "extends": "@abinest/tsconfig/base.json",
   "compilerOptions": {
     "module": "NodeNext",
     "moduleResolution": "NodeNext",

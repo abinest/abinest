@@ -3,7 +3,7 @@ import {
   MESSAGE_MENTIONED_NOTIFICATION_TYPE,
   type MessageMentionKind,
   NotificationChannel,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";

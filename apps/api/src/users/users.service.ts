@@ -7,7 +7,7 @@ import {
   ErrorCode,
   type SortDirection,
   type UpdateAdminUserInput,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
@@ -21,7 +21,7 @@ export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(query: AdminUserListQuery): Promise<AdminUserListPage> {
-    const where: Prisma.UserWhereInput = {};
+    const where: Prisma.UserWhereInput = { role: { not: "BOT" } };
     const role = query.filter?.role;
     if (role === "ADMIN" || role === "USER") {
       where.role = role;
@@ -67,7 +67,7 @@ export class UsersService {
       select: userPublicSelect,
     });
 
-    if (!user) {
+    if (!user || user.role === "BOT") {
       throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
     }
 
@@ -81,9 +81,9 @@ export class UsersService {
 
     const existing = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, role: true },
     });
-    if (!existing) {
+    if (!existing || existing.role === "BOT") {
       throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
     }
 
@@ -107,7 +107,7 @@ export class UsersService {
         where: { id },
         select: { id: true, role: true },
       });
-      if (!existing) {
+      if (!existing || existing.role === "BOT") {
         throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
       }
 

@@ -1,4 +1,4 @@
-import { type AdminUser } from "@app/contracts";
+import { type AdminUser } from "@abinest/contracts";
 
 import { type Prisma } from "../generated/prisma/client";
 
@@ -16,6 +16,9 @@ export type PublicUserRow = Prisma.UserGetPayload<{ select: typeof userPublicSel
 
 /** Serializes a user row without secrets. Dates are ISO strings. */
 export function toAdminUser(row: PublicUserRow): AdminUser {
+  if (row.role !== "USER" && row.role !== "ADMIN") {
+    throw new Error("BOT accounts are not admin-visible");
+  }
   return {
     id: row.id,
     email: row.email,

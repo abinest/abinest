@@ -36,7 +36,7 @@
 process(input: Buffer, profiles: ImageProfileName[]): Promise<ImageVariant[]>
 ```
 
-`ImageProfileName` = `"thumb" | "sm" | "md" | "lg"`. Katalog feature-local; HTTP olmadığı için `@app/contracts`'a public schema yok. `IMAGE_PROCESS_FAILED` contracts'ta; default status **422** (işlenemeyen girdi). Profil listesi hataları mevcut `VALIDATION_FAILED`.
+`ImageProfileName` = `"thumb" | "sm" | "md" | "lg"`. Katalog feature-local; HTTP olmadığı için `@abinest/contracts`'a public schema yok. `IMAGE_PROCESS_FAILED` contracts'ta; default status **422** (işlenemeyen girdi). Profil listesi hataları mevcut `VALIDATION_FAILED`.
 
 Doğrulama sırası: boş liste / unknown / duplicate → `VALIDATION_FAILED` (sharp'a gitmeden). Sonra decode + encode; fail → `IMAGE_PROCESS_FAILED`, kısmi dizi yok.
 

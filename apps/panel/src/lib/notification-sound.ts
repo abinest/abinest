@@ -1,8 +1,8 @@
-import { type NotificationSoundMode } from "@app/contracts";
+import { type NotificationSoundMode } from "@abinest/contracts";
 
 export const NOTIFICATION_SOUND_BATCH_MS = 400;
 export const NOTIFICATION_SOUND_COOLDOWN_MS = 3_000;
-export const NOTIFICATION_SOUND_CHANNEL = "abitrack.notification-sound";
+export const NOTIFICATION_SOUND_CHANNEL = "abinest.notification-sound";
 
 export type NotificationSoundKind = "general" | "mention";
 

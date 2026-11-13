@@ -3,7 +3,7 @@ import {
   realtimeEventSchema,
   roomSubscribeAckSchema,
   roomSubscribeErrorSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { io, type Socket } from "socket.io-client";
 import { type ComputedRef, computed, watch } from "vue";
 

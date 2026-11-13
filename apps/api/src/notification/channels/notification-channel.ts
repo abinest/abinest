@@ -1,4 +1,4 @@
-import { type NotificationChannel as ChannelName } from "@app/contracts";
+import { type NotificationChannel as ChannelName } from "@abinest/contracts";
 
 /** Context passed to every channel adapter when delivering a notification. */
 export interface NotificationSendContext {

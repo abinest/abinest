@@ -8,7 +8,7 @@ export type AppLocale = "en" | "tr";
 
 export const SUPPORTED_LOCALES: AppLocale[] = ["en", "tr"];
 
-const LOCALE_STORAGE_KEY = "abitrack.locale";
+const LOCALE_STORAGE_KEY = "abinest.locale";
 
 function resolveInitialLocale(): AppLocale {
   const stored = localStorage.getItem(LOCALE_STORAGE_KEY);

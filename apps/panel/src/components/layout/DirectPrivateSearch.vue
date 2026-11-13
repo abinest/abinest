@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type PrivateUserSearchItem } from "@app/contracts";
+import { type PrivateUserSearchItem } from "@abinest/contracts";
 import { PlusIcon } from "@lucide/vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NIcon, NInput, NPopover, NSpin, NText, useMessage } from "naive-ui";

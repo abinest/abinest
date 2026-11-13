@@ -1,4 +1,4 @@
-import { type NotificationChannel } from "@app/contracts";
+import { type NotificationChannel } from "@abinest/contracts";
 import { Injectable, Optional } from "@nestjs/common";
 
 import { EmailChannel } from "./email.channel";

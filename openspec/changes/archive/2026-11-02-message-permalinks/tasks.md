@@ -3,12 +3,12 @@
 ## 1. API: tek mesaj okuma
 
 - [x] 1.1 `MessagesService.get` ekle: `findUnique` yoksa `MESSAGE_NOT_FOUND`, oda görünmezse `ROOM_NOT_FOUND`, başarıda mevcut `toMessage` şekli. Service spec ile chat mesajı, thread cevabı (`parentId` dolu), unknown id ve gizli oda senaryolarını doğrula.
-- [x] 1.2 `GET messages/:id` controller + `bruno/messages/get.bru`. Auth’suz 401 olduğunu Bruno veya e2e beklentisiyle doğrula. `findThreadRoot` kullanılmayacak; panel client’ına `messagesApi.get` ekle ve `pnpm --filter @app/api test` ile get spec’lerin geçtiğini doğrula.
+- [x] 1.2 `GET messages/:id` controller + `bruno/messages/get.bru`. Auth’suz 401 olduğunu Bruno veya e2e beklentisiyle doğrula. `findThreadRoot` kullanılmayacak; panel client’ına `messagesApi.get` ekle ve `pnpm --filter @abinest/api test` ile get spec’lerin geçtiğini doğrula.
 
 ## 2. Panel rota ve aktif oda
 
 - [x] 2.1 `/rooms/:roomId/messages/:messageId` redirect’ini kaldır; `name: "room-message"` aynı `RoomView`. `routeActiveRoomId` hem `rooms` hem `room-message` için `params.roomId` dönsün. `AppLayout` `RouterView` key yalnız `roomId` olsun. Login `redirect=fullPath` ile permalink’e döndüğünü ve dizin satırının hâlâ `rooms` açtığını doğrula.
-- [x] 2.2 `RoomView` `messageId` varsa `messagesApi.get` yapsın; `roomId` uyuşmazsa kanonik path’e `replace`; `MESSAGE_NOT_FOUND` / `ROOM_NOT_FOUND` sayfada `errors.*`, composer yok. Kind’e göre `MessageStream` veya `ThreadList`’e `focusMessageId` geç. `pnpm --filter @app/panel typecheck` geçsin.
+- [x] 2.2 `RoomView` `messageId` varsa `messagesApi.get` yapsın; `roomId` uyuşmazsa kanonik path’e `replace`; `MESSAGE_NOT_FOUND` / `ROOM_NOT_FOUND` sayfada `errors.*`, composer yok. Kind’e göre `MessageStream` veya `ThreadList`’e `focusMessageId` geç. `pnpm --filter @abinest/panel typecheck` geçsin.
 
 ## 3. Sohbet around penceresi
 
@@ -23,4 +23,4 @@
 ## 5. Zil ve doğrulama
 
 - [x] 5.1 `NotificationBell`: `message.mentioned` + dolu `roomId`/`messageId` satır tıkı popover’ı kapatsın, `markRead` yapsın, permalink’e gitsin. Mark fail olsa da gezinsin; hata destinasyonda. Göz `@click.stop`, rota değişmesin. `project.member_joined` gezdirmesin. Mention tıkının Unread’den düşürdüğünü doğrula.
-- [x] 5.2 `pnpm --filter @app/api typecheck`, `pnpm --filter @app/panel typecheck` ve ilgili lint/test scriptlerinin geçtiğini doğrula. Elle: sohbet around + live şerit, thread kök/cevap odak, zaman kopyası, mention zil, yanlış oda `replace`, 404 kodları, `/rooms/:roomId` ilk boyasının hâlâ en yeni sayfa olduğunu.
+- [x] 5.2 `pnpm --filter @abinest/api typecheck`, `pnpm --filter @abinest/panel typecheck` ve ilgili lint/test scriptlerinin geçtiğini doğrula. Elle: sohbet around + live şerit, thread kök/cevap odak, zaman kopyası, mention zil, yanlış oda `replace`, 404 kodları, `/rooms/:roomId` ilk boyasının hâlâ en yeni sayfa olduğunu.

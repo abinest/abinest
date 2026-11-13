@@ -1,0 +1,30 @@
+meta {
+  name: Patch Disable
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/plugins/hello
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "enabled": false
+  }
+}
+
+tests {
+  test("disables hello", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().pluginId).to.equal("hello");
+    expect(res.getBody().enabled).to.equal(false);
+    expect(res.getBody().running).to.equal(false);
+  });
+}

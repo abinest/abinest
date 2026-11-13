@@ -1,4 +1,4 @@
-import { type JoinTokenDuration, type JoinTokenStatus } from "@app/contracts";
+import { type JoinTokenDuration, type JoinTokenStatus } from "@abinest/contracts";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

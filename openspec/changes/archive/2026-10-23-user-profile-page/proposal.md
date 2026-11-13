@@ -25,7 +25,7 @@ Kullanıcı kendi `name`, avatar ve şifresini yönetecek bir yüzeye sahip değ
 ## Impact
 
 - DB: `User.avatarUpdatedAt` (DateTime?, nullable); create-only migration; hard-reset (backfill yok).
-- `@app/contracts`: profile update / change-password / avatar size şemaları; `publicUser`’a `avatarUpdatedAt`; gerekirse yeni error code’lar.
+- `@abinest/contracts`: profile update / change-password / avatar size şemaları; `publicUser`’a `avatarUpdatedAt`; gerekirse yeni error code’lar.
 - `apps/api`: auth/profile uçları; storage + image-process entegrasyonu; Bruno; birim testleri. `STORAGE_ENABLED` kapalıyken avatar yazma/okuma yok.
 - `apps/panel`: `/profile` view, route, UserMenu link, i18n; avatar preview via session-cookie image URL (`NAvatar` `:src`), not blob fetch.
 - `files`, `image-process`, `admin-users`, oda mesajları / `PersonAvatar` davranış gereksinimleri değişmez (image-process yalnızca çağrılır).

@@ -16,7 +16,7 @@ Kimliği doğrulanmış kabuk `AppLayout.vue` içindedir: 240 px `AppSidebar`, 5
 
 - Arama kutusuna davranış bağlamak. Ayrı bir süzgeç composable'ı yok.
 - `lastReadAt` yazmak, okunmamış işareti, mesaj gövdesi araması, WebSocket.
-- API, Prisma veya `@app/contracts` değiştirmek.
+- API, Prisma veya `@abinest/contracts` değiştirmek.
 
 ## Decisions
 

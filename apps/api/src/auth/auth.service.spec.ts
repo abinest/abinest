@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { AVATAR_MAX_BYTE_SIZE, defaultStatusForCode, ErrorCode } from "@app/contracts";
+import { AVATAR_MAX_BYTE_SIZE, defaultStatusForCode, ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type ImageProcessService } from "../image-process/image-process.service";
@@ -187,6 +187,35 @@ describe("AuthService profile", () => {
     expect(issued.session).not.toHaveProperty("refreshToken");
     expect(sessions.create).toHaveBeenCalledWith("user-1", { userAgent: "ua" });
     verifyMock.mockRestore();
+  });
+
+  it("rejects BOT login as invalid credentials", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...userRow,
+      email: "hello@bot.example.com",
+      role: "BOT",
+    });
+    await expect(
+      service.login({ email: "hello@bot.example.com", password: "password-123" }, {}),
+    ).rejects.toMatchObject({ code: ErrorCode.AUTH_INVALID_CREDENTIALS });
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("register creates a USER", async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockResolvedValue(userRow);
+    sessions.create.mockResolvedValue({ rawToken: "raw-sid", sessionId: "sess-1" });
+
+    const issued = await service.register(
+      { email: "ada@example.com", password: "password-123", name: "Ada" },
+      {},
+    );
+
+    const createArg: unknown = (prisma.user.create.mock.calls as unknown[][])[0]?.[0];
+    expect(createArg).toMatchObject({
+      data: { email: "ada@example.com", name: "Ada" },
+    });
+    expect(issued.session.user.role).toBe("USER");
   });
 
   it("logout revokes the presented sid", async () => {

@@ -1,4 +1,4 @@
-import { type UserRole } from "@app/contracts";
+import { type UserRole } from "@abinest/contracts";
 import { SetMetadata } from "@nestjs/common";
 
 export const ROLES_KEY = "roles";

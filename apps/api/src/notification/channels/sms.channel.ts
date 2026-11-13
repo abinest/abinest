@@ -1,4 +1,4 @@
-import { NotificationChannel } from "@app/contracts";
+import { NotificationChannel } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 
 import { AppConfigService } from "../../config/app-config.service";

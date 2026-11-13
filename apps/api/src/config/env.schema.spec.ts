@@ -85,6 +85,55 @@ describe("validateEnv realtime redis", () => {
   });
 });
 
+describe("validateEnv plugins dir", () => {
+  it("leaves PLUGINS_DIR unset by default", () => {
+    const env = validateEnv(baseEnv);
+    expect(env.PLUGINS_DIR).toBeUndefined();
+  });
+
+  it("accepts an override path", () => {
+    const env = validateEnv({ ...baseEnv, PLUGINS_DIR: "/tmp/plugins" });
+    expect(env.PLUGINS_DIR).toBe("/tmp/plugins");
+  });
+});
+
+describe("validateEnv plugins watch", () => {
+  it("leaves PLUGINS_WATCH unset by default", () => {
+    expect(validateEnv(baseEnv).PLUGINS_WATCH).toBeUndefined();
+    expect(validateEnv({ ...baseEnv, PLUGINS_WATCH: "" }).PLUGINS_WATCH).toBeUndefined();
+  });
+
+  it("accepts true and false", () => {
+    expect(validateEnv({ ...baseEnv, PLUGINS_WATCH: "true" }).PLUGINS_WATCH).toBe("true");
+    expect(validateEnv({ ...baseEnv, PLUGINS_WATCH: "false" }).PLUGINS_WATCH).toBe("false");
+  });
+
+  it("rejects an invalid value", () => {
+    expect(() => validateEnv({ ...baseEnv, PLUGINS_WATCH: "yes" })).toThrow();
+  });
+});
+
+describe("validateEnv plugin worker limits", () => {
+  it("applies defaults", () => {
+    const env = validateEnv(baseEnv);
+    expect(env.PLUGIN_START_TIMEOUT_MS).toBe(30_000);
+    expect(env.PLUGIN_STOP_TIMEOUT_MS).toBe(5_000);
+    expect(env.PLUGIN_INVOKE_TIMEOUT_MS).toBe(10_000);
+    expect(env.PLUGIN_PING_INTERVAL_MS).toBe(5_000);
+    expect(env.PLUGIN_PING_MAX_MISSES).toBe(3);
+    expect(env.PLUGIN_WORKER_MAX_OLD_GEN_MB).toBe(256);
+  });
+
+  it("coerces numeric strings", () => {
+    const env = validateEnv({ ...baseEnv, PLUGIN_INVOKE_TIMEOUT_MS: "2500" });
+    expect(env.PLUGIN_INVOKE_TIMEOUT_MS).toBe(2500);
+  });
+
+  it.each(["0", "-1", "abc", "1.5"])("rejects %s", (value) => {
+    expect(() => validateEnv({ ...baseEnv, PLUGIN_INVOKE_TIMEOUT_MS: value })).toThrow();
+  });
+});
+
 describe("validateEnv session and CORS", () => {
   it("defaults session absolute and idle TTLs", () => {
     const env = validateEnv(baseEnv);

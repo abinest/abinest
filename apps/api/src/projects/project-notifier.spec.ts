@@ -1,4 +1,4 @@
-import { ErrorCode, NotificationChannel } from "@app/contracts";
+import { ErrorCode, NotificationChannel } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type NotificationService } from "../notification/notification.service";

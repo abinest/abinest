@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
@@ -32,6 +34,16 @@ export interface NotificationConfig {
   queueName: string;
   emailEnabled: boolean;
   smsEnabled: boolean;
+}
+
+/** Resolved limits applied to every plugin worker. */
+export interface PluginWorkerConfig {
+  startTimeoutMs: number;
+  stopTimeoutMs: number;
+  invokeTimeoutMs: number;
+  pingIntervalMs: number;
+  pingMaxMisses: number;
+  maxOldGenerationSizeMb: number;
 }
 
 /** Typed, discoverable accessor over the validated environment config. */
@@ -146,6 +158,33 @@ export class AppConfigService {
       password: this.config.get("MAIL_PASSWORD", { infer: true }),
       from: this.config.get("MAIL_FROM", { infer: true }),
       appName: this.config.get("MAIL_APP_NAME", { infer: true }),
+    };
+  }
+
+  get pluginsDir(): string {
+    const override = this.config.get("PLUGINS_DIR", { infer: true });
+    if (override) {
+      return resolve(override);
+    }
+    return resolve(process.cwd(), "../../plugins");
+  }
+
+  get pluginsWatch(): boolean {
+    const explicit = this.config.get("PLUGINS_WATCH", { infer: true });
+    if (explicit !== undefined) {
+      return explicit === "true";
+    }
+    return this.nodeEnv === "development";
+  }
+
+  get pluginWorker(): PluginWorkerConfig {
+    return {
+      startTimeoutMs: this.config.get("PLUGIN_START_TIMEOUT_MS", { infer: true }),
+      stopTimeoutMs: this.config.get("PLUGIN_STOP_TIMEOUT_MS", { infer: true }),
+      invokeTimeoutMs: this.config.get("PLUGIN_INVOKE_TIMEOUT_MS", { infer: true }),
+      pingIntervalMs: this.config.get("PLUGIN_PING_INTERVAL_MS", { infer: true }),
+      pingMaxMisses: this.config.get("PLUGIN_PING_MAX_MISSES", { infer: true }),
+      maxOldGenerationSizeMb: this.config.get("PLUGIN_WORKER_MAX_OLD_GEN_MB", { infer: true }),
     };
   }
 

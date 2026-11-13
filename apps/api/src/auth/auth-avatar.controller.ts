@@ -1,4 +1,4 @@
-import { type AuthUser, AVATAR_MAX_BYTE_SIZE } from "@app/contracts";
+import { type AuthUser, AVATAR_MAX_BYTE_SIZE } from "@abinest/contracts";
 import {
   Controller,
   Delete,

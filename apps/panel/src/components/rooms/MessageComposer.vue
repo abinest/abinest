@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createChatMessageSchema } from "@app/contracts";
+import { createChatMessageSchema } from "@abinest/contracts";
 import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";

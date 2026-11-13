@@ -2,7 +2,7 @@
 
 ## 1. Sözleşme
 
-- [x] 1.1 `packages/contracts` içine admin kullanıcı şemalarını ekle ve paket indeksinden dışa aç: liste sorgusu (`createdAt` ve `email` sıralaması, opsiyonel `role` ve `email` filtresi, cursor zarfı) ve en az bir alan isteyen güncelleme gövdesi (`name` trim 1–120 veya `null`, `role`). `publicUser` yanıtında şifre hash'i alanı olmasın. `pnpm --filter @app/contracts typecheck` geçtiğini doğrula. Boş gövde reddi ve geçerli gövde kabulü 2.2 birim testinde doğrulanır.
+- [x] 1.1 `packages/contracts` içine admin kullanıcı şemalarını ekle ve paket indeksinden dışa aç: liste sorgusu (`createdAt` ve `email` sıralaması, opsiyonel `role` ve `email` filtresi, cursor zarfı) ve en az bir alan isteyen güncelleme gövdesi (`name` trim 1–120 veya `null`, `role`). `publicUser` yanıtında şifre hash'i alanı olmasın. `pnpm --filter @abinest/contracts typecheck` geçtiğini doğrula. Boş gövde reddi ve geçerli gövde kabulü 2.2 birim testinde doğrulanır.
 - [x] 1.2 `USER_LAST_ADMIN` kodunu `errorCodeSchema` ve `DEFAULT_STATUS_BY_CODE` içine `409` ile ekle. API birim testinde `defaultStatusForCode("USER_LAST_ADMIN")` değerinin `409` olduğunu doğrula.
 
 ## 2. API
@@ -13,8 +13,8 @@
 
 ## 3. Panel
 
-- [x] 3.1 `src/api/users.api.ts` ve query key'leri ekle. `/users` liste ve `/users/:id` detay route'larını `requiresRole: "ADMIN"` ile tanımla. Guard, rol yetmezse dashboard'a yönlendirsin. Sidebar öğesi yalnızca `ADMIN` oturumunda görünsün. Liste imleçle "daha fazla" yüklesin; detay isim ve rolü güncellesin. `USER_LAST_ADMIN` metnini `en.ts` ve `tr.ts` içine ekle. Tablo primitivi yoksa shadcn table ekle. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
+- [x] 3.1 `src/api/users.api.ts` ve query key'leri ekle. `/users` liste ve `/users/:id` detay route'larını `requiresRole: "ADMIN"` ile tanımla. Guard, rol yetmezse dashboard'a yönlendirsin. Sidebar öğesi yalnızca `ADMIN` oturumunda görünsün. Liste imleçle "daha fazla" yüklesin; detay isim ve rolü güncellesin. `USER_LAST_ADMIN` metnini `en.ts` ve `tr.ts` içine ekle. Tablo primitivi yoksa shadcn table ekle. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
 
 ## 4. Doğrulama
 
-- [x] 4.1 `pnpm --filter @app/api test` ve `pnpm --filter @app/api typecheck` komutlarının geçtiğini doğrula.
+- [x] 4.1 `pnpm --filter @abinest/api test` ve `pnpm --filter @abinest/api typecheck` komutlarının geçtiğini doğrula.

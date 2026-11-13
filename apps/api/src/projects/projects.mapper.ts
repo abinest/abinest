@@ -4,7 +4,7 @@ import {
   type MembershipRole,
   type Project,
   type ProjectMember,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 export interface ProjectRow {
   id: string;

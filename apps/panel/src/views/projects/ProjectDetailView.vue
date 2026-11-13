@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type UpdateProjectInput, updateProjectSchema } from "@app/contracts";
+import { type UpdateProjectInput, updateProjectSchema } from "@abinest/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
   type FormInst,

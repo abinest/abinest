@@ -2,7 +2,7 @@
 
 ## 1. Mention identity payload
 
-- [x] 1.1 Extend `messageMentionViewSchema` in `@app/contracts` with `email`, `name`, and nullable `avatarUpdatedAt`; keep `userId` and `label`. Update contract fixtures that build mention views. Verify a valid USER mention with a stamp parses and a missing `avatarUpdatedAt` fails parse.
+- [x] 1.1 Extend `messageMentionViewSchema` in `@abinest/contracts` with `email`, `name`, and nullable `avatarUpdatedAt`; keep `userId` and `label`. Update contract fixtures that build mention views. Verify a valid USER mention with a stamp parses and a missing `avatarUpdatedAt` fails parse.
 - [x] 1.2 Map those fields in `toMessageMentions` from the already-included mention `user` (`messageAuthorSelect`). Verify message list/get/create tests return email, name, and `avatarUpdatedAt` on a USER mention, including null when the user has no avatar.
 - [x] 1.3 Update Bruno message examples (`bruno/messages/*.bru`) so a successful body that includes mentions documents `userId`, `label`, `email`, `name`, and `avatarUpdatedAt`. Verify the requests still describe the existing message operations.
 

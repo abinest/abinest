@@ -25,4 +25,4 @@
 
 ## 5. Doğrulama
 
-- [ ] 5.1 `pnpm --filter @app/panel typecheck` geçsin. Tarayıcıda şunları doğrula: arama metni dizini ve rotayı değiştirmez; proje ve workspace satırında açık/kapalı ikon vardır; oda satırı akışı açar ve composer alta yapışıktır; thread kartı detaya gitmez, yanıtlar kartta genişler; dar ekranda çekmece seçimden sonra kapanır; `USER` rolü Kullanıcılar'ı görmez; proje admini dizinden çalışma alanı ve oda ekler.
+- [ ] 5.1 `pnpm --filter @abinest/panel typecheck` geçsin. Tarayıcıda şunları doğrula: arama metni dizini ve rotayı değiştirmez; proje ve workspace satırında açık/kapalı ikon vardır; oda satırı akışı açar ve composer alta yapışıktır; thread kartı detaya gitmez, yanıtlar kartta genişler; dar ekranda çekmece seçimden sonra kapanır; `USER` rolü Kullanıcılar'ı görmez; proje admini dizinden çalışma alanı ve oda ekler.

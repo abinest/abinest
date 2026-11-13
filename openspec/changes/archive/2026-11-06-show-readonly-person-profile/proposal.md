@@ -29,7 +29,7 @@ Non-goals: composer mention picker; `@everyone`; group header stacked faces (the
 
 ## Impact
 
-- `@app/contracts`: `messageMentionViewSchema` gains `email`, `name`, `avatarUpdatedAt`.
+- `@abinest/contracts`: `messageMentionViewSchema` gains `email`, `name`, `avatarUpdatedAt`.
 - `apps/api`: mention mapper already loads `messageAuthorSelect`; tests and Bruno message examples follow the new mention shape.
 - `apps/panel`: shared hotspot + card + dialog host, Pinia UI state, presence via existing indicators, i18n, `DESIGN.md` notes. Naive defaults; no `themeOverrides`. Impeccable on UI tasks.
 - No database migration. No new HTTP route.

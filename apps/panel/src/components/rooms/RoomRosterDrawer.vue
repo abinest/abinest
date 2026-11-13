@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Room } from "@app/contracts";
+import { type Room } from "@abinest/contracts";
 import { NDrawer, NDrawerContent, NEmpty, NTag, NText } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";

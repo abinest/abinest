@@ -9,7 +9,7 @@ import {
   mentionCandidatesSchema,
   privateUserSearchResponseSchema,
   roomSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { http } from "./http";
 
