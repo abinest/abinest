@@ -13,7 +13,7 @@ import {
   type UpdatePreferencesInput,
   type UserPreferences,
   updatePreferencesSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NRadio, NRadioGroup, NSelect, NText, useMessage } from "naive-ui";
 import { computed, ref } from "vue";

@@ -1,4 +1,4 @@
-import { type PluginDb } from "@app/plugin-sdk-server";
+import { type PluginDb } from "@abinest/plugin-sdk-server";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient } from "./generated/prisma/client.js";

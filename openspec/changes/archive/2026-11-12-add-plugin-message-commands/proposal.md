@@ -33,7 +33,7 @@ Kapsam dışı: genel `onCreated` dinleyici, composer `/` picker, `PRIVATE` / `A
 ## Impact
 
 - Prisma: `UserRole.BOT`, `plugin_installs.persona_user_id`. design.md host/komut/send akışını Mermaid ile gösterir.
-- `@app/plugin-sdk-server`: komut registry, AppCtx `commands` / `messages.send`.
+- `@abinest/plugin-sdk-server`: komut registry, AppCtx `commands` / `messages.send`.
 - `apps/api`: reconcile persona, MessagesService hook, privileged send, login/admin/seed BOT kuralları.
 - `plugins/hello`: persona + `/hello`.
 - Panel, yeni HTTP uç, Bruno yok (mevcut `POST` mesaj sözleşmesi değişmez).

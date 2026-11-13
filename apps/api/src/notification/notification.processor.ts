@@ -1,4 +1,4 @@
-import { notificationJobSchema } from "@app/contracts";
+import { notificationJobSchema } from "@abinest/contracts";
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Injectable, Logger } from "@nestjs/common";
 import { type Job } from "bullmq";

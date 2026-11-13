@@ -1,4 +1,4 @@
-import { type Directory, type DirectoryWorkspace } from "@app/contracts";
+import { type Directory, type DirectoryWorkspace } from "@abinest/contracts";
 
 export type SetupStep =
   | { kind: "project" }

@@ -9,7 +9,7 @@ import {
   type WorkspaceRoom,
   workspaceRoomSchema,
   workspaceSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { http } from "./http";
 

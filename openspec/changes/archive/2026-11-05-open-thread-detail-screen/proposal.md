@@ -28,4 +28,4 @@ A thread permalink today opens the announcement room’s thread list and scrolls
 
 - `apps/panel`: `RoomView` branches announcement + `messageId` to an isolated thread; `ThreadList` drops permalink seek; `ThreadCard` gains title + open links; back control; TR/EN for the open control (`rooms.back` already exists).
 - Mention inbox, Spotlight, and time-label hrefs keep `/rooms/:roomId/messages/:messageId`.
-- `apps/api`, Prisma, and `@app/contracts` are unchanged.
+- `apps/api`, Prisma, and `@abinest/contracts` are unchanged.

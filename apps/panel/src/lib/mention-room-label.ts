@@ -1,4 +1,4 @@
-import { type Directory } from "@app/contracts";
+import { type Directory } from "@abinest/contracts";
 
 function personLabel(name: string | null, email: string): string {
   const trimmed = name?.trim() ?? "";

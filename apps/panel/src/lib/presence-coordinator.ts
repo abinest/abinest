@@ -1,4 +1,4 @@
-import { type DisplayedPresence, PRESENCE_WATCH_MAX_IDS } from "@app/contracts";
+import { type DisplayedPresence, PRESENCE_WATCH_MAX_IDS } from "@abinest/contracts";
 
 /** Pure helpers for the panel presence watch coordinator (unit-testable). */
 

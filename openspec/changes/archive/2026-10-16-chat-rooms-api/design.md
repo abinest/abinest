@@ -73,7 +73,7 @@ Alternatif `directKey`. Kullanıcı reddetti.
 
 ### Sözleşme
 
-`@app/contracts` altında `workspaces/`, `rooms/`, `messages/`. Mesaj yazarı `{ id, email, name }` — `publicUserSchema`'dan `role` düşer. Dizin öğesi proje + nested workspace + nested room; ayrı kök diziler `privateRooms` ve `groupRooms`. Tarihler ISO string. Sayfa `buildCursorPage`, mesaj imleci `id`.
+`@abinest/contracts` altında `workspaces/`, `rooms/`, `messages/`. Mesaj yazarı `{ id, email, name }` — `publicUserSchema`'dan `role` düşer. Dizin öğesi proje + nested workspace + nested room; ayrı kök diziler `privateRooms` ve `groupRooms`. Tarihler ISO string. Sayfa `buildCursorPage`, mesaj imleci `id`.
 
 Yeni kodlar: `WORKSPACE_NOT_FOUND` 404, `ROOM_NOT_FOUND` 404, `MESSAGE_NOT_FOUND` 404, `ROOM_KIND_INVALID` 409, `ROOM_INSUFFICIENT_ROLE` 403, `ROOM_LAST_OWNER` 409, `ROOM_PARTICIPANT_EXISTS` 409.
 
@@ -90,4 +90,4 @@ Yeni kodlar: `WORKSPACE_NOT_FOUND` 404, `ROOM_NOT_FOUND` 404, `MESSAGE_NOT_FOUND
 
 ## Migration Plan
 
-`pnpm --filter @app/api db:create-migration -- --name chat-rooms`. Apply yok. Geri alma: migration klasörünü ve kodu revert. Mevcut `projects` satırları workspace almaz.
+`pnpm --filter @abinest/api db:create-migration -- --name chat-rooms`. Apply yok. Geri alma: migration klasörünü ve kodu revert. Mevcut `projects` satırları workspace almaz.

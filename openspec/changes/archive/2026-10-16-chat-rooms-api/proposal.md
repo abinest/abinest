@@ -26,6 +26,6 @@ Panel bir sohbet kabuğuna dönecek; sol dizin proje, workspace ve oda ağacın�
 
 ## Impact
 
-- `@app/contracts`: workspace, oda, katılımcı, mesaj ve dizin şemaları; yeni `ErrorCode` değerleri.
+- `@abinest/contracts`: workspace, oda, katılımcı, mesaj ve dizin şemaları; yeni `ErrorCode` değerleri.
 - `apps/api`: Prisma modelleri ve create-only migration; `workspaces`, `rooms`, `messages` modülleri; birim testleri; `bruno/` altında dizin, workspace, oda ve mesaj istekleri.
 - `apps/panel` bu değişiklikte dokunulmaz. İnsan araması (DM hedefi) bu dilimde yoktur; 1-1 açılışı `userId` ister.

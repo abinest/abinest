@@ -1,4 +1,4 @@
-import { defaultStatusForCode, type ErrorCode, type FieldError } from "@app/contracts";
+import { defaultStatusForCode, type ErrorCode, type FieldError } from "@abinest/contracts";
 import { HttpException, type HttpStatus } from "@nestjs/common";
 
 export interface AppExceptionOptions {
@@ -15,7 +15,7 @@ export interface AppExceptionOptions {
 /**
  * The single domain exception type. Always throw this (or a Nest `HttpException`
  * subclass) instead of raw `Error` / strings, so the global filter can render a
- * consistent RFC 7807 response with a shared `ErrorCode` from `@app/contracts`.
+ * consistent RFC 7807 response with a shared `ErrorCode` from `@abinest/contracts`.
  *
  * @example
  * throw new AppException(ErrorCode.USER_NOT_FOUND);

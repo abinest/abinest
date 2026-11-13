@@ -29,7 +29,7 @@ Alternatif: tek bir `sortKey` metni. Atlandı. Tam sayı, append ve backfill iç
 
 ### Migration
 
-`pnpm --filter @app/api db:create-migration -- --name workspace_room_order` kolonları üretir. Prisma, mevcut satırı olan `Workspace.position` için doğrudan `NOT NULL` üretebilir. Üretilen dosyada kolon önce nullable eklenir, spec'teki ada göre backfill çalışır, sonra `Workspace.position` `NOT NULL` yapılır. Bu backfill ve `NOT NULL` adımı dosyadaki tek elle yazılan SQL'dir. `Room.position` ve `Room.archivedAt` nullable kalır. Uygulama hard-reset istemez.
+`pnpm --filter @abinest/api db:create-migration -- --name workspace_room_order` kolonları üretir. Prisma, mevcut satırı olan `Workspace.position` için doğrudan `NOT NULL` üretebilir. Üretilen dosyada kolon önce nullable eklenir, spec'teki ada göre backfill çalışır, sonra `Workspace.position` `NOT NULL` yapılır. Bu backfill ve `NOT NULL` adımı dosyadaki tek elle yazılan SQL'dir. `Room.position` ve `Room.archivedAt` nullable kalır. Uygulama hard-reset istemez.
 
 ### Yazma uçları
 

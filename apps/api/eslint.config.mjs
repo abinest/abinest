@@ -1,4 +1,4 @@
-import base from "@app/eslint-config";
+import base from "@abinest/eslint-config";
 import globals from "globals";
 
 /** API (NestJS) ESLint config — shared base + Node/Jest globals. */

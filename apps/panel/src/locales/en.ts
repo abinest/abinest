@@ -1,7 +1,7 @@
 /** English messages. This file is the reference schema for other locales. */
 export default {
   common: {
-    appName: "abitrack",
+    appName: "abinest",
     error: "Error",
     loading: "Loading...",
     save: "Save",

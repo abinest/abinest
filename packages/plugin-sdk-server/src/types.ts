@@ -1,4 +1,4 @@
-import { type AuthUser } from "@app/contracts";
+import { type AuthUser } from "@abinest/contracts";
 
 export type PluginHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 

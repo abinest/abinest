@@ -8,7 +8,7 @@ import {
   type UpdateWorkspaceRoomInput,
   type Workspace,
   type WorkspaceRoom,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";

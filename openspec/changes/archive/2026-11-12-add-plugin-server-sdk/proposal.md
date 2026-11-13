@@ -6,7 +6,7 @@ API birinci parti eklentileri aynı process içinde, dar bir `ctx` ile yükleyec
 
 ## What Changes
 
-- `@app/plugin-sdk-server` (yazar + host) ve `@app/plugin-cli` (`build`) paketleri eklenir. Ayrı `plugin-contracts` paketi yok.
+- `@abinest/plugin-sdk-server` (yazar + host) ve `@abinest/plugin-cli` (`build`) paketleri eklenir. Ayrı `plugin-contracts` paketi yok.
 - Eklentiler `packages/` değil `/plugins` altında yaşar. Workspace’e `plugins/*` glob’u eklenir.
 - `plugin.json` yalnızca `id` + `version`; giriş her zaman `dist/index.js`; default export `definePlugin` (`start` zorunlu, `stop` opsiyonel).
 - Host aynı Node process’te yükler (sandbox/RPC yok). Plugin Nest/Prisma import etmez; tek kapı AppCtx / ReqCtx.
@@ -31,7 +31,7 @@ Kapsam dışı: UI SDK, publish/registry, child process, sandbox, KV, path param
 ## Impact
 
 - Prisma: `plugin_installs` tablosu (yukarıdaki kolonlar). Delta spec her şema alanını sayar.
-- `@app/contracts`: plugin liste/patch şemaları, `PLUGIN_NOT_FOUND`.
+- `@abinest/contracts`: plugin liste/patch şemaları, `PLUGIN_NOT_FOUND`.
 - `packages/plugin-sdk-server`, `packages/plugin-cli`, `plugins/hello`.
 - `apps/api`: plugins feature modülü, gateway, boot reconcile, Bruno `bruno/plugins`.
 - `pnpm-workspace.yaml`: `plugins/*`. Panel UI yok. design.md host/gateway akışını Mermaid ile gösterir.

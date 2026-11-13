@@ -1,7 +1,7 @@
 import { useLocalStorage } from "@vueuse/core";
 import { onUnmounted, ref } from "vue";
 
-const STORAGE_KEY = "abitrack.directorySidebarWidth";
+const STORAGE_KEY = "abinest.directorySidebarWidth";
 
 export const DIRECTORY_SIDEBAR_DEFAULT_WIDTH = 240;
 export const DIRECTORY_SIDEBAR_MIN_WIDTH = 200;

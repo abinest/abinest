@@ -1,5 +1,5 @@
 {
-  "name": "@app/panel",
+  "name": "@abinest/panel",
   "version": "0.0.1",
   "description": "SaaS boilerplate admin panel (Vue 3 SPA)",
   "private": true,
@@ -17,7 +17,7 @@
     "clean": "rm -rf dist node_modules/.vite"
   },
   "dependencies": {
-    "@app/contracts": "workspace:*",
+    "@abinest/contracts": "workspace:*",
     "@lucide/vue": "^1.27.0",
     "@tanstack/vue-query": "^5.106.1",
     "@tanstack/vue-query-devtools": "^6.3.11",
@@ -46,8 +46,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@app/eslint-config": "workspace:*",
-    "@app/tsconfig": "workspace:*",
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^24.13.3",
     "@types/sortablejs": "^1.15.9",

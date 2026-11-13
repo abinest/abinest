@@ -4,7 +4,7 @@ import {
   type DirectoryWorkspace,
   type WorkspaceRoom,
   type WorkspaceRoomKind,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,

@@ -1,4 +1,4 @@
-import { type Message, type MessageCreatedEvent, type MessageListPage } from "@app/contracts";
+import { type Message, type MessageCreatedEvent, type MessageListPage } from "@abinest/contracts";
 import { type InfiniteData } from "@tanstack/vue-query";
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
@@ -79,7 +79,7 @@ export type OutboxDraft =
       files?: OutboxFileRef[];
     };
 
-const FAILED_KEY_PREFIX = "abitrack.outbox.failed.";
+const FAILED_KEY_PREFIX = "abinest.outbox.failed.";
 
 function failedStorageKey(userId: string): string {
   return `${FAILED_KEY_PREFIX}${userId}`;

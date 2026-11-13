@@ -4,7 +4,7 @@
 
 See proposal.md for motivation. Requirements live in `specs/plugins/spec.md`.
 
-`openspec/specs/` has no archived `plugins` capability yet; the in-flight `add-plugin-server-sdk` change is the current contract. That host imports `dist/index.js` once, keeps the export in a `loaded` Map, and re-`start`s the same object on enable. `@app/plugin-bundler` only has `abitrack build`. `PLUGINS_DIR` already overrides the scan root (default `cwd/../../plugins`). Nest `--watch` tracks `apps/api/src` plus mail assets, not `PLUGINS_DIR`.
+`openspec/specs/` has no archived `plugins` capability yet; the in-flight `add-plugin-server-sdk` change is the current contract. That host imports `dist/index.js` once, keeps the export in a `loaded` Map, and re-`start`s the same object on enable. `@abinest/cli` only has `abinest build`. `PLUGINS_DIR` already overrides the scan root (default `cwd/../../plugins`). Nest `--watch` tracks `apps/api/src` plus mail assets, not `PLUGINS_DIR`.
 
 No Prisma change. Panel unchanged.
 
@@ -14,7 +14,7 @@ No Prisma change. Panel unchanged.
 
 - Fresh ESM import on every `start`.
 - Development-only recycle when an enabled plugin's `dist/index.js` changes, without killing the API process.
-- `abitrack watch` as the author-side rebuild.
+- `abinest watch` as the author-side rebuild.
 
 **Non-Goals:**
 
@@ -29,7 +29,7 @@ No Prisma change. Panel unchanged.
 
 ```mermaid
 flowchart TD
-  Src["plugin src/index.ts"] --> Cli["abitrack watch"]
+  Src["plugin src/index.ts"] --> Cli["abinest watch"]
   Cli --> Dist["PLUGINS_DIR/id/dist/index.js"]
   Dist --> Watch["dev fs.watch on plugin root"]
   Watch --> Debounce["debounce"]
@@ -42,7 +42,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
   participant Author
-  participant Cli as abitrack watch
+  participant Cli as abinest watch
   participant Dist as dist/index.js
   participant Host as PluginHost
   participant Gw as PluginGateway
@@ -72,17 +72,17 @@ Watch the plugin root (not only an existing file) so a later `dist/index.js` cre
 
 `node:fs.watch` — no chokidar. Close watchers on disable and module destroy.
 
-### abitrack watch
+### abinest watch
 
-Share the existing esbuild options (`bundle`, ESM, `node22`, `@app/plugin-sdk-server` external, folder/`id` check). `abitrack build` stays one-shot. `abitrack watch` uses `esbuild.context().watch()`. Failed rebuild does not write a misleading bundle; host sees no dist change and keeps the last good module.
+Share the existing esbuild options (`bundle`, ESM, `node22`, `@abinest/plugin-sdk-server` external, folder/`id` check). `abinest build` stays one-shot. `abinest watch` uses `esbuild.context().watch()`. Failed rebuild does not write a misleading bundle; host sees no dist change and keeps the last good module.
 
-`plugins/hello` `dev` script: `abitrack watch`. Root `pnpm dev` stays `--filter=@app/api --filter=@app/panel`. External authors run watch in their folder; API only needs `PLUGINS_DIR` pointing at that parent.
+`plugins/hello` `dev` script: `abinest watch`. Root `pnpm dev` stays `--filter=@abinest/api --filter=@abinest/panel`. External authors run watch in their folder; API only needs `PLUGINS_DIR` pointing at that parent.
 
 ### `PLUGINS_DIR` as the local escape hatch
 
 Unset: first-party `/plugins`. Set: that absolute/relative parent replaces the default for scan, start, and watch. Document in `apps/api/.env.example` that the value is the parent of plugin folders (`id/` children), not a plugin root. No new env.
 
-An out-of-repo plugin still needs `@app/plugin-sdk-server` (and the CLI) resolvable from its own tree (`file:` to the monorepo packages). The host import runs in the plugin file's package scope because the SDK is external.
+An out-of-repo plugin still needs `@abinest/plugin-sdk-server` (and the CLI) resolvable from its own tree (`file:` to the monorepo packages). The host import runs in the plugin file's package scope because the SDK is external.
 
 ## Risks / Trade-offs
 
@@ -101,4 +101,4 @@ None that change specs or tasks.
 
 ## Manual verification
 
-After `abitrack watch` in a plugin root and API `NODE_ENV=development`: change the ping handler body, wait for dist rebuild, `GET /api/v1/ext/<id>/ping` returns the new JSON without restarting the API. Point `PLUGINS_DIR` at another parent and confirm in-repo hello is absent from `GET /api/v1/plugins`. Browser sign-off is not implementation work.
+After `abinest watch` in a plugin root and API `NODE_ENV=development`: change the ping handler body, wait for dist rebuild, `GET /api/v1/ext/<id>/ping` returns the new JSON without restarting the API. Point `PLUGINS_DIR` at another parent and confirm in-repo hello is absent from `GET /api/v1/plugins`. Browser sign-off is not implementation work.

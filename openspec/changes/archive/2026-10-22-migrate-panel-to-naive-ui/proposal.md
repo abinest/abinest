@@ -26,6 +26,6 @@ Panel arayüzü shadcn-vue kopyaları ve Tailwind utility sınıfları üzerine 
 ## Impact
 
 - `apps/panel`: `src/components/ui`, `ComboboxSelect`, `components.json`, Tailwind token'lı `style.css`, `cn()` ve `.dark` sınıfı kalkar. Layout, view'lar, `theme.store` ve `useErrorToast` Naive'e bağlanır. `package.json` bağımlılıkları değişir.
-- `@app/contracts` şemaları form doğrulamasının kaynağı olarak kalır; yeni şema gerekmez.
+- `@abinest/contracts` şemaları form doğrulamasının kaynağı olarak kalır; yeni şema gerekmez.
 - API, Bruno ve Prisma değişmez.
 - Dokümantasyon ve `.cursor/rules/panel.mdc` panel UI kararını Naive olarak yazar.

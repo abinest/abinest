@@ -2,7 +2,7 @@
 
 ## Context
 
-Panel Vite + Vue 3 SPA'dır. Görünüm `src/components/ui` altındaki shadcn-vue kopyaları, `reka-ui`, Tailwind v4 (`@tailwindcss/vite`, `src/style.css` oklch token'ları) ve `class="..."` utility'leriyle gelir. `index.html` kökünde `h-full` vardır. `theme.store` tercihi `localStorage` anahtarı `abitrack.theme` ile saklar ve `<html class="dark">` yazar. Login ve register `vee-validate` + `toTypedSchema` kullanır. Kullanıcı detayı isim ve rolü elle kontrol eder. Liste `useInfiniteQuery` ile imleçli "daha fazla" yükler. Hatalar `useErrorToast` içinde `vue-sonner` ile `errors.<ErrorCode>` çevirisine gider. `src/lib/utils.ts` yalnızca `cn()` içerir. Bkz. proposal.md ve `specs/panel-shell/spec.md`.
+Panel Vite + Vue 3 SPA'dır. Görünüm `src/components/ui` altındaki shadcn-vue kopyaları, `reka-ui`, Tailwind v4 (`@tailwindcss/vite`, `src/style.css` oklch token'ları) ve `class="..."` utility'leriyle gelir. `index.html` kökünde `h-full` vardır. `theme.store` tercihi `localStorage` anahtarı `abinest.theme` ile saklar ve `<html class="dark">` yazar. Login ve register `vee-validate` + `toTypedSchema` kullanır. Kullanıcı detayı isim ve rolü elle kontrol eder. Liste `useInfiniteQuery` ile imleçli "daha fazla" yükler. Hatalar `useErrorToast` içinde `vue-sonner` ile `errors.<ErrorCode>` çevirisine gider. `src/lib/utils.ts` yalnızca `cn()` içerir. Bkz. proposal.md ve `specs/panel-shell/spec.md`.
 
 ## Goals / Non-Goals
 
@@ -80,4 +80,4 @@ Paketler `pnpm` ile çıkar: `tailwindcss`, `@tailwindcss/vite`, `tw-animate-css
 
 ## Migration Plan
 
-Tek değişiklik olarak panel, kural ve mimari doküman birlikte güncellenir. Veri veya API geçişi yoktur. Geri alma, değişikliği geri çevirmektir. `pnpm --filter @app/panel typecheck` ve `pnpm --filter @app/panel lint` geçmeden iş bitmez.
+Tek değişiklik olarak panel, kural ve mimari doküman birlikte güncellenir. Veri veya API geçişi yoktur. Geri alma, değişikliği geri çevirmektir. `pnpm --filter @abinest/panel typecheck` ve `pnpm --filter @abinest/panel lint` geçmeden iş bitmez.

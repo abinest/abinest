@@ -11,11 +11,11 @@
 
 ## 3. Bundler stays build-only
 
-- [x] 3.1 Confirm `@app/plugin-bundler` `watchPlugin` / `abitrack watch` still only emit `dist/index.js` inside the plugin root (no stamp or host notify). Verify existing bundler watch tests still pass and the watch `onEnd` path writes nothing outside the fixture root.
+- [x] 3.1 Confirm `@abinest/cli` `watchPlugin` / `abinest watch` still only emit `dist/index.js` inside the plugin root (no stamp or host notify). Verify existing bundler watch tests still pass and the watch `onEnd` path writes nothing outside the fixture root.
 
 ## 4. Touched-package checks
 
-- [x] 4.1 Run lint, typecheck, tests, and builds for `@app/api` and `@app/plugin-bundler`. Verify they pass for this change.
+- [x] 4.1 Run lint, typecheck, tests, and builds for `@abinest/api` and `@abinest/cli`. Verify they pass for this change.
 
 ## Workflow follow-up
 

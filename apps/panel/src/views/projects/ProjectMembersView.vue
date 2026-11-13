@@ -5,7 +5,7 @@ import {
   type JoinTokenStatus,
   type MembershipRole,
   type ProjectMember,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
   type DataTableColumns,

@@ -11,7 +11,7 @@ import {
   type UpdatePreferencesInput,
   type UserPreferences,
   defaultUserPreferences,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { type Prisma } from "../generated/prisma/client";

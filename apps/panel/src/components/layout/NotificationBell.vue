@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MESSAGE_MENTIONED_NOTIFICATION_TYPE, type Notification } from "@app/contracts";
+import { MESSAGE_MENTIONED_NOTIFICATION_TYPE, type Notification } from "@abinest/contracts";
 import { BellIcon, EyeIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { AxiosError } from "axios";

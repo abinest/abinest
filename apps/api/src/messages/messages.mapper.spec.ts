@@ -1,4 +1,4 @@
-import { messageMentionViewSchema, messageSchema } from "@app/contracts";
+import { messageMentionViewSchema, messageSchema } from "@abinest/contracts";
 
 import { toMessage, toMessageMentions } from "./messages.mapper";
 

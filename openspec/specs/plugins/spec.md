@@ -322,15 +322,15 @@ The API `dev`, `start:debug`, `start`, and `start:prod` scripts MUST NOT restart
 - **WHEN** the API is in production with `PLUGINS_WATCH` unset and hello `dist/index.js` changes
 - **THEN** the API process keeps running and hello keeps its previous handles
 
-### Requirement: Abitrack watch only rebuilds dist
-The plugin bundler command `abitrack watch` MUST bundle `src/index.ts` to ESM `dist/index.js` using the same rules as `build` and MUST rebuild that file when the plugin source changes. It MUST NOT signal the API host or write files outside that plugin root.
+### Requirement: Abinest watch only rebuilds dist
+The plugin bundler command `abinest watch` MUST bundle `src/index.ts` to ESM `dist/index.js` using the same rules as `build` and MUST rebuild that file when the plugin source changes. It MUST NOT signal the API host or write files outside that plugin root.
 
 #### Scenario: Source save emits dist
-- **WHEN** `abitrack watch` is running in a valid plugin root and `src/index.ts` changes
+- **WHEN** `abinest watch` is running in a valid plugin root and `src/index.ts` changes
 - **THEN** `dist/index.js` is rewritten and the process stays in watch mode
 
 #### Scenario: Watch does not notify the host
-- **WHEN** `abitrack watch` rebuilds `dist/index.js`
+- **WHEN** `abinest watch` rebuilds `dist/index.js`
 - **THEN** it does not write files outside that plugin root
 
 ### Requirement: Disable keeps plugin schema and rows
@@ -454,7 +454,7 @@ The host MUST start each worker with a maximum old-generation heap of `PLUGIN_WO
 - **THEN** only that plugin's worker exits and the API stays up
 
 ### Requirement: Route calls time out without killing the worker
-A route `handle` that does not settle within `PLUGIN_INVOKE_TIMEOUT_MS` (default 10000) MUST make the gateway respond `504` `problem+json` with code `PLUGIN_TIMEOUT` and a safe `detail`. The host MUST NOT terminate the worker for that timeout alone. A late result MUST be discarded. `ErrorCode` in `@app/contracts` MUST include `PLUGIN_TIMEOUT` mapped to HTTP `504`.
+A route `handle` that does not settle within `PLUGIN_INVOKE_TIMEOUT_MS` (default 10000) MUST make the gateway respond `504` `problem+json` with code `PLUGIN_TIMEOUT` and a safe `detail`. The host MUST NOT terminate the worker for that timeout alone. A late result MUST be discarded. `ErrorCode` in `@abinest/contracts` MUST include `PLUGIN_TIMEOUT` mapped to HTTP `504`.
 
 #### Scenario: Slow handler
 - **WHEN** a session GET runs a handler that never settles

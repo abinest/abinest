@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
-import { TRACE_ID_HEADER } from "@app/contracts";
-import { createPinoOptions, LOG_FIELD_TRACE_ID, LOG_FIELD_USER_ID } from "@app/logger";
+import { TRACE_ID_HEADER } from "@abinest/contracts";
+import { createPinoOptions, LOG_FIELD_TRACE_ID, LOG_FIELD_USER_ID } from "@abinest/logger";
 import { Module } from "@nestjs/common";
 import { LoggerModule, type Params } from "nestjs-pino";
 

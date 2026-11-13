@@ -5,8 +5,8 @@
 - `PluginsService.onModuleInit` discovers plugins, upserts install rows, ensures personas and calls `host.launch(plugin)`. `setEnabled` calls `host.stop` / `host.launch`. `PluginHost.launch` checks the entry, runs `CREATE SCHEMA IF NOT EXISTS` when `storage` is true, and starts a `PluginSupervisor` with `db.migrate = manifest.storage === true`. `host.find` re-reads `plugin.json` from disk on every call.
 - `PluginSupervisor` owns one worker. A new `PluginHost.launch` creates a fresh supervisor and a fresh `Worker`, so a new worker sees the current `dist/index.js` with no module cache to bust. This is the seam `run-plugins-in-worker-threads` left for this change.
 - The plugin SDK `runPrismaMigration` is a no-op when `app.db.migrate` is false, so passing false is enough to skip migrations; no SDK or plugin change.
-- `abitrack watch` (esbuild) already rebuilds `dist/index.js` and, by spec, never signals the host. `nest start --watch` only watches `apps/api`, so plugin output does not restart the API.
-- Root `pnpm dev` is `turbo run dev --filter=@app/api --filter=@app/panel`, so plugin `dev` scripts are not started. This stays as is.
+- `abinest watch` (esbuild) already rebuilds `dist/index.js` and, by spec, never signals the host. `nest start --watch` only watches `apps/api`, so plugin output does not restart the API.
+- Root `pnpm dev` is `turbo run dev --filter=@abinest/api --filter=@abinest/panel`, so plugin `dev` scripts are not started. This stays as is.
 - chokidar v4 has no glob support; paths must be given explicitly.
 
 ## Goals / Non-Goals
@@ -22,7 +22,7 @@
 
 - Blue/green swap, preserving in-flight requests, keeping the last working version on a broken build.
 - Detecting plugin folders added or removed at runtime.
-- Triggering `abitrack watch` from the API, or starting plugin watchers from root `pnpm dev`.
+- Triggering `abinest watch` from the API, or starting plugin watchers from root `pnpm dev`.
 - Admin API or panel UI for reload.
 
 ## Decisions
@@ -99,7 +99,7 @@ The watcher starts after `PluginsService.onModuleInit` has launched plugins (it 
 
 ### D6. Dev workflow stays two explicit processes
 
-Root `pnpm dev` is unchanged (API + panel). A developer working on a plugin additionally runs `pnpm --filter @app/plugin-hello dev` (`abitrack watch`). The loop is `src` save → esbuild → `dist/index.js` → chokidar → reload. No change to turbo, the bundler or plugin packages.
+Root `pnpm dev` is unchanged (API + panel). A developer working on a plugin additionally runs `pnpm --filter @abinest/plugin-hello dev` (`abinest watch`). The loop is `src` save → esbuild → `dist/index.js` → chokidar → reload. No change to turbo, the bundler or plugin packages.
 
 ## Risks / Trade-offs
 

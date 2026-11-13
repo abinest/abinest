@@ -33,6 +33,6 @@ Mesajın kalıcı id’si var, paylaşılabilir adresi yok. `/rooms/:roomId/mess
 ## Impact
 
 - `apps/api`: `messages` read-by-id, Bruno. Prisma şeması değişmez.
-- `@app/contracts`: gerekirse tek mesaj okuma için mevcut `messageSchema` yeter; yeni persist şekli yoktur.
+- `@abinest/contracts`: gerekirse tek mesaj okuma için mevcut `messageSchema` yeter; yeni persist şekli yoktur.
 - `apps/panel`: router (redirect kalkar), `RoomView` / `MessageStream` / `ThreadList` / `ThreadCard`, zil satırı, i18n, clipboard.
 - Realtime ve dizin okundu uçları aynı kalır; odak cache anahtarları `rooms.messages(roomId)` ile karışmamalıdır.

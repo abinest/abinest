@@ -2,13 +2,13 @@
 
 ## 1. Schema
 
-- [x] 1.1 Add Prisma `UserAvailability` (`AVAILABLE`, `AWAY`, `BUSY`, `DO_NOT_DISTURB`, `INVISIBLE`) and required `User.availability` with default `AVAILABLE`; add no `lastSeenAt` or presence table; run `pnpm --filter @app/api db:generate` and verify the generated client exposes the enum and field.
-- [x] 1.2 Create the database change only through `pnpm --filter @app/api db:create-migration -- --name add_user_availability`; verify the SQL sets existing rows to `AVAILABLE` and makes the column `NOT NULL` with that default; do not apply it.
+- [x] 1.1 Add Prisma `UserAvailability` (`AVAILABLE`, `AWAY`, `BUSY`, `DO_NOT_DISTURB`, `INVISIBLE`) and required `User.availability` with default `AVAILABLE`; add no `lastSeenAt` or presence table; run `pnpm --filter @abinest/api db:generate` and verify the generated client exposes the enum and field.
+- [x] 1.2 Create the database change only through `pnpm --filter @abinest/api db:create-migration -- --name add_user_availability`; verify the SQL sets existing rows to `AVAILABLE` and makes the column `NOT NULL` with that default; do not apply it.
 
 ## 2. Contracts
 
-- [x] 2.1 Add `userAvailabilitySchema`, `displayedPresenceSchema`, `updateAvailabilitySchema`, `presenceWatchSchema` (max 200 unique ids), watch-ack, `presence.updated`, and `presence.self.updated` in `@app/contracts`; extend `realtimeEventSchema`; add raw `availability` only on the self public-user schema; verify contract tests reject extra fields, `ONLINE`, oversized watches, and `availability` on admin/member/search/mention HTTP shapes.
-- [x] 2.2 Export the new schemas from existing barrels and verify `pnpm --filter @app/contracts typecheck` passes.
+- [x] 2.1 Add `userAvailabilitySchema`, `displayedPresenceSchema`, `updateAvailabilitySchema`, `presenceWatchSchema` (max 200 unique ids), watch-ack, `presence.updated`, and `presence.self.updated` in `@abinest/contracts`; extend `realtimeEventSchema`; add raw `availability` only on the self public-user schema; verify contract tests reject extra fields, `ONLINE`, oversized watches, and `availability` on admin/member/search/mention HTTP shapes.
+- [x] 2.2 Export the new schemas from existing barrels and verify `pnpm --filter @abinest/contracts typecheck` passes.
 
 ## 3. Session and occupancy
 

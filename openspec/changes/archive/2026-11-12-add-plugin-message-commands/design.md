@@ -65,7 +65,7 @@ sequenceDiagram
 
 ### Command registry on the host, send injected from Nest
 
-Keep `@app/plugin-sdk-server` Nest-free. Add `PluginCommandRegistry` (global unique `name`, same `allowRegister` window as routes). `stop` already clears routes; it MUST also `commands.removeAll(pluginId)`.
+Keep `@abinest/plugin-sdk-server` Nest-free. Add `PluginCommandRegistry` (global unique `name`, same `allowRegister` window as routes). `stop` already clears routes; it MUST also `commands.removeAll(pluginId)`.
 
 `PluginHost` constructor gains an optional `send` callback of JSON-shaped `{ pluginId, roomId, body }`. `PluginsService` sets it from `MessagesService.createForPlugin` after construction. AppCtx:
 

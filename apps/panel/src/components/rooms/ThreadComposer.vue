@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createAnnouncementRootSchema as createThreadRootSchema } from "@app/contracts";
+import { createAnnouncementRootSchema as createThreadRootSchema } from "@abinest/contracts";
 import { XIcon } from "@lucide/vue";
 import { type FormInst, NButton, NForm, NFormItem, NInput, NText } from "naive-ui";
 import { computed, onMounted, ref, watch } from "vue";

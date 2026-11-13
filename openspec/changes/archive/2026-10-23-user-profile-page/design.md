@@ -53,7 +53,7 @@ See proposal.md — Why. Today: `GET /auth/me` only; admin can PATCH other users
 
 ### 6. API surface placement
 
-- **Choice:** Extend `auth` module (controller/service) for me/name/avatar/password; keep Bruno under `bruno/auth/` (or `bruno/profile/` if clearer — prefer `bruno/auth/` next to me). Contracts in `@app/contracts` auth/profile schemas. New error code `AVATAR_NOT_FOUND`.
+- **Choice:** Extend `auth` module (controller/service) for me/name/avatar/password; keep Bruno under `bruno/auth/` (or `bruno/profile/` if clearer — prefer `bruno/auth/` next to me). Contracts in `@abinest/contracts` auth/profile schemas. New error code `AVATAR_NOT_FOUND`.
 - **Why:** Identity operations already live on auth; avoids a thin parallel module for three routes.
 
 ## Flows

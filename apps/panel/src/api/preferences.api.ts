@@ -3,7 +3,7 @@ import {
   type UserPreferences,
   updatePreferencesSchema,
   userPreferencesSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { http } from "./http";
 

@@ -3,7 +3,7 @@ import {
   type SearchMessageItem,
   type SearchPersonItem,
   type SearchRoomItem,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 export type SpotlightRow =
   | { kind: "person"; item: SearchPersonItem }

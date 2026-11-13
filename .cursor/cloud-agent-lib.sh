@@ -2,7 +2,7 @@
 
 require_repo_root() {
   if [[ ! -f package.json || ! -f pnpm-lock.yaml ]]; then
-    echo "abitrack Cloud Agent scripts must run from the repository root" >&2
+    echo "abinest Cloud Agent scripts must run from the repository root" >&2
     exit 1
   fi
 }
@@ -57,17 +57,17 @@ ensure_postgres_role_and_db() {
   sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'abitrack') THEN
-    CREATE ROLE abitrack LOGIN PASSWORD 'abitrack' SUPERUSER;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'abinest') THEN
+    CREATE ROLE abinest LOGIN PASSWORD 'abinest' SUPERUSER;
   ELSE
-    ALTER ROLE abitrack WITH LOGIN PASSWORD 'abitrack' SUPERUSER;
+    ALTER ROLE abinest WITH LOGIN PASSWORD 'abinest' SUPERUSER;
   END IF;
 END
 $$;
 SQL
 
-  if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'abitrack'" | grep -q 1; then
-    sudo -u postgres createdb -O abitrack abitrack
+  if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'abinest'" | grep -q 1; then
+    sudo -u postgres createdb -O abinest abinest
   fi
 }
 
@@ -78,7 +78,7 @@ ensure_app_env() {
     cat > apps/api/.env <<'EOF'
 NODE_ENV=development
 PORT=3000
-DATABASE_URL="postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=public"
+DATABASE_URL="postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=public"
 JWT_ACCESS_SECRET="local-dev-jwt-access-secret-32chars-min"
 SESSION_TTL_DAYS="7"
 SESSION_IDLE_HOURS="12"

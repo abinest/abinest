@@ -14,7 +14,7 @@ import {
   updateAnnouncementRootSchema,
   updateChatMessageSchema,
   updateMessageSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Reflector } from "@nestjs/core";
 import { type EventEmitter2 } from "@nestjs/event-emitter";
 

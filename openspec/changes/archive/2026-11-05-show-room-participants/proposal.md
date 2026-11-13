@@ -27,7 +27,7 @@ A group or thread room does not show who can see it. The group header stacks thr
 
 ## Impact
 
-- `@app/contracts`: `roomParticipantSchema` (`avatarUpdatedAt`, nullable `role`).
+- `@abinest/contracts`: `roomParticipantSchema` (`avatarUpdatedAt`, nullable `role`).
 - `apps/api`: `RoomsService` / mapper for announcement membership roster; tests; Bruno `GET /rooms/:id` examples.
 - `apps/panel`: `RoomHeader` control, room-view right `NDrawer` list, i18n, presence watch via existing indicators. Naive defaults; no `themeOverrides`. Impeccable on UI tasks.
 - No database migration. No `POST`/`DELETE` `/rooms/:id/participants` panel wiring.

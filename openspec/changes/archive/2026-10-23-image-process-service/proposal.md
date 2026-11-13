@@ -24,7 +24,7 @@ Dosya yükleme primitive'i orijinal baytları saklar; avatar, mesaj eki ve benze
 
 ## Impact
 
-- `@app/contracts`: `IMAGE_PROCESS_FAILED` (varsayılan status 422); panel i18n anahtarı tutarlılık için.
+- `@abinest/contracts`: `IMAGE_PROCESS_FAILED` (varsayılan status 422); panel i18n anahtarı tutarlılık için.
 - `apps/api`: `src/image-process/` (module + service + profiles + birim testleri); `AppModule` import; `sharp` dependency.
 - `apps/panel`: yalnız yeni error code i18n; UI yok.
 - Docker: sharp kendi libvips binary'sini taşır; runner'da ek apt paketi yalnız gerekirse (design notu).

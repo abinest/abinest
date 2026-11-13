@@ -6,7 +6,7 @@ import {
   type SearchMessageItem,
   type SearchPersonItem,
   type SearchRoomItem,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import {
   ArchiveIcon,
   FileIcon,

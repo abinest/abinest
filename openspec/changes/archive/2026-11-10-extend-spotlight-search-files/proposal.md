@@ -28,7 +28,7 @@ Spotlight finds people, rooms, and messages, but a file is only reachable by ope
 
 ## Impact
 
-- `@app/contracts`: `filesLimit` / `filesCursor`, `files` page, file hit `{ id, originalName, messageId, room, preview }`.
+- `@abinest/contracts`: `filesLimit` / `filesCursor`, `files` page, file hit `{ id, originalName, messageId, room, preview }`.
 - `apps/api`: files trigram query joined through `message_attachments` and `messages` with the message-search room predicates, parent-title lookup for announcement replies, files cursors, tests, Bruno.
 - `apps/api/prisma/schema.prisma` and one create-only migration: GIN trigram index on `File.originalName` only.
 - `apps/panel`: Spotlight People / Rooms / Messages / Files, file rows, TR/EN group label. Uploader-only `GET /files` routes stay unchanged; this does not add a file list.

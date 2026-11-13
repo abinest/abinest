@@ -26,7 +26,7 @@ Katılım linki üyeyi projeye alıyor, üye ekranı rol değiştirmeye izin ver
 
 ## Impact
 
-- `@app/contracts`: `PROJECT_ADMIN_NOT_REMOVABLE` hata kodu. İstek gövdesi yok.
+- `@abinest/contracts`: `PROJECT_ADMIN_NOT_REMOVABLE` hata kodu. İstek gövdesi yok.
 - `apps/api`: `DELETE /projects/:slug/members/:userId`, üyelik silme, Bruno isteği. Şema değişmez; migration yoktur.
 - `apps/panel`: `/projects/:slug/members` satır aksiyonu, `en` / `tr` metinleri.
 - `weekly-time-entry` hafta okuması üyelik süzgecinde kalır; bu change o spec'i değiştirmez. `panel-feedback`, `admin-users` ve `runtime-seed` aynı kalır.

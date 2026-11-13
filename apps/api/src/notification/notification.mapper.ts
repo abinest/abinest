@@ -2,7 +2,7 @@ import {
   NotificationChannel as ContractChannel,
   type Notification as NotificationDto,
   type NotificationChannel,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import {
   NotificationChannel as PrismaChannel,

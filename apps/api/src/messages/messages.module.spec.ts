@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import { Test } from "@nestjs/testing";
 
 import { FilesModule } from "../files/files.module";

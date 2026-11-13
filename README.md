@@ -1,4 +1,4 @@
-# abitrack
+# abinest
 
 Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başkalarını e-posta ile davet eder ve iş o projenin içinde döner.
 
@@ -20,11 +20,11 @@ Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başk
 | Monorepo      | pnpm workspaces + Turborepo                       |
 | API           | NestJS + Prisma (PostgreSQL)                      |
 | Panel         | Vue 3 SPA (Vite + Naive UI)                       |
-| Contracts     | Zod-first `@app/contracts` (tek doğruluk kaynağı) |
+| Contracts     | Zod-first `@abinest/contracts` (tek doğruluk kaynağı) |
 | Queue / cache | Redis + BullMQ                                    |
 | Storage       | S3 uyumlu (MinIO / AWS S3)                        |
 | Mail          | SMTP + MJML                                       |
-| Logging       | Pino (`@app/logger`)                              |
+| Logging       | Pino (`@abinest/logger`)                              |
 | CI / release  | GitHub Actions + Changesets + GHCR                |
 
 **Gereksinimler:** Node `>= 22.19`, pnpm `>= 10`.
@@ -47,7 +47,7 @@ infra/docker/   Dockerfile'lar + Swarm stack
 bruno/          API koleksiyonu
 ```
 
-Paket adları `@app/*` şeklindedir (`@app/api`, `@app/panel`, …).
+Paket adları `@abinest/*` şeklindedir (`@abinest/api`, `@abinest/panel`, …).
 
 ---
 
@@ -75,10 +75,10 @@ Postgres yerel olarak ayakta olmalıdır. Redis, MinIO ve Mailpit yalnızca ilgi
 ### 3. Veritabanı
 
 ```bash
-pnpm --filter @app/api db:generate
-pnpm --filter @app/api db:migrate
+pnpm --filter @abinest/api db:generate
+pnpm --filter @abinest/api db:migrate
 # isteğe bağlı:
-pnpm --filter @app/api db:seed
+pnpm --filter @abinest/api db:seed
 ```
 
 ### 4. Geliştirme sunucuları
@@ -153,13 +153,13 @@ Repoda yalnızca `.env.example` dosyaları commit edilir.
 Tag akışı: `pnpm changeset` → `pnpm version-packages` → commit → `pnpm release`.
 [`.github/workflows/release.yml`](./.github/workflows/release.yml) `api` ve `panel` imajlarını GHCR'ye gönderir.
 
-Changesets, `@app/*` paketlerini birlikte bump eder. Root `package.json` `version` alanı tag kaynağıdır.
+Changesets, `@abinest/*` paketlerini birlikte bump eder. Root `package.json` `version` alanı tag kaynağıdır.
 
 ---
 
 ## Contracts
 
-`@app/contracts` tek kaynaktır: istek ve yanıt Zod şemaları, `ErrorCode`, cursor sayfalama (`limit` / `cursor` / `sort` / `filter` → `{ data, nextCursor, hasMore }`).
+`@abinest/contracts` tek kaynaktır: istek ve yanıt Zod şemaları, `ErrorCode`, cursor sayfalama (`limit` / `cursor` / `sort` / `filter` → `{ data, nextCursor, hasMore }`).
 
 Yeni bir DTO önce contracts'a eklenir. API ve panel oradan türetir.
 

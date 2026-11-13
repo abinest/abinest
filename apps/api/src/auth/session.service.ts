@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { type AuthUser, ErrorCode, userRoleSchema } from "@app/contracts";
+import { type AuthUser, ErrorCode, userRoleSchema } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
@@ -46,7 +46,10 @@ export class SessionService {
     this.disconnectHook = hook;
   }
 
-  async create(userId: string, meta: SessionMeta): Promise<{ rawToken: string; sessionId: string }> {
+  async create(
+    userId: string,
+    meta: SessionMeta,
+  ): Promise<{ rawToken: string; sessionId: string }> {
     const rawToken = randomBytes(48).toString("base64url");
     const now = Date.now();
     const expiresAt = new Date(now + this.config.sessionTtlDays * DAY_IN_MS);

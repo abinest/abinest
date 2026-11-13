@@ -14,7 +14,7 @@ import {
   searchPersonItemSchema,
   updatePreferencesSchema,
   userPreferencesSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 const selfUser = {
   id: "user-1",

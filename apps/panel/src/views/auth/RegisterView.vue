@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { registerSchema } from "@app/contracts";
+import { registerSchema } from "@abinest/contracts";
 import { type FormInst, NButton, NForm, NFormItem, NInput, NText, useMessage } from "naive-ui";
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";

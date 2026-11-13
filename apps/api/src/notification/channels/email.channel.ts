@@ -1,4 +1,4 @@
-import { ErrorCode, NotificationChannel } from "@app/contracts";
+import { ErrorCode, NotificationChannel } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 
 import { AppException } from "../../common/errors/app.exception";

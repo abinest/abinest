@@ -1,4 +1,4 @@
-import { type Directory } from "@app/contracts";
+import { type Directory } from "@abinest/contracts";
 
 interface MuteRoom {
   id: string;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createWorkspaceSchema, workspaceRoomKindSchema } from "@app/contracts";
+import { createWorkspaceSchema, workspaceRoomKindSchema } from "@abinest/contracts";
 import { PlusIcon } from "@lucide/vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import {

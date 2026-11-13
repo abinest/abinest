@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type MessageMentionView } from "@app/contracts";
+import { type MessageMentionView } from "@abinest/contracts";
 import { NTag } from "naive-ui";
 import {
   computed,

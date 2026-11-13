@@ -6,7 +6,7 @@
 
 Constraints:
 
-- `@app/plugin-sdk-server` is the plugin author's surface and stays unchanged and free of worker or birpc knowledge.
+- `@abinest/plugin-sdk-server` is the plugin author's surface and stays unchanged and free of worker or birpc knowledge.
 - A function cannot cross a worker boundary, so handlers stay in the worker and the host stores proxies.
 - A worker is a **failure** boundary, not a security boundary (same process, full `fs`/`env`/`child_process`).
 - birpc 4.2.0: transport-agnostic (`post`/`on`), default serializer is identity (structured clone through `MessagePort` keeps `Date`), `$close(err?)` rejects all pending calls, timeout is **per instance** (`timeout: -1` disables), `eventNames` marks fire-and-forget calls.
@@ -31,7 +31,7 @@ Constraints:
 
 ### D1. Worker code lives in `apps/api`, not the SDK
 
-`apps/api/src/plugins/worker/` holds the worker entry and the protocol (birpc function types and Zod schemas for what crosses the boundary). `plugin-supervisor.ts` holds the host side. The SDK only keeps `definePlugin` / `parsePluginDefinition` / types. The worker entry may import only `node:worker_threads`, `birpc`, `zod`, `@app/plugin-sdk-server`, and the protocol file. No Nest, Prisma, `AppConfigService`. Everything the worker needs arrives in `workerData` (`pluginId`, `version`, `root`, `entry`, `db`).
+`apps/api/src/plugins/worker/` holds the worker entry and the protocol (birpc function types and Zod schemas for what crosses the boundary). `plugin-supervisor.ts` holds the host side. The SDK only keeps `definePlugin` / `parsePluginDefinition` / types. The worker entry may import only `node:worker_threads`, `birpc`, `zod`, `@abinest/plugin-sdk-server`, and the protocol file. No Nest, Prisma, `AppConfigService`. Everything the worker needs arrives in `workerData` (`pluginId`, `version`, `root`, `entry`, `db`).
 
 *Alternative:* put the runtime in the SDK so authors could unit-test under it. Rejected: it couples the author package to host transport and adds a birpc dependency for every plugin.
 

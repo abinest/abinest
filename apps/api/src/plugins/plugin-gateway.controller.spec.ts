@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import { type Request } from "express";
 
 import { type SessionService } from "../auth/session.service";

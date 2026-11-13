@@ -28,7 +28,7 @@ Mesaj gövdesinde `@` ile oda katılımcısını veya `@everyone` etiketlemek yo
 ## Impact
 
 - `apps/api` Prisma: `MessageMention`, `MessageMentionKind`, `Message` / `User` ilişkileri, indexler, cascade. Create-only migration. `messages` create yolu, rooms aday listesi, notification fan-out (`ProjectNotifier` kalıbı). Bruno istekleri. Yeni `ErrorCode` gerekirse contracts’ta.
-- `@app/contracts`: mention token / aday listesi / bildirim `data` şekilleri.
+- `@abinest/contracts`: mention token / aday listesi / bildirim `data` şekilleri.
 - `apps/panel`: `RichMessageField` TipTap mention, popover, `renderMessageMarkdown` / `MessageBody`, i18n, oda aday query’si.
 - Mevcut `Notification` tablosu teslimat için kullanılır; yeni notification tablosu yoktur. `NOTIFICATION_ENABLED` kapalıysa satırlar yine yazılır, bildirim atlanır.
 - `design.md` create → mention satırları → fan-out diyagramını içermelidir.

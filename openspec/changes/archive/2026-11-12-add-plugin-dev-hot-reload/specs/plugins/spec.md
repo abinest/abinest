@@ -37,9 +37,9 @@ When the API process is in the development environment, the host MUST watch `dis
 - **WHEN** the API is in development, hello is enabled, and a dist change makes `start` throw
 - **THEN** the API still listens, hello `enabled` is unchanged, and `/api/v1/ext/hello/ping` is not served by hello
 
-### Requirement: Abitrack watch rebuilds dist
-The plugin bundler command `abitrack` MUST accept `watch` in addition to `build`. In watch mode it MUST bundle `src/index.ts` to ESM `dist/index.js` using the same rules as `build`, and MUST rebuild that file when the plugin source changes.
+### Requirement: Abinest watch rebuilds dist
+The plugin bundler command `abinest` MUST accept `watch` in addition to `build`. In watch mode it MUST bundle `src/index.ts` to ESM `dist/index.js` using the same rules as `build`, and MUST rebuild that file when the plugin source changes.
 
 #### Scenario: Source save emits dist
-- **WHEN** `abitrack watch` is running in a valid plugin root and `src/index.ts` changes
+- **WHEN** `abinest watch` is running in a valid plugin root and `src/index.ts` changes
 - **THEN** `dist/index.js` is rewritten and the process stays in watch mode

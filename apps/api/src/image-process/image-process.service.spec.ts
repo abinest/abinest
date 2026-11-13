@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import sharp from "sharp";
 
 import { AppException } from "../common/errors/app.exception";

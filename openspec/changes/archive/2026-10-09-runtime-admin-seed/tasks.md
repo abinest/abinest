@@ -12,4 +12,4 @@
 
 ## 3. Doğrulama
 
-- [x] 3.1 `pnpm --filter @app/api test` ve `pnpm --filter @app/api typecheck` komutlarının geçtiğini doğrula.
+- [x] 3.1 `pnpm --filter @abinest/api test` ve `pnpm --filter @abinest/api typecheck` komutlarının geçtiğini doğrula.

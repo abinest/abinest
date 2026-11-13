@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type SearchFileItem } from "@app/contracts";
+import { type SearchFileItem } from "@abinest/contracts";
 
 import { filePermalink, fileSecondLine, spotlightKeyboardRows } from "./spotlight-rows.ts";
 

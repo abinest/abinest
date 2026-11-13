@@ -24,7 +24,7 @@ Proje üyeliği yalnızca oluşturan kişide duruyor. Ürün, başkasının proj
 
 ## Impact
 
-- `@app/contracts`: katılım tokenı şeması, süre seçenekleri, oluşturma ve kabul gövdeleri, katılım hata kodları.
+- `@abinest/contracts`: katılım tokenı şeması, süre seçenekleri, oluşturma ve kabul gövdeleri, katılım hata kodları.
 - `apps/api`: Prisma katılım tokenı, projects (veya join) modülünde üretme, listeleme, kapatma ve kabul, üyelik yazımı, `NotificationService.notify` ile `in_app` satırı, Bruno koleksiyonu. Migration yalnızca create-only script ile üretilir.
 - `apps/panel`: `/projects/:slug/members` ve `/join/:token`, liste aksiyon kolonu, `en` / `tr` metinleri. Yazma geri bildirimi mevcut panel kuralına uyar. Bildirim listesi ekranı eklenmez.
 - `project-membership` oluşturma, slug, liste, okuma, güncelleme ve silme davranışı değişmez. `weekly-time-entry`, `admin-users`, `panel-feedback` ve `runtime-seed` bu davranışı kapsamaz.

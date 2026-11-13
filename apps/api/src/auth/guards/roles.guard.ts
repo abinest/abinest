@@ -1,4 +1,4 @@
-import { type AuthUser, ErrorCode, type UserRole } from "@app/contracts";
+import { type AuthUser, ErrorCode, type UserRole } from "@abinest/contracts";
 import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 

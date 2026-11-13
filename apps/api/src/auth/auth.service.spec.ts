@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { AVATAR_MAX_BYTE_SIZE, defaultStatusForCode, ErrorCode } from "@app/contracts";
+import { AVATAR_MAX_BYTE_SIZE, defaultStatusForCode, ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type ImageProcessService } from "../image-process/image-process.service";

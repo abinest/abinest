@@ -27,7 +27,7 @@ Alternatif: `@everyone`’ı N `USER` satırına expand etmek — “everyone va
 
 ### Body token
 
-Kullanıcı: `@[Display](user:<cuid>)`. Global: literal `@everyone`. Shared parse (`@app/contracts` veya api-local saf fonksiyon) create ve panel renderer’da aynı şekli tanır. TipTap Mention extension markdown serialize/deserialize bu şekle bağlanır.
+Kullanıcı: `@[Display](user:<cuid>)`. Global: literal `@everyone`. Shared parse (`@abinest/contracts` veya api-local saf fonksiyon) create ve panel renderer’da aynı şekli tanır. TipTap Mention extension markdown serialize/deserialize bu şekle bağlanır.
 
 Alternatif: düz `@name` — rename ve çakışma kırılgan; reddedildi.
 
@@ -77,7 +77,7 @@ Fan-out hedefleri = `USER.userId` ∪ (EVERYONE varsa participants) − author; 
 
 ## Migration Plan
 
-1. Prisma schema + `pnpm --filter @app/api db:create-migration -- --name message-mentions`.
+1. Prisma schema + `pnpm --filter @abinest/api db:create-migration -- --name message-mentions`.
 2. Local/dev: hard reset (backfill yok).
 3. Deploy: migration apply ops sürecinde; kod mention’sız body’lerle uyumlu kalır.
 4. Rollback: feature flag yok; migration reverse ops kararı. Mention satırları cascade ile message’a bağlı.

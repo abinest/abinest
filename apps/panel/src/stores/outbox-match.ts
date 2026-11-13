@@ -1,4 +1,4 @@
-import { type MessageCreatedEvent } from "@app/contracts";
+import { type MessageCreatedEvent } from "@abinest/contracts";
 
 function sameFileIds(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index]);

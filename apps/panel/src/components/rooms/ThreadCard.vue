@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Message, type MessageMentionView } from "@app/contracts";
+import { type Message, type MessageMentionView } from "@abinest/contracts";
 import { ChevronRightIcon, PencilIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NCard, NDivider, NFlex, NText } from "naive-ui";

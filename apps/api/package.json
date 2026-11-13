@@ -1,5 +1,5 @@
 {
-  "name": "@app/api",
+  "name": "@abinest/api",
   "version": "0.0.1",
   "description": "SaaS boilerplate API (NestJS)",
   "private": true,
@@ -37,9 +37,9 @@
     "db:reset": "prisma migrate reset"
   },
   "dependencies": {
-    "@app/contracts": "workspace:*",
-    "@app/logger": "workspace:*",
-    "@app/plugin-sdk-server": "workspace:*",
+    "@abinest/contracts": "workspace:*",
+    "@abinest/logger": "workspace:*",
+    "@abinest/plugin-sdk-server": "workspace:*",
     "@aws-sdk/client-s3": "^3.1095.0",
     "@aws-sdk/s3-request-presigner": "^3.1095.0",
     "@nestjs/bullmq": "^11.0.4",
@@ -81,8 +81,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@app/eslint-config": "workspace:*",
-    "@app/tsconfig": "workspace:*",
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",

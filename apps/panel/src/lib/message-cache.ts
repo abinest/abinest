@@ -1,4 +1,4 @@
-import { type Message, type MessageListPage } from "@app/contracts";
+import { type Message, type MessageListPage } from "@abinest/contracts";
 import { type InfiniteData } from "@tanstack/vue-query";
 
 /** Inserts a confirmed message at the front of the newest page, once. */

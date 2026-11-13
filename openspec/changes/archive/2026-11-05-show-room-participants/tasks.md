@@ -2,7 +2,7 @@
 
 ## 1. Contracts
 
-- [x] 1.1 Add `avatarUpdatedAt` (nullable string/date) to `roomParticipantSchema` and make `role` nullable in `@app/contracts`; update every fixture that builds room `participants` so parse still succeeds; verify contract/room tests accept a group `OWNER` with an avatar stamp, an announcement row with `role` null, and reject a missing `avatarUpdatedAt`.
+- [x] 1.1 Add `avatarUpdatedAt` (nullable string/date) to `roomParticipantSchema` and make `role` nullable in `@abinest/contracts`; update every fixture that builds room `participants` so parse still succeeds; verify contract/room tests accept a group `OWNER` with an avatar stamp, an announcement row with `role` null, and reject a missing `avatarUpdatedAt`.
 
 ## 2. Room GET roster
 

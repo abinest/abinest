@@ -36,7 +36,7 @@ Database work belongs in the delta specs: Prisma `UserAvailability` enum, requir
 
 ## Impact
 
-- `@app/contracts`: availability enum, status patch schema, presence events, watch ack, displayed-status enum.
+- `@abinest/contracts`: availability enum, status patch schema, presence events, watch ack, displayed-status enum.
 - `apps/api/prisma`: `UserAvailability` enum, `User.availability`, create-only migration with default backfill.
 - `apps/api`: session lookup without idle slide, gateway occupancy/watch/reauth, status route, Bruno, tests.
 - `apps/panel`: presence client/store, `PresenceIndicator`, account-menu picker, identity-surface wiring, TR/EN copy. Preserve Naive UI defaults; no `themeOverrides`.

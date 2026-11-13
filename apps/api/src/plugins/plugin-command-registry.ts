@@ -1,5 +1,5 @@
-import { ErrorCode } from "@app/contracts";
-import { PLUGIN_ID_PATTERN, type PluginCommand } from "@app/plugin-sdk-server";
+import { ErrorCode } from "@abinest/contracts";
+import { PLUGIN_ID_PATTERN, type PluginCommand } from "@abinest/plugin-sdk-server";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";

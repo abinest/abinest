@@ -9,7 +9,7 @@ import {
   type UpdateProfileInput,
   authSessionSchema,
   publicUserSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { API_BASE_URL, http } from "./http";
 

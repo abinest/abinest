@@ -3,14 +3,11 @@ import {
   type LoginInput,
   type PublicUser,
   type RegisterInput,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import { authApi } from "@/api/auth.api";
-
-const LEGACY_ACCESS_TOKEN_KEY = "abitrack.accessToken";
-const LEGACY_REFRESH_TOKEN_KEY = "abitrack.refreshToken";
 
 /** Client-side auth session: public user only (credentials are HttpOnly cookies). */
 export const useAuthStore = defineStore("auth", () => {
@@ -18,11 +15,6 @@ export const useAuthStore = defineStore("auth", () => {
   const sessionReady = ref(false);
 
   const isAuthenticated = computed(() => user.value != null);
-
-  function purgeLegacyTokenStorage(): void {
-    localStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
-    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
-  }
 
   function setSession(session: AuthSession): void {
     user.value = session.user;
@@ -42,7 +34,6 @@ export const useAuthStore = defineStore("auth", () => {
 
   /** Boot: CSRF cookie, then /auth/me. 401 → signed out (no refresh). */
   async function hydrateSession(): Promise<void> {
-    purgeLegacyTokenStorage();
     try {
       await ensureCsrf();
       user.value = await authApi.me();

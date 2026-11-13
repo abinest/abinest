@@ -12,7 +12,7 @@ import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
 const TEST_DB = {
-  url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
+  url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
   schema: "plugin_hello",
   migrate: false,
 };
@@ -47,7 +47,7 @@ function createHost(options: HostOptions = {}) {
   const config = {
     pluginWorker: { ...BASE_CONFIG, ...options.config },
     pluginsDir: options.pluginsDir ?? "/tmp/unused-plugins",
-    databaseUrl: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=public",
+    databaseUrl: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=public",
   } as unknown as AppConfigService;
   const sql: string[] = [];
   const ddl = async (statement: string) => {
@@ -691,7 +691,7 @@ describe("PluginHost discovery and launch", () => {
         assert.deepEqual(sql, ['CREATE SCHEMA IF NOT EXISTS "plugin_hello"']);
         assert.deepEqual(await call(routes, "/db"), {
           schema: "plugin_hello",
-          url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
+          url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
           migrate: true,
         });
       } finally {
@@ -720,7 +720,7 @@ describe("PluginHost discovery and launch", () => {
         assert.deepEqual(sql, ['CREATE SCHEMA IF NOT EXISTS "plugin_hello"']);
         assert.deepEqual(await call(routes, "/db"), {
           schema: "plugin_hello",
-          url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
+          url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
           migrate: false,
         });
       } finally {

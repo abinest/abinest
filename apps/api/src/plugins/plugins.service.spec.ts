@@ -1,4 +1,4 @@
-import { ErrorCode, pluginInstallItemSchema, updatePluginInstallSchema } from "@app/contracts";
+import { ErrorCode, pluginInstallItemSchema, updatePluginInstallSchema } from "@abinest/contracts";
 
 import { type AppException } from "../common/errors/app.exception";
 import { type MessagesService } from "../messages/messages.service";

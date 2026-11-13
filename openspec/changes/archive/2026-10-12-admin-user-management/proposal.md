@@ -23,7 +23,7 @@ Sistem admini panele girebiliyor ama kullanıcıları göremiyor ve rollerini de
 
 ## Impact
 
-- `@app/contracts`: admin kullanıcı liste/güncelleme şemaları ve `USER_LAST_ADMIN` hata kodu (`409`).
+- `@abinest/contracts`: admin kullanıcı liste/güncelleme şemaları ve `USER_LAST_ADMIN` hata kodu (`409`).
 - `apps/api`: yeni users modülü (`GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`), `@Roles("ADMIN")`, Bruno koleksiyonu.
 - `apps/panel`: kullanıcı listesi ve detay view'ları, rol bazlı menü ve route guard, `en` / `tr` hata metni.
 - Auth register, login ve `GET /auth/me` değişmez. Access token'daki rol, yenileme veya süre dolana kadar eski kalır; refresh zaten rolü veritabanından okur.

@@ -2,12 +2,12 @@
 
 ## 1. Sözleşme
 
-- [x] 1.1 `packages/contracts/src/projects/` altına proje yanıtı, liste sorgusu ve create/update gövdelerini ekle ve paket indeksinden dışa aç. Yanıt `id`, `name`, `description` (`string | null`), `slug`, `membershipRole` (`ADMIN` | `MEMBER`) ve ISO `createdAt` / `updatedAt` taşısın. Liste `createCursorQuerySchema` ile `createdAt` ve `name` sıralasın, filtre şeması olmasın, sayfa `createCursorPageSchema` olsun. Create `.strict()` olsun: `name` trim 1–120, `description` trim en fazla 500 veya `null` ve opsiyonel. Update `.strict()` olsun ve `name` veya `description` alanlarından en az birini istesin. `pnpm --filter @app/contracts typecheck` geçtiğini doğrula. `slug` anahtarının ve boş güncellemenin reddi 3.2 birim testinde doğrulanır.
+- [x] 1.1 `packages/contracts/src/projects/` altına proje yanıtı, liste sorgusu ve create/update gövdelerini ekle ve paket indeksinden dışa aç. Yanıt `id`, `name`, `description` (`string | null`), `slug`, `membershipRole` (`ADMIN` | `MEMBER`) ve ISO `createdAt` / `updatedAt` taşısın. Liste `createCursorQuerySchema` ile `createdAt` ve `name` sıralasın, filtre şeması olmasın, sayfa `createCursorPageSchema` olsun. Create `.strict()` olsun: `name` trim 1–120, `description` trim en fazla 500 veya `null` ve opsiyonel. Update `.strict()` olsun ve `name` veya `description` alanlarından en az birini istesin. `pnpm --filter @abinest/contracts typecheck` geçtiğini doğrula. `slug` anahtarının ve boş güncellemenin reddi 3.2 birim testinde doğrulanır.
 - [x] 1.2 `PROJECT_NOT_FOUND` kodunu `404` ve `PROJECT_INSUFFICIENT_ROLE` kodunu `403` ile `errorCodeSchema` ve `DEFAULT_STATUS_BY_CODE` içine ekle. API birim testinde `defaultStatusForCode` değerlerinin bu statuslerle eşleştiğini doğrula.
 
 ## 2. Şema
 
-- [x] 2.1 `MembershipRole` (`ADMIN` | `MEMBER`), `Project` (`slug` tekil, `description` nullable) ve `Membership` (`@@unique([projectId, userId])`, `@@index([userId])`, proje ve kullanıcıda `onDelete: Cascade`) modellerini `schema.prisma` içine ekle. `User` ters ilişkisini bağla. Tablolar `projects` ve `memberships` olsun. `pnpm --filter @app/api db:create-migration -- --name add-projects` ile migration üret ve uygulatma. Üretilen SQL'de iki tablonun, slug tekil indeksinin ve üyelik tekil çiftinin durduğunu doğrula.
+- [x] 2.1 `MembershipRole` (`ADMIN` | `MEMBER`), `Project` (`slug` tekil, `description` nullable) ve `Membership` (`@@unique([projectId, userId])`, `@@index([userId])`, proje ve kullanıcıda `onDelete: Cascade`) modellerini `schema.prisma` içine ekle. `User` ters ilişkisini bağla. Tablolar `projects` ve `memberships` olsun. `pnpm --filter @abinest/api db:create-migration -- --name add-projects` ile migration üret ve uygulatma. Üretilen SQL'de iki tablonun, slug tekil indeksinin ve üyelik tekil çiftinin durduğunu doğrula.
 
 ## 3. API
 
@@ -17,8 +17,8 @@
 
 ## 4. Panel
 
-- [x] 4.1 `src/api/projects.api.ts` ve query key'leri ekle. Kabuk altına `projects`, `projects/new` ve `projects/:slug` route'larını `requiresAuth` ile tanımla. `projects/new`, slug rotasından önce gelsin. Slug `new` ayrılsın. Sidebar projeler girişi her giriş yapmış kullanıcıda görünsün. Liste oluşturma formu taşımasın; form `/projects/new` ekranında olsun ve başarıda dönen slug ile `/projects/:slug` açılsın. Proje sayfası ad, açıklama, salt okunur slug (`Slug` etiketi) ve üyelik rolünü göstersin. Ad güncellemesi slug'ı yenilesin ve panel yeni slug'a gitsin. Rol `ADMIN` ise düzenleme ve silme olsun; silme sonrası listeye dönülsün. Rol `MEMBER` ise düzenleme ve silme sunulmasın. `PROJECT_NOT_FOUND` ve `PROJECT_INSUFFICIENT_ROLE` metinlerini `en.ts` ve `tr.ts` içine ekle. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
+- [x] 4.1 `src/api/projects.api.ts` ve query key'leri ekle. Kabuk altına `projects`, `projects/new` ve `projects/:slug` route'larını `requiresAuth` ile tanımla. `projects/new`, slug rotasından önce gelsin. Slug `new` ayrılsın. Sidebar projeler girişi her giriş yapmış kullanıcıda görünsün. Liste oluşturma formu taşımasın; form `/projects/new` ekranında olsun ve başarıda dönen slug ile `/projects/:slug` açılsın. Proje sayfası ad, açıklama, salt okunur slug (`Slug` etiketi) ve üyelik rolünü göstersin. Ad güncellemesi slug'ı yenilesin ve panel yeni slug'a gitsin. Rol `ADMIN` ise düzenleme ve silme olsun; silme sonrası listeye dönülsün. Rol `MEMBER` ise düzenleme ve silme sunulmasın. `PROJECT_NOT_FOUND` ve `PROJECT_INSUFFICIENT_ROLE` metinlerini `en.ts` ve `tr.ts` içine ekle. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
 
 ## 5. Doğrulama
 
-- [x] 5.1 `pnpm --filter @app/api test`, `pnpm --filter @app/api typecheck` ve `pnpm --filter @app/contracts typecheck` komutlarının geçtiğini doğrula.
+- [x] 5.1 `pnpm --filter @abinest/api test`, `pnpm --filter @abinest/api typecheck` ve `pnpm --filter @abinest/contracts typecheck` komutlarının geçtiğini doğrula.

@@ -1,12 +1,12 @@
 {
-  "name": "@app/plugin-hello",
+  "name": "@abinest/plugin-hello",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "description": "Proof plugin: session GET /ping returns userId",
   "scripts": {
-    "build": "abitrack build",
-    "dev": "abitrack watch",
+    "build": "abinest build",
+    "dev": "abinest watch",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "prisma generate --config prisma.config.ts && tsc --noEmit -p tsconfig.json",
@@ -14,15 +14,15 @@
     "clean": "rm -rf dist src/generated"
   },
   "dependencies": {
-    "@app/plugin-sdk-server": "workspace:*",
+    "@abinest/plugin-sdk-server": "workspace:*",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@app/eslint-config": "workspace:*",
-    "@app/plugin-bundler": "workspace:*",
-    "@app/tsconfig": "workspace:*",
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/cli": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
     "@types/node": "^24.19.1",
     "eslint": "^10.7.0",
     "prisma": "^7.10.0",

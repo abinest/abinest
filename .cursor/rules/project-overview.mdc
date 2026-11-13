@@ -1,16 +1,16 @@
 ---
-description: Monorepo layout, stack and cross-cutting conventions for abitrack
+description: Monorepo layout, stack and cross-cutting conventions for abinest
 alwaysApply: true
 ---
 
-# abitrack — Project Overview
+# abinest — Project Overview
 
 SaaS boilerplate monorepo. See `ARCHITECTURE.md` for the full plan and decision log.
 
 ## Stack
 - **Monorepo:** pnpm workspaces + Turborepo. Node >= 22, pnpm >= 10.
 - **API:** NestJS + Prisma (PostgreSQL). **Panel:** Vue 3 SPA (Vite + Naive UI).
-- **Contracts:** Zod-first shared types in `@app/contracts` (single source of truth).
+- **Contracts:** Zod-first shared types in `@abinest/contracts` (single source of truth).
 
 ## Layout
 - `apps/` — deployable apps (`api`, `panel`).

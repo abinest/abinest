@@ -7,12 +7,12 @@ Plugin host development’ta `dist/index.js` izleyip process’i öldürmeden `s
 ## What Changes
 
 - `PluginHost` ve `PluginsService` içindeki development file watch, debounce, in-process recycle ve `closeWatchers` kaldırılır. Host yalnızca boot reconcile ve admin PATCH `start`/`stop` yapar.
-- `abitrack watch` yalnızca `src` → ESM `dist/index.js` rebuild eder; host’a signal, stamp veya touch göndermez.
+- `abinest watch` yalnızca `src` → ESM `dist/index.js` rebuild eder; host’a signal, stamp veya touch göndermez.
 - API `dev` / `start:debug` / production `start` plugin dosyası izlemez. `nest start --watch` yalnızca `apps/api/src` (ve mevcut mail assets).
 - **Hot reload does not migrate** kalkar: `migrate: false` recycle path’i silinir. Sonraki process start boot kurallarını kullanır (`storage` true ise `db.migrate` true).
 - Veritabanı değişmez. HTTP, Prisma modelleri, contracts, panel yok.
 
-Kapsam dışı: Nest process’ini plugin `src`/`dist` değişince yeniden başlatmak (`node --watch-path`, nest assets, chokidar wrapper, stamp). Kök `pnpm dev`’e `@app/plugin-hello` eklemek.
+Kapsam dışı: Nest process’ini plugin `src`/`dist` değişince yeniden başlatmak (`node --watch-path`, nest assets, chokidar wrapper, stamp). Kök `pnpm dev`’e `@abinest/plugin-hello` eklemek.
 
 ## Capabilities
 
@@ -22,10 +22,10 @@ Kapsam dışı: Nest process’ini plugin `src`/`dist` değişince yeniden başl
 
 ### Modified Capabilities
 
-- `plugins`: Host dist izlemez ve in-process recycle yapmaz. `abitrack watch` yalnızca bundle üretir.
+- `plugins`: Host dist izlemez ve in-process recycle yapmaz. `abinest watch` yalnızca bundle üretir.
 
 ## Impact
 
 - `apps/api`: host/service watch API’si ve testleri.
-- `packages/plugin-bundler`: davranış değişmez (build-only watch); host notify eklenmez.
+- `packages/cli`: davranış değişmez (build-only watch); host notify eklenmez.
 - Panel, Bruno, Prisma, contracts yok.

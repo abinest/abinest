@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Idempotent Cloud Agent install for abitrack. Runs from the repository root.
+# Idempotent Cloud Agent install for abinest. Runs from the repository root.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 export CI=1
@@ -34,9 +34,9 @@ link_into_usr_local "$(command -v pnpm)" pnpm
 hash -r
 
 pnpm install --frozen-lockfile
-# API resolves @app/contracts and @app/logger from dist/, which is gitignored.
-pnpm exec turbo run build --filter=@app/contracts --filter=@app/logger --ui=stream
-pnpm --filter @app/api db:generate
+# API resolves @abinest/contracts and @abinest/logger from dist/, which is gitignored.
+pnpm exec turbo run build --filter=@abinest/contracts --filter=@abinest/logger --ui=stream
+pnpm --filter @abinest/api db:generate
 
 # Skills call `openspec`; pin to the version that generated .cursor/skills/openspec-*.
 npm install -g "@fission-ai/openspec@1.13.1"

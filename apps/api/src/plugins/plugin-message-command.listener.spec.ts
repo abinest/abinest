@@ -1,4 +1,4 @@
-import { ErrorCode, type Message } from "@app/contracts";
+import { ErrorCode, type Message } from "@abinest/contracts";
 import { Logger } from "@nestjs/common";
 import { EventEmitter2, EventEmitterModule } from "@nestjs/event-emitter";
 import { Test, type TestingModule } from "@nestjs/testing";

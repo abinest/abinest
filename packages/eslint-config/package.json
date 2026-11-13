@@ -1,5 +1,5 @@
 {
-  "name": "@app/eslint-config",
+  "name": "@abinest/eslint-config",
   "version": "0.0.0",
   "private": true,
   "description": "Shared ESLint flat config (TypeScript + Prettier)",

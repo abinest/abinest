@@ -11,12 +11,12 @@ Plugin geliştirirken her `dist/index.js` değişikliğinden sonra API'yi elle y
 - Reload'da `db.migrate` her zaman **false** geçilir. Plugin şeması `storage` true ise `CREATE SCHEMA IF NOT EXISTS` ile yine garanti edilir, ancak plugin `start` içinde migration çalıştırmaz. Yeni bir migration'ı uygulamak için API'yi yeniden başlatmak ya da plugin'i PATCH ile kapatıp açmak gerekir (bu yollar `migrate: true` kullanmaya devam eder).
 - Watcher yalnızca geliştirmede **varsayılan olarak açıktır**: yeni `PLUGINS_WATCH` env'i (boolean) varsayılanı `NODE_ENV === "development"` iken true, `production` ve `test` iken false'tur; açıkça verilen değer her ortamda önceliklidir. Kapalıyken `chokidar` hiç yüklenmez.
 - Bozuk bir build reload'ı başarısız bırakırsa plugin `running: false` kalır, `enabled` değişmez, hata loglanır; bir sonraki dosya değişikliği yeniden dener. Eski sürüm korunmaz (stop-then-start).
-- `pnpm dev` değişmez: yalnızca API ve panel çalışır. Plugin source'unu izlemek isteyen geliştirici ilgili plugin klasöründe `pnpm dev` (`abitrack watch`) çalıştırır; `abitrack watch` yalnızca `dist`'i yeniden yazar ve host'a sinyal göndermez.
+- `pnpm dev` değişmez: yalnızca API ve panel çalışır. Plugin source'unu izlemek isteyen geliştirici ilgili plugin klasöründe `pnpm dev` (`abinest watch`) çalıştırır; `abinest watch` yalnızca `dist`'i yeniden yazar ve host'a sinyal göndermez.
 - `chokidar` (v4+) `apps/api` bağımlılığı olarak `pnpm add` ile eklenir.
 
 Veritabanı değişmez: Prisma modeli, migration veya veri işi yok. HTTP yüzeyi, panel ve Bruno etkilenmez.
 
-Kapsam dışı: kesintisiz (blue/green) swap, reload sırasında devam eden isteklerin korunması, bozuk build'de son çalışan sürümü tutma, yeni plugin klasörü ekleme/silme algılama, reload için admin API'si, `abitrack watch`'un host'a bildirim göndermesi.
+Kapsam dışı: kesintisiz (blue/green) swap, reload sırasında devam eden isteklerin korunması, bozuk build'de son çalışan sürümü tutma, yeni plugin klasörü ekleme/silme algılama, reload için admin API'si, `abinest watch`'un host'a bildirim göndermesi.
 
 ## Capabilities
 
@@ -35,4 +35,4 @@ Kapsam dışı: kesintisiz (blue/green) swap, reload sırasında devam eden iste
 - Bağımlılık: `chokidar` (yalnızca `apps/api`).
 - `ARCHITECTURE.md`: hot reload notu ("Hot reload ayrı iş" ifadesi güncellenir).
 - Bağımlı change: `run-plugins-in-worker-threads` (henüz arşivlenmedi). Onun "otomatik yeniden başlatma yok" kuralı çökme sonrası otomatik restart içindir; dosya değişimiyle tetiklenen reload bu kuralı bozmaz.
-- `@app/plugin-sdk-server`, `@app/plugin-bundler`, `plugins/hello`, panel, Bruno, Prisma: değişmez.
+- `@abinest/plugin-sdk-server`, `@abinest/cli`, `plugins/hello`, panel, Bruno, Prisma: değişmez.

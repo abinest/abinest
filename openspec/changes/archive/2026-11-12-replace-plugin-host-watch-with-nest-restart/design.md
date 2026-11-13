@@ -4,14 +4,14 @@
 
 See proposal.md for motivation. Requirements live in `specs/plugins/spec.md`.
 
-`PluginHost` watches each enabled plugin `dist/` with `node:fs.watch`, debounces 50ms, then `stop` + `start` with `db.migrate` false. `PluginsService` gates that on `nodeEnv === "development"` and closes watchers on disable / module destroy. `nest start --watch` tracks `apps/api/src` plus mail templates, not `PLUGINS_DIR`. `@app/plugin-bundler` `abitrack watch` already rebuilds `src` → `dist/index.js`. Root `pnpm dev` does not run `@app/plugin-hello`. No Prisma change. Panel unchanged.
+`PluginHost` watches each enabled plugin `dist/` with `node:fs.watch`, debounces 50ms, then `stop` + `start` with `db.migrate` false. `PluginsService` gates that on `nodeEnv === "development"` and closes watchers on disable / module destroy. `nest start --watch` tracks `apps/api/src` plus mail templates, not `PLUGINS_DIR`. `@abinest/cli` `abinest watch` already rebuilds `src` → `dist/index.js`. Root `pnpm dev` does not run `@abinest/plugin-hello`. No Prisma change. Panel unchanged.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - Remove in-process plugin recycle from the host.
-- Keep `abitrack watch` as a dumb rebuild.
+- Keep `abinest watch` as a dumb rebuild.
 - Keep admin PATCH enable/disable in-process (`start` still cache-busts the ESM import).
 
 **Non-Goals:**
@@ -20,7 +20,7 @@ See proposal.md for motivation. Requirements live in `specs/plugins/spec.md`.
 - Nest CLI `assets` copy of plugin files.
 - Loading plugin `src` in development (entry stays `dist/index.js`).
 - A custom watch wrapper, stamp file, `node --watch-path`, or host `fs.watch` / chokidar.
-- Adding `@app/plugin-hello` to root `pnpm dev`.
+- Adding `@abinest/plugin-hello` to root `pnpm dev`.
 - EventEmitter / DiscoveryService plugin wiring.
 - New env vars.
 
@@ -38,9 +38,9 @@ API `dev` / `start:debug` stay `nest start --debug 127.0.0.1:9229 --watch`. Prod
 
 Plugin-triggered Nest restart (`--watch-path`, nest assets, chokidar supervisor, stamp file) is deferred to a later change.
 
-### `abitrack watch` stays build-only
+### `abinest watch` stays build-only
 
-No host notify. Root `pnpm dev` stays `--filter=@app/api --filter=@app/panel`. External authors still run `abitrack watch` in their plugin root.
+No host notify. Root `pnpm dev` stays `--filter=@abinest/api --filter=@abinest/panel`. External authors still run `abinest watch` in their plugin root.
 
 ### Boot start is the only start path
 

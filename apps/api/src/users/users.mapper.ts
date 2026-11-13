@@ -1,4 +1,4 @@
-import { type AdminUser } from "@app/contracts";
+import { type AdminUser } from "@abinest/contracts";
 
 import { type Prisma } from "../generated/prisma/client";
 

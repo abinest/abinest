@@ -140,7 +140,7 @@ Panel UI tasks use the Impeccable workflow at apply time against the composer an
 
 ## Migration Plan
 
-Create-only `pnpm --filter @app/api db:create-migration -- --name add-message-attachments`. No backfill. Local/dev hard-reset. Rollback: drop the join model and wrapper route; existing `File` rows remain.
+Create-only `pnpm --filter @abinest/api db:create-migration -- --name add-message-attachments`. No backfill. Local/dev hard-reset. Rollback: drop the join model and wrapper route; existing `File` rows remain.
 
 ## Open Questions
 

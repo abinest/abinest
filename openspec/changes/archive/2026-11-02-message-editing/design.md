@@ -23,7 +23,7 @@ Prisma `Message.editedAt DateTime?`. Yalnız trim sonrası `title` veya `body` g
 
 Alternatif: `updatedAt != createdAt` — kök `lastActivityAt` yazımı `updatedAt`’i kirletir; reddedildi.
 
-Schema ve migration kuralları delta spec’te. Uygulama: `pnpm --filter @app/api db:create-migration -- --name message-edited-at`. Backfill yok; mevcut satırlar null.
+Schema ve migration kuralları delta spec’te. Uygulama: `pnpm --filter @abinest/api db:create-migration -- --name message-edited-at`. Backfill yok; mevcut satırlar null.
 
 ### PATCH /messages/:id
 

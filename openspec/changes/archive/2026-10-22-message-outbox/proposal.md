@@ -27,5 +27,5 @@ Sohbet composer'ı gönderince taslağı siler, istek bitince `MessageStream` ay
 ## Impact
 
 - `apps/panel`: yeni Pinia `outbox` store; `MessageStream.vue`, `ThreadList.vue`, `ThreadCard.vue`, `MessageComposer.vue`, `ThreadComposer.vue`, `useRealtimeRooms.ts`, `en.ts` ve `tr.ts`. Çıkış kutuyu boşaltır.
-- API, `@app/contracts`, Prisma ve Bruno değişmez. Yeni tablo, alan veya migration yoktur.
+- API, `@abinest/contracts`, Prisma ve Bruno değişmez. Yeni tablo, alan veya migration yoktur.
 - `room-messages` ve `realtime-room-events` aynı kalır. Canlı olay hâlâ aynı mesaj id'siyle tek kopya üretir; kutunun eşlemesi `message-outbox` içindedir.

@@ -56,7 +56,7 @@ The host MUST start each worker with a maximum old-generation heap of `PLUGIN_WO
 - **THEN** only that plugin's worker exits and the API stays up
 
 ### Requirement: Route calls time out without killing the worker
-A route `handle` that does not settle within `PLUGIN_INVOKE_TIMEOUT_MS` (default 10000) MUST make the gateway respond `504` `problem+json` with code `PLUGIN_TIMEOUT` and a safe `detail`. The host MUST NOT terminate the worker for that timeout alone. A late result MUST be discarded. `ErrorCode` in `@app/contracts` MUST include `PLUGIN_TIMEOUT` mapped to HTTP `504`.
+A route `handle` that does not settle within `PLUGIN_INVOKE_TIMEOUT_MS` (default 10000) MUST make the gateway respond `504` `problem+json` with code `PLUGIN_TIMEOUT` and a safe `detail`. The host MUST NOT terminate the worker for that timeout alone. A late result MUST be discarded. `ErrorCode` in `@abinest/contracts` MUST include `PLUGIN_TIMEOUT` mapped to HTTP `504`.
 
 #### Scenario: Slow handler
 - **WHEN** a session GET runs a handler that never settles

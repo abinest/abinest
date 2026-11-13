@@ -2,7 +2,7 @@
 
 ## 1. Nest EventEmitter module
 
-- [x] 1.1 Add `@nestjs/event-emitter` with `pnpm --filter @app/api add` and import `EventEmitterModule.forRoot({ wildcard: false })` in `AppModule`. Verify `apps/api/package.json` lists the dependency and `app.module.ts` registers that `forRoot` call (wildcard false, not `emitAsync` config).
+- [x] 1.1 Add `@nestjs/event-emitter` with `pnpm --filter @abinest/api add` and import `EventEmitterModule.forRoot({ wildcard: false })` in `AppModule`. Verify `apps/api/package.json` lists the dependency and `app.module.ts` registers that `forRoot` call (wildcard false, not `emitAsync` config).
 
 ## 2. Host listener
 
@@ -15,7 +15,7 @@
 
 ## 4. Touched-package checks
 
-- [x] 4.1 Run lint, typecheck, tests, and build for `@app/api`. Verify they pass for this change.
+- [x] 4.1 Run lint, typecheck, tests, and build for `@abinest/api`. Verify they pass for this change.
 
 ## Workflow follow-up
 

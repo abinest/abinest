@@ -1,4 +1,4 @@
-import { type PluginInstallItem, type PluginInstallList } from "@app/contracts";
+import { type PluginInstallItem, type PluginInstallList } from "@abinest/contracts";
 import { Body, Controller, Get, Param, Patch } from "@nestjs/common";
 
 import { Roles } from "../auth/decorators/roles.decorator";

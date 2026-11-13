@@ -61,7 +61,7 @@ Hata kodları `errorCodeSchema` içine eklenir: `PROJECT_NOT_FOUND` `404`, `PROJ
 
 Bruno: `bruno/projects/` altında create, list, get, update, delete. `{{baseUrl}}` ve `{{accessToken}}`.
 
-Migration yalnızca `pnpm --filter @app/api db:create-migration -- --name add-projects` ile üretilir. Migration uygulanmaz.
+Migration yalnızca `pnpm --filter @abinest/api db:create-migration -- --name add-projects` ile üretilir. Migration uygulanmaz.
 
 ### Panel
 

@@ -7,7 +7,7 @@ import {
   messageListPageSchema,
   messageSchema,
   type UpdateMessageInput,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { http } from "./http";
 

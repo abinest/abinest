@@ -1,4 +1,9 @@
-import { entrySearchQuerySchema, ErrorCode, saveWeekSchema, weekQuerySchema } from "@app/contracts";
+import {
+  entrySearchQuerySchema,
+  ErrorCode,
+  saveWeekSchema,
+  weekQuerySchema,
+} from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";

@@ -16,7 +16,7 @@ kendilerine açık proje alanlarında iletişim kurar.
 
 ## Product Purpose
 
-abitrack, proje etrafında yürüyen ekip çalışmasını tek bir web uygulamasında toplar. Proje
+abinest, proje etrafında yürüyen ekip çalışmasını tek bir web uygulamasında toplar. Proje
 üyeliği, sohbet ve konu odalarını bir araya getirerek ekibin bağlam ve araç değiştirme
 maliyetini azaltır.
 
@@ -24,7 +24,7 @@ Başarı; bir ekibin günlük proje iletişimini ayrı araçlara dağılmadan y�
 
 ## Positioning
 
-abitrack'in ayrıştırıcı ilkesi, dağınık ekip araçlarını proje merkezli ve sade tek bir çalışma
+abinest'in ayrıştırıcı ilkesi, dağınık ekip araçlarını proje merkezli ve sade tek bir çalışma
 alanında birleştirmektir. Üyelik ve iletişim aynı proje bağlamını paylaşır.
 
 ## Operating Context
@@ -47,7 +47,7 @@ alanında birleştirmektir. Üyelik ve iletişim aynı proje bağlamını payla�
 
 ## Brand Commitments
 
-- Ürün adı `abitrack` olarak, küçük harfle yazılır.
+- Ürün adı `abinest` olarak, küçük harfle yazılır.
 - Ürün dili kısa, doğrudan ve görev odaklıdır.
 - Türkçe ve İngilizce deneyimler yapısal olarak eşdeğer tutulur.
 

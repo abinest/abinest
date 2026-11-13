@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Directory, type MessageAuthor } from "@app/contracts";
+import { type Directory, type MessageAuthor } from "@abinest/contracts";
 import { BellIcon, BellOffIcon } from "@lucide/vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NIcon, NPopconfirm, NText, useMessage } from "naive-ui";

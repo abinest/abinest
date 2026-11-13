@@ -36,7 +36,7 @@ Ekip sohbeti ve konu odalarında ekran görüntüsü, PDF ve ofis dosyası payla
 
 ## Impact
 
-- `@app/contracts`: `fileIds` create envelope'da; `attachments` `messageSchema`'da; `FILE_IN_USE`; sohbet/yanıt şemasında boş gövde + dosya.
+- `@abinest/contracts`: `fileIds` create envelope'da; `attachments` `messageSchema`'da; `FILE_IN_USE`; sohbet/yanıt şemasında boş gövde + dosya.
 - `apps/api`: `MessageAttachment` + create-only migration; `MessageFilesService`; create claim; content GET; `FilesService.delete` bağlı kontrolü; workspace/oda silmede purge; birim testleri; Bruno.
 - `apps/panel`: `files` API client; composer ataç/paste/drop; outbox `fileIds`; mesaj satırında inline preview ve chip; i18n; DESIGN.md Rich Message Field notu.
 - `STORAGE_ENABLED` kapalıyken `POST /files` yok; dolu `fileIds` create `422`; content 404; ataç gizli.

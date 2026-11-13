@@ -6,7 +6,7 @@ import {
   createProjectSchema,
   createWorkspaceRoomSchema,
   createWorkspaceSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import {
   type FormInst,

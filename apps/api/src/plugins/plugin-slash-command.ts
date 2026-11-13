@@ -1,4 +1,4 @@
-import { PLUGIN_ID_PATTERN } from "@app/plugin-sdk-server";
+import { PLUGIN_ID_PATTERN } from "@abinest/plugin-sdk-server";
 
 /** Parse a chat body into a slash command name plus trimmed args, or undefined. */
 export function parseSlashCommand(body: string): { name: string; args: string } | undefined {

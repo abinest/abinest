@@ -3,7 +3,7 @@ import {
   type NotificationListPage,
   notificationListPageSchema,
   notificationSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { http } from "./http";
 

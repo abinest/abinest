@@ -92,7 +92,7 @@ flowchart TD
 
 ### Preferences are EAV in the database and a bag on the wire
 
-Store leaf keys with Prisma `upsert` on `userId_key`. Map to `publicUser.preferences` in a `UserPreferencesService` (`src/preferences/`). Auth remains the HTTP boundary: `PATCH /auth/me/preferences` and every `toPublicUser` path loads the bag. Closed keys live in `@app/contracts`; unknown PATCH fields fail Zod `strict`. Json values are JSON strings (`"ALL"`, `"pop"`).
+Store leaf keys with Prisma `upsert` on `userId_key`. Map to `publicUser.preferences` in a `UserPreferencesService` (`src/preferences/`). Auth remains the HTTP boundary: `PATCH /auth/me/preferences` and every `toPublicUser` path loads the bag. Closed keys live in `@abinest/contracts`; unknown PATCH fields fail Zod `strict`. Json values are JSON strings (`"ALL"`, `"pop"`).
 
 Alternative: JSON column on `User`. Rejected because two tabs patching different fields would clobber, and the next setting would still migrate `User`. Alternative: client talks EAV keys. Rejected because the panel is Zod-first and must not send free-form keys.
 
@@ -110,7 +110,7 @@ After commit, emit personal `room.mute.updated`. The panel patches directory + r
 
 ### Catalog and playback stay in the panel
 
-Contracts export `{ id, file: "/sounds/<id>.mp3" }[]` for `bounce`, `buton`, `cash`, `connect`, `glass`, and `pop`, default `pop`. Files already sit in `apps/panel/public/sounds/` so Vite and nginx serve stable URLs. One `useNotificationSound` composable: preload two `HTMLAudioElement`s after hydrate, unlock on first pointerdown in `AppLayout`, coalesce via 400ms then 3s constants, `BroadcastChannel("abitrack.notification-sound")` so the tab that plays starts the others' cooldown. Mute set is the directory/room `mutedAt`. Preferences come from `auth.user.preferences` only.
+Contracts export `{ id, file: "/sounds/<id>.mp3" }[]` for `bounce`, `buton`, `cash`, `connect`, `glass`, and `pop`, default `pop`. Files already sit in `apps/panel/public/sounds/` so Vite and nginx serve stable URLs. One `useNotificationSound` composable: preload two `HTMLAudioElement`s after hydrate, unlock on first pointerdown in `AppLayout`, coalesce via 400ms then 3s constants, `BroadcastChannel("abinest.notification-sound")` so the tab that plays starts the others' cooldown. Mute set is the directory/room `mutedAt`. Preferences come from `auth.user.preferences` only.
 
 Profile: Naive `NCard` + `NRadioGroup` on `/profile` (Impeccable Operate-mode, no `themeOverrides`). Header mute: `NButton` in `RoomHeader` actions from `RoomView`.
 

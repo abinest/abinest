@@ -2,13 +2,13 @@
 
 ## 1. Contracts and schema
 
-- [x] 1.1 Add `AVATAR_NOT_FOUND` to `@app/contracts` error codes (default 404) and extend `publicUserSchema` with nullable `avatarUpdatedAt`. Verify with `pnpm --filter @app/contracts typecheck`.
-- [x] 1.2 Add shared Zod schemas for profile name update (`name` string 1–120 or null), change-password (`currentPassword`, `newPassword` 8–128, `refreshToken`), and avatar size (`thumb` | `sm`). Export from contracts index. Verify with `pnpm --filter @app/contracts build`.
-- [x] 1.3 Add nullable `User.avatarUpdatedAt` DateTime in `schema.prisma` (no File FK). Create migration only via `pnpm --filter @app/api db:create-migration -- --name user_avatar_updated_at`, then `pnpm --filter @app/api db:generate`. Verify `prisma validate` and that the generated SQL matches the delta spec (no hand-edited SQL).
+- [x] 1.1 Add `AVATAR_NOT_FOUND` to `@abinest/contracts` error codes (default 404) and extend `publicUserSchema` with nullable `avatarUpdatedAt`. Verify with `pnpm --filter @abinest/contracts typecheck`.
+- [x] 1.2 Add shared Zod schemas for profile name update (`name` string 1–120 or null), change-password (`currentPassword`, `newPassword` 8–128, `refreshToken`), and avatar size (`thumb` | `sm`). Export from contracts index. Verify with `pnpm --filter @abinest/contracts build`.
+- [x] 1.3 Add nullable `User.avatarUpdatedAt` DateTime in `schema.prisma` (no File FK). Create migration only via `pnpm --filter @abinest/api db:create-migration -- --name user_avatar_updated_at`, then `pnpm --filter @abinest/api db:generate`. Verify `prisma validate` and that the generated SQL matches the delta spec (no hand-edited SQL).
 
 ## 2. Auth API — name and password
 
-- [x] 2.1 Implement signed-in profile name update (PATCH `/auth/me`) returning public user including `avatarUpdatedAt`; reject missing `name` with `VALIDATION_FAILED`. Cover success, clear-to-null, and 401 in `auth.service.spec.ts` (or dedicated profile spec). Verify with `pnpm --filter @app/api test -- auth`.
+- [x] 2.1 Implement signed-in profile name update (PATCH `/auth/me`) returning public user including `avatarUpdatedAt`; reject missing `name` with `VALIDATION_FAILED`. Cover success, clear-to-null, and 401 in `auth.service.spec.ts` (or dedicated profile spec). Verify with `pnpm --filter @abinest/api test -- auth`.
 - [x] 2.2 Implement `POST /auth/change-password`: verify current password, hash new, revoke other refresh families, keep provided family, `204`. Wrong password → `AUTH_INVALID_CREDENTIALS`; bad refresh → `AUTH_INVALID_REFRESH_TOKEN`. Verify with unit tests covering those cases.
 
 ## 3. Auth API — avatar
@@ -30,4 +30,4 @@
 
 ## 6. Verification
 
-- [x] 6.1 Run `pnpm --filter @app/contracts typecheck`, `pnpm --filter @app/api typecheck`, `pnpm --filter @app/api test`, and `pnpm --filter @app/panel typecheck`; fix failures until all pass.
+- [x] 6.1 Run `pnpm --filter @abinest/contracts typecheck`, `pnpm --filter @abinest/api typecheck`, `pnpm --filter @abinest/api test`, and `pnpm --filter @abinest/panel typecheck`; fix failures until all pass.

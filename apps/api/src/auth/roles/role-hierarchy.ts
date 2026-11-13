@@ -1,4 +1,4 @@
-import { type UserRole } from "@app/contracts";
+import { type UserRole } from "@abinest/contracts";
 
 /** Platform ADMIN covers USER; exact match otherwise. */
 const USER_ROLE_RANK: Record<UserRole, number> = {

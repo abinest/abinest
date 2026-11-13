@@ -1,5 +1,5 @@
 {
-  "name": "@app/contracts",
+  "name": "@abinest/contracts",
   "version": "0.0.0",
   "private": true,
   "description": "Framework-agnostic API contracts: Zod schemas, shared error codes and types",
@@ -27,8 +27,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@app/eslint-config": "workspace:*",
-    "@app/tsconfig": "workspace:*",
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
     "eslint": "^10.7.0",
     "typescript": "^5.9.3"
   }

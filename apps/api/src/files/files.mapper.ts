@@ -1,4 +1,4 @@
-import { type File as FileContract } from "@app/contracts";
+import { type File as FileContract } from "@abinest/contracts";
 
 import { type File as FileRow } from "../generated/prisma/client";
 

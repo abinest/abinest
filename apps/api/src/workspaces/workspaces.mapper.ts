@@ -1,4 +1,4 @@
-import { type Workspace, type WorkspaceRoom } from "@app/contracts";
+import { type Workspace, type WorkspaceRoom } from "@abinest/contracts";
 
 export function toWorkspace(row: {
   id: string;

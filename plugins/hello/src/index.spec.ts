@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type PluginAppCtx, type PluginCommand, type PluginRoute } from "@app/plugin-sdk-server";
+import { type PluginAppCtx, type PluginCommand, type PluginRoute } from "@abinest/plugin-sdk-server";
 
 import { createHelloPlugin, type HelloPrisma } from "./plugin.ts";
 
@@ -49,7 +49,7 @@ async function startPlugin(prisma: HelloPrisma) {
     version: "0.0.1",
     root: "/plugins/hello",
     db: {
-      url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
+      url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
       schema: "plugin_hello",
       migrate: false,
     },

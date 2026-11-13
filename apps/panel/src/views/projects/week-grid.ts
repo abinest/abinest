@@ -4,7 +4,7 @@ import {
   type WeekdayKey,
   WEEKDAY_KEYS,
   weekDates,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 export { WEEKDAY_KEYS, weekDates };
 export type { WeekdayKey };

@@ -1,4 +1,4 @@
-import { type UserRole } from "@app/contracts";
+import { type UserRole } from "@abinest/contracts";
 import { createRouter, createWebHistory } from "vue-router";
 
 import { useAuthStore } from "@/stores/auth.store";

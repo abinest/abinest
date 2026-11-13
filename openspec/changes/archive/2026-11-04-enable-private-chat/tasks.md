@@ -2,7 +2,7 @@
 
 ## 1. Shared contracts
 
-- [x] 1.1 Add the trimmed 2–120 character private-user search query, public user-plus-optional-room response, and path-parameter schemas in `@app/contracts`; add schema tests for valid search, bounds, exact response parsing, and null/existing room values, and verify the contract tests pass.
+- [x] 1.1 Add the trimmed 2–120 character private-user search query, public user-plus-optional-room response, and path-parameter schemas in `@abinest/contracts`; add schema tests for valid search, bounds, exact response parsing, and null/existing room values, and verify the contract tests pass.
 - [x] 1.2 Replace the body-based private-room open contract with `PUT /rooms/private/:userId` no-body usage and remove experimental candidate, peer-lookup, and first-message contracts; verify package exports compile and no removed contract import remains.
 
 ## 2. Private-room API

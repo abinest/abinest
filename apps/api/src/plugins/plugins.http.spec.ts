@@ -1,4 +1,4 @@
-import { ErrorCode, defaultStatusForCode } from "@app/contracts";
+import { ErrorCode, defaultStatusForCode } from "@abinest/contracts";
 import { type INestApplication, VersioningType } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";

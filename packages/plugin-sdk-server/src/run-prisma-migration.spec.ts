@@ -6,7 +6,7 @@ import { runPrismaMigration } from "./run-prisma-migration.js";
 const app = {
   root: "/plugins/hello",
   db: {
-    url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
+    url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
     schema: "plugin_hello",
     migrate: true,
   },

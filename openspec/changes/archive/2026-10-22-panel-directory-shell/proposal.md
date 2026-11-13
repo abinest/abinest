@@ -27,4 +27,4 @@ Giriş yapmış kullanıcı workspace ve odaları API dizininden okuyabiliyor, p
 ## Impact
 
 - `apps/panel`: uygulama kabuğu, dizin, oda rotaları, mesaj akışı ve thread ekranları. `en` / `tr` metinleri. Mevcut sayfa rotaları korunur.
-- API, Prisma ve `@app/contracts` bu değişiklikte değişmez. Panel mevcut dizin ve mesaj uçlarını kullanır.
+- API, Prisma ve `@abinest/contracts` bu değişiklikte değişmez. Panel mevcut dizin ve mesaj uçlarını kullanır.

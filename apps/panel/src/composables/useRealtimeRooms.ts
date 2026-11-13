@@ -4,7 +4,7 @@ import {
   type MessageListPage,
   type RealtimeEvent,
   type Room,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { type InfiniteData, type QueryClient, useQueryClient } from "@tanstack/vue-query";
 import { onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";

@@ -8,10 +8,10 @@ importers:
 
   .:
     devDependencies:
-      '@app/eslint-config':
+      '@abinest/eslint-config':
         specifier: workspace:*
         version: link:packages/eslint-config
-      '@app/tsconfig':
+      '@abinest/tsconfig':
         specifier: workspace:*
         version: link:packages/tsconfig
       '@changesets/cli':
@@ -35,13 +35,13 @@ importers:
 
   apps/api:
     dependencies:
-      '@app/contracts':
+      '@abinest/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@app/logger':
+      '@abinest/logger':
         specifier: workspace:*
         version: link:../../packages/logger
-      '@app/plugin-sdk-server':
+      '@abinest/plugin-sdk-server':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk-server
       '@aws-sdk/client-s3':
@@ -162,10 +162,10 @@ importers:
         specifier: ^4.4.3
         version: 4.6.5
     devDependencies:
-      '@app/eslint-config':
+      '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@app/tsconfig':
+      '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@nestjs/cli':
@@ -246,7 +246,7 @@ importers:
 
   apps/panel:
     dependencies:
-      '@app/contracts':
+      '@abinest/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@lucide/vue':
@@ -328,10 +328,10 @@ importers:
         specifier: ^4.4.3
         version: 4.6.5
     devDependencies:
-      '@app/eslint-config':
+      '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@app/tsconfig':
+      '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@types/markdown-it':
@@ -377,6 +377,34 @@ importers:
         specifier: ^3.3.8
         version: 3.3.12(typescript@5.9.3)
 
+  packages/cli:
+    dependencies:
+      '@abinest/logger':
+        specifier: workspace:*
+        version: link:../logger
+      '@abinest/plugin-sdk-server':
+        specifier: workspace:*
+        version: link:../plugin-sdk-server
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+    devDependencies:
+      '@abinest/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@abinest/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.1
+      eslint:
+        specifier: ^10.7.0
+        version: 10.12.0(jiti@2.7.0)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/contracts:
     dependencies:
       dayjs:
@@ -386,10 +414,10 @@ importers:
         specifier: ^4.4.3
         version: 4.6.5
     devDependencies:
-      '@app/eslint-config':
+      '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@app/tsconfig':
+      '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -438,40 +466,12 @@ importers:
         specifier: ^13.1.3
         version: 13.2.0
     devDependencies:
-      '@app/eslint-config':
+      '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@app/tsconfig':
+      '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
-      eslint:
-        specifier: ^10.7.0
-        version: 10.12.0(jiti@2.7.0)
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-
-  packages/plugin-bundler:
-    dependencies:
-      '@app/logger':
-        specifier: workspace:*
-        version: link:../logger
-      '@app/plugin-sdk-server':
-        specifier: workspace:*
-        version: link:../plugin-sdk-server
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
-    devDependencies:
-      '@app/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@app/tsconfig':
-        specifier: workspace:*
-        version: link:../tsconfig
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.1
       eslint:
         specifier: ^10.7.0
         version: 10.12.0(jiti@2.7.0)
@@ -481,17 +481,17 @@ importers:
 
   packages/plugin-sdk-server:
     dependencies:
-      '@app/contracts':
+      '@abinest/contracts':
         specifier: workspace:*
         version: link:../contracts
       zod:
         specifier: ^4.4.3
         version: 4.6.5
     devDependencies:
-      '@app/eslint-config':
+      '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@app/tsconfig':
+      '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/node':
@@ -508,7 +508,7 @@ importers:
 
   plugins/hello:
     dependencies:
-      '@app/plugin-sdk-server':
+      '@abinest/plugin-sdk-server':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk-server
       '@prisma/adapter-pg':
@@ -521,13 +521,13 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
-      '@app/eslint-config':
+      '@abinest/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
+      '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@app/plugin-bundler':
-        specifier: workspace:*
-        version: link:../../packages/plugin-bundler
-      '@app/tsconfig':
+      '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@types/node':

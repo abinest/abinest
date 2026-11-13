@@ -63,7 +63,7 @@ sequenceDiagram
 
 ### Nest EventEmitter as the host bus
 
-Add `@nestjs/event-emitter` with the package manager (`pnpm --filter @app/api add @nestjs/event-emitter@^3.0.0`). Pin the Nest 11 CJS line (`^3.1.0`); latest v12 is ESM-only and Jest unit tests cannot `require` it. Import `EventEmitterModule.forRoot({ wildcard: false })` in `AppModule` so `EventEmitter2` is global and `MessagesModule` does not import `PluginHostModule`.
+Add `@nestjs/event-emitter` with the package manager (`pnpm --filter @abinest/api add @nestjs/event-emitter@^3.0.0`). Pin the Nest 11 CJS line (`^3.1.0`); latest v12 is ESM-only and Jest unit tests cannot `require` it. Import `EventEmitterModule.forRoot({ wildcard: false })` in `AppModule` so `EventEmitter2` is global and `MessagesModule` does not import `PluginHostModule`.
 
 Keep `plugin-events.ts`. `MessagesService` injects `EventEmitter2` from `@nestjs/event-emitter` and calls `emit(MESSAGE_COMMAND_EVENT, payload)` inside `emitAfterCommit` (same place as today). Do not use `emitAsync`.
 

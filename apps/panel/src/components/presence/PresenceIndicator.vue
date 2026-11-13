@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type DisplayedPresence, type UserAvailability } from "@app/contracts";
+import { type DisplayedPresence, type UserAvailability } from "@abinest/contracts";
 import { NText } from "naive-ui";
 import { computed, toRef, watch, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";

@@ -3,7 +3,7 @@ import {
   MESSAGE_MENTIONED_NOTIFICATION_TYPE,
   type NotificationListQuery,
   notificationListQuerySchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type AppConfigService } from "../config/app-config.service";

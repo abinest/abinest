@@ -1,4 +1,4 @@
-import { defaultStatusForCode, ErrorCode, updateAdminUserSchema } from "@app/contracts";
+import { defaultStatusForCode, ErrorCode, updateAdminUserSchema } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";

@@ -6,7 +6,7 @@ import {
   pluginManifestSchema,
   type PluginDb,
   type PluginManifest,
-} from "@app/plugin-sdk-server";
+} from "@abinest/plugin-sdk-server";
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
 import { AppConfigService } from "../config/app-config.service";

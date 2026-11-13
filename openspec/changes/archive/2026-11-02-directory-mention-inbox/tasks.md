@@ -2,7 +2,7 @@
 
 ## 1. Liste tür süzgeci
 
-- [x] 1.1 `notificationListFilterSchema` içine opsiyonel `type` ve `excludeType` ekle (1–120). İkisi birden veya boş değer `422` `VALIDATION_FAILED` olsun. `listForUser` eşitlik ve `not` koşulunu `unread` ile AND yazsın. İkisi yokken tür koşulu yazılmasın. Service spec: yalnız mention, mention hariç, unread+type, süzgeçsiz tüm türler. Şema spec veya aynı dosyada her iki tür alanının birlikte reddi. `pnpm --filter @app/api test` ile bu spec geçsin.
+- [x] 1.1 `notificationListFilterSchema` içine opsiyonel `type` ve `excludeType` ekle (1–120). İkisi birden veya boş değer `422` `VALIDATION_FAILED` olsun. `listForUser` eşitlik ve `not` koşulunu `unread` ile AND yazsın. İkisi yokken tür koşulu yazılmasın. Service spec: yalnız mention, mention hariç, unread+type, süzgeçsiz tüm türler. Şema spec veya aynı dosyada her iki tür alanının birlikte reddi. `pnpm --filter @abinest/api test` ile bu spec geçsin.
 - [x] 1.2 `bruno/notifications/list.bru` `filter[type]` ve `filter[excludeType]` parametrelerini ve ikisinin birlikte gitmeyeceğini belgelesin. Mevcut süzgeçsiz liste isteği durur.
 
 ## 2. Panel sorguları ve zil
@@ -18,4 +18,4 @@
 
 ## 4. Doğrulama
 
-- [x] 4.1 `pnpm --filter @app/api test`, `pnpm --filter @app/api typecheck` ve `pnpm --filter @app/panel typecheck` geçsin. Elle: zilde mention yok ve üyelik duruyor. `@` karışık listede okunmamış vurgu, okunmuş soluk, ikinci satır dizin etiketi. Göz mesaja gitmiyor. Satır permalink açıyor. Özel odada `private` yazmıyor. Dar çekmece permalink’de kapanıyor.
+- [x] 4.1 `pnpm --filter @abinest/api test`, `pnpm --filter @abinest/api typecheck` ve `pnpm --filter @abinest/panel typecheck` geçsin. Elle: zilde mention yok ve üyelik duruyor. `@` karışık listede okunmamış vurgu, okunmuş soluk, ikinci satır dizin etiketi. Göz mesaja gitmiyor. Satır permalink açıyor. Özel odada `private` yazmıyor. Dar çekmece permalink’de kapanıyor.

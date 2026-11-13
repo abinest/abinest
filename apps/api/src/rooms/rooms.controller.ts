@@ -1,4 +1,4 @@
-import { type AuthUser, markRoomReadSchema } from "@app/contracts";
+import { type AuthUser, markRoomReadSchema } from "@abinest/contracts";
 import {
   Body,
   Controller,

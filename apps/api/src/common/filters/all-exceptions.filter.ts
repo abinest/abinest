@@ -7,7 +7,7 @@ import {
   PROBLEM_JSON_CONTENT_TYPE,
   type ProblemDetail,
   TRACE_ID_HEADER,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import {
   type ArgumentsHost,
   Catch,

@@ -3,7 +3,7 @@ import { type MessageSchema } from "@/plugins/i18n";
 /** Turkish messages. Must stay structurally in sync with `en.ts`. */
 const tr: MessageSchema = {
   common: {
-    appName: "abitrack",
+    appName: "abinest",
     error: "Hata",
     loading: "Yükleniyor...",
     save: "Kaydet",

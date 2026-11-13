@@ -1,4 +1,4 @@
-import { type DisplayedPresence, type UserAvailability } from "@app/contracts";
+import { type DisplayedPresence, type UserAvailability } from "@abinest/contracts";
 
 /** Visual tone for presence dots and labels (matches product color rules). */
 export type PresenceTone = "available" | "away" | "busy" | "offline";

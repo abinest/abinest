@@ -17,7 +17,7 @@ import {
   type UpdateMembershipRoleInput,
   type UpdateProjectInput,
   buildCursorPage,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";

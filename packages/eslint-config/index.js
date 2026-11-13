@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 /**
  * Shared base ESLint flat config: TypeScript (type-aware) + import hygiene + Prettier.
  * Framework-specific rules (Vue, Nest, …) live in each app's own eslint.config.
- * Consumers: `import base from "@app/eslint-config"` then spread/extend.
+ * Consumers: `import base from "@abinest/eslint-config"` then spread/extend.
  */
 export default tseslint.config(
   {

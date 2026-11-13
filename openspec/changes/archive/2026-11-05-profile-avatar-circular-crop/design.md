@@ -23,7 +23,7 @@ See proposal.md for motivation and `specs/user-profile/spec.md` for the crop-ste
 
 ### 1. `vue-advanced-cropper` inside a Naive card modal
 
-Add `vue-advanced-cropper` to `@app/panel`. Build `AvatarCropDialog` under `apps/panel/src/components/profile/`. The shell is `NModal` `preset="card"` with i18n title, cancel, and confirm — the same overlay pattern as `DirectoryRenameDialog`, but width comes from a scoped class, not an inline style. Import the library stylesheet from the dialog SFC. The crop surface is the only non-Naive widget.
+Add `vue-advanced-cropper` to `@abinest/panel`. Build `AvatarCropDialog` under `apps/panel/src/components/profile/`. The shell is `NModal` `preset="card"` with i18n title, cancel, and confirm — the same overlay pattern as `DirectoryRenameDialog`, but width comes from a scoped class, not an inline style. Import the library stylesheet from the dialog SFC. The crop surface is the only non-Naive widget.
 
 **Why:** Native Vue 3, MIT, first-class `CircleStencil`, canvas export, no owned upload. Cropper.js v2 is fresher but circle is a CSS hack. `vue-avatar-cropper` POSTs itself and fights `authApi` + session cookies.
 
@@ -104,7 +104,7 @@ No `themeOverrides`. Cropper overlay colors come from scoped classes that follow
 
 ## Migration Plan
 
-1. Add the dependency with pnpm in `@app/panel` only.
+1. Add the dependency with pnpm in `@abinest/panel` only.
 2. Ship the dialog + `ProfileView` intercept together. No API deploy, no migration, no feature flag.
 3. Rollback is revert of the panel change; stored avatars stay valid squares.
 

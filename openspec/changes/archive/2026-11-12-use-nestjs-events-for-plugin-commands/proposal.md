@@ -30,4 +30,4 @@ Veritabanı değişmez. design.md host emit/listen ve modül grafını Mermaid i
 
 - `apps/api`: `@nestjs/event-emitter` bağımlılığı; `AppModule` (veya eşdeğeri) `EventEmitterModule`; `MessagesService` / `PluginMessageCommandListener` wiring; `PluginEventDispatcher` kaldırılır; `MessagesModule` plugin host import’unu bırakır.
 - Testler: dispatcher spec silinir; listener Nest `TestingModule` + emit; `MessagesService` `EventEmitter2.emit` mock’u.
-- `@app/plugin-sdk-server`, `plugins/hello`, contracts, Prisma, panel, Bruno yok.
+- `@abinest/plugin-sdk-server`, `plugins/hello`, contracts, Prisma, panel, Bruno yok.

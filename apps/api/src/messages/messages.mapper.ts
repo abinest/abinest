@@ -5,7 +5,7 @@ import {
   type MessageMentionView,
   type MessageReplyTo,
   type RoomKind,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 interface MentionUserRow {
   id: string;

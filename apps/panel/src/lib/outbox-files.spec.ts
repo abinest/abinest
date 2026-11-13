@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type MessageCreatedEvent } from "@app/contracts";
+import { type MessageCreatedEvent } from "@abinest/contracts";
 
 import { matchesInFlight } from "../stores/outbox-match.ts";
 

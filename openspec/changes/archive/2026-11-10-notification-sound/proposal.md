@@ -30,7 +30,7 @@ Kabuk açıkken yeni unread ve mention sessiz geliyor; rozet 60 saniyeye kadar g
 
 ## Impact
 
-- `@app/contracts`: preference bag/keys/patch, sound catalog, `mentioned`, mute input/event, dizin/oda `mutedAt`.
+- `@abinest/contracts`: preference bag/keys/patch, sound catalog, `mentioned`, mute input/event, dizin/oda `mutedAt`.
 - `apps/api/prisma`: `UserPreference` + `RoomParticipant.mutedAt`; create-only migration; backfill yok.
 - `apps/api`: preferences servisi, mute uç, unread `mentioned`, mute event, test, Bruno.
 - `apps/panel`: profil kartı, header mute, ding composable, `public/sounds/*.mp3`, TR/EN. Naive default tema; `themeOverrides` yok.

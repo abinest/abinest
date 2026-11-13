@@ -89,7 +89,7 @@ sequenceDiagram
 
 ### In-process host, serializable ctx
 
-Same Node process as Nest. Plugin authors depend on `@app/plugin-sdk-server` and receive `AppCtx` / `ReqCtx` only. Nest, Prisma, and `apps/api` stay out of plugin source. Child process and `vm` sandbox were rejected: first-party `/plugins`, no publish, capability list still growing. `ctx` values stay JSON-shaped so a later process split does not rewrite authors.
+Same Node process as Nest. Plugin authors depend on `@abinest/plugin-sdk-server` and receive `AppCtx` / `ReqCtx` only. Nest, Prisma, and `apps/api` stay out of plugin source. Child process and `vm` sandbox were rejected: first-party `/plugins`, no publish, capability list still growing. `ctx` values stay JSON-shaped so a later process split does not rewrite authors.
 
 ### Gateway map, not LazyModuleLoader
 
@@ -99,11 +99,11 @@ Same Node process as Nest. Plugin authors depend on `@app/plugin-sdk-server` and
 
 | Package | Name | Role |
 |---|---|---|
-| `packages/plugin-sdk-server` | `@app/plugin-sdk-server` | `definePlugin`, manifest Zod, AppCtx/ReqCtx types, host load/start/stop/registry |
-| `packages/plugin-cli` | `@app/plugin-cli` | bin `plugin-cli`, command `build` |
-| `plugins/hello` | `@app/plugin-hello` | private fixture |
+| `packages/plugin-sdk-server` | `@abinest/plugin-sdk-server` | `definePlugin`, manifest Zod, AppCtx/ReqCtx types, host load/start/stop/registry |
+| `packages/plugin-cli` | `@abinest/plugin-cli` | bin `plugin-cli`, command `build` |
+| `plugins/hello` | `@abinest/plugin-hello` | private fixture |
 
-No `@app/plugin-contracts`. Admin HTTP DTOs live in `@app/contracts`. Manifest Zod stays in the SDK so CLI and host share it without pulling Nest.
+No `@abinest/plugin-contracts`. Admin HTTP DTOs live in `@abinest/contracts`. Manifest Zod stays in the SDK so CLI and host share it without pulling Nest.
 
 If leftover `packages/plugin-cli`, `packages/plugin-sdk-server`, or `packages/plugin-contracts` exist, delete or rewrite them to this surface. Replace leftover `bruno/plugins/*` with list/patch/hello-ping examples.
 
@@ -111,7 +111,7 @@ If leftover `packages/plugin-cli`, `packages/plugin-sdk-server`, or `packages/pl
 
 ### CLI build
 
-`plugin-cli build` (cwd = plugin root): parse `plugin.json`, assert folder name equals `id`, bundle `src/index.ts` to ESM `dist/index.js` with esbuild. Mark `@app/plugin-sdk-server` external. esbuild is already in the repo `onlyBuiltDependencies` list. `publish` is out of scope.
+`plugin-cli build` (cwd = plugin root): parse `plugin.json`, assert folder name equals `id`, bundle `src/index.ts` to ESM `dist/index.js` with esbuild. Mark `@abinest/plugin-sdk-server` external. esbuild is already in the repo `onlyBuiltDependencies` list. `publish` is out of scope.
 
 ### AppCtx / ReqCtx (v1)
 

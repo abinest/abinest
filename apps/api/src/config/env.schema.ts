@@ -80,8 +80,8 @@ export const envSchema = z
     MAIL_USER: z.string().default(""),
     MAIL_PASSWORD: z.string().default(""),
     // Sender address, optionally "Display Name <email@example.com>".
-    MAIL_FROM: z.string().min(1).default("abitrack <noreply@localhost>"),
-    MAIL_APP_NAME: z.string().min(1).default("abitrack"),
+    MAIL_FROM: z.string().min(1).default("abinest <noreply@localhost>"),
+    MAIL_APP_NAME: z.string().min(1).default("abinest"),
 
     // Notifications — queue + channel flags. The module always loads.
     // Redis and the worker are wired only when NOTIFICATION_ENABLED.

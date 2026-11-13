@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1.7
 
-# Production image for @app/panel (Vue 3 SPA).
+# Production image for @abinest/panel (Vue 3 SPA).
 # Build from the monorepo root:
-#   docker build -f infra/docker/panel/Dockerfile -t abitrack-panel .
+#   docker build -f infra/docker/panel/Dockerfile -t abinest-panel .
 #
 # Runtime (defaults suit Swarm: same-origin /api/v1 → service `api:3000`):
-#   docker run -e APP_ENV=production -p 8080:8080 abitrack-panel
+#   docker run -e APP_ENV=production -p 8080:8080 abinest-panel
 
 ARG NODE_VERSION=22.23.1
 ARG PNPM_VERSION=10.32.1
@@ -38,7 +38,7 @@ WORKDIR /app
 
 COPY . .
 
-RUN turbo prune @app/panel --docker
+RUN turbo prune @abinest/panel --docker
 
 WORKDIR /app/out/json
 # turbo prune drops root-only package snapshots while leaving importer refs; use the full lockfile.
@@ -48,7 +48,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   && cp -a /app/out/full/. /app/out/json/
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm turbo run build --filter=@app/panel...
+    pnpm turbo run build --filter=@abinest/panel...
 
 # -----------------------------------------------------------------------------
 # runner — nginx SPA + /api proxy; entrypoint writes env.js + renders nginx conf

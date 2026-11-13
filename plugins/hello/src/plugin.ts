@@ -1,4 +1,4 @@
-import { definePlugin, runPrismaMigration, type PluginDb } from "@app/plugin-sdk-server";
+import { definePlugin, runPrismaMigration, type PluginDb } from "@abinest/plugin-sdk-server";
 
 import type { PrismaClient } from "./generated/prisma/client.js";
 

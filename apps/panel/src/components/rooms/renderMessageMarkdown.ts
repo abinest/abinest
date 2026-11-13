@@ -1,4 +1,4 @@
-import { EVERYONE_MENTION_TOKEN } from "@app/contracts";
+import { EVERYONE_MENTION_TOKEN } from "@abinest/contracts";
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
 

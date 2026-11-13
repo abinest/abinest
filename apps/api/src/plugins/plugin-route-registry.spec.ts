@@ -1,5 +1,5 @@
-import { ErrorCode } from "@app/contracts";
-import { type PluginReqCtx } from "@app/plugin-sdk-server";
+import { ErrorCode } from "@abinest/contracts";
+import { type PluginReqCtx } from "@abinest/plugin-sdk-server";
 
 import { type AppException } from "../common/errors/app.exception";
 

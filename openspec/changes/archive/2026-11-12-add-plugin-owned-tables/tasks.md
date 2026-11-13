@@ -2,18 +2,18 @@
 
 ## 1. AppCtx db
 
-- [x] 1.1 Add optional boolean `storage` to `pluginManifestSchema` (omit = false) and `PluginAppCtx.db` as `{ url: string; schema: string }` on `@app/plugin-sdk-server`. Keep `definePlugin` `.strict()` with only `start` / `stop`. Verify manifest tests accept `{ id, version }`, `{ storage: true }`, `{ storage: false }`, reject `storage: "yes"` and extra fields, and `definePlugin` still rejects extra keys.
+- [x] 1.1 Add optional boolean `storage` to `pluginManifestSchema` (omit = false) and `PluginAppCtx.db` as `{ url: string; schema: string }` on `@abinest/plugin-sdk-server`. Keep `definePlugin` `.strict()` with only `start` / `stop`. Verify manifest tests accept `{ id, version }`, `{ storage: true }`, `{ storage: false }`, reject `storage: "yes"` and extra fields, and `definePlugin` still rejects extra keys.
 - [x] 1.2 Pass `db` through `PluginHost.createAppCtx`. Verify a plugin-host unit test that `start` receives `db.schema` and `db.url` from the values given to `start`.
 
 ## 2. Bundler generate and create-only
 
-- [x] 2.1 When `prisma/schema.prisma` exists, run `prisma generate --config prisma.config.ts` before esbuild in `abitrack build` and `watch`. Skip generate when the file is absent. Externalize `@prisma/adapter-pg` and `pg`. Verify bundler tests: generate is invoked for a fixture with a schema, skipped without one, and the esbuild externals include those two packages.
-- [x] 2.2 Add `abitrack migrate --create-only --name <name>` that runs `prisma migrate dev --create-only` in the plugin cwd (scoped `DATABASE_URL` is the author's env; do not apply). Verify CLI usage text includes the command and a unit test rejects missing `--name` / unknown commands.
+- [x] 2.1 When `prisma/schema.prisma` exists, run `prisma generate --config prisma.config.ts` before esbuild in `abinest build` and `watch`. Skip generate when the file is absent. Externalize `@prisma/adapter-pg` and `pg`. Verify bundler tests: generate is invoked for a fixture with a schema, skipped without one, and the esbuild externals include those two packages.
+- [x] 2.2 Add `abinest migrate --create-only --name <name>` that runs `prisma migrate dev --create-only` in the plugin cwd (scoped `DATABASE_URL` is the author's env; do not apply). Verify CLI usage text includes the command and a unit test rejects missing `--name` / unknown commands.
 
 ## 3. Hello Prisma project
 
 - [x] 3.1 Set hello `plugin.json` `"storage": true` (keep persona). Add hello `prisma/schema.prisma` and `prisma.config.ts` for Postgres schema `plugin_hello`, generator `prisma-client` ESM output `src/generated/prisma`, model `HelloCall` exactly as `specs/plugins/spec.md` (cuid `id`, `roomId`, `messageId`, `userId`, `args` default `""`, `createdAt`, indexes, `@@map("hello_calls")`, `@@schema("plugin_hello")`, no FKs, no `updatedAt`). Add `@prisma/adapter-pg` as a hello dependency and `prisma` as a hello devDependency. Gitignore hello `src/generated`. Verify the schema file matches that spec, hello `plugin.json` has `storage` true, and hello `package.json` declares those deps.
-- [x] 3.2 Produce hello SQL only through `abitrack migrate --create-only --name add_hello_calls` from `plugins/hello`. Do not hand-edit SQL, apply it, or backfill. Verify the new `prisma/migrations` folder exists, SQL is generated-only with no data DML, and it targets `plugin_hello.hello_calls`.
+- [x] 3.2 Produce hello SQL only through `abinest migrate --create-only --name add_hello_calls` from `plugins/hello`. Do not hand-edit SQL, apply it, or backfill. Verify the new `prisma/migrations` folder exists, SQL is generated-only with no data DML, and it targets `plugin_hello.hello_calls`.
 
 ## 4. Host migrate before start
 
@@ -29,7 +29,7 @@
 ## 6. Touched-package checks
 
 - [x] 6.1 Confirm the only `$executeRaw` / `$executeRawUnsafe` added is plugin `CREATE SCHEMA IF NOT EXISTS` as designed. HelloCall reads/writes use that plugin's Prisma Client query API. Verify grep of the diff.
-- [x] 6.2 Run lint, typecheck, tests, and builds for `@app/plugin-sdk-server`, `@app/plugin-bundler`, `@app/plugin-hello`, and `@app/api`. Verify they pass for this change.
+- [x] 6.2 Run lint, typecheck, tests, and builds for `@abinest/plugin-sdk-server`, `@abinest/cli`, `@abinest/plugin-hello`, and `@abinest/api`. Verify they pass for this change.
 
 ## Workflow follow-up
 

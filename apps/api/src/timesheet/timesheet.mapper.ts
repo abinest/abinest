@@ -4,7 +4,7 @@ import {
   type TimeRow,
   type WeekdayKey,
   weekDayIso,
-} from "@app/contracts";
+} from "@abinest/contracts";
 
 export interface SheetCell {
   seconds: number;

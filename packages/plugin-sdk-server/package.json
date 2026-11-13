@@ -1,5 +1,5 @@
 {
-  "name": "@app/plugin-sdk-server",
+  "name": "@abinest/plugin-sdk-server",
   "version": "0.0.0",
   "private": true,
   "description": "Server plugin author SDK",
@@ -24,12 +24,12 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@app/contracts": "workspace:*",
+    "@abinest/contracts": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@app/eslint-config": "workspace:*",
-    "@app/tsconfig": "workspace:*",
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
     "@types/node": "^24.0.0",
     "eslint": "^10.7.0",
     "typescript": "^5.9.3"

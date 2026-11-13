@@ -10,7 +10,7 @@ Bu change bir **hata izolasyonu** sağlar, güvenlik sınırı sağlamaz: worker
 
 - `PluginHost` plugin'i `import()` ile yüklemeyi bırakır; her çalışan plugin için ayrı bir `worker_threads` worker'ı başlatır. Plugin `dist/index.js` worker içinde yüklenir, `start`/`stop` ve tüm `handle` çağrıları worker'da çalışır.
 - Host ile worker arasındaki iletişim **birpc** üzerinden iki yönlü RPC ile yapılır: host `start`/`stop`/`invoke`/`ping` çağırır; worker `log` ve `messages.send` çağırır.
-- Route ve command kayıtları worker'da `start` boyunca **buffer'lanır**; `start` başarıyla dönünce host hepsini atomik olarak doğrular ve registry'lere yazar. Tek bir kayıt geçersizse (duplicate, `public` non-GET, geçersiz path, geçersiz command adı) hiçbiri kaydedilmez, `start` başarısız sayılır ve worker sonlandırılır. `@app/plugin-sdk-server` yüzeyi ve plugin yazarının gördüğü `PluginAppCtx` değişmez.
+- Route ve command kayıtları worker'da `start` boyunca **buffer'lanır**; `start` başarıyla dönünce host hepsini atomik olarak doğrular ve registry'lere yazar. Tek bir kayıt geçersizse (duplicate, `public` non-GET, geçersiz path, geçersiz command adı) hiçbiri kaydedilmez, `start` başarısız sayılır ve worker sonlandırılır. `@abinest/plugin-sdk-server` yüzeyi ve plugin yazarının gördüğü `PluginAppCtx` değişmez.
 - Registry'lerdeki `handle` artık worker'a yönlenen bir proxy'dir. Gateway ve command listener çağrı biçimi aynı kalır.
 - Worker ölümü (hata, OOM, `process.exit`, kilitlenme) yalnızca o plugin'i `running: false` yapar: kayıtlar temizlenir, bekleyen çağrılar reddedilir, `enabled` değişmez, **otomatik yeniden başlatma yoktur**.
 - Route `invoke` zaman aşımı `504` `PLUGIN_TIMEOUT` döner ve worker'ı öldürmez. Event loop'u kilitlenen worker, periyodik liveness ping'inin cevapsız kalmasıyla sonlandırılır.
@@ -41,4 +41,4 @@ Kapsam dışı: hot reload / worker respawn, otomatik restart politikası, güve
 - `packages/contracts`: `ErrorCode.PLUGIN_TIMEOUT` ve HTTP status eşlemesi.
 - Bağımlılık: `birpc` (yalnızca `apps/api`), `pnpm add` ile.
 - Build/test: worker entry'nin `nest build` çıktısında ve `test:plugin-host` (ts-node) altında bulunabilmesi.
-- `@app/plugin-sdk-server`, `@app/plugin-bundler`, `plugins/hello`, panel, Bruno, Prisma: değişmez.
+- `@abinest/plugin-sdk-server`, `@abinest/cli`, `plugins/hello`, panel, Bruno, Prisma: değişmez.

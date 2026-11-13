@@ -6,7 +6,7 @@ import {
   type MessageListPage,
   type MessageListQuery,
   type UpdateMessageInput,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 

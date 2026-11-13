@@ -2,8 +2,8 @@
 
 ## 1. Contracts ve şema
 
-- [x] 1.1 `messageSchema` içine `editedAt` (`string datetime | null`) ekle; `messageUpdatedEventSchema` (`type: "message.updated"`, `roomId`, `message`) yaz ve `realtimeEventSchema` union’ına al. Create chat / announcement root şemalarını PATCH DTO olarak yeniden kullan (cevap/sohbet: body; kök: title + optional body; `parentId` yok). `pnpm --filter @app/contracts typecheck` geçtiğini doğrula.
-- [x] 1.2 Prisma `Message.editedAt` optional datetime, default yok. `pnpm --filter @app/api db:create-migration -- --name message-edited-at` ile create-only migration üret; SQL’i elle yazma; backfill ekleme. `toMessage` `editedAt` map etsin (null → null). `db:generate` sonrası client’ın alanı gördüğünü ve mevcut unique/index’lerin durduğunu doğrula.
+- [x] 1.1 `messageSchema` içine `editedAt` (`string datetime | null`) ekle; `messageUpdatedEventSchema` (`type: "message.updated"`, `roomId`, `message`) yaz ve `realtimeEventSchema` union’ına al. Create chat / announcement root şemalarını PATCH DTO olarak yeniden kullan (cevap/sohbet: body; kök: title + optional body; `parentId` yok). `pnpm --filter @abinest/contracts typecheck` geçtiğini doğrula.
+- [x] 1.2 Prisma `Message.editedAt` optional datetime, default yok. `pnpm --filter @abinest/api db:create-migration -- --name message-edited-at` ile create-only migration üret; SQL’i elle yazma; backfill ekleme. `toMessage` `editedAt` map etsin (null → null). `db:generate` sonrası client’ın alanı gördüğünü ve mevcut unique/index’lerin durduğunu doğrula.
 
 ## 2. API: PATCH, mention farkı, realtime
 
@@ -13,11 +13,11 @@
 
 ## 3. Panel: cache, composer, satır
 
-- [x] 3.1 `replaceConfirmedMessage` ekle; `useRealtimeRooms` `message.updated` ile `rooms.messages`, `messages.older/newer/detail/replies` içinde id replace etsin, yoksa no-op, created prepend yoluna düşmesin. Reconnect `["messages"]` prefix’ini de invalidate etsin. HTTP PATCH `onSuccess` aynı replace’i kullansın. Çift kopya olmadığını ve `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
+- [x] 3.1 `replaceConfirmedMessage` ekle; `useRealtimeRooms` `message.updated` ile `rooms.messages`, `messages.older/newer/detail/replies` içinde id replace etsin, yoksa no-op, created prepend yoluna düşmesin. Reconnect `["messages"]` prefix’ini de invalidate etsin. HTTP PATCH `onSuccess` aynı replace’i kullansın. Çift kopya olmadığını ve `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
 - [x] 3.2 `messagesApi.update` + `MessageComposer` / thread kartı düzenleme kipi: şerit (düzenleniyor + hedef özeti + Vazgeç), taslak kenara alma, vazgeç istek atmaz, kaydet meşgul olana kadar, hata composer’da, başarı toast yok, outbox’a girmez. Sohbet/özel/grup alt composer; duyuru kök/cevap o kartın içinde; list yeni-kök formu edit olmaz. Boş compact body client’ta gitmesin. i18n `en`/`tr` (düzenle, düzenleniyor, vazgeç, kaydet, düzenlendi). Composer kipinin typecheck ve locale anahtarlarıyla durduğunu doğrula.
 - [x] 3.3 Kendi onaylı satırında hover sağ kalem (`aria-label`); başkasında, outbox/in-flight ve arşivde yok. Kaynak satır edit bitene kadar işaretli. `editedAt` dolu satırda gövde sonunda küçük “düzenlendi”; zaman etiketi yerinde. Kalem `auth.me` ile yazar eşleşsin. Stream ve `ThreadCard`’ta kalem/etiketin göründüğünü doğrula.
 
 ## 4. Doğrulama
 
-- [x] 4.1 `pnpm --filter @app/contracts typecheck`, `pnpm --filter @app/api typecheck`, `pnpm --filter @app/api test -- messages.service.spec.ts mention-notifier.spec.ts`, `pnpm --filter @app/panel typecheck` ve ilgili lint’in geçtiğini doğrula.
+- [x] 4.1 `pnpm --filter @abinest/contracts typecheck`, `pnpm --filter @abinest/api typecheck`, `pnpm --filter @abinest/api test -- messages.service.spec.ts mention-notifier.spec.ts`, `pnpm --filter @abinest/panel typecheck` ve ilgili lint’in geçtiğini doğrula.
 - [x] 4.2 Elle: kendi sohbet mesajını kalemle düzelt, “düzenlendi” ve diğer oturumda yerinde güncelle; vazgeç taslağı geri getirsin; yabancı mesajda kalem yok; arşivde yok; yeni mention bildirim alsın, eski mention ikinci bildirim almasın; duyuru kökü kart içinde title+body; cevap kart içinde; no-op `editedAt` yazmasın; silme ucu hâlâ yok.

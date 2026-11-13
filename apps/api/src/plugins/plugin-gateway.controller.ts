@@ -1,4 +1,4 @@
-import { ErrorCode, type AuthUser } from "@app/contracts";
+import { ErrorCode, type AuthUser } from "@abinest/contracts";
 import { All, Controller, Param, Req } from "@nestjs/common";
 import { type Request } from "express";
 

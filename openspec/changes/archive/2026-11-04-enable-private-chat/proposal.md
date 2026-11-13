@@ -33,7 +33,7 @@ Private rooms, messages, unread state, and realtime delivery already exist, but 
 
 ## Impact
 
-- `@app/contracts`: private search query/result schemas and the path-based private-room open contract.
+- `@abinest/contracts`: private search query/result schemas and the path-based private-room open contract.
 - `apps/api/src/rooms`: search, exact-pair lookup, canonical user-row locking, room creation/reuse, initial participant visibility, directory ordering, and tests.
 - `apps/api/src/messages`: transactionally reveal private rooms on message create and emit post-commit directory events.
 - `apps/panel`: Direct launcher/search UI, typed room API methods, query keys, navigation, mention-disabled private composer configuration, i18n, and component/store integration.

@@ -11,7 +11,7 @@ import {
   type UpdateAvailabilityInput,
   type UpdateProfileInput,
   userRoleSchema,
-} from "@app/contracts";
+} from "@abinest/contracts";
 import { Inject, Injectable, Optional, forwardRef } from "@nestjs/common";
 import * as argon2 from "argon2";
 

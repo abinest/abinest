@@ -33,6 +33,6 @@ Yazılan mesajın yazım hatası veya eksik mention’ı düzeltmenin yolu yok. 
 ## Impact
 
 - `apps/api`: Prisma `editedAt`, create-only migration, `MessagesService` PATCH, `MentionNotifier` fark fan-out, `RealtimePublisher.emitMessageUpdated`, Bruno `patch`.
-- `@app/contracts`: `messageSchema.editedAt`, update DTO, `messageUpdatedEventSchema` discriminated union.
+- `@abinest/contracts`: `messageSchema.editedAt`, update DTO, `messageUpdatedEventSchema` discriminated union.
 - `apps/panel`: `messagesApi.update`, `useRealtimeRooms` id ile yerinde güncelleme (prepend değil), `MessageStream` / `ThreadCard` / composer’lar, i18n.
 - Dizin rozeti, sequence, permalink path ve outbox eşleşmesi değişmez.

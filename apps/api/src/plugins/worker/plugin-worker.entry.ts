@@ -7,7 +7,7 @@ import {
   type PluginCommand,
   type PluginDefinition,
   type PluginRoute,
-} from "@app/plugin-sdk-server";
+} from "@abinest/plugin-sdk-server";
 import { createBirpc } from "birpc";
 
 import {

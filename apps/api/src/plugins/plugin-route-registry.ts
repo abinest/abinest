@@ -1,9 +1,9 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import {
   type PluginHttpMethod,
   type PluginRoute,
   type PluginRouteAuth,
-} from "@app/plugin-sdk-server";
+} from "@abinest/plugin-sdk-server";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";

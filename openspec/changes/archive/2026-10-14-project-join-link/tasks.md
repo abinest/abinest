@@ -2,12 +2,12 @@
 
 ## 1. Sözleşme
 
-- [x] 1.1 `packages/contracts/src/projects/` altına katılım şemalarını ekle ve `projects/index.ts` üzerinden dışa aç. Süre `unlimited | 30d | 7d | 1d | 1h` olsun. Oluşturma gövdesi `.strict()` ve yalnız `duration` taşısın. Token yanıtı `id`, ham `token`, `expiresAt` (`string | null`), `status` (`active | expired | revoked`) ve ISO `createdAt` taşısın. Üye öğesi `userId`, `email`, `name` (`string | null`) ve `role` (`ADMIN | MEMBER`) taşısın; üye listesi `{ data }` olsun, cursor olmasın. Token önizlemesi `projectName` taşısın. Kabul, mevcut proje yanıtını dönsün. `pnpm --filter @app/contracts typecheck` geçtiğini doğrula.
+- [x] 1.1 `packages/contracts/src/projects/` altına katılım şemalarını ekle ve `projects/index.ts` üzerinden dışa aç. Süre `unlimited | 30d | 7d | 1d | 1h` olsun. Oluşturma gövdesi `.strict()` ve yalnız `duration` taşısın. Token yanıtı `id`, ham `token`, `expiresAt` (`string | null`), `status` (`active | expired | revoked`) ve ISO `createdAt` taşısın. Üye öğesi `userId`, `email`, `name` (`string | null`) ve `role` (`ADMIN | MEMBER`) taşısın; üye listesi `{ data }` olsun, cursor olmasın. Token önizlemesi `projectName` taşısın. Kabul, mevcut proje yanıtını dönsün. `pnpm --filter @abinest/contracts typecheck` geçtiğini doğrula.
 - [x] 1.2 `JOIN_TOKEN_NOT_FOUND` kodunu `404` ve `JOIN_TOKEN_INACTIVE` kodunu `409` ile `errorCodeSchema` ve `DEFAULT_STATUS_BY_CODE` içine ekle. API birim testinde `defaultStatusForCode` değerlerinin bu statuslerle eşleştiğini doğrula.
 
 ## 2. Şema
 
-- [ ] 2.1 `JoinToken` modelini `schema.prisma` içine ekle: `token` `@unique`, `expiresAt` ve `revokedAt` nullable, `createdById`, `@@index([projectId, createdAt])`, projede `onDelete: Cascade`. Tablo `join_tokens` olsun. `Project` ve `User` ters ilişkilerini bağla. `pnpm --filter @app/api db:create-migration -- --name add-join-tokens` ile migration üret ve uygulatma. Üretilen SQL'de tablonun, token tekil indeksinin ve proje cascade'inin durduğunu doğrula.
+- [ ] 2.1 `JoinToken` modelini `schema.prisma` içine ekle: `token` `@unique`, `expiresAt` ve `revokedAt` nullable, `createdById`, `@@index([projectId, createdAt])`, projede `onDelete: Cascade`. Tablo `join_tokens` olsun. `Project` ve `User` ters ilişkilerini bağla. `pnpm --filter @abinest/api db:create-migration -- --name add-join-tokens` ile migration üret ve uygulatma. Üretilen SQL'de tablonun, token tekil indeksinin ve proje cascade'inin durduğunu doğrula.
 
 ## 3. API
 
@@ -17,9 +17,9 @@
 
 ## 4. Panel
 
-- [x] 4.1 Proje listesine, yalnız `membershipRole === ADMIN` satırında `/projects/:slug/members` açan bir aksiyon ekle. `project-members` rotasını kabukta ve `requiresAuth` ile tanımla. Ekran üye e-postası ve rolünü, token join URL'ini (`/join/{token}`), bitiş veya süresiz halini ve durumu göstersin. Süre seçimi `unlimited`, `30d`, `7d`, `1d`, `1h` olsun. Oluşturma ve kapatma, başlatan kontrolü meşgul etsin; hata `errors.<code>` ile sayfa akışında kalsın; başarı eylemi adlandıran kısa onay göstersin. `MEMBER` bu rotada `PROJECT_INSUFFICIENT_ROLE` metnini görsün ve oluşturma veya kapatma sunulmasın. `JOIN_TOKEN_NOT_FOUND` ve `JOIN_TOKEN_INACTIVE` metinlerini `en.ts` ve `tr.ts` içine ekle. `pnpm --filter @app/panel typecheck` geçtiğini doğrula.
+- [x] 4.1 Proje listesine, yalnız `membershipRole === ADMIN` satırında `/projects/:slug/members` açan bir aksiyon ekle. `project-members` rotasını kabukta ve `requiresAuth` ile tanımla. Ekran üye e-postası ve rolünü, token join URL'ini (`/join/{token}`), bitiş veya süresiz halini ve durumu göstersin. Süre seçimi `unlimited`, `30d`, `7d`, `1d`, `1h` olsun. Oluşturma ve kapatma, başlatan kontrolü meşgul etsin; hata `errors.<code>` ile sayfa akışında kalsın; başarı eylemi adlandıran kısa onay göstersin. `MEMBER` bu rotada `PROJECT_INSUFFICIENT_ROLE` metnini görsün ve oluşturma veya kapatma sunulmasın. `JOIN_TOKEN_NOT_FOUND` ve `JOIN_TOKEN_INACTIVE` metinlerini `en.ts` ve `tr.ts` içine ekle. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
 - [x] 4.2 `join/:token` rotasını kabukta ve `requiresAuth` ile tanımla. Yükleme yalnız token önizlemesi yapsın ve üyelik yazmasın. Aktif token proje adını ve katıl kontrolünü göstersin. Katıl, yeni üyede ve zaten üyede `/projects/:slug` açsın ve proje listesini geçersiz kılsın. Hatalı token katıl kontrolü sunmasın ve çevrilmiş hata kodunu göstersin. Giriş ve kayıt, `redirect` tek `/` ile başlayan göreli yolsa oraya dönsün; `//` ve şema taşıyan değer `/` olsun. Girişteki kayıt linki bu sorguyu taşısın. Kayıt sonrası dönüşün `/join/:token` ekranına geldiğini kodda doğrula.
 
 ## 5. Doğrulama
 
-- [x] 5.1 `pnpm --filter @app/api test`, `pnpm --filter @app/api typecheck` ve `pnpm --filter @app/contracts typecheck` komutlarının geçtiğini doğrula.
+- [x] 5.1 `pnpm --filter @abinest/api test`, `pnpm --filter @abinest/api typecheck` ve `pnpm --filter @abinest/contracts typecheck` komutlarının geçtiğini doğrula.

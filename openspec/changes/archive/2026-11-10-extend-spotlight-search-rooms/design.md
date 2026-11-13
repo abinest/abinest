@@ -96,7 +96,7 @@ sequenceDiagram
 
 ### 6. `Room.name` GIN index via create-only migration
 
-Add `@@index([name(ops: raw("gin_trgm_ops"))], type: Gin)` on `Room`. Generate with `pnpm --filter @app/api db:create-migration`. Do not hand-edit SQL. Do not add `CREATE EXTENSION`.
+Add `@@index([name(ops: raw("gin_trgm_ops"))], type: Gin)` on `Room`. Generate with `pnpm --filter @abinest/api db:create-migration`. Do not hand-edit SQL. Do not add `CREATE EXTENSION`.
 
 Database contract lives in the `global-search` delta spec; this section only describes how the migration is produced.
 

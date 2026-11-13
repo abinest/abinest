@@ -28,7 +28,7 @@ Spotlight already finds people and messages, but selecting a person always waits
 
 ## Impact
 
-- `@app/contracts`: `roomsLimit` / `roomsCursor`, `rooms` page, people `privateRoomId`, room hit `{ id, name, kind, archivedAt }`.
+- `@abinest/contracts`: `roomsLimit` / `roomsCursor`, `rooms` page, people `privateRoomId`, room hit `{ id, name, kind, archivedAt }`.
 - `apps/api`: people lookup of existing private rooms, rooms trigram query with readable-room predicates, rooms cursors, tests, Bruno.
 - `apps/api/prisma/schema.prisma` and one create-only migration: GIN trigram index on `Room.name` only.
 - `apps/panel`: Spotlight People / Rooms / Messages, archive icon, immediate navigate plus async restore/unhide, `roomsApi.markHidden`, TR/EN copy.

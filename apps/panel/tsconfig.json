@@ -1,5 +1,5 @@
 {
-  "extends": "@app/tsconfig/vue.json",
+  "extends": "@abinest/tsconfig/vue.json",
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {

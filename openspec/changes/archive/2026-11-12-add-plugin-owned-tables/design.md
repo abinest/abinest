@@ -95,13 +95,13 @@ new PrismaClient({
 
 Rejected: host `import` of generated `PrismaClient` (path coupling, lost types). Rejected: plugin reads `process.env.DATABASE_URL` (hits `public`).
 
-### Generate at `abitrack build`; create-only via `abitrack migrate`
+### Generate at `abinest build`; create-only via `abinest migrate`
 
 Hello `prisma/schema.prisma`: `provider = "prisma-client"`, `moduleFormat = "esm"`, `output = "../src/generated/prisma"`, `schemas = ["plugin_hello"]`, `@@schema("plugin_hello")`. No `binaryTargets`. Generated JS is portable; gitignore `generated/`.
 
-`abitrack build` / `watch`: if `prisma/schema.prisma` exists, run `prisma generate --config prisma.config.ts` then esbuild. `abitrack migrate --create-only --name <name>` wraps `prisma migrate dev --create-only` with the same scoped URL (local DATABASE_URL). SQL is not hand-written. Hello `prisma` CLI is a devDependency; runtime `migrate deploy` uses the API's CLI via `runPrismaMigration`.
+`abinest build` / `watch`: if `prisma/schema.prisma` exists, run `prisma generate --config prisma.config.ts` then esbuild. `abinest migrate --create-only --name <name>` wraps `prisma migrate dev --create-only` with the same scoped URL (local DATABASE_URL). SQL is not hand-written. Hello `prisma` CLI is a devDependency; runtime `migrate deploy` uses the API's CLI via `runPrismaMigration`.
 
-esbuild `external` adds `@prisma/adapter-pg` and `pg` (same reason as `@app/plugin-sdk-server`). Hello runtime-depends on `@prisma/adapter-pg`. Generated client is bundled into `dist/index.js` so production does not need `src/generated`.
+esbuild `external` adds `@prisma/adapter-pg` and `pg` (same reason as `@abinest/plugin-sdk-server`). Hello runtime-depends on `@prisma/adapter-pg`. Generated client is bundled into `dist/index.js` so production does not need `src/generated`.
 
 ### Hello persist then send; GET /calls
 

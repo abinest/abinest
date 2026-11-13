@@ -3,7 +3,7 @@
 ## 1. Schema
 
 - [x] 1.1 Add Prisma `UserRole.BOT`. Add `PluginInstall.personaUserId` optional unique FK to `User.id` with `onDelete: Restrict` and the reverse `User` relation as required in `specs/plugins/spec.md`. Do not add catalog columns or a backfill. Verify `schema.prisma` matches that spec.
-- [x] 1.2 Produce the database change only through `pnpm --filter @app/api db:create-migration -- --name add_plugin_persona` and regenerate the client. Do not hand-edit SQL, apply the migration, or backfill. Verify the new migration folder exists, SQL is generated-only with no data DML, and the client exposes `personaUserId` and `BOT`.
+- [x] 1.2 Produce the database change only through `pnpm --filter @abinest/api db:create-migration -- --name add_plugin_persona` and regenerate the client. Do not hand-edit SQL, apply the migration, or backfill. Verify the new migration folder exists, SQL is generated-only with no data DML, and the client exposes `personaUserId` and `BOT`.
 
 ## 2. Plugin SDK
 
@@ -13,7 +13,7 @@
 
 ## 3. Hello plugin
 
-- [x] 3.1 Set hello `plugin.json` to include `"persona": { "name": "Hello" }`. Keep session `GET /ping`. Register command `hello` and `messages.send` a non-empty body to `cmd.roomId`. Verify `abitrack build` (or the current hello build script) emits `dist/index.js` whose default export `start` registers ping and `hello`.
+- [x] 3.1 Set hello `plugin.json` to include `"persona": { "name": "Hello" }`. Keep session `GET /ping`. Register command `hello` and `messages.send` a non-empty body to `cmd.roomId`. Verify `abinest build` (or the current hello build script) emits `dist/index.js` whose default export `start` registers ping and `hello`.
 
 ## 4. Persona, auth, admin, seed
 
@@ -30,7 +30,7 @@
 ## 6. Touched-package checks
 
 - [x] 6.1 Confirm no `$queryRaw` / `$executeRaw` was added for this change. Verify persona, seed, and message writes use Prisma Client query APIs.
-- [x] 6.2 Run lint, typecheck, tests, and builds for `@app/plugin-sdk-server`, `@app/plugin-hello`, `@app/contracts` if touched, and `@app/api`. Verify they pass for this change.
+- [x] 6.2 Run lint, typecheck, tests, and builds for `@abinest/plugin-sdk-server`, `@abinest/plugin-hello`, `@abinest/contracts` if touched, and `@abinest/api`. Verify they pass for this change.
 
 ## Workflow follow-up
 

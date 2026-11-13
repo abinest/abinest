@@ -25,7 +25,7 @@ Giriş yapmış kullanıcı panele giriyor ama proje açamıyor. Ürün, işin p
 
 ## Impact
 
-- `@app/contracts`: proje ve üyelik şemaları, cursor liste, create/update gövdeleri, proje hata kodları.
+- `@abinest/contracts`: proje ve üyelik şemaları, cursor liste, create/update gövdeleri, proje hata kodları.
 - `apps/api`: Prisma `Project` ve `Membership`, projects modülü (`POST /api/v1/projects`, `GET /api/v1/projects`, `GET /api/v1/projects/:slug`, `PATCH /api/v1/projects/:slug`, `DELETE /api/v1/projects/:slug`), Bruno koleksiyonu.
 - `apps/panel`: proje listesi ve proje sayfası, sidebar girişi, `en` / `tr` metinleri. Panel Naive UI kullanır.
 - Platform kullanıcı yönetimi, auth ve runtime seed değişmez.

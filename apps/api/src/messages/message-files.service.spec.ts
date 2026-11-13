@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type PrismaService } from "../prisma/prisma.service";

@@ -2,7 +2,7 @@
 
 ## 1. Dependency
 
-- [x] 1.1 Add `vue-advanced-cropper` to `@app/panel` with pnpm (do not hand-edit the version) and verify `apps/panel/package.json` plus the lockfile list it
+- [x] 1.1 Add `vue-advanced-cropper` to `@abinest/panel` with pnpm (do not hand-edit the version) and verify `apps/panel/package.json` plus the lockfile list it
 
 ## 2. Copy
 

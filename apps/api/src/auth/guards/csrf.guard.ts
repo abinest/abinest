@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
 import { type Request } from "express";
 
@@ -46,7 +46,8 @@ export class CsrfGuard implements CanActivate {
   private isAllowedOrigin(req: Request): boolean {
     const origin = req.headers.origin;
     const referer = req.headers.referer;
-    const candidate = typeof origin === "string" && origin.length > 0 ? origin : this.hostFromReferer(referer);
+    const candidate =
+      typeof origin === "string" && origin.length > 0 ? origin : this.hostFromReferer(referer);
 
     if (!candidate) {
       // Same-origin navigations and some clients omit Origin; allow when Host matches.
