@@ -5,12 +5,13 @@ import { MessagesModule } from "../messages/messages.module";
 
 import { PluginGatewayController } from "./plugin-gateway.controller";
 import { PluginHostModule } from "./plugin-host.module";
+import { PluginWatcher } from "./plugin-watcher";
 import { PluginsController } from "./plugins.controller";
 import { PluginsService } from "./plugins.service";
 
 @Module({
   imports: [AuthModule, MessagesModule, PluginHostModule],
   controllers: [PluginsController, PluginGatewayController],
-  providers: [PluginsService],
+  providers: [PluginsService, PluginWatcher],
 })
 export class PluginsModule {}

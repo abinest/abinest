@@ -93,6 +93,9 @@ export const envSchema = z
     // First-party plugins directory. Default is resolved from cwd in AppConfigService.
     PLUGINS_DIR: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
 
+    // Dev hot reload of plugins. Unset: on in development, off in production and test.
+    PLUGINS_WATCH: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
+
     // Plugin worker limits. Timers run on the host; only the heap limit is applied to the worker.
     PLUGIN_START_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
     PLUGIN_STOP_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),

@@ -250,6 +250,79 @@ describe("PluginsService", () => {
     expect(host.launch).not.toHaveBeenCalled();
   });
 
+  describe("reload", () => {
+    function givenRow(row: { enabled: boolean; persona?: string | null }) {
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: row.enabled,
+        personaUserId: row.persona ?? null,
+      });
+    }
+
+    it("does nothing for a missing or disabled install row", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue(null);
+      await service.reload("hello");
+      givenRow({ enabled: false });
+      await service.reload("hello");
+      expect(host.stop).not.toHaveBeenCalled();
+      expect(host.launch).not.toHaveBeenCalled();
+    });
+
+    it("stops then launches with migrate false", async () => {
+      givenRow({ enabled: true });
+      host.find.mockResolvedValue(hello());
+      await service.reload("hello");
+      expect(host.stop).toHaveBeenCalledWith("hello");
+      expect(host.launch).toHaveBeenCalledWith(hello(), { migrate: false });
+      expect(host.stop.mock.invocationCallOrder[0]).toBeLessThan(
+        host.launch.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("reloads a plugin whose worker already died", async () => {
+      givenRow({ enabled: true });
+      host.find.mockResolvedValue(hello());
+      host.isRunning.mockReturnValue(false);
+      await service.reload("hello");
+      expect(host.launch).toHaveBeenCalledTimes(1);
+    });
+
+    it("applies a manifest persona rename", async () => {
+      givenRow({ enabled: true, persona: "bot-1" });
+      host.find.mockResolvedValue(hello({ persona: { name: "Renamed" } }));
+      await service.reload("hello");
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: "bot-1" },
+        data: { name: "Renamed" },
+      });
+      expect(host.launch).toHaveBeenCalled();
+    });
+
+    it("leaves the plugin down and enabled when the manifest is unreadable", async () => {
+      givenRow({ enabled: true });
+      host.find.mockResolvedValue(null);
+      await service.reload("hello");
+      expect(host.launch).not.toHaveBeenCalled();
+      expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps enabled true and does not throw when launch fails", async () => {
+      givenRow({ enabled: true });
+      host.find.mockResolvedValue(hello());
+      host.launch.mockResolvedValue(false);
+      await expect(service.reload("hello")).resolves.toBeUndefined();
+      expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
+    });
+
+    it("enable via setEnabled still launches with the default migrate", async () => {
+      givenRow({ enabled: false });
+      prisma.pluginInstall.update.mockResolvedValue({});
+      host.find.mockResolvedValue(hello());
+      await service.setEnabled("hello", true);
+      expect(host.launch).toHaveBeenCalledWith(hello());
+    });
+  });
+
   it("hooks send on construct", () => {
     expect(messageGateway.configure).toHaveBeenCalled();
   });

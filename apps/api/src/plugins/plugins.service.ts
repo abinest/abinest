@@ -76,6 +76,36 @@ export class PluginsService implements OnModuleInit {
     return this.toItem(pluginId, enabled);
   }
 
+  /**
+   * Stop-then-start of one enabled plugin from the files on disk. Never throws: a failed find,
+   * persona or launch leaves the plugin not running and `enabled` untouched.
+   */
+  async reload(pluginId: string): Promise<void> {
+    try {
+      const row = await this.prisma.pluginInstall.findUnique({ where: { pluginId } });
+      if (!row?.enabled) {
+        return;
+      }
+
+      await this.host.stop(pluginId);
+      const plugin = await this.host.find(pluginId);
+      if (!plugin) {
+        this.logger.warn(`plugin ${pluginId} reload skipped: manifest unreadable`);
+        return;
+      }
+      if (!(await this.ensurePersona(pluginId, plugin.manifest, row.personaUserId))) {
+        return;
+      }
+
+      if (await this.host.launch(plugin, { migrate: false })) {
+        this.logger.log(`Plugin [${pluginId}] reloaded.`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`plugin ${pluginId} reload failed: ${message}`);
+    }
+  }
+
   private async toItem(pluginId: string, enabled: boolean): Promise<PluginInstallItem> {
     const plugin = await this.host.find(pluginId);
     return {

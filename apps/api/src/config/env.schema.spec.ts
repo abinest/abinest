@@ -97,6 +97,22 @@ describe("validateEnv plugins dir", () => {
   });
 });
 
+describe("validateEnv plugins watch", () => {
+  it("leaves PLUGINS_WATCH unset by default", () => {
+    expect(validateEnv(baseEnv).PLUGINS_WATCH).toBeUndefined();
+    expect(validateEnv({ ...baseEnv, PLUGINS_WATCH: "" }).PLUGINS_WATCH).toBeUndefined();
+  });
+
+  it("accepts true and false", () => {
+    expect(validateEnv({ ...baseEnv, PLUGINS_WATCH: "true" }).PLUGINS_WATCH).toBe("true");
+    expect(validateEnv({ ...baseEnv, PLUGINS_WATCH: "false" }).PLUGINS_WATCH).toBe("false");
+  });
+
+  it("rejects an invalid value", () => {
+    expect(() => validateEnv({ ...baseEnv, PLUGINS_WATCH: "yes" })).toThrow();
+  });
+});
+
 describe("validateEnv plugin worker limits", () => {
   it("applies defaults", () => {
     const env = validateEnv(baseEnv);

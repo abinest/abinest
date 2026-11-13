@@ -22,6 +22,11 @@ import { type HostFns, type PluginLogLevel } from "./worker/plugin-worker.protoc
 export type PluginDdl = (statement: string) => Promise<unknown>;
 export const PLUGIN_DDL = Symbol("PLUGIN_DDL");
 
+export interface LaunchOptions {
+  /** Defaults to true for plugins with `storage`. Reload passes false to skip plugin migrations. */
+  migrate?: boolean;
+}
+
 export interface DiscoveredPlugin {
   pluginId: string;
   root: string;
@@ -83,7 +88,7 @@ export class PluginHost implements OnModuleDestroy {
    * a failed schema creation, or a failed start is logged and leaves the plugin not running.
    * The entry check runs first so a plugin that cannot start never gets a schema created.
    */
-  async launch(plugin: DiscoveredPlugin): Promise<boolean> {
+  async launch(plugin: DiscoveredPlugin, options: LaunchOptions = {}): Promise<boolean> {
     const { pluginId, root, manifest } = plugin;
     if (this.isRunning(pluginId)) {
       return true;
@@ -97,8 +102,9 @@ export class PluginHost implements OnModuleDestroy {
     }
 
     const schema = pluginPostgresSchema(pluginId);
-    const migrate = manifest.storage === true;
-    if (migrate) {
+    const hasStorage = manifest.storage === true;
+    const migrate = hasStorage && options.migrate !== false;
+    if (hasStorage) {
       try {
         // Prisma Client has no DDL API; the schema name is derived from a validated plugin id.
         await this.ddl(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);

@@ -169,6 +169,14 @@ export class AppConfigService {
     return resolve(process.cwd(), "../../plugins");
   }
 
+  get pluginsWatch(): boolean {
+    const explicit = this.config.get("PLUGINS_WATCH", { infer: true });
+    if (explicit !== undefined) {
+      return explicit === "true";
+    }
+    return this.nodeEnv === "development";
+  }
+
   get pluginWorker(): PluginWorkerConfig {
     return {
       startTimeoutMs: this.config.get("PLUGIN_START_TIMEOUT_MS", { infer: true }),

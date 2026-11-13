@@ -349,4 +349,4 @@ abitrack/
   güvenlik sınırı değil: worker aynı process'te `fs` / `env` / `child_process` erişimini korur.
   Route/command kaydı `start` boyunca worker'da buffer'lanır, `start` bitince host tek seferde
   doğrular (ya hepsi ya hiçbiri). Zaman aşımı ve liveness ayarları `PLUGIN_*` env'leri ile
-  host config'inde; worker ölünce otomatik restart yok, `enabled` değişmez. Hot reload ayrı iş.
+  host config'inde; worker ölünce otomatik restart yok, `enabled` değişmez. Dev hot reload: `PLUGINS_WATCH` (verilmezse `development`'ta açık, production/test'te kapalı) açıkken chokidar her plugin'in `dist/index.js` ve `plugin.json` dosyasını izler; değişimde (300 ms debounce, plugin başına seri) yalnız o plugin stop-then-start ile yeniden yüklenir. Reload'da `db.migrate` false'tur (yeni migration için API restart ya da plugin'i kapat/aç). Kök `pnpm dev` yalnız API + panel çalıştırır; plugin source'unu derletmek için plugin klasöründe `pnpm dev` (`abitrack watch`) çalıştırılır.

@@ -700,6 +700,35 @@ describe("PluginHost discovery and launch", () => {
     });
   });
 
+  it("creates the schema but passes migrate false when launched with migrate false", async () => {
+    await withDir(async (dir) => {
+      const root = await writeFolder(dir, "hello", {
+        id: "hello",
+        version: "0.0.1",
+        storage: true,
+      });
+      await writeFile(
+        join(root, "dist/index.js"),
+        plugin(
+          `app.routes.register({ method: "GET", path: "/db", handle: () => ({ ...app.db }) });`,
+        ),
+      );
+      const { host, routes, sql } = createHost({ pluginsDir: dir });
+      try {
+        const found = await host.discover();
+        assert.equal(await host.launch(found[0], { migrate: false }), true);
+        assert.deepEqual(sql, ['CREATE SCHEMA IF NOT EXISTS "plugin_hello"']);
+        assert.deepEqual(await call(routes, "/db"), {
+          schema: "plugin_hello",
+          url: "postgresql://abitrack:abitrack@127.0.0.1:5432/abitrack?schema=plugin_hello",
+          migrate: false,
+        });
+      } finally {
+        await host.stop("hello");
+      }
+    });
+  });
+
   it("does not start when creating the schema fails", async () => {
     await withDir(async (dir) => {
       await writeFolder(dir, "hello", { id: "hello", version: "0.0.1", storage: true });
