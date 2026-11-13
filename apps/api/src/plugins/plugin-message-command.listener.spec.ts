@@ -1,7 +1,9 @@
-import { type Message } from "@app/contracts";
+import { ErrorCode, type Message } from "@app/contracts";
+import { Logger } from "@nestjs/common";
 import { EventEmitter2, EventEmitterModule } from "@nestjs/event-emitter";
 import { Test, type TestingModule } from "@nestjs/testing";
 
+import { AppException } from "../common/errors/app.exception";
 import { PrismaService } from "../prisma/prisma.service";
 
 import { PluginCommandRegistry } from "./plugin-command-registry";
@@ -120,6 +122,26 @@ describe("PluginMessageCommandListener", () => {
     ).not.toThrow();
     await flushAsync();
     expect(handle).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["throws", () => handle.mockRejectedValue(new Error("handle boom"))],
+    ["times out", () => handle.mockRejectedValue(new AppException(ErrorCode.PLUGIN_TIMEOUT))],
+    ["has a dead worker", () => handle.mockRejectedValue(new Error("plugin is not running"))],
+  ])("logs and contains a command handler that %s", async (_name, arrange) => {
+    const error = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    prisma.user.findUnique.mockResolvedValue({ role: "USER" });
+    arrange();
+    const listener = moduleRef.get(PluginMessageCommandListener);
+    await expect(
+      listener.handle({
+        room: { id: "room-chat", kind: "CHAT" },
+        message: chatMessage(),
+      }),
+    ).resolves.toBeUndefined();
+    expect(handle).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("command hello failed"));
+    error.mockRestore();
   });
 
   it("skips unknown slash names", async () => {

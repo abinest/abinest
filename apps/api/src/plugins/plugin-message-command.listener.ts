@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
 
 import { PrismaService } from "../prisma/prisma.service";
@@ -9,6 +9,8 @@ import { parseSlashCommand } from "./plugin-slash-command";
 
 @Injectable()
 export class PluginMessageCommandListener {
+  private readonly logger = new Logger(PluginMessageCommandListener.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly commands: PluginCommandRegistry,
@@ -35,12 +37,17 @@ export class PluginMessageCommandListener {
     if (!command) {
       return;
     }
-    await command.handle({
-      name: parsed.name,
-      args: parsed.args,
-      roomId: room.id,
-      messageId: message.id,
-      userId: message.author.id,
-    });
+    try {
+      await command.handle({
+        name: parsed.name,
+        args: parsed.args,
+        roomId: room.id,
+        messageId: message.id,
+        userId: message.author.id,
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.error(`plugin ${command.pluginId} command ${parsed.name} failed: ${reason}`);
+    }
   }
 }

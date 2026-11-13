@@ -1,4 +1,4 @@
-import { ErrorCode } from "@app/contracts";
+import { ErrorCode, defaultStatusForCode } from "@app/contracts";
 import { type INestApplication, VersioningType } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -52,7 +52,13 @@ describe("plugins HTTP", () => {
     routes = new PluginRouteRegistry();
     const commands = new PluginCommandRegistry();
     const messageGateway = new PluginMessageGateway();
-    host = new PluginHost(routes, commands, messageGateway);
+    host = new PluginHost(
+      routes,
+      commands,
+      messageGateway,
+      { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,
+      async () => undefined,
+    );
     const moduleRef = await Test.createTestingModule({
       controllers: [PluginsController, PluginGatewayController],
       providers: [
@@ -126,6 +132,24 @@ describe("plugins HTTP", () => {
     const res = await http().get("/api/v1/ext/hello/ping").set("Cookie", "sid=raw");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ userId: "u1" });
+  });
+
+  it("maps a plugin call timeout to 504 PLUGIN_TIMEOUT without leaking detail", async () => {
+    expect(defaultStatusForCode(ErrorCode.PLUGIN_TIMEOUT)).toBe(504);
+    routes.removeAll("hello");
+    routes.register("hello", {
+      method: "GET",
+      path: "/slow",
+      auth: "public",
+      handle: () => {
+        throw new AppException(ErrorCode.PLUGIN_TIMEOUT, {
+          detail: "Plugin did not respond in time.",
+        });
+      },
+    });
+    const res = await http().get("/api/v1/ext/hello/slow");
+    expect(res.status).toBe(504);
+    expect(body(res).code).toBe(ErrorCode.PLUGIN_TIMEOUT);
   });
 
   it("rejects anonymous hello ping with 401", async () => {
@@ -334,7 +358,7 @@ describe("plugins HTTP", () => {
   });
 
   it("serves ping after re-enable without a second start when already running", async () => {
-    const start = jest.spyOn(host, "start");
+    const launch = jest.spyOn(host, "launch");
     jest.spyOn(host, "isRunning").mockReturnValue(true);
     sessions.authenticate.mockResolvedValue({
       userId: "admin",
@@ -350,7 +374,7 @@ describe("plugins HTTP", () => {
       .set("X-CSRF-Token", csrf)
       .send({ enabled: true });
     expect(patch.status).toBe(200);
-    expect(start).not.toHaveBeenCalled();
+    expect(launch).not.toHaveBeenCalled();
 
     sessions.authenticate.mockResolvedValue({
       userId: "u1",

@@ -56,6 +56,7 @@
     "@prisma/client": "^7.9.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "argon2": "^0.45.1",
+    "birpc": "^4.2.0",
     "bullmq": "^5.81.2",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",

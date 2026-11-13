@@ -36,6 +36,16 @@ export interface NotificationConfig {
   smsEnabled: boolean;
 }
 
+/** Resolved limits applied to every plugin worker. */
+export interface PluginWorkerConfig {
+  startTimeoutMs: number;
+  stopTimeoutMs: number;
+  invokeTimeoutMs: number;
+  pingIntervalMs: number;
+  pingMaxMisses: number;
+  maxOldGenerationSizeMb: number;
+}
+
 /** Typed, discoverable accessor over the validated environment config. */
 @Injectable()
 export class AppConfigService {
@@ -157,6 +167,17 @@ export class AppConfigService {
       return resolve(override);
     }
     return resolve(process.cwd(), "../../plugins");
+  }
+
+  get pluginWorker(): PluginWorkerConfig {
+    return {
+      startTimeoutMs: this.config.get("PLUGIN_START_TIMEOUT_MS", { infer: true }),
+      stopTimeoutMs: this.config.get("PLUGIN_STOP_TIMEOUT_MS", { infer: true }),
+      invokeTimeoutMs: this.config.get("PLUGIN_INVOKE_TIMEOUT_MS", { infer: true }),
+      pingIntervalMs: this.config.get("PLUGIN_PING_INTERVAL_MS", { infer: true }),
+      pingMaxMisses: this.config.get("PLUGIN_PING_MAX_MISSES", { infer: true }),
+      maxOldGenerationSizeMb: this.config.get("PLUGIN_WORKER_MAX_OLD_GEN_MB", { infer: true }),
+    };
   }
 
   get notification(): NotificationConfig {

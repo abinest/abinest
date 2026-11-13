@@ -1,28 +1,25 @@
 import { randomBytes } from "node:crypto";
-import { access, readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
 
 import { ErrorCode, type PluginInstallItem, type PluginInstallList } from "@app/contracts";
-import { PLUGIN_ENTRY, pluginManifestSchema, type PluginManifest } from "@app/plugin-sdk-server";
+import { type PluginManifest } from "@app/plugin-sdk-server";
 import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
-import { AppConfigService } from "../config/app-config.service";
+import { UserRole } from "../generated/prisma/enums";
 import { MessagesService } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 import { PluginHost } from "./plugin-host";
 import { PluginMessageGateway } from "./plugin-message-gateway";
-import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
 
+/** Plugin install rows, persona users and plugin schemas. Loading and running live in `PluginHost`. */
 @Injectable()
 export class PluginsService implements OnModuleInit {
   private readonly logger = new Logger(PluginsService.name);
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: AppConfigService,
     readonly host: PluginHost,
     private readonly messages: MessagesService,
     messageGateway: PluginMessageGateway,
@@ -33,49 +30,21 @@ export class PluginsService implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
-    await this.reconcile();
-  }
-
-  async reconcile(): Promise<void> {
-    const pluginsDir = this.config.pluginsDir;
-    let entries: { name: string; isDirectory(): boolean }[];
-    try {
-      entries = await readdir(pluginsDir, { withFileTypes: true });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`plugins dir unreadable: ${message}`);
-      return;
-    }
-
-    for (const entry of entries) {
-      if (!entry.isDirectory()) {
-        continue;
-      }
-      const pluginId = entry.name;
-      const root = join(pluginsDir, pluginId);
-      const manifest = await this.readManifest(root);
-      if (!manifest) {
-        continue;
-      }
-      if (manifest.id !== pluginId) {
-        this.logger.warn(`skip plugin folder ${pluginId}: manifest id is ${manifest.id}`);
-        continue;
-      }
-
+    for (const plugin of await this.host.discover()) {
       const row = await this.prisma.pluginInstall.upsert({
-        where: { pluginId },
-        create: { pluginId, enabled: true },
+        where: { pluginId: plugin.pluginId },
+        create: { pluginId: plugin.pluginId, enabled: true },
         update: {},
       });
 
-      const personaOk = await this.ensurePersona(pluginId, manifest, row.personaUserId);
-      if (!personaOk) {
-        continue;
+      const personaOk = await this.ensurePersona(
+        plugin.pluginId,
+        plugin.manifest,
+        row.personaUserId,
+      );
+      if (personaOk && row.enabled) {
+        await this.host.launch(plugin);
       }
-      if (!row.enabled) {
-        continue;
-      }
-      await this.startIfPossible(pluginId, manifest.version, root, manifest.storage === true);
     }
   }
 
@@ -91,87 +60,36 @@ export class PluginsService implements OnModuleInit {
       throw new AppException(ErrorCode.PLUGIN_NOT_FOUND);
     }
 
-    if (row.enabled === enabled) {
-      return this.toItem(pluginId, enabled);
-    }
+    if (row.enabled !== enabled) {
+      await this.prisma.pluginInstall.update({ where: { pluginId }, data: { enabled } });
 
-    await this.prisma.pluginInstall.update({
-      where: { pluginId },
-      data: { enabled },
-    });
-
-    if (enabled) {
-      const root = join(this.config.pluginsDir, pluginId);
-      const manifest = await this.readManifest(root);
-      const version = manifest?.version ?? "0.0.0";
-      if (manifest) {
-        const current = await this.prisma.pluginInstall.findUnique({ where: { pluginId } });
-        const personaOk = await this.ensurePersona(pluginId, manifest, current?.personaUserId);
-        if (!personaOk) {
-          return this.toItem(pluginId, enabled);
+      if (!enabled) {
+        await this.host.stop(pluginId);
+      } else {
+        const plugin = await this.host.find(pluginId);
+        if (plugin && (await this.ensurePersona(pluginId, plugin.manifest, row.personaUserId))) {
+          await this.host.launch(plugin);
         }
       }
-      await this.startIfPossible(pluginId, version, root, manifest?.storage === true);
-    } else {
-      await this.host.stop(pluginId);
     }
 
     return this.toItem(pluginId, enabled);
   }
 
-  private async startIfPossible(
-    pluginId: string,
-    version: string,
-    root: string,
-    storage: boolean,
-  ): Promise<void> {
-    const entry = join(root, PLUGIN_ENTRY);
-    try {
-      await access(entry);
-    } catch {
-      this.logger.warn(`plugin ${pluginId} is enabled but ${PLUGIN_ENTRY} is missing`);
-      return;
-    }
-
-    const schema = pluginPostgresSchema(pluginId);
-    const db = {
-      schema,
-      url: pluginDatabaseUrl(this.config.databaseUrl, schema),
-      migrate: storage,
-    };
-
-    if (storage) {
-      try {
-        await this.prisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        this.logger.error(`plugin ${pluginId} migrate failed: ${message}`);
-        return;
-      }
-    }
-
-    try {
-      await this.host.start(pluginId, version, root, db);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(`plugin ${pluginId} start failed: ${message}`);
-    }
-  }
-
   private async toItem(pluginId: string, enabled: boolean): Promise<PluginInstallItem> {
-    const manifest = await this.readManifest(join(this.config.pluginsDir, pluginId));
+    const plugin = await this.host.find(pluginId);
     return {
       pluginId,
       enabled,
       running: this.host.isRunning(pluginId),
-      version: manifest?.version ?? null,
+      version: plugin?.manifest.version ?? null,
     };
   }
 
   private async ensurePersona(
     pluginId: string,
     manifest: PluginManifest,
-    personaUserId: string | null | undefined,
+    personaUserId: string | null,
   ): Promise<boolean> {
     if (!manifest.persona) {
       return true;
@@ -194,7 +112,7 @@ export class PluginsService implements OnModuleInit {
             email,
             passwordHash,
             name: manifest.persona?.name ?? pluginId,
-            role: "BOT",
+            role: UserRole.BOT,
             emailVerified: true,
           },
         });
@@ -208,16 +126,6 @@ export class PluginsService implements OnModuleInit {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`plugin ${pluginId} persona failed: ${message}`);
       return false;
-    }
-  }
-
-  private async readManifest(root: string): Promise<PluginManifest | null> {
-    try {
-      const raw = await readFile(join(root, "plugin.json"), "utf8");
-      const parsed = pluginManifestSchema.safeParse(JSON.parse(raw) as unknown);
-      return parsed.success ? parsed.data : null;
-    } catch {
-      return null;
     }
   }
 }

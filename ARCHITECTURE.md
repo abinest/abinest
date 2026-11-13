@@ -344,3 +344,9 @@ abitrack/
 - `2026-10-14` — Notification modülü her zaman yüklenir. `NOTIFICATION_ENABLED` kapalıyken
   `NotificationService` iş yapmaz ve disabled loglar; BullMQ ve Redis bağlanmaz. Proje
   bildirimleri `ProjectNotifier` üzerinden gider. `DisabledJoinNotifier` ve `JOIN_NOTIFIER` kalktı.
+- `2026-11-13` — Plugin runtime: her çalışan plugin API process'inde kendi `worker_threads`
+  worker'ında çalışır (host `apps/api/src/plugins`, RPC `birpc`). Bu bir **hata izolasyonu**dur,
+  güvenlik sınırı değil: worker aynı process'te `fs` / `env` / `child_process` erişimini korur.
+  Route/command kaydı `start` boyunca worker'da buffer'lanır, `start` bitince host tek seferde
+  doğrular (ya hepsi ya hiçbiri). Zaman aşımı ve liveness ayarları `PLUGIN_*` env'leri ile
+  host config'inde; worker ölünce otomatik restart yok, `enabled` değişmez. Hot reload ayrı iş.

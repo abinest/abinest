@@ -97,6 +97,27 @@ describe("validateEnv plugins dir", () => {
   });
 });
 
+describe("validateEnv plugin worker limits", () => {
+  it("applies defaults", () => {
+    const env = validateEnv(baseEnv);
+    expect(env.PLUGIN_START_TIMEOUT_MS).toBe(30_000);
+    expect(env.PLUGIN_STOP_TIMEOUT_MS).toBe(5_000);
+    expect(env.PLUGIN_INVOKE_TIMEOUT_MS).toBe(10_000);
+    expect(env.PLUGIN_PING_INTERVAL_MS).toBe(5_000);
+    expect(env.PLUGIN_PING_MAX_MISSES).toBe(3);
+    expect(env.PLUGIN_WORKER_MAX_OLD_GEN_MB).toBe(256);
+  });
+
+  it("coerces numeric strings", () => {
+    const env = validateEnv({ ...baseEnv, PLUGIN_INVOKE_TIMEOUT_MS: "2500" });
+    expect(env.PLUGIN_INVOKE_TIMEOUT_MS).toBe(2500);
+  });
+
+  it.each(["0", "-1", "abc", "1.5"])("rejects %s", (value) => {
+    expect(() => validateEnv({ ...baseEnv, PLUGIN_INVOKE_TIMEOUT_MS: value })).toThrow();
+  });
+});
+
 describe("validateEnv session and CORS", () => {
   it("defaults session absolute and idle TTLs", () => {
     const env = validateEnv(baseEnv);

@@ -92,6 +92,9 @@ importers:
       argon2:
         specifier: ^0.45.1
         version: 0.45.1
+      birpc:
+        specifier: ^4.2.0
+        version: 4.2.0
       bullmq:
         specifier: ^5.81.2
         version: 5.81.5

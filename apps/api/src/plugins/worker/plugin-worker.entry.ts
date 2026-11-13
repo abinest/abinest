@@ -1,0 +1,137 @@
+import { pathToFileURL } from "node:url";
+import { parentPort, workerData } from "node:worker_threads";
+
+import {
+  parsePluginDefinition,
+  type PluginAppCtx,
+  type PluginCommand,
+  type PluginDefinition,
+  type PluginRoute,
+} from "@app/plugin-sdk-server";
+import { createBirpc } from "birpc";
+
+import {
+  HOST_EVENT_NAMES,
+  pluginWorkerDataSchema,
+  replyErrorHandler,
+  type HostFns,
+  type PluginLogLevel,
+  type PluginRegistrations,
+  type WorkerFns,
+} from "./plugin-worker.protocol";
+
+// Runs inside the plugin's worker thread. Keep imports minimal: no Nest, Prisma or config.
+
+const port = parentPort;
+if (!port) {
+  throw new Error("plugin-worker.entry must run inside a worker thread");
+}
+
+const data = pluginWorkerDataSchema.parse(workerData);
+
+type Handler = (payload: never) => unknown;
+
+const handlers = new Map<number, Handler>();
+const routes: PluginRegistrations["routes"] = [];
+const commands: PluginRegistrations["commands"] = [];
+let nextHandlerId = 0;
+let allowRegister = true;
+let definition: PluginDefinition | undefined;
+
+const host = createBirpc<HostFns, WorkerFns>(
+  {
+    start: async () => {
+      const loaded: unknown = await import(pathToFileURL(data.entry).href);
+      definition = parsePluginDefinition(defaultExport(loaded));
+      try {
+        await definition.start(createCtx());
+      } finally {
+        allowRegister = false;
+      }
+      return { routes, commands };
+    },
+    stop: async () => {
+      allowRegister = false;
+      await definition?.stop?.();
+    },
+    invoke: async (handlerId, payload) => {
+      const handler = handlers.get(handlerId);
+      if (!handler) {
+        throw new Error(`unknown handler ${handlerId}`);
+      }
+      return await handler(payload as never);
+    },
+    ping: () => "pong",
+  },
+  {
+    post: (message) => {
+      port.postMessage(message);
+    },
+    on: (listener) => {
+      port.on("message", listener);
+    },
+    off: (listener) => {
+      port.off("message", listener);
+    },
+    eventNames: HOST_EVENT_NAMES,
+    timeout: -1,
+    onGeneralError: replyErrorHandler((message) => {
+      log("error", message);
+    }),
+  },
+);
+
+function log(level: PluginLogLevel, message: string): void {
+  void host.log(level, message);
+}
+
+function register(handle: Handler): number {
+  if (!allowRegister) {
+    throw new Error("plugin is stopped");
+  }
+  const id = nextHandlerId++;
+  handlers.set(id, handle);
+  return id;
+}
+
+function createCtx(): PluginAppCtx {
+  return {
+    pluginId: data.pluginId,
+    version: data.version,
+    root: data.root,
+    db: data.db,
+    log: {
+      info: (message) => {
+        log("info", message);
+      },
+      warn: (message) => {
+        log("warn", message);
+      },
+      error: (message) => {
+        log("error", message);
+      },
+    },
+    routes: {
+      register: (route: PluginRoute) => {
+        const handlerId = register(route.handle);
+        routes.push({ method: route.method, path: route.path, auth: route.auth, handlerId });
+      },
+    },
+    commands: {
+      register: (command: PluginCommand) => {
+        const handlerId = register(command.handle);
+        commands.push({ name: command.name, handlerId });
+      },
+    },
+    messages: {
+      send: (input) => host.sendMessage(input),
+    },
+  };
+}
+
+function defaultExport(loaded: unknown): unknown {
+  if (typeof loaded === "object" && loaded !== null && "default" in loaded) {
+    return loaded.default;
+  }
+  return loaded;
+}

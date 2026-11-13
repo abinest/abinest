@@ -92,6 +92,14 @@ export const envSchema = z
 
     // First-party plugins directory. Default is resolved from cwd in AppConfigService.
     PLUGINS_DIR: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+
+    // Plugin worker limits. Timers run on the host; only the heap limit is applied to the worker.
+    PLUGIN_START_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+    PLUGIN_STOP_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
+    PLUGIN_INVOKE_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+    PLUGIN_PING_INTERVAL_MS: z.coerce.number().int().positive().default(5_000),
+    PLUGIN_PING_MAX_MISSES: z.coerce.number().int().positive().default(3),
+    PLUGIN_WORKER_MAX_OLD_GEN_MB: z.coerce.number().int().positive().default(256),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.CORS_ORIGINS.length === 0) {
