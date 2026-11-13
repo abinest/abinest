@@ -1,6 +1,6 @@
 {
   "name": "@abinest/plugin-hello",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Proof plugin: session GET /ping returns userId",
