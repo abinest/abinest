@@ -9,6 +9,8 @@ schema: spec-driven
 #     We use conventional commits
 #     Domain: e-commerce platform
 context: |
+  The project language is English. Every OpenSpec artifact (proposal, specs, design, tasks)
+  MUST be written in English, even when the discussion with the user happens in another language.
   Panel product truth lives in apps/panel/PRODUCT.md.
   Panel visual authority lives in apps/panel/DESIGN.md.
   Changes that touch apps/panel UI must preserve the Naive UI component language and its
@@ -31,16 +33,20 @@ context: |
 #       - Break tasks into chunks of max 2 hours
 rules:
   proposal:
+    - Write the entire proposal in English. The project language is English, regardless of the language used in conversation.
     - If the change alters persisted data, name that database work in the proposal and require the delta specs to enumerate every schema and data change.
     - If the planned implementation needs a diagram to be understood, require that diagram in design.md and do not treat design as optional.
   specs:
+    - Write the delta specs in English. The project language is English.
     - If the change alters the database, the delta specs MUST state every database change as a requirement. Cover Prisma models, fields, enums, relations, indexes, uniqueness, nullability, defaults, cascades, migrations, and data backfills. A schema or data change that appears only in design.md, tasks.md, or code is incomplete.
   design:
+    - Write design.md in English. The project language is English.
     - Database changes belong in the delta specs. Design may explain how a migration or backfill runs, but it MUST NOT be the only place those schema or data changes are defined.
     - When a diagram is needed to understand the implementation (control flow, sequence, state, or how components interact), design.md MUST include a Mermaid diagram of the implementation that will be built. The diagram MUST show the components, data, and control flow that will actually be implemented.
     - Prefer the Prisma Client query API over `$queryRaw` and `$executeRaw`. Design a raw SQL query only when Prisma cannot express it (row locks, window functions, Postgres-specific operators), and say why the client API is insufficient.
     - Browser and rendered UI verification is manual. If a visual checklist would help a human, put it in design.md under Manual verification. Do not treat that checklist as implementation work.
   tasks:
+    - Write tasks.md in English. The project language is English.
     - A task that changes the database MUST implement a requirement already written in the delta specs. Do not add schema, migration, or backfill work that the specs do not describe.
     - Tasks that read or write the database MUST use the Prisma Client query API. Do not prescribe `$queryRaw` or `$executeRaw` unless the design already shows that Prisma cannot express the query.
     - Do not add tasks that verify UI in a browser, at specific viewports, in light/dark, via Computer Use, or via screenshots. Browser verification is manual and happens after implementation.

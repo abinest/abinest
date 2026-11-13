@@ -1,7 +1,6 @@
 {
   "name": "@abinest/plugin-sdk-server",
   "version": "0.0.0",
-  "private": true,
   "description": "Server plugin author SDK",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,7 +11,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.spec.*",
+    "!dist/**/*.test.*"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -33,5 +34,13 @@
     "@types/node": "^24.0.0",
     "eslint": "^10.7.0",
     "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abinest/abinest.git",
+    "directory": "packages/plugin-sdk-server"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   }
 }

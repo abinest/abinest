@@ -50,7 +50,7 @@ Every `packages/*` manifest gets the following fields:
 Compiled packages use `"files": ["dist", "!dist/**/*.spec.*", "!dist/**/*.test.*"]`. Declaration maps and source maps stay. They are small, and dropping them would need tsconfig changes outside this scope. `eslint-config` and `tsconfig` keep their current `files`. Local verification uses `pnpm pack` and inspects the tarball listing.
 
 ### D5. Workflow shape
-`publish-packages` runs in parallel with `build-and-push`. `github-release` needs both, which satisfies "GitHub Release follows successful package publish". If images fail after packages were published, a rerun skips the published packages (D1) and retries the images.
+`publish-packages` runs in parallel with `build-and-push`. The `build-and-push` job runs in the `docker-release` environment, whose required reviewers gate the image push. `github-release` needs only `publish-packages`, so a pending or failed image approval never blocks the GitHub Release. If images fail after packages were published, a rerun skips the published packages (D1) and retries the images.
 
 ```mermaid
 flowchart TD
@@ -60,8 +60,7 @@ flowchart TD
   P2 -- mismatch --> F[fail: nothing uploaded]
   P2 -- ok --> P3[turbo run build --filter ./packages/*]
   P3 --> P4["pnpm -r --filter ./packages/* publish --no-git-checks<br/>(NODE_AUTH_TOKEN = GITHUB_TOKEN)"]
-  P4 --> R
-  B --> R[github-release]
+  P4 --> R[github-release]
   R --> R1[extract-changelog.mjs -> release-notes.md]
   R1 --> R2[append published package list]
   R2 --> R3[softprops/action-gh-release]

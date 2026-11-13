@@ -357,3 +357,10 @@ abinest/
   yok, bu yüzden tercihler bir kez sıfırlanır. `auth.store.ts` içindeki eski token temizliği
   (`LEGACY_*_TOKEN_KEY`, `purgeLegacyTokenStorage`) kaldırıldı. Eski adla derlenmiş
   plugin `dist` çıktıları `@app/plugin-sdk-server`'ı import eder ve yeniden derlenmelidir.
+- `2026-11-13` — **Paket dağıtımı: GitHub Packages.** `packages/*` (altı paket) `X.Y.Z` tag'inde
+  GitHub Packages npm registry'sine (`https://npm.pkg.github.com`) yayınlanır. Yayın
+  `pnpm -r --filter "./packages/*" publish --no-git-checks` ile yapılır; `changeset publish`
+  per-package tag ürettiği için kullanılmaz. `scripts/check-release-versions.mjs` upload'dan önce
+  tüm sürümlerin tag ile eşleştiğini ve manifest metadata'sını (`publishConfig.registry`,
+  `repository`, `private` yok) doğrular. Görünürlük `repository` bağlantısı üzerinden repo'dan
+  (private) gelir. Aynı sürüm yeniden yayınlanmaz; hatalı sürüm yeni patch ile düzeltilir.

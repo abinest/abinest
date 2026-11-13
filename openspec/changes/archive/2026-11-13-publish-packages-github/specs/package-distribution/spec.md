@@ -64,11 +64,15 @@ Each published tarball MUST contain the package manifest and its runtime files: 
 - **THEN** it includes `dist/index.js` and `dist/index.d.ts` and includes no `dist/*.spec.js`
 
 ### Requirement: GitHub Release follows successful package publish
-The release workflow MUST create the GitHub Release for a tag only after both package publishing and image publishing have succeeded. The release notes MUST list every published package with its version.
+The release workflow MUST create the GitHub Release for a tag only after package publishing has succeeded. It MUST NOT wait for image publishing, because the image push is gated by a manual approval. The release notes MUST list every published package with its version.
 
 #### Scenario: Publish failure blocks the release page
 - **WHEN** the package publish job fails for tag `1.2.0`
 - **THEN** no GitHub Release `1.2.0` is created
+
+#### Scenario: Pending image approval does not block the release page
+- **WHEN** package publishing succeeded for tag `1.2.0` and the image push awaits manual approval
+- **THEN** the GitHub Release `1.2.0` is created
 
 #### Scenario: Notes list packages
 - **WHEN** the GitHub Release `1.2.0` is created
