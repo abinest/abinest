@@ -10,7 +10,7 @@ SaaS boilerplate monorepo. See `ARCHITECTURE.md` for the full plan and decision 
 
 ## Layout
 - `apps/` — deployable apps (`api`, `panel`).
-- `packages/` — shared code (`contracts`, `logger`, `eslint-config`, `tsconfig`, `cli`, `plugin-sdk-server`).
+- `packages/` — shared code (`contracts`, `logger`, `eslint-config`, `tsconfig`, `cli`, `plugin-sdk-server`, `plugin-sdk-panel`).
 - `plugins/` — plugins (e.g. `hello`).
 - `bruno/`, `infra/docker/`, `.github/workflows/`.
 - Path-scoped agent rules: `.claude/rules/` (Claude Code) mirrors `.cursor/rules/` (Cursor) — keep them in sync.

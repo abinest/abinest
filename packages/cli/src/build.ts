@@ -6,7 +6,9 @@ import { promisify } from "node:util";
 import { pluginManifestSchema } from "@abinest/plugin-sdk-server";
 import * as esbuild from "esbuild";
 
+import { PluginBuildError } from "./errors.js";
 import { silentBundlerLogger, type BundlerLogger } from "./log.js";
+import { buildPanelEntry, watchPanelEntry } from "./panel-build.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -17,6 +19,8 @@ export const PLUGIN_BUNDLE_EXTERNALS = [
   "@prisma/client/*",
   "pg",
 ];
+
+export { PluginBuildError };
 
 export type PrismaCliRunner = (args: string[], cwd: string) => Promise<void>;
 
@@ -29,13 +33,6 @@ export async function runPrismaCli(args: string[], cwd: string): Promise<void> {
     const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(detail ? `${message}\n${detail}` : message, { cause: error });
-  }
-}
-
-export class PluginBuildError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "PluginBuildError";
   }
 }
 
@@ -65,18 +62,26 @@ export async function buildPlugin(
   log: BundlerLogger = silentBundlerLogger,
   run: PrismaCliRunner = runPrismaCli,
 ): Promise<void> {
-  const { root, id } = await preparePluginRoot(pluginRoot);
+  const { root, id, ui } = await preparePluginRoot(pluginRoot);
   await generatePrismaIfPresent(root, run);
   await esbuild.build(esbuildOptions(root));
   log.info("built dist/index.js", { pluginId: id, out: "dist/index.js" });
+  if (ui) {
+    await buildPanelEntry(root);
+    log.info("built dist/ui.js", { pluginId: id, out: "dist/ui.js" });
+  }
+}
+
+export interface PluginWatcher {
+  dispose(): Promise<void>;
 }
 
 export async function watchPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
   run: PrismaCliRunner = runPrismaCli,
-): Promise<esbuild.BuildContext> {
-  const { root, id } = await preparePluginRoot(pluginRoot);
+): Promise<PluginWatcher> {
+  const { root, id, ui } = await preparePluginRoot(pluginRoot);
   await generatePrismaIfPresent(root, run);
   log.info("watching plugin", {
     pluginId: id,
@@ -110,10 +115,25 @@ export async function watchPlugin(
     ],
   });
   await context.watch();
-  return context;
+  if (!ui) {
+    return context;
+  }
+  try {
+    const panel = await watchPanelEntry(root, id, log);
+    return {
+      dispose: async () => {
+        await Promise.all([context.dispose(), panel.close()]);
+      },
+    };
+  } catch (error) {
+    await context.dispose();
+    throw error;
+  }
 }
 
-async function preparePluginRoot(pluginRoot: string): Promise<{ root: string; id: string }> {
+async function preparePluginRoot(
+  pluginRoot: string,
+): Promise<{ root: string; id: string; ui: boolean }> {
   const root = pluginRoot.replace(/\/$/, "");
   const folder = basename(root);
   const raw = await readFile(join(root, "plugin.json"), "utf8");
@@ -126,7 +146,7 @@ async function preparePluginRoot(pluginRoot: string): Promise<{ root: string; id
   }
 
   await mkdir(join(root, "dist"), { recursive: true });
-  return { root, id: manifest.id };
+  return { root, id: manifest.id, ui: manifest.ui === true };
 }
 
 function esbuildOptions(root: string): esbuild.BuildOptions {

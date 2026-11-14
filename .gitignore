@@ -36,3 +36,6 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/launch.json
 !.vscode/settings.json
+
+# CLI test fixtures
+packages/cli/.fixture-*/

@@ -71,3 +71,6 @@ operations:
       - For tasks that edit apps/panel UI, use the Impeccable workflow for Operate-mode craft. Run Impeccable context once per session against a concrete target file, read apps/panel/PRODUCT.md and apps/panel/DESIGN.md, and load the Impeccable craft-floor guidance immediately before editing UI. Do not run Impeccable live/generate, screenshot inspection, finish-reviewer capture, or Computer Use during apply.
       - Treat apps/panel UI work as an Operate-mode refinement unless the change explicitly authorizes a redesign. Use named Naive UI components and their public props before custom HTML or CSS, preserve the default light/dark themes, and do not add themeOverrides.
       - The Impeccable detector hook is a post-edit safety net, not a substitute for the workflow. Browser and rendered UI verification is manual. Do not open a browser or Computer Use to verify UI. Mark UI tasks complete after the code change and the automated checks the tasks name.
+  archive:
+    guidance:
+      - If the change requires a changeset (it touches a published or versioned package), the changeset MUST be created in `.changeset/` before the change is archived. Do not archive until it exists.

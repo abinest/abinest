@@ -1,0 +1,213 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { ErrorCode } from "@abinest/contracts";
+import { type INestApplication, VersioningType } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
+import cookieParser from "cookie-parser";
+import request from "supertest";
+
+import { CsrfGuard } from "../auth/guards/csrf.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { SessionGuard } from "../auth/guards/session.guard";
+import { SessionService } from "../auth/session.service";
+import { AppException } from "../common/errors/app.exception";
+import { AllExceptionsFilter } from "../common/filters/all-exceptions.filter";
+import { AppConfigService } from "../config/app-config.service";
+
+import { PluginCommandRegistry } from "./plugin-command-registry";
+import { PluginHost } from "./plugin-host";
+import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRouteRegistry } from "./plugin-route-registry";
+import { PluginUiController } from "./plugin-ui.controller";
+
+const SECRET = "x".repeat(32);
+const SCRIPT = "export default { setup() {} };\n";
+const STYLE = ".b{color:red}\n";
+
+async function writePlugin(
+  dir: string,
+  id: string,
+  manifest: Record<string, unknown>,
+  files: Record<string, string>,
+): Promise<void> {
+  const root = join(dir, id);
+  await mkdir(join(root, "dist"), { recursive: true });
+  await writeFile(join(root, "plugin.json"), JSON.stringify({ id, version: "0.0.1", ...manifest }));
+  for (const [name, content] of Object.entries(files)) {
+    await writeFile(join(root, name), content);
+  }
+}
+
+describe("plugin panel entries HTTP", () => {
+  let app: INestApplication;
+  let dir: string;
+  let host: PluginHost;
+  const running = new Set<string>();
+  const sessions = { authenticate: jest.fn() };
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "plugin-ui-"));
+    await writePlugin(
+      dir,
+      "hello",
+      { ui: true },
+      {
+        "dist/index.js": "export default {};",
+        "dist/ui.js": SCRIPT,
+        "dist/ui.css": STYLE,
+      },
+    );
+    await writePlugin(dir, "alpha", { ui: true }, { "dist/ui.js": SCRIPT });
+    await writePlugin(dir, "plain", {}, { "dist/ui.js": SCRIPT, "dist/ui.css": STYLE });
+    await writePlugin(dir, "noscript", { ui: true }, { "dist/ui.css": STYLE });
+
+    const config = { pluginsDir: dir, pluginWorker: {} } as unknown as AppConfigService;
+    host = new PluginHost(
+      new PluginRouteRegistry(),
+      new PluginCommandRegistry(),
+      new PluginMessageGateway(),
+      config,
+      async () => undefined,
+    );
+    jest.spyOn(host, "isRunning").mockImplementation((id) => running.has(id));
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [PluginUiController],
+      providers: [
+        { provide: APP_GUARD, useClass: CsrfGuard },
+        { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: RolesGuard },
+        {
+          provide: AppConfigService,
+          useValue: { isProduction: false, jwtAccessSecret: SECRET, corsOrigins: [] },
+        },
+        { provide: SessionService, useValue: sessions },
+        { provide: PluginHost, useValue: host },
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    app.setGlobalPrefix("api");
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
+    app.useGlobalFilters(new AllExceptionsFilter());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  beforeEach(() => {
+    running.clear();
+    running.add("hello");
+    running.add("alpha");
+    running.add("plain");
+    running.add("noscript");
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role: "USER",
+      sessionId: "s1",
+    });
+  });
+
+  function get(path: string) {
+    return request(app.getHttpServer() as never)
+      .get(path)
+      .set("Cookie", "sid=raw");
+  }
+
+  it("lists running ui plugins for a USER, ordered by id, with versioned urls", async () => {
+    const res = await get("/api/v1/plugins/ui");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      data: [
+        {
+          pluginId: "alpha",
+          version: "0.0.1",
+          script: "/api/v1/plugins/alpha/ui.js?v=0.0.1",
+          style: null,
+        },
+        {
+          pluginId: "hello",
+          version: "0.0.1",
+          script: "/api/v1/plugins/hello/ui.js?v=0.0.1",
+          style: "/api/v1/plugins/hello/ui.css?v=0.0.1",
+        },
+      ],
+    });
+  });
+
+  it("omits a stopped plugin", async () => {
+    running.delete("hello");
+    const res = await get("/api/v1/plugins/ui");
+    expect((res.body as { data: { pluginId: string }[] }).data.map((p) => p.pluginId)).toEqual([
+      "alpha",
+    ]);
+  });
+
+  it("omits plugins without ui true or without dist/ui.js", async () => {
+    const res = await get("/api/v1/plugins/ui");
+    const ids = (res.body as { data: { pluginId: string }[] }).data.map((p) => p.pluginId);
+    expect(ids).not.toContain("plain");
+    expect(ids).not.toContain("noscript");
+  });
+
+  it("rejects an anonymous listing with 401", async () => {
+    sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+    const res = await request(app.getHttpServer() as never).get("/api/v1/plugins/ui");
+    expect(res.status).toBe(401);
+  });
+
+  it("serves ui.js and ui.css with content types and no-cache", async () => {
+    const js = await get("/api/v1/plugins/hello/ui.js?v=0.0.1");
+    expect(js.status).toBe(200);
+    expect(js.headers["content-type"]).toContain("javascript");
+    expect(js.headers["cache-control"]).toBe("no-cache");
+    expect(js.text).toBe(SCRIPT);
+
+    const css = await get("/api/v1/plugins/hello/ui.css");
+    expect(css.status).toBe(200);
+    expect(css.headers["content-type"]).toContain("text/css");
+    expect(css.text).toBe(STYLE);
+  });
+
+  it("returns 404 PLUGIN_NOT_FOUND for a stopped plugin", async () => {
+    running.delete("hello");
+    const res = await get("/api/v1/plugins/hello/ui.js");
+    expect(res.status).toBe(404);
+    expect((res.body as { code: string }).code).toBe(ErrorCode.PLUGIN_NOT_FOUND);
+  });
+
+  it("returns 404 for missing css, a plugin without ui, and an unknown plugin", async () => {
+    for (const path of [
+      "/api/v1/plugins/alpha/ui.css",
+      "/api/v1/plugins/plain/ui.js",
+      "/api/v1/plugins/ghost/ui.js",
+    ]) {
+      const res = await get(path);
+      expect(res.status).toBe(404);
+      expect((res.body as { code: string }).code).toBe(ErrorCode.PLUGIN_NOT_FOUND);
+    }
+  });
+
+  it("rejects anonymous asset requests with 401", async () => {
+    sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+    const res = await request(app.getHttpServer() as never).get("/api/v1/plugins/hello/ui.js");
+    expect(res.status).toBe(401);
+  });
+
+  it("does not expose other plugin files", async () => {
+    for (const path of ["/api/v1/plugins/hello/index.js", "/api/v1/plugins/hello/plugin.json"]) {
+      const res = await get(path);
+      expect(res.status).toBeGreaterThanOrEqual(404);
+      expect(res.text).not.toContain("export default {}");
+      expect(res.text).not.toContain('"version"');
+    }
+  });
+});

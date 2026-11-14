@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type PluginAppCtx, type PluginCommand, type PluginRoute } from "@abinest/plugin-sdk-server";
+import {
+  type PluginAppCtx,
+  type PluginCommand,
+  type PluginRoute,
+} from "@abinest/plugin-sdk-server";
 
 import { createHelloPlugin, type HelloPrisma } from "./plugin.ts";
 
@@ -101,7 +105,7 @@ describe("hello plugin", () => {
     assert.deepEqual(prisma.created, [
       { roomId: "room-1", messageId: "msg-1", userId: "user-1", args: "there" },
     ]);
-    assert.deepEqual(sends, [{ roomId: "room-1", body: "Hello @everyone" }]);
+    assert.deepEqual(sends, [{ roomId: "room-1", body: "Hello, @everyone" }]);
   });
 
   it("stores empty args", async () => {
@@ -191,5 +195,35 @@ describe("hello plugin", () => {
         },
       },
     ]);
+  });
+
+  it("filters calls by roomId", async () => {
+    const prisma = mockPrisma();
+    const { routes } = await startPlugin(prisma);
+    const calls = routes.find((route) => route.method === "GET" && route.path === "/calls");
+    assert.ok(calls);
+    await calls.handle({
+      auth: { user: { userId: "user-1", email: "ada@example.com", role: "USER" } },
+      query: { roomId: "room-a" },
+      body: {},
+    });
+    assert.deepEqual((prisma.findManyCalls[0] as { where?: unknown }).where, { roomId: "room-a" });
+  });
+
+  it("throws on an invalid roomId", async () => {
+    const prisma = mockPrisma();
+    const { routes } = await startPlugin(prisma);
+    const calls = routes.find((route) => route.method === "GET" && route.path === "/calls");
+    assert.ok(calls);
+    for (const roomId of ["", ["a", "b"], "x".repeat(65)]) {
+      await assert.rejects(async () =>
+        calls.handle({
+          auth: { user: { userId: "user-1", email: "ada@example.com", role: "USER" } },
+          query: { roomId },
+          body: {},
+        }),
+      );
+    }
+    assert.equal(prisma.findManyCalls.length, 0);
   });
 });

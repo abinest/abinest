@@ -14,9 +14,12 @@ export const pluginManifestSchema = z
       .strict()
       .optional(),
     storage: z.boolean().optional(),
+    ui: z.boolean().optional(),
   })
   .strict();
 
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 
 export const PLUGIN_ENTRY = "dist/index.js";
+export const PLUGIN_UI_ENTRY = "dist/ui.js";
+export const PLUGIN_UI_STYLE = "dist/ui.css";

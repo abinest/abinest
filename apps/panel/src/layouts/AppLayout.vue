@@ -28,6 +28,7 @@ import {
 import { useNotificationSound } from "@/composables/useNotificationSound";
 import { useRealtimeRooms } from "@/composables/useRealtimeRooms";
 import { useShellSearch } from "@/composables/useShellSearch";
+import { loadPanelPluginsOnce } from "@/plugins/panel-plugins/host";
 import { isRoomRouteName } from "@/router";
 
 const { t } = useI18n();
@@ -39,6 +40,7 @@ const { width: sidebarWidth, startResize, resetWidth } = useDirectorySidebarWidt
 const { open: searchOpen } = useShellSearch();
 useNotificationSound();
 useRealtimeRooms();
+void loadPanelPluginsOnce();
 
 function roomViewKey(viewRoute: RouteLocationNormalizedLoaded): string | undefined {
   return isRoomRouteName(viewRoute.name) ? String(viewRoute.params.roomId) : undefined;

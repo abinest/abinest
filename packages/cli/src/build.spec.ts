@@ -252,3 +252,130 @@ async function waitForFileMatch(path: string, pattern: RegExp, timeoutMs = 8000)
   }
   throw lastError instanceof Error ? lastError : new Error(`timed out waiting for ${path}`);
 }
+
+async function panelFixture(
+  options: { ui?: boolean; withUiSource?: boolean; extraUiSource?: string } = {},
+): Promise<{ parent: string; root: string }> {
+  // Inside the package so `vue` resolves from its node_modules, like a plugin's own install.
+  const parent = await mkdtemp(join(__dirname, "..", ".fixture-"));
+  const root = join(parent, "hello");
+  await mkdir(join(root, "src"), { recursive: true });
+  await writeFile(
+    join(root, "plugin.json"),
+    JSON.stringify({
+      id: "hello",
+      version: "0.0.1",
+      ...(options.ui === false ? {} : { ui: true }),
+    }),
+  );
+  await writeFile(join(root, "src/index.ts"), `export default { async start() { return; } };\n`);
+  if (options.withUiSource !== false) {
+    await writeFile(
+      join(root, "src/Btn.vue"),
+      `<script setup lang="ts">\nimport { ref } from "vue";\nconst n = ref(0);\n</script>\n<template><button class="b" @click="n++">{{ n }}</button></template>\n<style scoped>.b { color: red; }</style>\n`,
+    );
+    await writeFile(
+      join(root, "src/ui.ts"),
+      `import Btn from "./Btn.vue";\n${options.extraUiSource ?? ""}export default { setup(ctx: { slots: { register(s: string, c: unknown): void } }) { ctx.slots.register("room.header.actions", Btn); } };\n`,
+    );
+  }
+  return { parent, root };
+}
+
+describe("buildPlugin panel entry", () => {
+  it("emits ui.js and ui.css without bundling Vue", async () => {
+    const { parent, root } = await panelFixture();
+    try {
+      await buildPlugin(root);
+      const js = await readFile(join(root, "dist/ui.js"), "utf8");
+      const css = await readFile(join(root, "dist/ui.css"), "utf8");
+      assert.match(js, /__ABINEST__/);
+      assert.doesNotMatch(js, /v-fgt|baseCreateRenderer/);
+      assert.ok(js.length < 4000, `ui.js is ${js.length} bytes`);
+      assert.match(css, /\.b\[data-v-/);
+      await readFile(join(root, "dist/index.js"), "utf8");
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("removes a stale ui.css when the entry has no styles", async () => {
+    const { parent, root } = await panelFixture({ withUiSource: false });
+    try {
+      await mkdir(join(root, "dist"), { recursive: true });
+      await writeFile(join(root, "dist/ui.css"), ".stale{}");
+      await writeFile(join(root, "src/ui.ts"), `export default { setup() {} };\n`);
+      await buildPlugin(root);
+      assert.deepEqual((await readdir(join(root, "dist"))).sort(), [
+        "index.js",
+        "index.js.map",
+        "ui.js",
+      ]);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("fails when src/ui.ts is missing", async () => {
+    const { parent, root } = await panelFixture({ withUiSource: false });
+    try {
+      await assert.rejects(() => buildPlugin(root), /src\/ui\.ts/);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("writes no ui.js when ui is omitted", async () => {
+    const { parent, root } = await panelFixture({ ui: false });
+    try {
+      await buildPlugin(root);
+      const files = await readdir(join(root, "dist"));
+      assert.equal(files.includes("ui.js"), false);
+      assert.equal(files.includes("ui.css"), false);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("fails on a private @vue import", async () => {
+    const { parent, root } = await panelFixture({
+      extraUiSource: `import { ref } from "@vue/reactivity";\nref(0);\n`,
+    });
+    try {
+      await assert.rejects(() => buildPlugin(root), /@vue\/reactivity/);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("watchPlugin panel entry", () => {
+  it("rewrites ui.js when a .vue file changes", async () => {
+    const { parent, root } = await panelFixture();
+    let watcher: Awaited<ReturnType<typeof watchPlugin>> | undefined;
+    try {
+      watcher = await watchPlugin(root);
+      const read = async (): Promise<string> => readFile(join(root, "dist/ui.js"), "utf8");
+      const until = async (check: (js: string) => boolean): Promise<void> => {
+        for (let i = 0; i < 100; i += 1) {
+          try {
+            if (check(await read())) {
+              return;
+            }
+          } catch {
+            // not written yet
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        throw new Error("ui.js did not reach the expected state");
+      };
+      await until((js) => js.includes("__ABINEST__"));
+      const file = join(root, "src/Btn.vue");
+      await writeFile(file, (await readFile(file, "utf8")).replace("{{ n }}", "count {{ n }}"));
+      await until((js) => js.includes("count "));
+    } finally {
+      await watcher?.dispose();
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+});

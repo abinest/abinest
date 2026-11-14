@@ -24,6 +24,7 @@ const candidates = [
   "packages/contracts/CHANGELOG.md",
   "packages/logger/CHANGELOG.md",
   "packages/plugin-sdk-server/CHANGELOG.md",
+  "packages/plugin-sdk-panel/CHANGELOG.md",
   "packages/cli/CHANGELOG.md",
 ];
 

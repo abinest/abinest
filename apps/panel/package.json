@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@abinest/contracts": "workspace:*",
+    "@abinest/plugin-sdk-panel": "workspace:*",
     "@lucide/vue": "^1.27.0",
     "@tanstack/vue-query": "^5.106.1",
     "@tanstack/vue-query-devtools": "^6.3.11",

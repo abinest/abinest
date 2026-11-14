@@ -1,0 +1,161 @@
+# plugin-panel-ui Specification
+
+## Purpose
+
+Lets a running plugin contribute Vue components to named panel slots at runtime, without rebuilding the panel, and lets those components call the plugin's own backend through a scoped client.
+
+## Requirements
+
+### Requirement: Panel entries are listed to signed-in users
+`GET /api/v1/plugins/ui` MUST return `200` `{ data }` to any signed-in `USER` or `ADMIN`. Each item MUST have `pluginId`, `version`, `script` (URL of that plugin's `ui.js`) and `style` (URL of its `ui.css`, or null when that file is missing). The list MUST include only plugins that are running, whose manifest sets `ui` true and whose `dist/ui.js` exists. Items MUST be ordered by `pluginId`. A missing session MUST receive `401`.
+
+#### Scenario: Running UI plugin is listed
+- **WHEN** hello is running with `ui` true and `dist/ui.js` and `dist/ui.css` exist, and a `USER` calls `GET /api/v1/plugins/ui`
+- **THEN** `data` contains one item with `pluginId` `hello`, its manifest `version`, a `script` URL and a non-null `style` URL
+
+#### Scenario: Stopped plugin is not listed
+- **WHEN** hello has `ui` true but is disabled or its worker has failed
+- **THEN** `GET /api/v1/plugins/ui` does not list hello
+
+#### Scenario: Plugin without ui is not listed
+- **WHEN** a running plugin's manifest omits `ui` or sets it false
+- **THEN** that plugin is not listed even if `dist/ui.js` exists
+
+#### Scenario: Missing script is not listed
+- **WHEN** a running plugin sets `ui` true and `dist/ui.js` does not exist
+- **THEN** that plugin is not listed
+
+#### Scenario: Anonymous listing rejected
+- **WHEN** `GET /api/v1/plugins/ui` has no valid session
+- **THEN** the system responds with `401`
+
+### Requirement: Listed asset URLs change with the plugin version
+The `script` and `style` URLs MUST be same-origin paths under `/api/v1/plugins/<pluginId>/`. They MUST include the manifest `version`, so that a plugin with a new version gets new URLs.
+
+#### Scenario: Version bump changes the URL
+- **WHEN** hello's manifest version changes from `0.0.1` to `0.0.2` and hello is restarted
+- **THEN** the listed `script` URL differs from the one listed for `0.0.1`
+
+### Requirement: Panel entry assets are served from the plugin root
+`GET /api/v1/plugins/:pluginId/ui.js` and `GET /api/v1/plugins/:pluginId/ui.css` MUST return that plugin's `dist/ui.js` as JavaScript and `dist/ui.css` as CSS to a signed-in user, with `Cache-Control: no-cache`. They MUST return `404` `PLUGIN_NOT_FOUND` when the plugin is not running, does not set `ui` true, or the file is missing. A missing session MUST receive `401`. No other plugin file MUST be served.
+
+#### Scenario: Script is served
+- **WHEN** a signed-in user requests `/api/v1/plugins/hello/ui.js` while hello is listed
+- **THEN** the response is `200` with a JavaScript content type and the bytes of hello's `dist/ui.js`
+
+#### Scenario: Stopped plugin asset is not served
+- **WHEN** a signed-in user requests `/api/v1/plugins/hello/ui.js` while hello is disabled
+- **THEN** the response is `404` with code `PLUGIN_NOT_FOUND`
+
+#### Scenario: Other files are not reachable
+- **WHEN** a signed-in user requests `/api/v1/plugins/hello/index.js` or `/api/v1/plugins/hello/plugin.json`
+- **THEN** no plugin file content is returned
+
+### Requirement: Panel loads plugin entries after sign-in
+Once per page load, after the session user is known, the panel MUST fetch the panel entry list and load every listed entry. For each entry it MUST attach the `style` stylesheet when it is non-null, then import the `script` as an ES module. The panel MUST NOT fetch the list or load entries while signed out.
+
+#### Scenario: Entry is loaded after login
+- **WHEN** a user signs in and hello is listed
+- **THEN** the panel imports hello's `script` and attaches its `style`
+
+#### Scenario: Login page loads nothing
+- **WHEN** the login page is shown without a session
+- **THEN** the panel does not request `GET /api/v1/plugins/ui`
+
+### Requirement: Host shares Vue and Naive UI with plugin entries
+Before importing any plugin entry, the panel MUST expose its own `vue` and `naive-ui` module namespaces and their versions on `window.__ABINEST__`. A plugin component MUST render inside the host Vue app, so the host's Naive UI theme, locale and light/dark mode apply to it.
+
+#### Scenario: Plugin component follows the host theme
+- **WHEN** the panel is in dark mode and a plugin component renders a Naive UI button
+- **THEN** the button uses the host's dark theme
+
+### Requirement: Panel entry default export
+A panel entry's default export MUST be a `definePanelPlugin` object with a required `setup(ctx)` function, which may return a promise. Other keys MUST NOT be accepted. An entry with a missing or invalid default export MUST be skipped.
+
+#### Scenario: Invalid export is skipped
+- **WHEN** a listed entry's default export has no `setup` function
+- **THEN** the panel registers nothing for that plugin and continues loading the others
+
+### Requirement: Plugins register slot components during setup
+`ctx.slots.register(slotId, component)` MUST be available only while `setup` runs. Registrations MUST be committed for that plugin only after `setup` settles successfully. If `setup` throws or rejects, uses an unknown slot id, or registers outside `setup`, none of that plugin's registrations MUST be kept.
+
+#### Scenario: Registration is committed after setup
+- **WHEN** hello's `setup` registers a component for `room.header.actions` and returns
+- **THEN** that component is available to the room header actions slot
+
+#### Scenario: Unknown slot discards all registrations
+- **WHEN** a plugin's `setup` registers one valid slot and one unknown slot id
+- **THEN** no component of that plugin is rendered in any slot
+
+#### Scenario: Late registration fails
+- **WHEN** a plugin calls `ctx.slots.register` after its `setup` has settled
+- **THEN** the call throws and nothing is registered
+
+### Requirement: Room header actions slot
+The room view header actions MUST render every component registered for `room.header.actions`, ordered by `pluginId`, before the host's own header actions. Each component MUST receive props `roomId` (string), `roomKind` (`ANNOUNCEMENT`, `CHAT`, `PRIVATE` or `GROUP`) and `archived` (boolean) for the shown room. A component MUST get new props when the user switches rooms.
+
+#### Scenario: Hello button appears in a room header
+- **WHEN** hello is loaded and the user opens a `CHAT` room
+- **THEN** the header actions show hello's component before the mute button, with that room's `roomId`, `roomKind` `CHAT` and `archived` false
+
+#### Scenario: Room switch updates props
+- **WHEN** the user switches from room A to room B
+- **THEN** the plugin component's `roomId` prop is room B's id
+
+#### Scenario: No plugin, no extra content
+- **WHEN** no plugin registers for `room.header.actions`
+- **THEN** the room header actions render exactly as they did before this change
+
+### Requirement: Slot components can read their plugin context
+A component rendered in a slot, and its descendants, MUST be able to read the context of the plugin that registered it (`pluginId`, `version`, `api`) through the panel SDK. Two plugins' components MUST each see their own context.
+
+#### Scenario: Component reads its own plugin id
+- **WHEN** hello's header component reads the plugin context
+- **THEN** `pluginId` is `hello`
+
+### Requirement: Plugin api client is scoped to the plugin backend
+`ctx.api` MUST offer `get`, `post`, `put`, `patch` and `delete` for paths relative to `/api/v1/ext/<pluginId>`. Requests MUST carry the session cookies and the panel's CSRF header. `get` MUST accept query params. A call MUST resolve with the parsed JSON body on `2xx` and reject with an error carrying the HTTP status and problem `code` otherwise. A path that does not start with `/` or that contains `..` MUST reject without sending a request.
+
+#### Scenario: Get with query
+- **WHEN** hello calls `api.get("/calls", { roomId: "r1" })`
+- **THEN** the panel sends `GET /api/v1/ext/hello/calls?roomId=r1` with the session cookies and resolves with the response body
+
+#### Scenario: Error status rejects
+- **WHEN** a plugin route responds `504` with code `PLUGIN_TIMEOUT`
+- **THEN** the call rejects with status `504` and code `PLUGIN_TIMEOUT`
+
+#### Scenario: Escaping path rejected
+- **WHEN** a plugin calls `api.get("/../users")`
+- **THEN** the call rejects and no request is sent
+
+### Requirement: Plugin load failure is isolated
+A failed list request, a failed stylesheet or script load, an invalid export, or a `setup` that throws, rejects or does not settle within 10 seconds MUST only skip the affected plugin(s). The panel MUST log the failure to the browser console and stay usable, and other plugins MUST still load.
+
+#### Scenario: One broken entry
+- **WHEN** plugin A's `setup` throws and plugin B's `setup` succeeds
+- **THEN** B's components render, A's do not, and the panel works normally
+
+#### Scenario: List request fails
+- **WHEN** `GET /api/v1/plugins/ui` fails
+- **THEN** the panel renders with no plugin components and shows no blocking error
+
+### Requirement: Plugin render failure is isolated
+If a slot component throws during setup, render or a lifecycle hook, the panel MUST stop rendering that component, log the error to the console, and keep rendering the other components in that slot and the host page.
+
+#### Scenario: Throwing component is dropped
+- **WHEN** a plugin component throws while rendering in the room header
+- **THEN** the room header and the other header actions still render
+
+### Requirement: Disabled plugin UI goes away on the next page load
+The panel MUST NOT unload an already loaded plugin entry while the page stays open. After the page is loaded again, a plugin that is no longer listed MUST render no components.
+
+#### Scenario: Disable then reload
+- **WHEN** an admin disables hello and a user reloads the panel
+- **THEN** no hello component renders in the room header
+
+### Requirement: Panel SDK package
+`@abinest/plugin-sdk-panel` MUST export `definePanelPlugin`, the plugin context accessor for components, and types for the slot ids, slot props, plugin context and `api` client. It MUST declare `vue` and `naive-ui` as peer dependencies with the ranges the panel uses, and it MUST NOT bundle either.
+
+#### Scenario: Plugin author typechecks slot props
+- **WHEN** a plugin registers a component for `room.header.actions` whose props do not accept `roomId: string`
+- **THEN** typechecking the plugin fails

@@ -1,7 +1,7 @@
 {
   "name": "@abinest/cli",
   "version": "0.1.0",
-  "description": "Bundle first-party server plugins to dist/index.js",
+  "description": "Bundle first-party plugins: server entry to dist/index.js, optional panel entry to dist/ui.js",
   "bin": {
     "abinest": "./dist/bin.js"
   },
@@ -24,14 +24,18 @@
   "dependencies": {
     "@abinest/logger": "workspace:*",
     "@abinest/plugin-sdk-server": "workspace:*",
-    "esbuild": "^0.28.2"
+    "@vitejs/plugin-vue": "^6.0.9",
+    "esbuild": "^0.28.2",
+    "vite": "^8.3.3"
   },
   "devDependencies": {
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
     "@types/node": "^24.0.0",
     "eslint": "^10.7.0",
-    "typescript": "^5.9.3"
+    "naive-ui": "^2.45.3",
+    "typescript": "^5.9.3",
+    "vue": "^3.5.45"
   },
   "repository": {
     "type": "git",

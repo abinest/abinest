@@ -175,7 +175,7 @@ Hata olursa: yayınlanmış bir paket sürümü ezilemez, düzeltmeyi yeni bir p
 
 ## Paketleri kullanma
 
-`packages/*` paketleri (`@abinest/contracts`, `logger`, `plugin-sdk-server`, `cli`, `eslint-config`, `tsconfig`) GitHub Packages npm registry'sine yayınlanır (`https://npm.pkg.github.com`). Repo private olduğu için paketlere yalnız `abinest` org üyeleri erişir; GitHub Packages public paketlerde bile token ister.
+`packages/*` paketleri (`@abinest/contracts`, `logger`, `plugin-sdk-server`, `plugin-sdk-panel`, `cli`, `eslint-config`, `tsconfig`) GitHub Packages npm registry'sine yayınlanır (`https://npm.pkg.github.com`). Repo private olduğu için paketlere yalnız `abinest` org üyeleri erişir; GitHub Packages public paketlerde bile token ister.
 
 1. `read:packages` yetkisi olan bir PAT (classic) oluşturun ve `GITHUB_TOKEN` ortam değişkenine koyun.
 2. Projenizin `.npmrc` dosyasına ekleyin:
@@ -189,6 +189,7 @@ Hata olursa: yayınlanmış bir paket sürümü ezilemez, düzeltmeyi yeni bir p
 
    ```bash
    pnpm add @abinest/plugin-sdk-server
+   pnpm add @abinest/plugin-sdk-panel   # yalnız panel UI giriş noktası (`ui: true`) olan pluginler için
    pnpm add -D @abinest/cli
    ```
 
