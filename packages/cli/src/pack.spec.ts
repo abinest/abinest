@@ -306,6 +306,51 @@ describe("packPlugin", () => {
     );
   });
 
+  describe("SDK engines check", () => {
+    const SOURCE = { "src/index.ts": "export default { start() {} };\n" };
+
+    function sdkFiles(version: string): Record<string, string> {
+      return {
+        "node_modules/@abinest/plugin-sdk-server/package.json": JSON.stringify({
+          name: "@abinest/plugin-sdk-server",
+          version,
+          main: "index.js",
+        }),
+        "node_modules/@abinest/plugin-sdk-server/index.js": "exports.definePlugin = (d) => d;\n",
+      };
+    }
+
+    it("writes nothing when the resolved SDK does not satisfy engines.sdk", async () => {
+      await withPlugin({ files: { ...SOURCE, ...sdkFiles("0.3.0") } }, async (root, parent) => {
+        const outDir = join(parent, "artifacts");
+        await assert.rejects(
+          () => packPlugin(root, { outDir }),
+          /engines\.sdk \^0\.1\.0 is not satisfied by @abinest\/plugin-sdk-server 0\.3\.0/,
+        );
+        assert.equal(await exists(outDir), false);
+        assert.equal(await exists(join(root, "out")), false);
+      });
+    });
+
+    it("warns and writes the archive when the SDK cannot be resolved", async () => {
+      await withPlugin({ files: SOURCE }, async (root) => {
+        const warnings: string[] = [];
+        const log = {
+          info: () => undefined,
+          warn: (message: string) => {
+            warnings.push(message);
+          },
+          error: () => undefined,
+        };
+        const result = await packPlugin(root, {}, log);
+        assert.ok(await exists(result.file));
+        assert.ok(await exists(`${result.file}.sha256`));
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0] ?? "", /cannot resolve @abinest\/plugin-sdk-server/);
+      });
+    });
+  });
+
   it("runs the build before collecting files", async () => {
     await withPlugin({ files: { "dist/index.js": "old" } }, async (root) => {
       await rm(join(root, "dist"), { recursive: true });

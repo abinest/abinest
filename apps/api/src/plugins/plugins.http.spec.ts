@@ -58,6 +58,7 @@ describe("plugins HTTP", () => {
       messageGateway,
       { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,
       async () => undefined,
+      { core: "0.1.0", sdk: "0.1.0" },
     );
     const moduleRef = await Test.createTestingModule({
       controllers: [PluginsController, PluginGatewayController],
@@ -385,6 +386,46 @@ describe("plugins HTTP", () => {
     const ping = await http().get("/api/v1/ext/hello/ping").set("Cookie", "sid=raw");
     expect(ping.status).toBe(200);
     expect(ping.body).toEqual({ userId: "u1" });
+    jest.restoreAllMocks();
+  });
+
+  it("enables an incompatible plugin without starting it and keeps serving", async () => {
+    const incompatible = {
+      pluginId: "newer",
+      root: "/tmp/unused-plugins/newer",
+      manifest: { id: "newer", version: "1.0.0", engines: { core: "^0.2.0", sdk: "^0.1.0" } },
+    };
+    jest.spyOn(host, "find").mockResolvedValue(incompatible);
+    const launch = jest.spyOn(host, "launch");
+    sessions.authenticate.mockResolvedValue({
+      userId: "admin",
+      email: "admin@example.com",
+      role: "ADMIN",
+      sessionId: "s1",
+    });
+    prisma.pluginInstall.findUnique.mockResolvedValue({
+      pluginId: "newer",
+      enabled: false,
+      personaUserId: null,
+    });
+    prisma.pluginInstall.update.mockResolvedValue({ pluginId: "newer", enabled: true });
+    const csrf = createCsrfToken(SECRET);
+    const patch = await http()
+      .patch("/api/v1/plugins/newer")
+      .set("Cookie", `sid=raw; csrf=${csrf}`)
+      .set("X-CSRF-Token", csrf)
+      .send({ enabled: true });
+    expect(patch.status).toBe(200);
+    expect(body(patch)).toMatchObject({ pluginId: "newer", enabled: true, running: false });
+    expect(prisma.pluginInstall.update).toHaveBeenCalledWith({
+      where: { pluginId: "newer" },
+      data: { enabled: true },
+    });
+    await expect(launch.mock.results[0]?.value).resolves.toBe(false);
+
+    prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "newer", enabled: true }]);
+    const list = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(list.status).toBe(200);
     jest.restoreAllMocks();
   });
 });

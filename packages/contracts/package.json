@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./plugin-engines": {
+      "types": "./dist/plugins/engines.d.ts",
+      "default": "./dist/plugins/engines.js"
     }
   },
   "files": [

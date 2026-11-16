@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service";
 
+import { PLUGIN_HOST_VERSIONS, readHostVersions } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PLUGIN_DDL, PluginHost } from "./plugin-host";
 import { PluginMessageCommandListener } from "./plugin-message-command.listener";
@@ -19,6 +20,7 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
         prisma.$executeRawUnsafe(statement),
       inject: [PrismaService],
     },
+    { provide: PLUGIN_HOST_VERSIONS, useFactory: readHostVersions },
     PluginMessageCommandListener,
     PluginMessageGateway,
     PluginRouteRegistry,

@@ -2,11 +2,13 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { PLUGIN_ENTRY, pluginManifestSchema, type PluginManifest } from "@abinest/contracts";
+import { checkPluginEngines, isUnversioned } from "@abinest/contracts/plugin-engines";
 import { type PluginDb } from "@abinest/plugin-sdk-server";
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
 import { AppConfigService } from "../config/app-config.service";
 
+import { PLUGIN_HOST_VERSIONS, type PluginHostVersions } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRouteRegistry } from "./plugin-route-registry";
@@ -21,6 +23,11 @@ export const PLUGIN_DDL = Symbol("PLUGIN_DDL");
 export interface LaunchOptions {
   /** Defaults to true for plugins with `storage`. Reload passes false to skip plugin migrations. */
   migrate?: boolean;
+  /**
+   * Runs after the engines check and before any other side effect; `false` aborts the launch.
+   * Persona setup goes here so an incompatible plugin never creates or renames its user.
+   */
+  beforeStart?: () => Promise<boolean>;
 }
 
 export interface DiscoveredPlugin {
@@ -33,6 +40,7 @@ export interface DiscoveredPlugin {
 export class PluginHost implements OnModuleDestroy {
   private readonly logger = new Logger(PluginHost.name);
   private readonly supervisors = new Map<string, PluginSupervisor>();
+  private uncheckedWarned = false;
 
   constructor(
     private readonly routes: PluginRouteRegistry,
@@ -40,6 +48,7 @@ export class PluginHost implements OnModuleDestroy {
     private readonly messages: PluginMessageGateway,
     private readonly config: AppConfigService,
     @Inject(PLUGIN_DDL) private readonly ddl: PluginDdl,
+    @Inject(PLUGIN_HOST_VERSIONS) private readonly versions: PluginHostVersions,
   ) {}
 
   isRunning(pluginId: string): boolean {
@@ -80,14 +89,23 @@ export class PluginHost implements OnModuleDestroy {
   }
 
   /**
-   * Starts a discovered plugin and reports whether it is running. Never throws: a missing entry,
-   * a failed schema creation, or a failed start is logged and leaves the plugin not running.
-   * The entry check runs first so a plugin that cannot start never gets a schema created.
+   * Starts a discovered plugin and reports whether it is running. Never throws: unsatisfied
+   * engines, a failed `beforeStart`, a missing entry, a failed schema creation, or a failed start
+   * is logged and leaves the plugin not running. The engines and entry checks run before schema
+   * creation so a plugin that cannot start never gets a schema created.
    */
   async launch(plugin: DiscoveredPlugin, options: LaunchOptions = {}): Promise<boolean> {
     const { pluginId, root, manifest } = plugin;
     if (this.isRunning(pluginId)) {
       return true;
+    }
+
+    if (!this.enginesSatisfied(plugin)) {
+      return false;
+    }
+
+    if (options.beforeStart && !(await options.beforeStart())) {
+      return false;
     }
 
     try {
@@ -166,6 +184,26 @@ export class PluginHost implements OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     await Promise.all([...this.supervisors.keys()].map((pluginId) => this.stop(pluginId)));
+  }
+
+  private enginesSatisfied({ pluginId, manifest }: DiscoveredPlugin): boolean {
+    if (isUnversioned(this.versions.core)) {
+      if (!this.uncheckedWarned) {
+        this.uncheckedWarned = true;
+        this.logger.warn(
+          `plugin engines check disabled: host is an unversioned build (${this.versions.core})`,
+        );
+      }
+      return true;
+    }
+
+    const mismatches = checkPluginEngines(manifest.engines, this.versions);
+    for (const { field, range, version } of mismatches) {
+      this.logger.warn(
+        `plugin ${pluginId} not started: engines.${field} ${range} is not satisfied by host ${field} ${version}`,
+      );
+    }
+    return mismatches.length === 0;
   }
 
   private async load(folder: string): Promise<DiscoveredPlugin | null> {

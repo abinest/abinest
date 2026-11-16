@@ -16,6 +16,7 @@ import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { buildPlugin, watchPlugin } from "./build.js";
+import { type BundlerLogger } from "./log.js";
 
 async function writeBundleFixture(pluginRoot: string): Promise<void> {
   await mkdir(join(pluginRoot, "src"), { recursive: true });
@@ -31,10 +32,7 @@ async function writeBundleFixture(pluginRoot: string): Promise<void> {
 module.exports = () => "cjs-dep:" + (path.isAbsolute(__dirname) ? "dirname-ok" : "bad");
 `,
   );
-  await writeFile(
-    join(pluginRoot, "node_modules/@abinest/plugin-sdk-server/index.js"),
-    `exports.definePlugin = (definition) => definition;\n`,
-  );
+  await writeSdk(pluginRoot, "0.1.0");
   await writeFile(
     join(pluginRoot, "src/index.ts"),
     `import { definePlugin } from "@abinest/plugin-sdk-server";
@@ -43,6 +41,28 @@ import cjsDep from "cjs-dep";
 export default definePlugin({ start: () => cjsDep() });
 `,
   );
+}
+
+async function writeSdk(pluginRoot: string, version: string): Promise<void> {
+  const dir = join(pluginRoot, "node_modules/@abinest/plugin-sdk-server");
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    join(dir, "package.json"),
+    JSON.stringify({ name: "@abinest/plugin-sdk-server", version, main: "index.js" }),
+  );
+  await writeFile(join(dir, "index.js"), `exports.definePlugin = (definition) => definition;\n`);
+}
+
+function recordingLogger(): BundlerLogger & { warnings: string[] } {
+  const warnings: string[] = [];
+  return {
+    warnings,
+    info: () => undefined,
+    warn: (message) => {
+      warnings.push(message);
+    },
+    error: () => undefined,
+  };
 }
 
 /** Import specifiers left in a bundle that are not Node built-ins. */
@@ -150,6 +170,105 @@ describe("buildPlugin", () => {
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
+  });
+});
+
+describe("SDK engines check", () => {
+  async function withFixture(
+    setup: { sdk: string | null; engines?: { core: string; sdk: string }; importSdk?: boolean },
+    run: (pluginRoot: string) => Promise<void>,
+  ): Promise<void> {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    try {
+      await mkdir(join(pluginRoot, "src"), { recursive: true });
+      await writeFile(
+        join(pluginRoot, "plugin.json"),
+        JSON.stringify({
+          id: "hello",
+          version: "0.0.1",
+          engines: setup.engines ?? { core: "^0.1.0", sdk: "^0.1.0" },
+        }),
+      );
+      if (setup.sdk !== null) {
+        await writeSdk(pluginRoot, setup.sdk);
+      }
+      await writeFile(
+        join(pluginRoot, "src/index.ts"),
+        setup.importSdk === false
+          ? "export default { start() {} };\n"
+          : `import { definePlugin } from "@abinest/plugin-sdk-server";\nexport default definePlugin({ start() {} });\n`,
+      );
+      await run(pluginRoot);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  }
+
+  it("builds when the resolved SDK satisfies engines.sdk", async () => {
+    await withFixture({ sdk: "0.1.0" }, async (pluginRoot) => {
+      const log = recordingLogger();
+      await buildPlugin(pluginRoot, log);
+      await access(join(pluginRoot, "dist/index.js"));
+      assert.deepEqual(log.warnings, []);
+    });
+  });
+
+  it("fails before writing dist when the resolved SDK does not satisfy engines.sdk", async () => {
+    await withFixture({ sdk: "0.3.0" }, async (pluginRoot) => {
+      await assert.rejects(
+        () => buildPlugin(pluginRoot),
+        (error: Error) =>
+          error.name === "PluginBuildError" &&
+          error.message ===
+            "engines.sdk ^0.1.0 is not satisfied by @abinest/plugin-sdk-server 0.3.0",
+      );
+      await assert.rejects(() => access(join(pluginRoot, "dist")));
+    });
+  });
+
+  it("compares a snapshot SDK by its release part", async () => {
+    await withFixture({ sdk: "0.1.0-snapshot-20261117" }, async (pluginRoot) => {
+      await buildPlugin(pluginRoot);
+      await access(join(pluginRoot, "dist/index.js"));
+    });
+  });
+
+  it("watch rejects a mismatched SDK before watching", async () => {
+    await withFixture({ sdk: "0.3.0" }, async (pluginRoot) => {
+      await assert.rejects(() => watchPlugin(pluginRoot), /engines\.sdk \^0\.1\.0/);
+      await assert.rejects(() => access(join(pluginRoot, "dist")));
+    });
+  });
+
+  it("warns and builds when the SDK cannot be resolved", async () => {
+    await withFixture({ sdk: null, importSdk: false }, async (pluginRoot) => {
+      const log = recordingLogger();
+      await buildPlugin(pluginRoot, log);
+      await access(join(pluginRoot, "dist/index.js"));
+      assert.equal(log.warnings.length, 1);
+      assert.match(log.warnings[0] ?? "", /cannot resolve @abinest\/plugin-sdk-server/);
+    });
+  });
+
+  it("warns and builds when the SDK is an unversioned workspace link", async () => {
+    await withFixture({ sdk: "0.0.0" }, async (pluginRoot) => {
+      const log = recordingLogger();
+      await buildPlugin(pluginRoot, log);
+      await access(join(pluginRoot, "dist/index.js"));
+      assert.equal(log.warnings.length, 1);
+      assert.match(log.warnings[0] ?? "", /unversioned \(0\.0\.0\)/);
+    });
+  });
+
+  it("does not check engines.core", async () => {
+    await withFixture(
+      { sdk: "0.1.0", engines: { core: "^99.0.0", sdk: "^0.1.0" } },
+      async (pluginRoot) => {
+        await buildPlugin(pluginRoot);
+        await access(join(pluginRoot, "dist/index.js"));
+      },
+    );
   });
 });
 

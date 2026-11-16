@@ -41,13 +41,11 @@ export class PluginsService implements OnModuleInit {
         update: {},
       });
 
-      const personaOk = await this.ensurePersona(
-        plugin.pluginId,
-        plugin.manifest,
-        row.personaUserId,
-      );
-      if (personaOk && row.enabled) {
-        await this.host.launch(plugin);
+      if (row.enabled) {
+        await this.host.launch(plugin, {
+          beforeStart: () =>
+            this.ensurePersona(plugin.pluginId, plugin.manifest, row.personaUserId),
+        });
       }
     }
   }
@@ -71,8 +69,10 @@ export class PluginsService implements OnModuleInit {
         await this.host.stop(pluginId);
       } else {
         const plugin = await this.host.find(pluginId);
-        if (plugin && (await this.ensurePersona(pluginId, plugin.manifest, row.personaUserId))) {
-          await this.host.launch(plugin);
+        if (plugin) {
+          await this.host.launch(plugin, {
+            beforeStart: () => this.ensurePersona(pluginId, plugin.manifest, row.personaUserId),
+          });
         }
       }
     }
@@ -97,11 +97,11 @@ export class PluginsService implements OnModuleInit {
         this.logger.warn(`plugin ${pluginId} reload skipped: manifest unreadable`);
         return;
       }
-      if (!(await this.ensurePersona(pluginId, plugin.manifest, row.personaUserId))) {
-        return;
-      }
-
-      if (await this.host.launch(plugin, { migrate: false })) {
+      const launched = await this.host.launch(plugin, {
+        migrate: false,
+        beforeStart: () => this.ensurePersona(pluginId, plugin.manifest, row.personaUserId),
+      });
+      if (launched) {
         this.logger.log(`Plugin [${pluginId}] reloaded.`);
       }
     } catch (error) {

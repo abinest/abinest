@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { type PluginManifest, pluginManifestSchema } from "@abinest/contracts";
 import * as esbuild from "esbuild";
 
+import { checkSdkEngine } from "./engines.js";
 import { PluginBuildError } from "./errors.js";
 import { silentBundlerLogger, type BundlerLogger } from "./log.js";
 import { buildPanelEntry, watchPanelEntry } from "./panel-build.js";
@@ -50,7 +51,7 @@ export async function buildPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
 ): Promise<void> {
-  const { root, id, ui } = await preparePluginRoot(pluginRoot);
+  const { root, id, ui } = await preparePluginRoot(pluginRoot, log);
   await esbuild.build(esbuildOptions(root));
   log.info("built dist/index.js", { pluginId: id, out: "dist/index.js" });
   if (ui) {
@@ -67,7 +68,7 @@ export async function watchPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
 ): Promise<PluginWatcher> {
-  const { root, id, ui } = await preparePluginRoot(pluginRoot);
+  const { root, id, ui } = await preparePluginRoot(pluginRoot, log);
   log.info("watching plugin", {
     pluginId: id,
     root,
@@ -126,8 +127,10 @@ export async function loadPluginManifest(
 
 async function preparePluginRoot(
   pluginRoot: string,
+  log: BundlerLogger,
 ): Promise<{ root: string; id: string; ui: boolean }> {
   const { root, manifest } = await loadPluginManifest(pluginRoot);
+  checkSdkEngine(root, manifest, log);
   await mkdir(join(root, "dist"), { recursive: true });
   return { root, id: manifest.id, ui: manifest.ui === true };
 }

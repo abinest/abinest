@@ -79,6 +79,7 @@ describe("plugin panel entries HTTP", () => {
       new PluginMessageGateway(),
       config,
       async () => undefined,
+      { core: "0.1.0", sdk: "0.1.0" },
     );
     jest.spyOn(host, "isRunning").mockImplementation((id) => running.has(id));
 

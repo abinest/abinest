@@ -4,7 +4,7 @@ import { type AppException } from "../common/errors/app.exception";
 import { type MessagesService } from "../messages/messages.service";
 import { type PrismaService } from "../prisma/prisma.service";
 
-import { type DiscoveredPlugin, type PluginHost } from "./plugin-host";
+import { type DiscoveredPlugin, type LaunchOptions, type PluginHost } from "./plugin-host";
 import { type PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginsService } from "./plugins.service";
 
@@ -93,7 +93,10 @@ describe("PluginsService", () => {
     jest.clearAllMocks();
     host.discover.mockResolvedValue([]);
     host.find.mockResolvedValue(null);
-    host.launch.mockResolvedValue(true);
+    // Mirrors PluginHost.launch: beforeStart (persona) runs after the engines check and can abort.
+    host.launch.mockImplementation(async (_plugin: DiscoveredPlugin, options?: LaunchOptions) =>
+      options?.beforeStart ? options.beforeStart() : true,
+    );
     host.isRunning.mockReturnValue(false);
     host.stop.mockResolvedValue(undefined);
     prisma.$executeRawUnsafe.mockResolvedValue(undefined);
@@ -117,7 +120,9 @@ describe("PluginsService", () => {
       update: {},
     });
     expect(host.launch).toHaveBeenCalledTimes(1);
-    expect(host.launch).toHaveBeenCalledWith(hello());
+    expect(host.launch).toHaveBeenCalledWith(hello(), {
+      beforeStart: expect.any(Function) as LaunchOptions["beforeStart"],
+    });
   });
 
   it("keeps enabled false and does not launch", async () => {
@@ -248,11 +253,67 @@ describe("PluginsService", () => {
     expect(host.stop).toHaveBeenCalledWith("hello");
   });
 
-  it("does not launch when persona create throws, and keeps booting", async () => {
+  it("does not start when persona create throws, and keeps booting", async () => {
     givenInstalled(hello({ persona: { name: "Hello" } }), { enabled: true, persona: null });
     prisma.$transaction.mockRejectedValue(new Error("persona boom"));
     await expect(service.onModuleInit()).resolves.toBeUndefined();
-    expect(host.launch).not.toHaveBeenCalled();
+    await expect(host.launch.mock.results[0]?.value).resolves.toBe(false);
+  });
+
+  describe("incompatible plugin", () => {
+    // The host rejects on engines before it calls beforeStart.
+    function givenIncompatible() {
+      host.launch.mockResolvedValue(false);
+    }
+
+    it("creates no persona at boot and keeps the row enabled", async () => {
+      givenInstalled(hello({ persona: { name: "Hello" } }), { enabled: true, persona: null });
+      givenIncompatible();
+      await service.onModuleInit();
+      expect(host.launch).toHaveBeenCalledTimes(1);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
+    });
+
+    it("does not rename an existing persona at boot", async () => {
+      givenInstalled(hello({ persona: { name: "Hello Bot" } }), {
+        enabled: true,
+        persona: "bot-1",
+      });
+      givenIncompatible();
+      await service.onModuleInit();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps enabled true and reports not running on enable", async () => {
+      host.find.mockResolvedValue(hello({ persona: { name: "Hello" } }));
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: false,
+        personaUserId: null,
+      });
+      prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: true });
+      givenIncompatible();
+      const item = await service.setEnabled("hello", true);
+      expect(item).toMatchObject({ enabled: true, running: false });
+      expect(prisma.pluginInstall.update).toHaveBeenCalledTimes(1);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("creates or renames no persona on reload and keeps enabled", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: true,
+        personaUserId: "bot-1",
+      });
+      host.find.mockResolvedValue(hello({ persona: { name: "Renamed" } }));
+      givenIncompatible();
+      await service.reload("hello");
+      expect(host.stop).toHaveBeenCalledWith("hello");
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("reload", () => {
@@ -278,7 +339,10 @@ describe("PluginsService", () => {
       host.find.mockResolvedValue(hello());
       await service.reload("hello");
       expect(host.stop).toHaveBeenCalledWith("hello");
-      expect(host.launch).toHaveBeenCalledWith(hello(), { migrate: false });
+      expect(host.launch).toHaveBeenCalledWith(hello(), {
+        migrate: false,
+        beforeStart: expect.any(Function) as LaunchOptions["beforeStart"],
+      });
       expect(host.stop.mock.invocationCallOrder[0]).toBeLessThan(
         host.launch.mock.invocationCallOrder[0],
       );
@@ -324,7 +388,9 @@ describe("PluginsService", () => {
       prisma.pluginInstall.update.mockResolvedValue({});
       host.find.mockResolvedValue(hello());
       await service.setEnabled("hello", true);
-      expect(host.launch).toHaveBeenCalledWith(hello());
+      expect(host.launch).toHaveBeenCalledWith(hello(), {
+        beforeStart: expect.any(Function) as LaunchOptions["beforeStart"],
+      });
     });
   });
 

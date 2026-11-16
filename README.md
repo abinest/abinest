@@ -201,7 +201,13 @@ Scope satırı zorunludur: `@abinest/cli` bağımlılıkları (`@abinest/logger`
 
 `abinest build`, `watch` ve `pack` Prisma CLI'ı çağırmaz. Plugin kaynağı üretilmiş Prisma client'ını import ediyorsa `prisma generate --config prisma.config.ts` adımını plugin geliştiricisi build'den önce kendisi çalıştırır (örneğin `build` ve `dev` script'lerinin başında).
 
-`plugin.json` içinde `engines.core` ve `engines.sdk` zorunludur. İkisi de geçerli bir semver aralığıdır (`^0.1.0`, `>=0.1.0 <1.0.0`, `*`). Eksik, boş ya da geçersiz bir aralık manifesti reddettirir: host plugin'i atlar, `abinest build`, `watch` ve `pack` hata verir. Aralıklar şimdilik yalnız doğrulanır; host kendi sürümüyle karşılaştırmaz, bu sonraki bir değişikliğe aittir. Manifest şeması `@abinest/contracts` içindeki `pluginManifestSchema`'dır.
+`plugin.json` içinde `engines.core` ve `engines.sdk` zorunludur. İkisi de geçerli bir semver aralığıdır (`^0.1.0`, `>=0.1.0 <1.0.0`, `*`). Eksik, boş ya da geçersiz bir aralık manifesti reddettirir: host plugin'i atlar, `abinest build`, `watch` ve `pack` hata verir. Manifest şeması `@abinest/contracts` içindeki `pluginManifestSchema`'dır.
+
+Aralıklar uygulanır:
+
+- **Host (launch):** `engines.core` host'un `@abinest/api` sürümüyle, `engines.sdk` host'ta kurulu `@abinest/plugin-sdk-server` sürümüyle karşılaştırılır. Bu kontrol boot'ta, `PATCH` ile enable'da ve reload'da yapılır. Sürümün yalnız `major.minor.patch` kısmı karşılaştırılır; `0.1.0-snapshot-…` sürümü `0.1.0` sayılır ve `^0.1.0`'ı karşılar. Uymayan bir plugin başlatılmaz ve uyarı loglanır (`engines.core ^0.2.0 is not satisfied by host core 0.1.0`). Persona kullanıcısı, şema ve worker oluşmaz. `plugin_installs` satırı ve `enabled` değeri korunur; listede `running: false` görünür. Host sürümü tam olarak `0.0.0` ise (workspace'te çalışan sürümsüz build) kontrol atlanır ve bir kez uyarı verilir.
+- **CLI (`build`, `watch`, `pack`):** `engines.sdk`, plugin kökünden çözülen `@abinest/plugin-sdk-server` sürümüyle aynı kuralla karşılaştırılır. Uymazsa komut hata verir, `dist/` ve arşiv yazılmaz. SDK çözülemezse ya da sürümü `0.0.0` ise uyarı verilir ve build devam eder. CLI `engines.core`'u kontrol etmez.
+- `*` her sürümü karşılar; uyumluluğu bilinçli olarak plugin yazarına bırakır.
 
 ```json
 {
