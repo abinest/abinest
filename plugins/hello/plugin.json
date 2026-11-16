@@ -1,9 +1,0 @@
-{
-  "id": "hello",
-  "version": "0.0.1",
-  "persona": {
-    "name": "Hello"
-  },
-  "storage": true,
-  "ui": true
-}

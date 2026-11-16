@@ -8,6 +8,9 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [],
+  "snapshot": {
+    "useCalculatedVersion": true
+  },
   "privatePackages": {
     "version": true,
     "tag": false

@@ -1,0 +1,156 @@
+name: Snapshot
+
+# Manual pre-release publish. Never creates git tags or GitHub Releases, so it
+# cannot trigger release.yml. Versions are computed in CI and never committed.
+on:
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: "npm dist-tag and version suffix"
+        required: true
+        default: SNAPSHOT
+        type: string
+      publish_images:
+        description: "Also build and push api/panel Docker images"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: snapshot-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  DIST_TAG: ${{ inputs.dist_tag }}
+
+jobs:
+  publish-packages:
+    name: Publish snapshot packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Validate dist-tag
+        run: |
+          case "$DIST_TAG" in
+            latest|"" ) echo "dist_tag must not be 'latest' or empty" >&2; exit 1 ;;
+          esac
+          echo "$DIST_TAG" | grep -Eq '^[a-z][a-z0-9]*$' \
+            || { echo "dist_tag must match ^[a-z][a-z0-9]*$" >&2; exit 1; }
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: "@abinest"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Require pending changesets
+        run: |
+          if ! ls .changeset/*.md 2>/dev/null | grep -qv README.md; then
+            echo "No pending changesets; a snapshot would have nothing to version." >&2
+            exit 1
+          fi
+
+      - name: Compute snapshot versions
+        # Changesets' {commit} placeholder expands to the full 40-char SHA, so the
+        # short SHA is injected as a literal into the template instead.
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          jq --arg t "{tag}-$SHORT_SHA" '.snapshot.prereleaseTemplate = $t' .changeset/config.json > "$RUNNER_TEMP/config.json"
+          mv "$RUNNER_TEMP/config.json" .changeset/config.json
+          pnpm exec changeset version --snapshot "$DIST_TAG"
+
+      - name: Read snapshot version
+        id: version
+        run: echo "version=$(node -p "require('./packages/cli/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Build packages
+        run: pnpm exec turbo run build --filter "./packages/*"
+
+      - name: Publish packages
+        run: pnpm -r --filter "./packages/*" publish --no-git-checks --tag "$DIST_TAG"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summary
+        run: |
+          {
+            echo "### Snapshot published"
+            echo
+            echo "- Version: \`${{ steps.version.outputs.version }}\`"
+            echo "- Dist-tag: \`$DIST_TAG\`"
+            echo "- Install: \`pnpm add @abinest/cli@$DIST_TAG\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-and-push-images:
+    name: Build and push ${{ matrix.service }} snapshot
+    if: ${{ inputs.publish_images }}
+    needs: publish-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Same approval gate as release.yml.
+    environment: docker-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            dockerfile: infra/docker/api/Dockerfile
+          - service: panel
+            dockerfile: infra/docker/panel/Dockerfile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          # Separate `-snapshot` packages keep snapshots out of the release images,
+          # so release.yml can delete every version of them without filtering.
+          images: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.service }}-snapshot
+          # `latest` must never point at a snapshot.
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=${{ needs.publish-packages.outputs.version }}
+            type=raw,value=${{ env.DIST_TAG }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
