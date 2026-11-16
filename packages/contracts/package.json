@@ -1,6 +1,6 @@
 {
   "name": "@abinest/contracts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Framework-agnostic API contracts: Zod schemas, shared error codes and types",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -1,5 +1,14 @@
 # @abinest/api
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [f41f794]
+  - @abinest/plugin-sdk-server@0.2.0
+  - @abinest/contracts@0.2.0
+  - @abinest/logger@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

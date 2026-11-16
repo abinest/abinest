@@ -1,6 +1,6 @@
 {
   "name": "@abinest/panel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "SaaS boilerplate admin panel (Vue 3 SPA)",
   "private": true,
   "license": "UNLICENSED",

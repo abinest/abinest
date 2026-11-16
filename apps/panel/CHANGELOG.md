@@ -1,5 +1,13 @@
 # @abinest/panel
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [f41f794]
+  - @abinest/plugin-sdk-panel@0.2.0
+  - @abinest/contracts@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
