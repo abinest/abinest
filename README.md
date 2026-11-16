@@ -15,17 +15,17 @@ Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başk
 
 ## Stack
 
-| Katman        | Teknoloji                                         |
-| ------------- | ------------------------------------------------- |
-| Monorepo      | pnpm workspaces + Turborepo                       |
-| API           | NestJS + Prisma (PostgreSQL)                      |
-| Panel         | Vue 3 SPA (Vite + Naive UI)                       |
+| Katman        | Teknoloji                                             |
+| ------------- | ----------------------------------------------------- |
+| Monorepo      | pnpm workspaces + Turborepo                           |
+| API           | NestJS + Prisma (PostgreSQL)                          |
+| Panel         | Vue 3 SPA (Vite + Naive UI)                           |
 | Contracts     | Zod-first `@abinest/contracts` (tek doğruluk kaynağı) |
-| Queue / cache | Redis + BullMQ                                    |
-| Storage       | S3 uyumlu (MinIO / AWS S3)                        |
-| Mail          | SMTP + MJML                                       |
+| Queue / cache | Redis + BullMQ                                        |
+| Storage       | S3 uyumlu (MinIO / AWS S3)                            |
+| Mail          | SMTP + MJML                                           |
 | Logging       | Pino (`@abinest/logger`)                              |
-| CI / release  | GitHub Actions + Changesets + GHCR                |
+| CI / release  | GitHub Actions + Changesets + GHCR                    |
 
 **Gereksinimler:** Node `>= 22.19`, pnpm `>= 10`.
 
@@ -103,7 +103,7 @@ Panel, Vite üzerinden `/api` yolunu API'ye proxy eder. `VITE_API_BASE_URL=/api/
 | `pnpm test`                         | Turbo test             |
 | `pnpm build`                        | Tüm paketleri derle    |
 | `pnpm changeset`                    | Changeset ekle         |
-| `pnpm changeset:version`             | Sürüm + CHANGELOG bump |
+| `pnpm changeset:version`            | Sürüm + CHANGELOG bump |
 | `pnpm release`                      | Tag (`X.Y.Z`) + push   |
 
 ---
@@ -175,7 +175,7 @@ Hata olursa: yayınlanmış bir paket sürümü ezilemez, düzeltmeyi yeni bir p
 
 ## Paketleri kullanma
 
-`packages/*` paketleri (`@abinest/contracts`, `logger`, `plugin-sdk-server`, `cli`, `eslint-config`, `tsconfig`) GitHub Packages npm registry'sine yayınlanır (`https://npm.pkg.github.com`). Repo private olduğu için paketlere yalnız `abinest` org üyeleri erişir; GitHub Packages public paketlerde bile token ister.
+`packages/*` paketleri (`@abinest/contracts`, `logger`, `plugin-sdk-server`, `plugin-sdk-panel`, `cli`, `eslint-config`, `tsconfig`) GitHub Packages npm registry'sine yayınlanır (`https://npm.pkg.github.com`). Repo private olduğu için paketlere yalnız `abinest` org üyeleri erişir; GitHub Packages public paketlerde bile token ister.
 
 1. `read:packages` yetkisi olan bir PAT (classic) oluşturun ve `GITHUB_TOKEN` ortam değişkenine koyun.
 2. Projenizin `.npmrc` dosyasına ekleyin:
@@ -189,10 +189,40 @@ Hata olursa: yayınlanmış bir paket sürümü ezilemez, düzeltmeyi yeni bir p
 
    ```bash
    pnpm add @abinest/plugin-sdk-server
+   pnpm add @abinest/plugin-sdk-panel   # yalnız panel UI giriş noktası (`ui: true`) olan pluginler için
    pnpm add -D @abinest/cli
    ```
 
 Scope satırı zorunludur: `@abinest/cli` bağımlılıkları (`@abinest/logger` vb.) de aynı registry'den çözülür.
+
+### Plugin arşivi oluşturma (`abinest pack`)
+
+`abinest build` server girişini (`src/index.ts`) bağımlılıklarıyla birlikte tek bir `dist/index.js` içine gömer. Yalnız Node.js yerleşik modülleri dışarıda kalır; bundle `node_modules` olmadan çalışır. Native addon (`.node`) desteklenmez. Source map `dist/index.js.map` olarak yazılır, minify yapılmaz.
+
+`abinest pack` önce `abinest build` ile aynı build'i çalıştırır, sonra yayına hazır bir arşiv üretir. Build hata verirse arşiv yazılmaz.
+
+```bash
+abinest pack                  # <plugin>/out/hello-0.0.1.tgz
+abinest pack --out ../dist    # arşivi başka bir klasöre yazar (yoksa oluşturur)
+```
+
+Arşiv adı `plugin.json` içindeki `<id>-<version>` değerinden gelir. İçerik manifest'e göre belirlenir ve dosyalar arşivin kökünde durur:
+
+| Koşul           | Dosyalar                                                           |
+| --------------- | ------------------------------------------------------------------ |
+| her zaman       | `plugin.json`, `dist/index.js`, `dist/index.js.map`                |
+| `ui: true`      | `dist/ui.js`, `dist/ui.css` (varsa)                                |
+| `storage: true` | `prisma.config.ts`, `prisma/schema.prisma`, `prisma/migrations/**` |
+
+Kaynak kod, `node_modules`, `package.json`, gizli dosyalar ve symlink'ler arşive girmez. Aynı dosya içeriği her işletim sisteminde aynı baytları üretir (dosya zamanı, izin ve sıra etkilemez).
+
+Arşivin yanına `<id>-<version>.tgz.sha256` yazılır ve komut digest'i ekrana basar. Dosya `sha256sum` biçimindedir:
+
+```bash
+sha256sum -c hello-0.0.1.tgz.sha256   # hello-0.0.1.tgz: OK
+```
+
+Migration'ların kim tarafından uygulanacağı arşivi indirip kuran API değişikliğinin konusudur; `pack` yalnız migration dosyalarını taşır.
 
 ---
 

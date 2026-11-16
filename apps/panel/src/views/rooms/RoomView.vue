@@ -20,6 +20,7 @@ import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
 import { applyRoomMute } from "@/lib/room-mute";
+import PluginSlot from "@/plugins/panel-plugins/PluginSlot.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -153,6 +154,10 @@ function personLabel(person: MessageAuthor | null): string {
     <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true">
       <template #actions>
         <NFlex align="center" :size="8" :wrap="false">
+          <PluginSlot
+            name="room.header.actions"
+            :props="{ roomId: room.id, roomKind: room.kind, archived: room.archivedAt != null }"
+          />
           <NPopconfirm
             :positive-text="room.mutedAt ? t('rooms.unmute') : t('rooms.mute')"
             :negative-text="t('common.cancel')"

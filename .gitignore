@@ -36,3 +36,11 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/launch.json
 !.vscode/settings.json
+
+# CLI test fixtures
+packages/cli/.fixture-*/
+
+# Plugin archives (abinest pack)
+out/
+*.tgz
+*.tgz.sha256

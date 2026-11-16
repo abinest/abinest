@@ -364,3 +364,28 @@ abinest/
   tüm sürümlerin tag ile eşleştiğini ve manifest metadata'sını (`publishConfig.registry`,
   `repository`, `private` yok) doğrular. Görünürlük `repository` bağlantısı üzerinden repo'dan
   (private) gelir. Aynı sürüm yeniden yayınlanmaz; hatalı sürüm yeni patch ile düzeltilir.
+- `2026-11-14` — Panel plugin UI (`add-plugin-panel-sdk`): `plugin.json` `ui: true` olan plugin
+  `src/ui.ts` giriş noktasını `abinest build` ile `dist/ui.js` (+ `dist/ui.css`) olarak derler
+  (Vite library mode + `@vitejs/plugin-vue`, yani SFC desteklenir). Panel yeniden build edilmez:
+  oturum açıldıktan sonra panel `GET /api/v1/plugins/ui` ile çalışan `ui` plugin'lerini listeler,
+  asset'leri aynı origin'den (`/api/v1/plugins/:id/ui.js|css`, yalnız bu iki sabit dosya) yükler.
+  `vue` ve `naive-ui` plugin bundle'ına girmez; CLI bu import'ları `window.__ABINEST__` (host'un
+  kendi örnekleri, naive-ui lazy chunk) okuyan sanal modüllere çevirir, `vue/*` ve `@vue/*`
+  import'ları build'i kırar. Kayıt `setup(ctx)` boyunca buffer'lanır ve ya hepsi ya hiçbiri commit
+  edilir; hatalı plugin yalnız kendini düşürür (`PluginBoundary`). İlk slot `room.header.actions`.
+  Bu da bir güvenlik sınırı değil: first-party plugin kodu panel origin'inde kullanıcının oturumuyla
+  çalışır. Devre dışı plugin'in UI'ı sayfa yenilenince kaybolur. Vue sürüm uyumu şimdilik yalnız
+  peer aralıklarıyla (`vue ^3.5`, `naive-ui ^2.45`); zorlama `decouple-package-versions-plugin-compat`'a ait.
+- `2026-11-16` — Plugin arşivi (`add-cli-pack`): `abinest build` / `watch` server girişini tüm
+  bağımlılıklarıyla `dist/index.js` içine gömer; yalnız Node yerleşik modülleri dışarıda kalır
+  (`@abinest/plugin-sdk-server`, `zod`, Prisma runtime ve `pg` dahil). Bundle başına
+  `createRequire` / `__filename` / `__dirname` banner'ı eklenir ve source map `linked` yazılır;
+  minify yoktur (gzip'te ~%2 kazanç, okunur stack trace kaybı). `abinest pack [--out <dir>]` önce
+  build'i çalıştırır, sonra `<id>-<version>.tgz` üretir (varsayılan çıktı `<plugin>/out/`) (`plugin.json`, `dist/*`, `storage` için
+  `prisma.config.ts` + `prisma/schema.prisma` + `prisma/migrations/**`), yanına `sha256sum`
+  biçiminde `.tgz.sha256` yazar. Arşiv deterministiktir (`tar` portable, sabit mtime, mode 0644,
+  sıralı girişler, OS-nötr gzip başlığı). Ertelenenler: migration'ı kimin uygulayacağı (öneri:
+  host kendi Prisma CLI'ı ile `start` öncesi; plugin içindeki `runPrismaMigration` ve
+  `prisma.config.ts`'in `prisma/config` import'u `node_modules`'suz arşivde çözülmez),
+  worker'da `--enable-source-maps`, arşivin API tarafından indirilip kurulması, imza, host API
+  uyumluluğu ve sürüm kaynağı (`plugin.json` mı `package.json` mı).

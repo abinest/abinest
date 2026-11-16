@@ -1,0 +1,49 @@
+{
+  "name": "@abinest/plugin-sdk-panel",
+  "version": "0.0.0",
+  "description": "Panel plugin author SDK",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.spec.*",
+    "!dist/**/*.test.*"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test dist/*.spec.js",
+    "clean": "rm -rf dist"
+  },
+  "peerDependencies": {
+    "naive-ui": "^2.45.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.7.0",
+    "naive-ui": "^2.45.3",
+    "typescript": "^5.9.3",
+    "vue": "^3.5.43"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abinest/abinest.git",
+    "directory": "packages/plugin-sdk-panel"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

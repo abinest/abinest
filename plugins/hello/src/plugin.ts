@@ -1,15 +1,10 @@
 import { definePlugin, runPrismaMigration, type PluginDb } from "@abinest/plugin-sdk-server";
 
+import { callsQuerySchema, type CallsResponse, type HelloCall } from "./contract.ts";
+
 import type { PrismaClient } from "./generated/prisma/client.js";
 
-export interface HelloCallRecord {
-  id: string;
-  roomId: string;
-  messageId: string;
-  userId: string;
-  args: string;
-  createdAt: Date;
-}
+export type HelloCallRecord = HelloCall;
 
 export function createHelloPlugin(createPrisma: (db: PluginDb) => PrismaClient) {
   let prisma: PrismaClient | undefined;
@@ -37,12 +32,15 @@ export function createHelloPlugin(createPrisma: (db: PluginDb) => PrismaClient) 
         method: "GET",
         path: "/calls",
         auth: "session",
-        handle: async () => {
+        handle: async (req) => {
           const client = prisma;
           if (!client) {
             throw new Error("hello prisma is not started");
           }
+          // A throw is the only way a handler can fail; the host answers 500.
+          const { roomId } = callsQuerySchema.parse(req.query);
           const data = await client.helloCall.findMany({
+            ...(roomId === undefined ? {} : { where: { roomId } }),
             orderBy: { createdAt: "desc" },
             take: 50,
             select: {
@@ -54,7 +52,8 @@ export function createHelloPlugin(createPrisma: (db: PluginDb) => PrismaClient) 
               createdAt: true,
             },
           });
-          return { data };
+          const response: CallsResponse = { data };
+          return response;
         },
       });
 

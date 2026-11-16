@@ -1,17 +1,61 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
+import {
+  access,
+  copyFile,
+  mkdtemp,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+  rm,
+} from "node:fs/promises";
+import { builtinModules } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import {
-  buildPlugin,
-  generatePrismaIfPresent,
-  PLUGIN_BUNDLE_EXTERNALS,
-  PluginBuildError,
-  watchPlugin,
-} from "./build.js";
+import { buildPlugin, generatePrismaIfPresent, PluginBuildError, watchPlugin } from "./build.js";
+
+async function writeBundleFixture(pluginRoot: string): Promise<void> {
+  await mkdir(join(pluginRoot, "src"), { recursive: true });
+  await mkdir(join(pluginRoot, "node_modules/cjs-dep"), { recursive: true });
+  await mkdir(join(pluginRoot, "node_modules/@abinest/plugin-sdk-server"), { recursive: true });
+  await writeFile(
+    join(pluginRoot, "plugin.json"),
+    JSON.stringify({ id: "hello", version: "0.0.1" }),
+  );
+  await writeFile(
+    join(pluginRoot, "node_modules/cjs-dep/index.js"),
+    `const path = require("node:path");
+module.exports = () => "cjs-dep:" + (path.isAbsolute(__dirname) ? "dirname-ok" : "bad");
+`,
+  );
+  await writeFile(
+    join(pluginRoot, "node_modules/@abinest/plugin-sdk-server/index.js"),
+    `exports.definePlugin = (definition) => definition;\n`,
+  );
+  await writeFile(
+    join(pluginRoot, "src/index.ts"),
+    `import { definePlugin } from "@abinest/plugin-sdk-server";
+import cjsDep from "cjs-dep";
+
+export default definePlugin({ start: () => cjsDep() });
+`,
+  );
+}
+
+/** Import specifiers left in a bundle that are not Node built-ins. */
+function externalSpecifiers(js: string): string[] {
+  const found = new Set<string>();
+  for (const match of js.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+    const specifier = match[1];
+    if (specifier && !specifier.startsWith("node:") && !builtinModules.includes(specifier)) {
+      found.add(specifier);
+    }
+  }
+  return [...found];
+}
 
 describe("buildPlugin", () => {
   it("emits dist/index.js for a valid plugin", async () => {
@@ -39,44 +83,45 @@ describe("buildPlugin", () => {
     }
   });
 
-  it("externalizes the plugin SDK and Prisma adapter packages", () => {
-    assert.deepEqual(PLUGIN_BUNDLE_EXTERNALS, [
-      "@abinest/plugin-sdk-server",
-      "@prisma/adapter-pg",
-      "@prisma/client",
-      "@prisma/client/*",
-      "pg",
-    ]);
-  });
-
-  it("does not bundle nested @prisma/client runtime paths into the ESM output", async () => {
+  it("inlines npm packages so only Node built-ins stay imported", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
     const pluginRoot = join(parent, "hello");
     try {
-      await mkdir(join(pluginRoot, "src"), { recursive: true });
-      await writeFile(
-        join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "hello", version: "0.0.1" }),
-      );
-      await writeFile(
-        join(pluginRoot, "src/index.ts"),
-        `import * as runtime from "@prisma/client/runtime/client";
-export default {
-  async start() {
-    void runtime;
-    await import("@prisma/client/runtime/query_compiler_fast_bg.postgresql.mjs");
-  },
-};
-`,
-      );
-      await buildPlugin(pluginRoot, undefined, async () => {
-        return;
-      });
+      await writeBundleFixture(pluginRoot);
+      await buildPlugin(pluginRoot);
       const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
-      assert.match(js, /@prisma\/client\/runtime\/client/);
-      assert.match(js, /query_compiler_fast_bg\.postgresql/);
-      assert.doesNotMatch(js, /Dynamic require of/);
-      assert.doesNotMatch(js, /node_modules\/@prisma/);
+      assert.deepEqual(externalSpecifiers(js), []);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the bundle alone in a directory without node_modules", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    const isolated = await mkdtemp(join(tmpdir(), "isolated-"));
+    try {
+      await writeBundleFixture(pluginRoot);
+      await buildPlugin(pluginRoot);
+      const target = join(isolated, "index.js");
+      await copyFile(join(pluginRoot, "dist/index.js"), target);
+      const mod: { default: { start: () => string } } = await import(pathToFileURL(target).href);
+      assert.equal(mod.default.start(), "cjs-dep:dirname-ok");
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+      await rm(isolated, { recursive: true, force: true });
+    }
+  });
+
+  it("emits an external source map referenced by the bundle", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    try {
+      await writeBundleFixture(pluginRoot);
+      await buildPlugin(pluginRoot);
+      const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
+      assert.match(js.trimEnd(), /\/\/# sourceMappingURL=index\.js\.map$/);
+      await access(join(pluginRoot, "dist/index.js.map"));
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
@@ -181,6 +226,22 @@ describe("watchPlugin", () => {
     }
   });
 
+  it("inlines npm packages in the first watch build", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    let context: Awaited<ReturnType<typeof watchPlugin>> | undefined;
+    try {
+      await writeBundleFixture(pluginRoot);
+      context = await watchPlugin(pluginRoot);
+      await waitForFileMatch(join(pluginRoot, "dist/index.js"), /cjs-dep:/);
+      const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
+      assert.deepEqual(externalSpecifiers(js), []);
+    } finally {
+      await context?.dispose();
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
   it("does not write a bundle when folder and id mismatch", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
     const pluginRoot = join(parent, "hello");
@@ -252,3 +313,130 @@ async function waitForFileMatch(path: string, pattern: RegExp, timeoutMs = 8000)
   }
   throw lastError instanceof Error ? lastError : new Error(`timed out waiting for ${path}`);
 }
+
+async function panelFixture(
+  options: { ui?: boolean; withUiSource?: boolean; extraUiSource?: string } = {},
+): Promise<{ parent: string; root: string }> {
+  // Inside the package so `vue` resolves from its node_modules, like a plugin's own install.
+  const parent = await mkdtemp(join(__dirname, "..", ".fixture-"));
+  const root = join(parent, "hello");
+  await mkdir(join(root, "src"), { recursive: true });
+  await writeFile(
+    join(root, "plugin.json"),
+    JSON.stringify({
+      id: "hello",
+      version: "0.0.1",
+      ...(options.ui === false ? {} : { ui: true }),
+    }),
+  );
+  await writeFile(join(root, "src/index.ts"), `export default { async start() { return; } };\n`);
+  if (options.withUiSource !== false) {
+    await writeFile(
+      join(root, "src/Btn.vue"),
+      `<script setup lang="ts">\nimport { ref } from "vue";\nconst n = ref(0);\n</script>\n<template><button class="b" @click="n++">{{ n }}</button></template>\n<style scoped>.b { color: red; }</style>\n`,
+    );
+    await writeFile(
+      join(root, "src/ui.ts"),
+      `import Btn from "./Btn.vue";\n${options.extraUiSource ?? ""}export default { setup(ctx: { slots: { register(s: string, c: unknown): void } }) { ctx.slots.register("room.header.actions", Btn); } };\n`,
+    );
+  }
+  return { parent, root };
+}
+
+describe("buildPlugin panel entry", () => {
+  it("emits ui.js and ui.css without bundling Vue", async () => {
+    const { parent, root } = await panelFixture();
+    try {
+      await buildPlugin(root);
+      const js = await readFile(join(root, "dist/ui.js"), "utf8");
+      const css = await readFile(join(root, "dist/ui.css"), "utf8");
+      assert.match(js, /__ABINEST__/);
+      assert.doesNotMatch(js, /v-fgt|baseCreateRenderer/);
+      assert.ok(js.length < 4000, `ui.js is ${js.length} bytes`);
+      assert.match(css, /\.b\[data-v-/);
+      await readFile(join(root, "dist/index.js"), "utf8");
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("removes a stale ui.css when the entry has no styles", async () => {
+    const { parent, root } = await panelFixture({ withUiSource: false });
+    try {
+      await mkdir(join(root, "dist"), { recursive: true });
+      await writeFile(join(root, "dist/ui.css"), ".stale{}");
+      await writeFile(join(root, "src/ui.ts"), `export default { setup() {} };\n`);
+      await buildPlugin(root);
+      assert.deepEqual((await readdir(join(root, "dist"))).sort(), [
+        "index.js",
+        "index.js.map",
+        "ui.js",
+      ]);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("fails when src/ui.ts is missing", async () => {
+    const { parent, root } = await panelFixture({ withUiSource: false });
+    try {
+      await assert.rejects(() => buildPlugin(root), /src\/ui\.ts/);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("writes no ui.js when ui is omitted", async () => {
+    const { parent, root } = await panelFixture({ ui: false });
+    try {
+      await buildPlugin(root);
+      const files = await readdir(join(root, "dist"));
+      assert.equal(files.includes("ui.js"), false);
+      assert.equal(files.includes("ui.css"), false);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("fails on a private @vue import", async () => {
+    const { parent, root } = await panelFixture({
+      extraUiSource: `import { ref } from "@vue/reactivity";\nref(0);\n`,
+    });
+    try {
+      await assert.rejects(() => buildPlugin(root), /@vue\/reactivity/);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("watchPlugin panel entry", () => {
+  it("rewrites ui.js when a .vue file changes", async () => {
+    const { parent, root } = await panelFixture();
+    let watcher: Awaited<ReturnType<typeof watchPlugin>> | undefined;
+    try {
+      watcher = await watchPlugin(root);
+      const read = async (): Promise<string> => readFile(join(root, "dist/ui.js"), "utf8");
+      const until = async (check: (js: string) => boolean): Promise<void> => {
+        for (let i = 0; i < 100; i += 1) {
+          try {
+            if (check(await read())) {
+              return;
+            }
+          } catch {
+            // not written yet
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        throw new Error("ui.js did not reach the expected state");
+      };
+      await until((js) => js.includes("__ABINEST__"));
+      const file = join(root, "src/Btn.vue");
+      await writeFile(file, (await readFile(file, "utf8")).replace("{{ n }}", "count {{ n }}"));
+      await until((js) => js.includes("count "));
+    } finally {
+      await watcher?.dispose();
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+});

@@ -3,20 +3,26 @@ import { access, mkdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 
-import { pluginManifestSchema } from "@abinest/plugin-sdk-server";
+import { type PluginManifest, pluginManifestSchema } from "@abinest/plugin-sdk-server";
 import * as esbuild from "esbuild";
 
+import { PluginBuildError } from "./errors.js";
 import { silentBundlerLogger, type BundlerLogger } from "./log.js";
+import { buildPanelEntry, watchPanelEntry } from "./panel-build.js";
 
 const execFileAsync = promisify(execFile);
 
-export const PLUGIN_BUNDLE_EXTERNALS = [
-  "@abinest/plugin-sdk-server",
-  "@prisma/adapter-pg",
-  "@prisma/client",
-  "@prisma/client/*",
-  "pg",
-];
+// Bundled CommonJS code (Prisma runtime, pg) expects these globals, which ESM does not define.
+const CJS_GLOBALS_BANNER = [
+  'import { createRequire as __abinestCreateRequire } from "node:module";',
+  'import { fileURLToPath as __abinestFileURLToPath } from "node:url";',
+  'import { dirname as __abinestDirname } from "node:path";',
+  "const require = __abinestCreateRequire(import.meta.url);",
+  "const __filename = __abinestFileURLToPath(import.meta.url);",
+  "const __dirname = __abinestDirname(__filename);",
+].join("\n");
+
+export { PluginBuildError };
 
 export type PrismaCliRunner = (args: string[], cwd: string) => Promise<void>;
 
@@ -29,13 +35,6 @@ export async function runPrismaCli(args: string[], cwd: string): Promise<void> {
     const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(detail ? `${message}\n${detail}` : message, { cause: error });
-  }
-}
-
-export class PluginBuildError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "PluginBuildError";
   }
 }
 
@@ -65,25 +64,32 @@ export async function buildPlugin(
   log: BundlerLogger = silentBundlerLogger,
   run: PrismaCliRunner = runPrismaCli,
 ): Promise<void> {
-  const { root, id } = await preparePluginRoot(pluginRoot);
+  const { root, id, ui } = await preparePluginRoot(pluginRoot);
   await generatePrismaIfPresent(root, run);
   await esbuild.build(esbuildOptions(root));
   log.info("built dist/index.js", { pluginId: id, out: "dist/index.js" });
+  if (ui) {
+    await buildPanelEntry(root);
+    log.info("built dist/ui.js", { pluginId: id, out: "dist/ui.js" });
+  }
+}
+
+export interface PluginWatcher {
+  dispose(): Promise<void>;
 }
 
 export async function watchPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
   run: PrismaCliRunner = runPrismaCli,
-): Promise<esbuild.BuildContext> {
-  const { root, id } = await preparePluginRoot(pluginRoot);
+): Promise<PluginWatcher> {
+  const { root, id, ui } = await preparePluginRoot(pluginRoot);
   await generatePrismaIfPresent(root, run);
   log.info("watching plugin", {
     pluginId: id,
     root,
     src: "src/index.ts",
     out: "dist/index.js",
-    external: PLUGIN_BUNDLE_EXTERNALS.join(","),
   });
 
   let builds = 0;
@@ -110,10 +116,25 @@ export async function watchPlugin(
     ],
   });
   await context.watch();
-  return context;
+  if (!ui) {
+    return context;
+  }
+  try {
+    const panel = await watchPanelEntry(root, id, log);
+    return {
+      dispose: async () => {
+        await Promise.all([context.dispose(), panel.close()]);
+      },
+    };
+  } catch (error) {
+    await context.dispose();
+    throw error;
+  }
 }
 
-async function preparePluginRoot(pluginRoot: string): Promise<{ root: string; id: string }> {
+export async function loadPluginManifest(
+  pluginRoot: string,
+): Promise<{ root: string; manifest: PluginManifest }> {
   const root = pluginRoot.replace(/\/$/, "");
   const folder = basename(root);
   const raw = await readFile(join(root, "plugin.json"), "utf8");
@@ -124,9 +145,15 @@ async function preparePluginRoot(pluginRoot: string): Promise<{ root: string; id
       `plugin.json id "${manifest.id}" must match folder name "${folder}"`,
     );
   }
+  return { root, manifest };
+}
 
+async function preparePluginRoot(
+  pluginRoot: string,
+): Promise<{ root: string; id: string; ui: boolean }> {
+  const { root, manifest } = await loadPluginManifest(pluginRoot);
   await mkdir(join(root, "dist"), { recursive: true });
-  return { root, id: manifest.id };
+  return { root, id: manifest.id, ui: manifest.ui === true };
 }
 
 function esbuildOptions(root: string): esbuild.BuildOptions {
@@ -139,12 +166,7 @@ function esbuildOptions(root: string): esbuild.BuildOptions {
     platform: "node",
     target: "node22",
     logLevel: "silent",
-    sourcemap: "external",
-    // Prisma 7 generated client imports nested paths such as
-    // `@prisma/client/runtime/client`. esbuild `*` does not match `/`, so an
-    // `external` glob of `@prisma/client/*` still bundles that CJS runtime and
-    // turns `require("node:path")` into a throw in ESM.
-    packages: "external",
-    external: PLUGIN_BUNDLE_EXTERNALS,
+    sourcemap: "linked",
+    banner: { js: CJS_GLOBALS_BANNER },
   };
 }

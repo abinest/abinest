@@ -1,6 +1,6 @@
 {
   "name": "@abinest/api",
-  "version": "0.0.1",
+  "version": "0.0.0",
   "description": "SaaS boilerplate API (NestJS)",
   "private": true,
   "license": "UNLICENSED",
