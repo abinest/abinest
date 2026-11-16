@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import { ABINEST_USAGE, runAbinest } from "./cli.js";
@@ -80,5 +83,99 @@ describe("runAbinest", () => {
     });
     assert.equal(code, 1);
     assert.equal(written, ABINEST_USAGE);
+  });
+
+  it("lists pack in the usage text for an unknown command", async () => {
+    let written = "";
+    const code = await runAbinest("unknown", "/tmp", {
+      write(chunk: string) {
+        written += chunk;
+      },
+    });
+    assert.equal(code, 1);
+    assert.match(written, /pack \[--out <dir>\]/);
+  });
+
+  it("prints usage when pack --out has no directory", async () => {
+    let written = "";
+    const code = await runAbinest(
+      "pack",
+      "/tmp",
+      {
+        write(chunk: string) {
+          written += chunk;
+        },
+      },
+      undefined,
+      ["--out"],
+    );
+    assert.equal(code, 1);
+    assert.equal(written, ABINEST_USAGE);
+  });
+
+  it("builds and packs an unbuilt plugin into out/ by default", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "cli-pack-"));
+    const root = join(parent, "hello");
+    try {
+      await mkdir(join(root, "src"), { recursive: true });
+      await writeFile(join(root, "plugin.json"), JSON.stringify({ id: "hello", version: "0.0.1" }));
+      await writeFile(join(root, "src/index.ts"), "export default { start() {} };\n");
+      const code = await runAbinest("pack", root, {
+        write() {
+          return;
+        },
+      });
+      assert.equal(code, 0);
+      await access(join(root, "dist/index.js"));
+      const checksum = await readFile(join(root, "out/hello-0.0.1.tgz.sha256"), "utf8");
+      assert.match(checksum, /^[0-9a-f]{64} {2}hello-0\.0\.1\.tgz\n$/);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("writes the archive into --out when given", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "cli-pack-"));
+    const root = join(parent, "hello");
+    try {
+      await mkdir(join(root, "src"), { recursive: true });
+      await writeFile(join(root, "plugin.json"), JSON.stringify({ id: "hello", version: "0.0.1" }));
+      await writeFile(join(root, "src/index.ts"), "export default { start() {} };\n");
+      const code = await runAbinest(
+        "pack",
+        root,
+        {
+          write() {
+            return;
+          },
+        },
+        undefined,
+        ["--out", "../artifacts"],
+      );
+      assert.equal(code, 0);
+      await access(join(parent, "artifacts/hello-0.0.1.tgz"));
+      await assert.rejects(() => access(join(root, "out")));
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("exits 1 and writes no archive when the build fails", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "cli-pack-"));
+    const root = join(parent, "hello");
+    try {
+      await mkdir(join(root, "src"), { recursive: true });
+      await writeFile(join(root, "plugin.json"), JSON.stringify({ id: "hello", version: "0.0.1" }));
+      await writeFile(join(root, "src/index.ts"), "export default {{{\n");
+      const code = await runAbinest("pack", root, {
+        write() {
+          return;
+        },
+      });
+      assert.equal(code, 1);
+      await assert.rejects(() => access(join(root, "out")));
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
   });
 });

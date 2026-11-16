@@ -376,3 +376,16 @@ abinest/
   Bu da bir güvenlik sınırı değil: first-party plugin kodu panel origin'inde kullanıcının oturumuyla
   çalışır. Devre dışı plugin'in UI'ı sayfa yenilenince kaybolur. Vue sürüm uyumu şimdilik yalnız
   peer aralıklarıyla (`vue ^3.5`, `naive-ui ^2.45`); zorlama `decouple-package-versions-plugin-compat`'a ait.
+- `2026-11-16` — Plugin arşivi (`add-cli-pack`): `abinest build` / `watch` server girişini tüm
+  bağımlılıklarıyla `dist/index.js` içine gömer; yalnız Node yerleşik modülleri dışarıda kalır
+  (`@abinest/plugin-sdk-server`, `zod`, Prisma runtime ve `pg` dahil). Bundle başına
+  `createRequire` / `__filename` / `__dirname` banner'ı eklenir ve source map `linked` yazılır;
+  minify yoktur (gzip'te ~%2 kazanç, okunur stack trace kaybı). `abinest pack [--out <dir>]` önce
+  build'i çalıştırır, sonra `<id>-<version>.tgz` üretir (varsayılan çıktı `<plugin>/out/`) (`plugin.json`, `dist/*`, `storage` için
+  `prisma.config.ts` + `prisma/schema.prisma` + `prisma/migrations/**`), yanına `sha256sum`
+  biçiminde `.tgz.sha256` yazar. Arşiv deterministiktir (`tar` portable, sabit mtime, mode 0644,
+  sıralı girişler, OS-nötr gzip başlığı). Ertelenenler: migration'ı kimin uygulayacağı (öneri:
+  host kendi Prisma CLI'ı ile `start` öncesi; plugin içindeki `runPrismaMigration` ve
+  `prisma.config.ts`'in `prisma/config` import'u `node_modules`'suz arşivde çözülmez),
+  worker'da `--enable-source-maps`, arşivin API tarafından indirilip kurulması, imza, host API
+  uyumluluğu ve sürüm kaynağı (`plugin.json` mı `package.json` mı).

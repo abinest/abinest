@@ -3,7 +3,7 @@ import { access, mkdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 
-import { pluginManifestSchema } from "@abinest/plugin-sdk-server";
+import { type PluginManifest, pluginManifestSchema } from "@abinest/plugin-sdk-server";
 import * as esbuild from "esbuild";
 
 import { PluginBuildError } from "./errors.js";
@@ -12,13 +12,15 @@ import { buildPanelEntry, watchPanelEntry } from "./panel-build.js";
 
 const execFileAsync = promisify(execFile);
 
-export const PLUGIN_BUNDLE_EXTERNALS = [
-  "@abinest/plugin-sdk-server",
-  "@prisma/adapter-pg",
-  "@prisma/client",
-  "@prisma/client/*",
-  "pg",
-];
+// Bundled CommonJS code (Prisma runtime, pg) expects these globals, which ESM does not define.
+const CJS_GLOBALS_BANNER = [
+  'import { createRequire as __abinestCreateRequire } from "node:module";',
+  'import { fileURLToPath as __abinestFileURLToPath } from "node:url";',
+  'import { dirname as __abinestDirname } from "node:path";',
+  "const require = __abinestCreateRequire(import.meta.url);",
+  "const __filename = __abinestFileURLToPath(import.meta.url);",
+  "const __dirname = __abinestDirname(__filename);",
+].join("\n");
 
 export { PluginBuildError };
 
@@ -88,7 +90,6 @@ export async function watchPlugin(
     root,
     src: "src/index.ts",
     out: "dist/index.js",
-    external: PLUGIN_BUNDLE_EXTERNALS.join(","),
   });
 
   let builds = 0;
@@ -131,9 +132,9 @@ export async function watchPlugin(
   }
 }
 
-async function preparePluginRoot(
+export async function loadPluginManifest(
   pluginRoot: string,
-): Promise<{ root: string; id: string; ui: boolean }> {
+): Promise<{ root: string; manifest: PluginManifest }> {
   const root = pluginRoot.replace(/\/$/, "");
   const folder = basename(root);
   const raw = await readFile(join(root, "plugin.json"), "utf8");
@@ -144,7 +145,13 @@ async function preparePluginRoot(
       `plugin.json id "${manifest.id}" must match folder name "${folder}"`,
     );
   }
+  return { root, manifest };
+}
 
+async function preparePluginRoot(
+  pluginRoot: string,
+): Promise<{ root: string; id: string; ui: boolean }> {
+  const { root, manifest } = await loadPluginManifest(pluginRoot);
   await mkdir(join(root, "dist"), { recursive: true });
   return { root, id: manifest.id, ui: manifest.ui === true };
 }
@@ -159,12 +166,7 @@ function esbuildOptions(root: string): esbuild.BuildOptions {
     platform: "node",
     target: "node22",
     logLevel: "silent",
-    sourcemap: "external",
-    // Prisma 7 generated client imports nested paths such as
-    // `@prisma/client/runtime/client`. esbuild `*` does not match `/`, so an
-    // `external` glob of `@prisma/client/*` still bundles that CJS runtime and
-    // turns `require("node:path")` into a throw in ESM.
-    packages: "external",
-    external: PLUGIN_BUNDLE_EXTERNALS,
+    sourcemap: "linked",
+    banner: { js: CJS_GLOBALS_BANNER },
   };
 }

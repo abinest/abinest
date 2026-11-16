@@ -1,17 +1,61 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
+import {
+  access,
+  copyFile,
+  mkdtemp,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+  rm,
+} from "node:fs/promises";
+import { builtinModules } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import {
-  buildPlugin,
-  generatePrismaIfPresent,
-  PLUGIN_BUNDLE_EXTERNALS,
-  PluginBuildError,
-  watchPlugin,
-} from "./build.js";
+import { buildPlugin, generatePrismaIfPresent, PluginBuildError, watchPlugin } from "./build.js";
+
+async function writeBundleFixture(pluginRoot: string): Promise<void> {
+  await mkdir(join(pluginRoot, "src"), { recursive: true });
+  await mkdir(join(pluginRoot, "node_modules/cjs-dep"), { recursive: true });
+  await mkdir(join(pluginRoot, "node_modules/@abinest/plugin-sdk-server"), { recursive: true });
+  await writeFile(
+    join(pluginRoot, "plugin.json"),
+    JSON.stringify({ id: "hello", version: "0.0.1" }),
+  );
+  await writeFile(
+    join(pluginRoot, "node_modules/cjs-dep/index.js"),
+    `const path = require("node:path");
+module.exports = () => "cjs-dep:" + (path.isAbsolute(__dirname) ? "dirname-ok" : "bad");
+`,
+  );
+  await writeFile(
+    join(pluginRoot, "node_modules/@abinest/plugin-sdk-server/index.js"),
+    `exports.definePlugin = (definition) => definition;\n`,
+  );
+  await writeFile(
+    join(pluginRoot, "src/index.ts"),
+    `import { definePlugin } from "@abinest/plugin-sdk-server";
+import cjsDep from "cjs-dep";
+
+export default definePlugin({ start: () => cjsDep() });
+`,
+  );
+}
+
+/** Import specifiers left in a bundle that are not Node built-ins. */
+function externalSpecifiers(js: string): string[] {
+  const found = new Set<string>();
+  for (const match of js.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+    const specifier = match[1];
+    if (specifier && !specifier.startsWith("node:") && !builtinModules.includes(specifier)) {
+      found.add(specifier);
+    }
+  }
+  return [...found];
+}
 
 describe("buildPlugin", () => {
   it("emits dist/index.js for a valid plugin", async () => {
@@ -39,44 +83,45 @@ describe("buildPlugin", () => {
     }
   });
 
-  it("externalizes the plugin SDK and Prisma adapter packages", () => {
-    assert.deepEqual(PLUGIN_BUNDLE_EXTERNALS, [
-      "@abinest/plugin-sdk-server",
-      "@prisma/adapter-pg",
-      "@prisma/client",
-      "@prisma/client/*",
-      "pg",
-    ]);
-  });
-
-  it("does not bundle nested @prisma/client runtime paths into the ESM output", async () => {
+  it("inlines npm packages so only Node built-ins stay imported", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
     const pluginRoot = join(parent, "hello");
     try {
-      await mkdir(join(pluginRoot, "src"), { recursive: true });
-      await writeFile(
-        join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "hello", version: "0.0.1" }),
-      );
-      await writeFile(
-        join(pluginRoot, "src/index.ts"),
-        `import * as runtime from "@prisma/client/runtime/client";
-export default {
-  async start() {
-    void runtime;
-    await import("@prisma/client/runtime/query_compiler_fast_bg.postgresql.mjs");
-  },
-};
-`,
-      );
-      await buildPlugin(pluginRoot, undefined, async () => {
-        return;
-      });
+      await writeBundleFixture(pluginRoot);
+      await buildPlugin(pluginRoot);
       const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
-      assert.match(js, /@prisma\/client\/runtime\/client/);
-      assert.match(js, /query_compiler_fast_bg\.postgresql/);
-      assert.doesNotMatch(js, /Dynamic require of/);
-      assert.doesNotMatch(js, /node_modules\/@prisma/);
+      assert.deepEqual(externalSpecifiers(js), []);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the bundle alone in a directory without node_modules", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    const isolated = await mkdtemp(join(tmpdir(), "isolated-"));
+    try {
+      await writeBundleFixture(pluginRoot);
+      await buildPlugin(pluginRoot);
+      const target = join(isolated, "index.js");
+      await copyFile(join(pluginRoot, "dist/index.js"), target);
+      const mod: { default: { start: () => string } } = await import(pathToFileURL(target).href);
+      assert.equal(mod.default.start(), "cjs-dep:dirname-ok");
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+      await rm(isolated, { recursive: true, force: true });
+    }
+  });
+
+  it("emits an external source map referenced by the bundle", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    try {
+      await writeBundleFixture(pluginRoot);
+      await buildPlugin(pluginRoot);
+      const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
+      assert.match(js.trimEnd(), /\/\/# sourceMappingURL=index\.js\.map$/);
+      await access(join(pluginRoot, "dist/index.js.map"));
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
@@ -175,6 +220,22 @@ describe("watchPlugin", () => {
       );
       assert.deepEqual(await readdir(parent), ["hello"]);
       assert.equal(typeof context.dispose, "function");
+    } finally {
+      await context?.dispose();
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("inlines npm packages in the first watch build", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "plugins-"));
+    const pluginRoot = join(parent, "hello");
+    let context: Awaited<ReturnType<typeof watchPlugin>> | undefined;
+    try {
+      await writeBundleFixture(pluginRoot);
+      context = await watchPlugin(pluginRoot);
+      await waitForFileMatch(join(pluginRoot, "dist/index.js"), /cjs-dep:/);
+      const js = await readFile(join(pluginRoot, "dist/index.js"), "utf8");
+      assert.deepEqual(externalSpecifiers(js), []);
     } finally {
       await context?.dispose();
       await rm(parent, { recursive: true, force: true });

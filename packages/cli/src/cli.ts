@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import {
   buildPlugin,
   createOnlyMigration,
@@ -7,8 +9,10 @@ import {
   type PrismaCliRunner,
 } from "./build.js";
 import { createBundlerLogger, type BundlerLogger } from "./log.js";
+import { packPlugin } from "./pack.js";
 
-export const ABINEST_USAGE = "usage: abinest build|watch|migrate --create-only --name <name>\n";
+export const ABINEST_USAGE =
+  "usage: abinest build|watch|pack [--out <dir>]|migrate --create-only --name <name>\n";
 
 export async function runAbinest(
   command: string | undefined,
@@ -18,7 +22,7 @@ export async function runAbinest(
   args: string[] = [],
   run: PrismaCliRunner = runPrismaCli,
 ): Promise<number> {
-  if (command !== "build" && command !== "watch" && command !== "migrate") {
+  if (command !== "build" && command !== "watch" && command !== "pack" && command !== "migrate") {
     stderr.write(ABINEST_USAGE);
     return 1;
   }
@@ -33,6 +37,17 @@ export async function runAbinest(
         return 1;
       }
       await createOnlyMigration(cwd, name, run);
+      return 0;
+    }
+    if (command === "pack") {
+      const outDir = packOutDir(args);
+      if (outDir === null) {
+        stderr.write(ABINEST_USAGE);
+        return 1;
+      }
+      await packPlugin(cwd, { outDir: outDir && resolve(cwd, outDir) }, logger, (root, l) =>
+        buildPlugin(root, l, run),
+      );
       return 0;
     }
     if (command === "build") {
@@ -57,6 +72,16 @@ export async function runAbinest(
     }
     return 1;
   }
+}
+
+/** `undefined` without `--out`, `null` when `--out` has no value. */
+function packOutDir(args: string[]): string | undefined | null {
+  const index = args.indexOf("--out");
+  if (index < 0) {
+    return undefined;
+  }
+  const value = args[index + 1];
+  return value && !value.startsWith("-") ? value : null;
 }
 
 function migrateCreateOnlyName(args: string[]): string | undefined {
