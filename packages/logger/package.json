@@ -1,6 +1,6 @@
 {
   "name": "@abinest/logger",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "description": "Shared Pino logger configuration: structured JSON (prod) / pretty (dev), secret redaction and correlation fields",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

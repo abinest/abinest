@@ -1,6 +1,6 @@
 {
   "name": "@abinest/plugin-sdk-server",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "description": "Server plugin author SDK",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

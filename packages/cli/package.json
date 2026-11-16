@@ -1,6 +1,6 @@
 {
   "name": "@abinest/cli",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "description": "Bundle first-party plugins: server entry to dist/index.js, optional panel entry to dist/ui.js",
   "bin": {
     "abinest": "./dist/bin.js"
