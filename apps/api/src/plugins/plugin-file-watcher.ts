@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { PLUGIN_ENTRY } from "@abinest/plugin-sdk-server";
+import { PLUGIN_ENTRY } from "@abinest/contracts";
 import { Logger } from "@nestjs/common";
 
 import { type DiscoveredPlugin } from "./plugin-host";

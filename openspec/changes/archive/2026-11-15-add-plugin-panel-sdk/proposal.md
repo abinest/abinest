@@ -33,4 +33,4 @@ Out of scope: additional slots, plugin routes or pages in the panel, live unregi
 - **Panel:** `apps/panel` gets a plugin loader, a registry, the shared dependency global, the `PluginSlot` component, and an edit to the room header actions in `RoomView.vue`. Panel bundle note: `naive-ui` is exposed through a lazily loaded chunk, so plugins do not defeat tree-shaking for users without plugin UI.
 - **Hello plugin:** new `src/ui.ts`, `HelloRoomButton.vue`, `ui: true` in its manifest, a `zod` dependency for query parsing, and `vue-tsc` typecheck.
 - **Database:** none. `HelloCall.roomId` is already indexed. No Prisma model, migration or backfill changes.
-- **Related change:** `decouple-package-versions-plugin-compat` owns the general plugin/host compatibility rule. This change only declares peer ranges.
+- **Compatibility:** the general plugin/host compatibility rule belongs to a later change. This change only declares peer ranges.

@@ -67,7 +67,12 @@ describe("PluginsService", () => {
     return {
       pluginId: "hello",
       root: "/plugins/hello",
-      manifest: { id: "hello", version: "0.0.1", ...manifest },
+      manifest: {
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        ...manifest,
+      },
     };
   }
 

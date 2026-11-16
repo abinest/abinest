@@ -1,12 +1,8 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import {
-  PLUGIN_ENTRY,
-  pluginManifestSchema,
-  type PluginDb,
-  type PluginManifest,
-} from "@abinest/plugin-sdk-server";
+import { PLUGIN_ENTRY, pluginManifestSchema, type PluginManifest } from "@abinest/contracts";
+import { type PluginDb } from "@abinest/plugin-sdk-server";
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
 import { AppConfigService } from "../config/app-config.service";

@@ -1,7 +1,11 @@
 import { randomBytes } from "node:crypto";
 
-import { ErrorCode, type PluginInstallItem, type PluginInstallList } from "@abinest/contracts";
-import { type PluginManifest } from "@abinest/plugin-sdk-server";
+import {
+  ErrorCode,
+  type PluginInstallItem,
+  type PluginInstallList,
+  type PluginManifest,
+} from "@abinest/contracts";
 import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import * as argon2 from "argon2";
 

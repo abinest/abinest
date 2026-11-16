@@ -35,7 +35,15 @@ async function writePlugin(
 ): Promise<void> {
   const root = join(dir, id);
   await mkdir(join(root, "dist"), { recursive: true });
-  await writeFile(join(root, "plugin.json"), JSON.stringify({ id, version: "0.0.1", ...manifest }));
+  await writeFile(
+    join(root, "plugin.json"),
+    JSON.stringify({
+      id,
+      version: "0.0.1",
+      engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      ...manifest,
+    }),
+  );
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(root, name), content);
   }

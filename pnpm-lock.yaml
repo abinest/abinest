@@ -382,12 +382,12 @@ importers:
 
   packages/cli:
     dependencies:
+      '@abinest/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@abinest/logger':
         specifier: workspace:*
         version: link:../logger
-      '@abinest/plugin-sdk-server':
-        specifier: workspace:*
-        version: link:../plugin-sdk-server
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
         version: 6.0.9(vite@8.3.3(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0)(terser@5.51.2))(vue@3.5.45(typescript@5.9.3))
@@ -428,6 +428,9 @@ importers:
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
+      semver:
+        specifier: ^7.8.5
+        version: 7.8.5
       zod:
         specifier: ^4.4.3
         version: 4.6.5
@@ -438,6 +441,12 @@ importers:
       '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.1
+      '@types/semver':
+        specifier: ^7.8.0
+        version: 7.8.0
       eslint:
         specifier: ^10.7.0
         version: 10.12.0(jiti@2.7.0)
@@ -2822,6 +2831,9 @@ packages:
 
   '@types/relateurl@0.2.33':
     resolution: {integrity: sha512-bTQCKsVbIdzLqZhLkF5fcJQreE4y1ro4DIyVrlDNSCJRRwHhB8Z+4zXXa8jN6eDvc2HbRsEYgbvrnGvi54EpSw==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/send@1.2.1':
     resolution: {integrity: sha512-arsCikDvlU99zl1g69TcAB3mzZPpxgw0UQnaHeC1Nwb015xp8bknZv5rIfri9xTOcMuaVgvabfIRA7PSZVuZIQ==}
@@ -9898,6 +9910,8 @@ snapshots:
       csstype: 3.2.3
 
   '@types/relateurl@0.2.33': {}
+
+  '@types/semver@7.8.0': {}
 
   '@types/send@1.2.1':
     dependencies:

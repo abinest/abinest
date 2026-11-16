@@ -1,8 +1,13 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { ErrorCode, type PluginUiEntry, type PluginUiList } from "@abinest/contracts";
-import { PLUGIN_UI_ENTRY, PLUGIN_UI_STYLE } from "@abinest/plugin-sdk-server";
+import {
+  ErrorCode,
+  PLUGIN_UI_ENTRY,
+  PLUGIN_UI_STYLE,
+  type PluginUiEntry,
+  type PluginUiList,
+} from "@abinest/contracts";
 import { Controller, Get, Param, Res, StreamableFile } from "@nestjs/common";
 import { type Response } from "express";
 

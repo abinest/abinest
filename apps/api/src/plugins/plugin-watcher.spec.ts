@@ -24,7 +24,11 @@ function fakeWatch() {
 }
 
 function plugin(id: string) {
-  return { pluginId: id, root: `/plugins/${id}`, manifest: { id, version: "0.0.1" } };
+  return {
+    pluginId: id,
+    root: `/plugins/${id}`,
+    manifest: { id, version: "0.0.1", engines: { core: "^0.1.0", sdk: "^0.1.0" } },
+  };
 }
 
 describe("PluginFileWatcher", () => {

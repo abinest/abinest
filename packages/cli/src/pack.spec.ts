@@ -57,7 +57,12 @@ async function withPlugin(
     await mkdir(root, { recursive: true });
     await writeFile(
       join(root, "plugin.json"),
-      JSON.stringify({ id: "hello", version: "0.0.1", ...options.manifest }),
+      JSON.stringify({
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        ...options.manifest,
+      }),
     );
     const files = { ...BASE_FILES, ...options.files };
     for (const [path, content] of Object.entries(files)) {
@@ -274,6 +279,31 @@ describe("packPlugin", () => {
         [],
       );
     });
+  });
+
+  it("writes nothing when engines is missing", async () => {
+    await withPlugin({ manifest: { engines: undefined } }, async (root) => {
+      await assert.rejects(() => pack(root));
+      assert.equal(await exists(join(root, "out")), false);
+      assert.deepEqual(
+        (await readdir(root)).filter((name) => name.includes(".tgz")),
+        [],
+      );
+    });
+  });
+
+  it("writes nothing when an engines range is invalid", async () => {
+    await withPlugin(
+      { manifest: { engines: { core: "^0.1.0", sdk: "not a range" } } },
+      async (root) => {
+        await assert.rejects(() => pack(root));
+        assert.equal(await exists(join(root, "out")), false);
+        assert.deepEqual(
+          (await readdir(root)).filter((name) => name.includes(".tgz")),
+          [],
+        );
+      },
+    );
   });
 
   it("runs the build before collecting files", async () => {

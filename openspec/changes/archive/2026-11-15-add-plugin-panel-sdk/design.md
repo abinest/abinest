@@ -23,7 +23,7 @@ See proposal.md (Why). The current state that shapes the approach:
 **Non-Goals:**
 - No sandboxing. Plugin panel code is trusted first-party code with full access to the page and the session, the same trust level as the server worker, which is also not a security boundary.
 - No i18n sharing. Hello's strings are English only. vue-i18n, vue-query and the router stay host-private.
-- No runtime Vue version negotiation. The peer ranges in `@abinest/plugin-sdk-panel` carry compatibility. Enforcing them belongs to `decouple-package-versions-plugin-compat`.
+- No runtime Vue version negotiation. The peer ranges in `@abinest/plugin-sdk-panel` carry compatibility. Enforcing them belongs to a later change.
 
 ## Decisions
 
@@ -116,7 +116,7 @@ The host builds `ctx.api` per plugin on top of the existing axios instance, so c
 
 ## Risks / Trade-offs
 
-- [The SFC compiler output depends on Vue runtime internals, so a plugin built against a newer Vue may break on an older host.] → The SDK peer range is `^3.5.0`, matching the panel. The host publishes `versions` on `window.__ABINEST__` for later enforcement in `decouple-package-versions-plugin-compat`.
+- [The SFC compiler output depends on Vue runtime internals, so a plugin built against a newer Vue may break on an older host.] → The SDK peer range is `^3.5.0`, matching the panel. The host publishes `versions` on `window.__ABINEST__` for later enforcement by a separate change.
 - [Enumerating `naive-ui` exports in Node may touch browser globals.] → Naive UI supports SSR, so a Node import is expected to work. If it does not, the CLI fails the build with a clear message, and the fallback is a checked-in export list generated from the panel's installed version.
 - [Full trust: a plugin can read the DOM, call any host API as the user, and mutate `window.__ABINEST__`.] → Accepted for first-party plugins. The design and docs state it explicitly.
 - [Plugin UI is English-only and has no shared query cache.] → Accepted for the first slot. Sharing i18n and query is future work.

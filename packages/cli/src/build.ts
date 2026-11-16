@@ -3,7 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { type PluginManifest, pluginManifestSchema } from "@abinest/plugin-sdk-server";
+import { type PluginManifest, pluginManifestSchema } from "@abinest/contracts";
 import * as esbuild from "esbuild";
 
 import { PluginBuildError } from "./errors.js";

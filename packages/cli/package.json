@@ -22,8 +22,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@abinest/contracts": "workspace:*",
     "@abinest/logger": "workspace:*",
-    "@abinest/plugin-sdk-server": "workspace:*",
     "@vitejs/plugin-vue": "^6.0.9",
     "esbuild": "^0.28.2",
     "tar": "^7.5.23",

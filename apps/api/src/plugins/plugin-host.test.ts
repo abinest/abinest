@@ -69,7 +69,12 @@ function launchPlugin(
   return host.launch({
     pluginId,
     root,
-    manifest: { id: pluginId, version: options.version ?? "0.0.1", storage: options.storage },
+    manifest: {
+      id: pluginId,
+      version: options.version ?? "0.0.1",
+      engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      storage: options.storage,
+    },
   });
 }
 
@@ -624,8 +629,16 @@ describe("PluginHost discovery and launch", () => {
 
   it("discovers valid folders and skips invalid or mismatched ones", async () => {
     await withDir(async (dir) => {
-      await writeFolder(dir, "hello", { id: "hello", version: "0.0.1" });
-      await writeFolder(dir, "mismatch", { id: "other", version: "0.0.1" });
+      await writeFolder(dir, "hello", {
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      });
+      await writeFolder(dir, "mismatch", {
+        id: "other",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      });
       await writeFolder(dir, "broken", { id: "broken" });
       await writeFolder(dir, "nomanifest", null);
       await writeFile(join(dir, "stray.txt"), "x");
@@ -640,6 +653,36 @@ describe("PluginHost discovery and launch", () => {
     });
   });
 
+  it("skips a manifest without engines or with an invalid range", async () => {
+    await withDir(async (dir) => {
+      await writeFolder(dir, "noengines", { id: "noengines", version: "0.0.1" });
+      await writeFolder(dir, "badrange", {
+        id: "badrange",
+        version: "0.0.1",
+        engines: { core: "not a range", sdk: "^0.1.0" },
+      });
+      const { host } = createHost({ pluginsDir: dir });
+      assert.deepEqual(await host.discover(), []);
+      assert.equal(await host.find("noengines"), null);
+    });
+  });
+
+  it("discovers a plugin whose valid engines no real version satisfies", async () => {
+    await withDir(async (dir) => {
+      await writeFolder(dir, "hello", {
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^99.0.0", sdk: "^99.0.0" },
+      });
+      const { host } = createHost({ pluginsDir: dir });
+      const found = await host.discover();
+      assert.deepEqual(
+        found.map((plugin) => plugin.pluginId),
+        ["hello"],
+      );
+    });
+  });
+
   it("discovers nothing when the plugins dir is unreadable", async () => {
     const { host } = createHost({ pluginsDir: "/nonexistent/plugins-dir" });
     assert.deepEqual(await host.discover(), []);
@@ -647,8 +690,16 @@ describe("PluginHost discovery and launch", () => {
 
   it("finds one plugin by id and rejects a mismatched manifest", async () => {
     await withDir(async (dir) => {
-      await writeFolder(dir, "hello", { id: "hello", version: "0.0.2" });
-      await writeFolder(dir, "mismatch", { id: "other", version: "0.0.1" });
+      await writeFolder(dir, "hello", {
+        id: "hello",
+        version: "0.0.2",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      });
+      await writeFolder(dir, "mismatch", {
+        id: "other",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      });
       const { host } = createHost({ pluginsDir: dir });
       assert.equal((await host.find("hello"))?.manifest.version, "0.0.2");
       assert.equal(await host.find("mismatch"), null);
@@ -658,7 +709,11 @@ describe("PluginHost discovery and launch", () => {
 
   it("launches without creating a schema when storage is omitted", async () => {
     await withDir(async (dir) => {
-      await writeFolder(dir, "hello", { id: "hello", version: "0.0.1" });
+      await writeFolder(dir, "hello", {
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      });
       const { host, routes, sql } = createHost({ pluginsDir: dir });
       const found = await host.discover();
       try {
@@ -676,6 +731,7 @@ describe("PluginHost discovery and launch", () => {
       const root = await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
         storage: true,
       });
       await writeFile(
@@ -705,6 +761,7 @@ describe("PluginHost discovery and launch", () => {
       const root = await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
         storage: true,
       });
       await writeFile(
@@ -731,7 +788,12 @@ describe("PluginHost discovery and launch", () => {
 
   it("does not start when creating the schema fails", async () => {
     await withDir(async (dir) => {
-      await writeFolder(dir, "hello", { id: "hello", version: "0.0.1", storage: true });
+      await writeFolder(dir, "hello", {
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        storage: true,
+      });
       const { host } = createHost({ pluginsDir: dir, failSchema: true });
       const found = await host.discover();
       assert.equal(await host.launch(found[0]), false);
@@ -741,7 +803,17 @@ describe("PluginHost discovery and launch", () => {
 
   it("does not create a schema when dist/index.js is missing", async () => {
     await withDir(async (dir) => {
-      await writeFolder(dir, "hello", { id: "hello", version: "0.0.1", storage: true }, false);
+      await writeFolder(
+        dir,
+        "hello",
+        {
+          id: "hello",
+          version: "0.0.1",
+          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+          storage: true,
+        },
+        false,
+      );
       const { host, sql } = createHost({ pluginsDir: dir });
       const found = await host.discover();
       assert.equal(await host.launch(found[0]), false);
@@ -752,7 +824,11 @@ describe("PluginHost discovery and launch", () => {
 
   it("returns false and never throws when the plugin start fails", async () => {
     await withDir(async (dir) => {
-      const root = await writeFolder(dir, "hello", { id: "hello", version: "0.0.1" });
+      const root = await writeFolder(dir, "hello", {
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      });
       await writeFile(join(root, "dist/index.js"), plugin(`throw new Error("boom");`));
       const { host } = createHost({ pluginsDir: dir });
       const found = await host.discover();

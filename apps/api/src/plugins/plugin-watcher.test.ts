@@ -36,7 +36,13 @@ describe("PluginFileWatcher with chokidar", () => {
       100,
     );
     try {
-      watcher.start([{ pluginId: "hello", root, manifest: { id: "hello", version: "0.0.1" } }]);
+      watcher.start([
+        {
+          pluginId: "hello",
+          root,
+          manifest: { id: "hello", version: "0.0.1", engines: { core: "^0.1.0", sdk: "^0.1.0" } },
+        },
+      ]);
       await new Promise((resolve) => setTimeout(resolve, 300));
       await mkdir(join(root, "dist"));
       await writeFile(join(root, "dist/index.js"), "export default {};");

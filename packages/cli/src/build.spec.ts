@@ -23,7 +23,7 @@ async function writeBundleFixture(pluginRoot: string): Promise<void> {
   await mkdir(join(pluginRoot, "node_modules/@abinest/plugin-sdk-server"), { recursive: true });
   await writeFile(
     join(pluginRoot, "plugin.json"),
-    JSON.stringify({ id: "hello", version: "0.0.1" }),
+    JSON.stringify({ id: "hello", version: "0.0.1", engines: { core: "^0.1.0", sdk: "^0.1.0" } }),
   );
   await writeFile(
     join(pluginRoot, "node_modules/cjs-dep/index.js"),
@@ -65,7 +65,11 @@ describe("buildPlugin", () => {
       await mkdir(join(pluginRoot, "src"), { recursive: true });
       await writeFile(
         join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "hello", version: "0.0.1" }),
+        JSON.stringify({
+          id: "hello",
+          version: "0.0.1",
+          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        }),
       );
       await writeFile(
         join(pluginRoot, "src/index.ts"),
@@ -134,7 +138,11 @@ describe("buildPlugin", () => {
       await mkdir(join(pluginRoot, "src"), { recursive: true });
       await writeFile(
         join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "hello", version: "0.0.1" }),
+        JSON.stringify({
+          id: "hello",
+          version: "0.0.1",
+          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        }),
       );
       await writeFile(join(pluginRoot, "src/index.ts"), `export default { start() {} };\n`);
       await buildPlugin(pluginRoot);
@@ -169,7 +177,8 @@ describe("Prisma independence", () => {
       await mkdir(join(pluginRoot, "prisma"), { recursive: true });
       await writeFile(join(pluginRoot, "prisma/schema.prisma"), "this is not a valid schema\n");
       context = await watchPlugin(pluginRoot);
-      await access(join(pluginRoot, "dist/index.js"));
+      // esbuild's watch() resolves before the first build has written its output.
+      await waitForFileMatch(join(pluginRoot, "dist/index.js"), /cjs-dep:/);
     } finally {
       await context?.dispose();
       await rm(parent, { recursive: true, force: true });
@@ -186,7 +195,11 @@ describe("watchPlugin", () => {
       await mkdir(join(pluginRoot, "src"), { recursive: true });
       await writeFile(
         join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "hello", version: "0.0.1" }),
+        JSON.stringify({
+          id: "hello",
+          version: "0.0.1",
+          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        }),
       );
       await writeFile(
         join(pluginRoot, "src/index.ts"),
@@ -242,7 +255,11 @@ describe("watchPlugin", () => {
       await mkdir(join(pluginRoot, "src"), { recursive: true });
       await writeFile(
         join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "hello", version: "0.0.1" }),
+        JSON.stringify({
+          id: "hello",
+          version: "0.0.1",
+          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        }),
       );
       await writeFile(join(pluginRoot, "src/index.ts"), `export default { start() {} };\n`);
       context = await watchPlugin(pluginRoot);
@@ -320,6 +337,7 @@ async function panelFixture(
     JSON.stringify({
       id: "hello",
       version: "0.0.1",
+      engines: { core: "^0.1.0", sdk: "^0.1.0" },
       ...(options.ui === false ? {} : { ui: true }),
     }),
   );

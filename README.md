@@ -201,6 +201,16 @@ Scope satırı zorunludur: `@abinest/cli` bağımlılıkları (`@abinest/logger`
 
 `abinest build`, `watch` ve `pack` Prisma CLI'ı çağırmaz. Plugin kaynağı üretilmiş Prisma client'ını import ediyorsa `prisma generate --config prisma.config.ts` adımını plugin geliştiricisi build'den önce kendisi çalıştırır (örneğin `build` ve `dev` script'lerinin başında).
 
+`plugin.json` içinde `engines.core` ve `engines.sdk` zorunludur. İkisi de geçerli bir semver aralığıdır (`^0.1.0`, `>=0.1.0 <1.0.0`, `*`). Eksik, boş ya da geçersiz bir aralık manifesti reddettirir: host plugin'i atlar, `abinest build`, `watch` ve `pack` hata verir. Aralıklar şimdilik yalnız doğrulanır; host kendi sürümüyle karşılaştırmaz, bu sonraki bir değişikliğe aittir. Manifest şeması `@abinest/contracts` içindeki `pluginManifestSchema`'dır.
+
+```json
+{
+  "id": "hello",
+  "version": "0.0.1",
+  "engines": { "core": "^0.1.0", "sdk": "^0.1.0" }
+}
+```
+
 `abinest pack` önce `abinest build` ile aynı build'i çalıştırır, sonra yayına hazır bir arşiv üretir. Build hata verirse arşiv yazılmaz.
 
 ```bash
