@@ -6,8 +6,8 @@ const validData = {
   root: "/plugins/hello",
   entry: "/plugins/hello/dist/index.js",
   db: {
-    url: "postgresql://u:p@h:5432/d?schema=plugin_hello",
-    schema: "plugin_hello",
+    url: "postgresql://u:p@h:5432/d?schema=p_hello",
+    schema: "p_hello",
     migrate: true,
   },
 };

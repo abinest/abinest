@@ -389,3 +389,7 @@ abinest/
   `prisma.config.ts`'in `prisma/config` import'u `node_modules`'suz arşivde çözülmez),
   worker'da `--enable-source-maps`, arşivin API tarafından indirilip kurulması, imza, host API
   uyumluluğu ve sürüm kaynağı (`plugin.json` mı `package.json` mı).
+- `2026-11-16` — Bundler Prisma'dan bağımsız (`cli-build-prisma-independent`): `abinest build` /
+  `watch` / `pack` artık `prisma generate` çalıştırmaz ve `prisma/` değişikliklerine tepki vermez;
+  client üretimi plugin geliştiricisinin sorumluluğundadır. `abinest migrate --create-only` Prisma
+  CLI'ı kullanmaya devam eder.

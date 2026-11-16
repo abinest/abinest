@@ -70,7 +70,7 @@ export class PluginHost implements OnModuleDestroy {
         continue;
       }
       if (plugin.manifest.id !== entry.name) {
-        this.logger.warn(`skip plugin folder ${entry.name}: manifest id is ${plugin.manifest.id}`);
+        this.logger.warn(`skip plugin folders ${entry.name}: manifest id is ${plugin.manifest.id}`);
         continue;
       }
       found.push(plugin);

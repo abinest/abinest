@@ -8,7 +8,7 @@ on:
       dist_tag:
         description: "npm dist-tag and version suffix"
         required: true
-        default: SNAPSHOT
+        default: snapshot
         type: string
       publish_images:
         description: "Also build and push api/panel Docker images"

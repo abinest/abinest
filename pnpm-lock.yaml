@@ -548,76 +548,6 @@ importers:
 
   packages/tsconfig: {}
 
-  plugins/hello:
-    dependencies:
-      '@abinest/plugin-sdk-panel':
-        specifier: workspace:*
-        version: link:../../packages/plugin-sdk-panel
-      '@abinest/plugin-sdk-server':
-        specifier: workspace:*
-        version: link:../../packages/plugin-sdk-server
-      '@lucide/vue':
-        specifier: ^1.52.0
-        version: 1.52.0(vue@3.5.45(typescript@5.9.3))
-      '@prisma/adapter-pg':
-        specifier: ^7.10.0
-        version: 7.10.0
-      '@prisma/client':
-        specifier: ^7.10.0
-        version: 7.10.0(prisma@7.10.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(typescript@5.9.3)
-      naive-ui:
-        specifier: ^2.45.3
-        version: 2.45.3(vue@3.5.45(typescript@5.9.3))
-      pg:
-        specifier: ^8.23.1
-        version: 8.23.1
-      vue:
-        specifier: ^3.5.45
-        version: 3.5.45(typescript@5.9.3)
-      zod:
-        specifier: ^4.6.5
-        version: 4.6.5
-    devDependencies:
-      '@abinest/cli':
-        specifier: workspace:*
-        version: link:../../packages/cli
-      '@abinest/eslint-config':
-        specifier: workspace:*
-        version: link:../../packages/eslint-config
-      '@abinest/tsconfig':
-        specifier: workspace:*
-        version: link:../../packages/tsconfig
-      '@types/node':
-        specifier: ^24.19.1
-        version: 24.19.1
-      eslint:
-        specifier: ^10.7.0
-        version: 10.12.0(jiti@2.7.0)
-      eslint-plugin-prettier:
-        specifier: ^5.5.6
-        version: 5.5.6(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@10.12.0(jiti@2.7.0)))(eslint@10.12.0(jiti@2.7.0))(prettier@3.9.9)
-      eslint-plugin-vue:
-        specifier: ^10.11.1
-        version: 10.11.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.12.0(jiti@2.7.0))(vue-eslint-parser@10.4.1(eslint@10.12.0(jiti@2.7.0)))
-      prettier:
-        specifier: ^3.9.9
-        version: 3.9.9
-      prisma:
-        specifier: ^7.10.0
-        version: 7.10.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3)
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      typescript-eslint:
-        specifier: ^8.71.1
-        version: 8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@5.9.3)
-      vue-eslint-parser:
-        specifier: ^10.4.1
-        version: 10.4.1(eslint@10.12.0(jiti@2.7.0))
-      vue-tsc:
-        specifier: ^3.3.12
-        version: 3.3.12(typescript@5.9.3)
-
 packages:
 
   '@angular-devkit/core@19.2.24':
@@ -8841,10 +8771,6 @@ snapshots:
   '@lucide/vue@1.52.0(vue@3.5.43(typescript@5.9.3))':
     dependencies:
       vue: 3.5.43(typescript@5.9.3)
-
-  '@lucide/vue@1.52.0(vue@3.5.45(typescript@5.9.3))':
-    dependencies:
-      vue: 3.5.45(typescript@5.9.3)
 
   '@lukeed/csprng@1.1.0': {}
 

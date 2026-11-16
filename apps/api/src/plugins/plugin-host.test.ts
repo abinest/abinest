@@ -12,8 +12,8 @@ import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
 const TEST_DB = {
-  url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
-  schema: "plugin_hello",
+  url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=p_hello",
+  schema: "p_hello",
   migrate: false,
 };
 
@@ -688,10 +688,10 @@ describe("PluginHost discovery and launch", () => {
       try {
         const found = await host.discover();
         assert.equal(await host.launch(found[0]), true);
-        assert.deepEqual(sql, ['CREATE SCHEMA IF NOT EXISTS "plugin_hello"']);
+        assert.deepEqual(sql, ['CREATE SCHEMA IF NOT EXISTS "p_hello"']);
         assert.deepEqual(await call(routes, "/db"), {
-          schema: "plugin_hello",
-          url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
+          schema: "p_hello",
+          url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=p_hello",
           migrate: true,
         });
       } finally {
@@ -717,10 +717,10 @@ describe("PluginHost discovery and launch", () => {
       try {
         const found = await host.discover();
         assert.equal(await host.launch(found[0], { migrate: false }), true);
-        assert.deepEqual(sql, ['CREATE SCHEMA IF NOT EXISTS "plugin_hello"']);
+        assert.deepEqual(sql, ['CREATE SCHEMA IF NOT EXISTS "p_hello"']);
         assert.deepEqual(await call(routes, "/db"), {
-          schema: "plugin_hello",
-          url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=plugin_hello",
+          schema: "p_hello",
+          url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=p_hello",
           migrate: false,
         });
       } finally {

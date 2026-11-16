@@ -199,6 +199,8 @@ Scope satırı zorunludur: `@abinest/cli` bağımlılıkları (`@abinest/logger`
 
 `abinest build` server girişini (`src/index.ts`) bağımlılıklarıyla birlikte tek bir `dist/index.js` içine gömer. Yalnız Node.js yerleşik modülleri dışarıda kalır; bundle `node_modules` olmadan çalışır. Native addon (`.node`) desteklenmez. Source map `dist/index.js.map` olarak yazılır, minify yapılmaz.
 
+`abinest build`, `watch` ve `pack` Prisma CLI'ı çağırmaz. Plugin kaynağı üretilmiş Prisma client'ını import ediyorsa `prisma generate --config prisma.config.ts` adımını plugin geliştiricisi build'den önce kendisi çalıştırır (örneğin `build` ve `dev` script'lerinin başında).
+
 `abinest pack` önce `abinest build` ile aynı build'i çalıştırır, sonra yayına hazır bir arşiv üretir. Build hata verirse arşiv yazılmaz.
 
 ```bash

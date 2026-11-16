@@ -305,13 +305,15 @@ describe("packPlugin", () => {
     });
   });
 
-  it("fails when the folder name differs from the manifest id", async () => {
+  it("names the archive from the manifest when the folder name differs from the id", async () => {
     await withPlugin({ folder: "hello-copy" }, async (root) => {
-      await assert.rejects(() => pack(root), /"hello".*"hello-copy"/);
-      assert.deepEqual(
-        (await readdir(root)).filter((name) => name.endsWith(".tgz")),
-        [],
-      );
+      const result = await pack(root);
+      assert.equal(result.file, join(root, "out", "hello-0.0.1.tgz"));
+      assert.deepEqual(await archivePaths(result.file), [
+        "dist/index.js",
+        "dist/index.js.map",
+        "plugin.json",
+      ]);
     });
   });
 

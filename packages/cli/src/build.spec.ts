@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { buildPlugin, generatePrismaIfPresent, PluginBuildError, watchPlugin } from "./build.js";
+import { buildPlugin, watchPlugin } from "./build.js";
 
 async function writeBundleFixture(pluginRoot: string): Promise<void> {
   await mkdir(join(pluginRoot, "src"), { recursive: true });
@@ -127,59 +127,51 @@ describe("buildPlugin", () => {
     }
   });
 
-  it("does not write a bundle when folder and id mismatch", async () => {
+  it("builds when the folder name differs from the manifest id", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
-    const pluginRoot = join(parent, "hello");
+    const pluginRoot = join(parent, "hello-plugin");
     try {
       await mkdir(join(pluginRoot, "src"), { recursive: true });
       await writeFile(
         join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "other", version: "0.0.1" }),
+        JSON.stringify({ id: "hello", version: "0.0.1" }),
       );
       await writeFile(join(pluginRoot, "src/index.ts"), `export default { start() {} };\n`);
-      await assert.rejects(() => buildPlugin(pluginRoot), PluginBuildError);
-      await assert.rejects(() => readFile(join(pluginRoot, "dist/index.js")));
+      await buildPlugin(pluginRoot);
+      await access(join(pluginRoot, "dist/index.js"));
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
   });
 });
 
-describe("generatePrismaIfPresent", () => {
-  it("skips generate when prisma/schema.prisma is absent", async () => {
+describe("Prisma independence", () => {
+  it("buildPlugin ignores prisma/schema.prisma and writes dist/index.js", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
     const pluginRoot = join(parent, "hello");
-    const ran: string[][] = [];
     try {
-      await mkdir(pluginRoot, { recursive: true });
-      const generated = await generatePrismaIfPresent(pluginRoot, async (args) => {
-        ran.push(args);
-      });
-      assert.equal(generated, false);
-      assert.deepEqual(ran, []);
+      await writeBundleFixture(pluginRoot);
+      await mkdir(join(pluginRoot, "prisma"), { recursive: true });
+      await writeFile(join(pluginRoot, "prisma/schema.prisma"), "this is not a valid schema\n");
+      await buildPlugin(pluginRoot);
+      await access(join(pluginRoot, "dist/index.js"));
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
   });
 
-  it("runs prisma generate when prisma/schema.prisma exists", async () => {
+  it("watchPlugin ignores prisma/schema.prisma and writes dist/index.js", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
     const pluginRoot = join(parent, "hello");
-    const ran: { args: string[]; cwd: string }[] = [];
+    let context: Awaited<ReturnType<typeof watchPlugin>> | undefined;
     try {
+      await writeBundleFixture(pluginRoot);
       await mkdir(join(pluginRoot, "prisma"), { recursive: true });
-      await writeFile(
-        join(pluginRoot, "prisma/schema.prisma"),
-        'datasource db { provider = "postgresql" }\n',
-      );
-      const generated = await generatePrismaIfPresent(pluginRoot, async (args, cwd) => {
-        ran.push({ args, cwd });
-      });
-      assert.equal(generated, true);
-      assert.deepEqual(ran, [
-        { args: ["generate", "--config", "prisma.config.ts"], cwd: pluginRoot },
-      ]);
+      await writeFile(join(pluginRoot, "prisma/schema.prisma"), "this is not a valid schema\n");
+      context = await watchPlugin(pluginRoot);
+      await access(join(pluginRoot, "dist/index.js"));
     } finally {
+      await context?.dispose();
       await rm(parent, { recursive: true, force: true });
     }
   });
@@ -242,19 +234,21 @@ describe("watchPlugin", () => {
     }
   });
 
-  it("does not write a bundle when folder and id mismatch", async () => {
+  it("watches when the folder name differs from the manifest id", async () => {
     const parent = await mkdtemp(join(tmpdir(), "plugins-"));
-    const pluginRoot = join(parent, "hello");
+    const pluginRoot = join(parent, "hello-plugin");
+    let context: Awaited<ReturnType<typeof watchPlugin>> | undefined;
     try {
       await mkdir(join(pluginRoot, "src"), { recursive: true });
       await writeFile(
         join(pluginRoot, "plugin.json"),
-        JSON.stringify({ id: "other", version: "0.0.1" }),
+        JSON.stringify({ id: "hello", version: "0.0.1" }),
       );
       await writeFile(join(pluginRoot, "src/index.ts"), `export default { start() {} };\n`);
-      await assert.rejects(() => watchPlugin(pluginRoot), PluginBuildError);
-      await assert.rejects(() => readFile(join(pluginRoot, "dist/index.js")));
+      context = await watchPlugin(pluginRoot);
+      await waitForFileMatch(join(pluginRoot, "dist/index.js"), /start/);
     } finally {
+      await context?.dispose();
       await rm(parent, { recursive: true, force: true });
     }
   });

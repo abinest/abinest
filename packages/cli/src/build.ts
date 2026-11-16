@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
-import { access, mkdir, readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { type PluginManifest, pluginManifestSchema } from "@abinest/plugin-sdk-server";
@@ -38,19 +38,6 @@ export async function runPrismaCli(args: string[], cwd: string): Promise<void> {
   }
 }
 
-export async function generatePrismaIfPresent(
-  root: string,
-  run: PrismaCliRunner = runPrismaCli,
-): Promise<boolean> {
-  try {
-    await access(join(root, "prisma/schema.prisma"));
-  } catch {
-    return false;
-  }
-  await run(["generate", "--config", "prisma.config.ts"], root);
-  return true;
-}
-
 export async function createOnlyMigration(
   root: string,
   name: string,
@@ -62,10 +49,8 @@ export async function createOnlyMigration(
 export async function buildPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
-  run: PrismaCliRunner = runPrismaCli,
 ): Promise<void> {
   const { root, id, ui } = await preparePluginRoot(pluginRoot);
-  await generatePrismaIfPresent(root, run);
   await esbuild.build(esbuildOptions(root));
   log.info("built dist/index.js", { pluginId: id, out: "dist/index.js" });
   if (ui) {
@@ -81,10 +66,8 @@ export interface PluginWatcher {
 export async function watchPlugin(
   pluginRoot: string,
   log: BundlerLogger = silentBundlerLogger,
-  run: PrismaCliRunner = runPrismaCli,
 ): Promise<PluginWatcher> {
   const { root, id, ui } = await preparePluginRoot(pluginRoot);
-  await generatePrismaIfPresent(root, run);
   log.info("watching plugin", {
     pluginId: id,
     root,
@@ -136,15 +119,8 @@ export async function loadPluginManifest(
   pluginRoot: string,
 ): Promise<{ root: string; manifest: PluginManifest }> {
   const root = pluginRoot.replace(/\/$/, "");
-  const folder = basename(root);
   const raw = await readFile(join(root, "plugin.json"), "utf8");
   const manifest = pluginManifestSchema.parse(JSON.parse(raw) as unknown);
-
-  if (manifest.id !== folder) {
-    throw new PluginBuildError(
-      `plugin.json id "${manifest.id}" must match folder name "${folder}"`,
-    );
-  }
   return { root, manifest };
 }
 

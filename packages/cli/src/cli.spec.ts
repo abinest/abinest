@@ -134,6 +134,32 @@ describe("runAbinest", () => {
     }
   });
 
+  it("does not call the Prisma runner for build or pack when a schema exists", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "cli-pack-"));
+    const root = join(parent, "hello");
+    const ran: string[][] = [];
+    try {
+      await mkdir(join(root, "src"), { recursive: true });
+      await mkdir(join(root, "prisma"), { recursive: true });
+      await writeFile(join(root, "plugin.json"), JSON.stringify({ id: "hello", version: "0.0.1" }));
+      await writeFile(join(root, "src/index.ts"), "export default { start() {} };\n");
+      await writeFile(join(root, "prisma/schema.prisma"), "this is not a valid schema\n");
+      const stderr = {
+        write() {
+          return;
+        },
+      };
+      const runner = async (args: string[]): Promise<void> => {
+        ran.push(args);
+      };
+      assert.equal(await runAbinest("build", root, stderr, undefined, [], runner), 0);
+      assert.equal(await runAbinest("pack", root, stderr, undefined, [], runner), 0);
+      assert.deepEqual(ran, []);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
   it("writes the archive into --out when given", async () => {
     const parent = await mkdtemp(join(tmpdir(), "cli-pack-"));
     const root = join(parent, "hello");

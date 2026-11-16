@@ -45,16 +45,14 @@ export async function runAbinest(
         stderr.write(ABINEST_USAGE);
         return 1;
       }
-      await packPlugin(cwd, { outDir: outDir && resolve(cwd, outDir) }, logger, (root, l) =>
-        buildPlugin(root, l, run),
-      );
+      await packPlugin(cwd, { outDir: outDir && resolve(cwd, outDir) }, logger);
       return 0;
     }
     if (command === "build") {
-      await buildPlugin(cwd, logger, run);
+      await buildPlugin(cwd, logger);
       return 0;
     }
-    const context = await watchPlugin(cwd, logger, run);
+    const context = await watchPlugin(cwd, logger);
     await new Promise<void>((resolve) => {
       const shutdown = (): void => {
         logger.info("stopped watching");

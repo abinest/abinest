@@ -272,22 +272,26 @@ A plugin send MUST NOT persist when `personaUserId` is null, when the room is ar
 - **THEN** no message is persisted
 
 ### Requirement: Plugin tables use a dedicated Postgres schema
-A plugin that persists data MUST store tables only in Postgres schema `plugin_` plus its `pluginId` with each `-` replaced by `_` (hello → `plugin_hello`). That schema MUST NOT be `public`. The host API Prisma schema MUST NOT declare those models. No backfill MUST run.
+A plugin that persists data MUST store tables only in Postgres schema `p_` plus its `pluginId` with each `-` replaced by `_` (hello → `p_hello`). That schema MUST NOT be `public`. The host API Prisma schema MUST NOT declare those models. No backfill and no rename of previously used `plugin_<id>` schemas MUST run.
 
 #### Scenario: Hello schema name
 - **WHEN** hello persists a call
-- **THEN** the row lives in Postgres schema `plugin_hello` and not in `public`
+- **THEN** the row lives in Postgres schema `p_hello` and not in `public`
+
+#### Scenario: Hyphenated id
+- **WHEN** a plugin with id `my-bot` persists data
+- **THEN** its tables live in Postgres schema `p_my_bot`
 
 #### Scenario: Host schema unchanged
 - **WHEN** hello's tables exist in the database
 - **THEN** the API Prisma schema still has no `HelloCall` model and `plugin_installs` columns are unchanged
 
 ### Requirement: Plugin schema is created then migrated before start
-Before calling `start` for an enabled plugin whose manifest `storage` is true, the host MUST create Postgres schema `plugin_<id>` if missing. On boot and on enable it MUST pass `db.migrate` true; on a reload it MUST pass `db.migrate` false. The plugin MUST apply its pending Prisma migrations in `start` (SDK `runPrismaMigration`) before serving routes whenever `db.migrate` is true. The plugin's `_prisma_migrations` table MUST live in that schema. The host MUST NOT spawn `migrate deploy`. When `storage` is omitted or false the host MUST NOT create a schema, MUST pass `db.migrate` false, and MUST still `start`.
+Before calling `start` for an enabled plugin whose manifest `storage` is true, the host MUST create Postgres schema `p_<id>` if missing. On boot and on enable it MUST pass `db.migrate` true; on a reload it MUST pass `db.migrate` false. The plugin MUST apply its pending Prisma migrations in `start` (SDK `runPrismaMigration`) before serving routes whenever `db.migrate` is true. The plugin's `_prisma_migrations` table MUST live in that schema. The host MUST NOT spawn `migrate deploy`. When `storage` is omitted or false the host MUST NOT create a schema, MUST pass `db.migrate` false, and MUST still `start`.
 
 #### Scenario: First hello start creates schema and table
-- **WHEN** hello is enabled with `storage` true and `plugin_hello` does not exist
-- **THEN** `plugin_hello` exists, hello `start` runs with `db.migrate` true, and `hello_calls` exists before hello serves routes
+- **WHEN** hello is enabled with `storage` true and `p_hello` does not exist
+- **THEN** `p_hello` exists, hello `start` runs with `db.migrate` true, and `hello_calls` exists before hello serves routes
 
 #### Scenario: Storage false skips schema
 - **WHEN** an enabled plugin has `dist/index.js` and `storage` false or omitted
@@ -295,13 +299,17 @@ Before calling `start` for an enabled plugin whose manifest `storage` is true, t
 
 #### Scenario: Reload keeps the schema and skips migrations
 - **WHEN** hello (`storage` true) is reloaded
-- **THEN** `plugin_hello` still exists and `start` runs with `db.migrate` false
+- **THEN** `p_hello` still exists and `start` runs with `db.migrate` false
+
+#### Scenario: Legacy schema is ignored
+- **WHEN** hello is enabled and a legacy `plugin_hello` schema exists with rows
+- **THEN** the host creates `p_hello` and migrates it from scratch, and leaves `plugin_hello` unchanged
 
 ### Requirement: Failed plugin migrate skips start
 If creating the plugin schema throws, the host MUST NOT call `start`. If applying migrations throws from plugin `start`, the host MUST treat that as a failed `start`. In both cases the host MUST leave `enabled` unchanged, MUST leave the API up, and MUST NOT serve that plugin's routes.
 
 #### Scenario: Bad migration leaves API up
-- **WHEN** hello is enabled and applying `plugin_hello` migrations throws
+- **WHEN** hello is enabled and applying `p_hello` migrations throws
 - **THEN** the API still listens and `GET /api/v1/ext/hello/ping` is not served by hello
 
 ### Requirement: Host does not recycle plugins on dist change
@@ -350,21 +358,21 @@ Disabling a plugin MUST NOT drop its Postgres schema or tables and MUST NOT dele
 
 #### Scenario: Disable keeps hello_calls
 - **WHEN** an admin disables hello after at least one `HelloCall` row exists
-- **THEN** schema `plugin_hello` and those rows still exist
+- **THEN** schema `p_hello` and those rows still exist
 
 ### Requirement: Start context exposes scoped db url and schema
 The object passed to plugin `start` MUST include `db.schema` equal to that plugin's Postgres schema name, `db.url` as a PostgreSQL connection string whose schema is that name, `db.migrate` as a boolean, and `root` as that plugin's directory. The host MUST NOT document `process.env.DATABASE_URL` as the plugin database API.
 
-#### Scenario: Hello start sees plugin_hello
+#### Scenario: Hello start sees p_hello
 - **WHEN** hello `start` runs after a successful migrate
-- **THEN** `db.schema` is `plugin_hello`, `db.url` targets schema `plugin_hello`, and `db.migrate` is true on that cold start
+- **THEN** `db.schema` is `p_hello`, `db.url` targets schema `p_hello`, and `db.migrate` is true on that cold start
 
 ### Requirement: HelloCall row shape
-The hello plugin Prisma model `HelloCall` MUST map to `plugin_hello.hello_calls` with required `id` string PK defaulting to cuid, required `roomId` string, required `messageId` string, required `userId` string, required `args` string defaulting to empty, and required `createdAt` datetime defaulting to now. It MUST index `roomId` and `createdAt`. It MUST NOT declare Prisma relations or foreign keys to host models. No `updatedAt`. No backfill.
+The hello plugin Prisma model `HelloCall` MUST map to `p_hello.hello_calls` with required `id` string PK defaulting to cuid, required `roomId` string, required `messageId` string, required `userId` string, required `args` string defaulting to empty, and required `createdAt` datetime defaulting to now. It MUST index `roomId` and `createdAt`. It MUST NOT declare Prisma relations or foreign keys to host models. No `updatedAt`. No backfill.
 
 #### Scenario: Fresh hello schema
-- **WHEN** hello migrations are applied to a database that had no `plugin_hello`
-- **THEN** `plugin_hello.hello_calls` has exactly those columns and indexes and contains no rows
+- **WHEN** hello migrations are applied to a database that had no `p_hello`
+- **THEN** `p_hello.hello_calls` has exactly those columns and indexes and contains no rows
 
 #### Scenario: No host foreign keys
 - **WHEN** a `HelloCall` row exists
@@ -374,7 +382,7 @@ The hello plugin Prisma model `HelloCall` MUST map to `plugin_hello.hello_calls`
 Hello's database change MUST be produced only by that plugin's Prisma create-only migration. The generated SQL MUST NOT be hand-edited. The migration MUST NOT insert, update, or delete rows.
 
 #### Scenario: Empty hello_calls after migrate
-- **WHEN** hello migrations are applied on an empty `plugin_hello`
+- **WHEN** hello migrations are applied on an empty `p_hello`
 - **THEN** `hello_calls` exists and has zero rows
 
 ### Requirement: Hello command persists a call
@@ -654,3 +662,22 @@ Hello's `room.header.actions` component MUST render an icon button with an acces
 #### Scenario: Watch uses the same bundle rules
 - **WHEN** `abinest watch` writes `dist/index.js` in hello
 - **THEN** the only external imports in it are Node.js built-in modules
+
+### Requirement: Abinest bundler commands are independent of Prisma
+`abinest build`, `abinest watch` and `abinest pack` MUST NOT invoke the Prisma CLI, whether or not `prisma/schema.prisma` exists. Generating the Prisma client is the plugin author's responsibility and MUST happen before these commands run. `abinest watch` MUST NOT rebuild, warn or otherwise react to changes under `prisma/`. `abinest migrate --create-only` is not a bundler command and keeps using the Prisma CLI.
+
+#### Scenario: Build with a Prisma schema present
+- **WHEN** `abinest build` runs in a plugin root that contains `prisma/schema.prisma`
+- **THEN** no Prisma CLI process is started and `dist/index.js` is written from the sources as they are
+
+#### Scenario: Build without a generated client
+- **WHEN** `abinest build` runs and `src/index.ts` imports generated Prisma client code that has not been generated
+- **THEN** the build fails with the bundler's module resolution error and does not run `prisma generate`
+
+#### Scenario: Watch ignores schema edits
+- **WHEN** `abinest watch` is running and `prisma/schema.prisma` changes
+- **THEN** no Prisma CLI process is started and no rebuild or warning is produced
+
+#### Scenario: Pack does not generate
+- **WHEN** `abinest pack` runs in a plugin root that contains `prisma/schema.prisma`
+- **THEN** no Prisma CLI process is started and the archive is written from the freshly bundled `dist/`
