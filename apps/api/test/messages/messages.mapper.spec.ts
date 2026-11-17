@@ -1,0 +1,139 @@
+import { messageMentionViewSchema, messageSchema } from "@abinest/contracts";
+
+import { toMessage, toMessageMentions } from "../../src/messages/messages.mapper";
+
+describe("toMessageMentions", () => {
+  it("maps public identity fields including a null avatar stamp", () => {
+    const views = toMessageMentions([
+      {
+        kind: "USER",
+        userId: "bob",
+        user: {
+          id: "bob",
+          email: "bob@example.com",
+          name: "Bob",
+          avatarUpdatedAt: null,
+        },
+      },
+    ]);
+
+    expect(views).toEqual([
+      {
+        userId: "bob",
+        label: "Bob",
+        email: "bob@example.com",
+        name: "Bob",
+        avatarUpdatedAt: null,
+      },
+    ]);
+    expect(messageMentionViewSchema.safeParse(views[0]).success).toBe(true);
+  });
+
+  it("serializes Date avatarUpdatedAt to ISO", () => {
+    const stamp = new Date("2026-04-01T00:00:00.000Z");
+    const views = toMessageMentions([
+      {
+        kind: "USER",
+        userId: "bob",
+        user: {
+          id: "bob",
+          email: "bob@example.com",
+          name: null,
+          avatarUpdatedAt: stamp,
+        },
+      },
+    ]);
+
+    expect(views[0]).toMatchObject({
+      userId: "bob",
+      label: "bob@example.com",
+      email: "bob@example.com",
+      name: null,
+      avatarUpdatedAt: "2026-04-01T00:00:00.000Z",
+    });
+    expect(messageMentionViewSchema.safeParse(views[0]).success).toBe(true);
+  });
+
+  it("rejects a mention view missing avatarUpdatedAt at the contract", () => {
+    expect(
+      messageMentionViewSchema.safeParse({
+        userId: "bob",
+        label: "Bob",
+        email: "bob@example.com",
+        name: "Bob",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("toMessage attachments", () => {
+  const createdAt = new Date("2026-01-02T00:00:00.000Z");
+
+  function file(id: string, position: number, mimeType = "image/png") {
+    return {
+      position,
+      file: {
+        id,
+        originalName: `${id}.bin`,
+        mimeType,
+        byteSize: 3,
+        createdAt,
+        storageKey: `files/${id}`,
+        uploadedById: "user-a",
+      },
+    };
+  }
+
+  function row(attachments: ReturnType<typeof file>[] = []) {
+    return {
+      id: "msg-1",
+      roomId: "room-1",
+      parentId: null,
+      title: "",
+      body: "bak",
+      sequence: 1,
+      lastActivityAt: createdAt,
+      createdAt,
+      updatedAt: createdAt,
+      editedAt: null,
+      author: {
+        id: "user-a",
+        email: "a@example.com",
+        name: "Ada",
+        avatarUpdatedAt: null,
+      },
+      mentions: [],
+      parent: null,
+      attachments,
+    };
+  }
+
+  it("returns an empty array when a message has no files", () => {
+    const message = toMessage(row(), "CHAT");
+    expect(message.attachments).toEqual([]);
+    expect(messageSchema.safeParse(message).success).toBe(true);
+  });
+
+  it("maps one file and omits storage fields", () => {
+    const message = toMessage(row([file("file-1", 0)]), "CHAT");
+    expect(message.attachments).toEqual([
+      {
+        id: "file-1",
+        originalName: "file-1.bin",
+        mimeType: "image/png",
+        byteSize: 3,
+        createdAt: createdAt.toISOString(),
+      },
+    ]);
+    expect(message.attachments[0]).not.toHaveProperty("storageKey");
+    expect(message.attachments[0]).not.toHaveProperty("uploadedById");
+  });
+
+  it("orders two files by position", () => {
+    const message = toMessage(
+      row([file("file-2", 1, "application/pdf"), file("file-1", 0)]),
+      "CHAT",
+    );
+    expect(message.attachments.map((item) => item.id)).toEqual(["file-1", "file-2"]);
+  });
+});

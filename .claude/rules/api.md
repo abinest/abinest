@@ -15,8 +15,11 @@ paths:
   (mail/storage), depend on an interface + injection token, not a concrete class.
 - Controllers: routing, `@Body()` validation, serialization — no business logic. Services: all
   business logic, returning domain data (not HTTP concerns). Never use Prisma from a controller.
-- Colocate unit tests (`*.spec.ts`); use the Nest `Logger` (never `console.log`); never leave a
-  floating promise (lint enforces this).
+- Tests live in `apps/api/test/`, mirroring `src/` (`src/x/y.ts` -> `test/x/y.spec.ts`), never next to
+  source. The suffix picks the runner: `.spec.ts` (Jest), `.integration.spec.ts` (Jest, serial),
+  `.test.ts` (`node:test`, `test:plugin-host`), `.e2e-spec.ts` (`test:e2e`). Import source via
+  `../../src/...`. Use the Nest `Logger` (never `console.log`); never leave a floating promise
+  (lint enforces this).
 
 ## Validation & contracts (Zod-first)
 - Request/response shapes, DTOs, job payloads and events are **Zod schemas**. Never hand-write a

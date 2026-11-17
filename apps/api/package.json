@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --testPathIgnorePatterns=\\.integration\\.spec\\.ts$ && NODE_OPTIONS='--experimental-vm-modules' jest --runInBand --testPathPatterns=\\.integration\\.spec\\.ts$ && pnpm test:plugin-host",
     "test:unit": "jest --testPathIgnorePatterns=\\.integration\\.spec\\.ts$ && pnpm test:plugin-host",
-    "test:plugin-host": "TS_NODE_TRANSPILE_ONLY=1 node -r ts-node/register --test src/plugins/plugin-host.test.ts src/plugins/plugin-watcher.test.ts",
+    "test:plugin-host": "TS_NODE_TRANSPILE_ONLY=1 node -r ts-node/register --test test/plugins/plugin-host.test.ts test/plugins/plugin-watcher.test.ts",
     "test:integration": "NODE_OPTIONS='--experimental-vm-modules' jest --runInBand --testPathPatterns=\\.integration\\.spec\\.ts$",
     "test:watch": "jest --watch --testPathIgnorePatterns=\\.integration\\.spec\\.ts$",
     "test:cov": "jest --coverage --testPathIgnorePatterns=\\.integration\\.spec\\.ts$",
@@ -115,7 +115,10 @@
       "json",
       "ts"
     ],
-    "rootDir": "src",
+    "rootDir": ".",
+    "roots": [
+      "<rootDir>/test"
+    ],
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
@@ -124,9 +127,9 @@
       "^(\\.{1,2}/.*)\\.js$": "$1"
     },
     "collectCoverageFrom": [
-      "**/*.(t|j)s"
+      "src/**/*.(t|j)s"
     ],
-    "coverageDirectory": "../coverage",
+    "coverageDirectory": "coverage",
     "testEnvironment": "node"
   }
 }

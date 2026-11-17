@@ -6,8 +6,7 @@ import vueParser from "vue-eslint-parser";
 
 /** Panel (Vue 3 SPA) ESLint config — shared base + Vue SFC rules. */
 export default tseslint.config(
-  // Specs are excluded from tsconfig, so the Vue project service cannot parse them.
-  { ignores: ["dist/**", "eslint.config.mjs", "src/**/*.spec.ts"] },
+  { ignores: ["dist/**", "eslint.config.mjs"] },
   {
     files: ["public/**/*.js"],
     languageOptions: {

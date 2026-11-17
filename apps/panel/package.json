@@ -13,7 +13,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.{ts,vue}\"",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
-    "test": "node --experimental-strip-types --test src/lib/*.spec.ts",
+    "test": "node --experimental-strip-types --test \"test/**/*.spec.ts\"",
     "clean": "rm -rf dist node_modules/.vite"
   },
   "dependencies": {
