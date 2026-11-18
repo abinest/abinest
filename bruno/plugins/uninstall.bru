@@ -1,0 +1,21 @@
+meta {
+  name: Uninstall Keep Data
+  type: http
+  seq: 21
+}
+
+delete {
+  url: {{baseUrl}}/plugins/hello-plugin
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("removes the plugin and keeps its persona, messages and database schema", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

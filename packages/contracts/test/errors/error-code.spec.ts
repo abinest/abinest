@@ -12,4 +12,11 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_ARCHIVE_INVALID), 502);
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE), 503);
   });
+
+  it("maps plugin lifecycle codes to their statuses", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_NOT_MANAGED), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_BUSY), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_UP_TO_DATE), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_UPDATE_FAILED), 500);
+  });
 });

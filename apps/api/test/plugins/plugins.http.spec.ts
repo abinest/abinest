@@ -37,6 +37,7 @@ describe("plugins HTTP", () => {
   let app: INestApplication;
   let host: PluginHost;
   let routes: PluginRouteRegistry;
+  let service: PluginsService;
 
   const sessions = {
     authenticate: jest.fn(),
@@ -128,6 +129,7 @@ describe("plugins HTTP", () => {
       ],
     }).compile();
 
+    service = moduleRef.get(PluginsService);
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
     app.setGlobalPrefix("api");
@@ -445,6 +447,137 @@ describe("plugins HTTP", () => {
       sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
       const res = await post({ pluginId: "hello-plugin" });
       expect(res.status).toBe(401);
+    });
+  });
+
+  describe("POST /plugins/:pluginId/update", () => {
+    function postUpdate(payload?: object) {
+      const csrf = createCsrfToken(SECRET);
+      const req = http()
+        .post("/api/v1/plugins/hello-plugin/update")
+        .set("Cookie", `sid=raw; csrf=${csrf}`)
+        .set("X-CSRF-Token", csrf);
+      return payload ? req.send(payload) : req;
+    }
+
+    const item = {
+      pluginId: "hello-plugin",
+      install: { enabled: true, running: true, version: "0.2.0", source: "REGISTRY" },
+      registry: null,
+    };
+
+    it("returns 200 and the list item", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const update = jest.spyOn(service, "update").mockResolvedValue(item as never);
+      const res = await postUpdate();
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual(item);
+      expect(update).toHaveBeenCalledWith("hello-plugin");
+      update.mockRestore();
+    });
+
+    it("rejects a body with version using 422", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const update = jest.spyOn(service, "update");
+      const res = await postUpdate({ version: "0.1.0" });
+      expect(res.status).toBe(422);
+      expect(body(res).code).toBe(ErrorCode.VALIDATION_FAILED);
+      expect(update).not.toHaveBeenCalled();
+      update.mockRestore();
+    });
+
+    it("forbids a USER", async () => {
+      sessions.authenticate.mockResolvedValue(user);
+      const update = jest.spyOn(service, "update");
+      const res = await postUpdate();
+      expect(res.status).toBe(403);
+      expect(body(res).code).toBe(ErrorCode.AUTH_INSUFFICIENT_ROLE);
+      expect(update).not.toHaveBeenCalled();
+      update.mockRestore();
+    });
+
+    it("rejects a missing session with 401", async () => {
+      sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+      const res = await postUpdate();
+      expect(res.status).toBe(401);
+    });
+
+    it("maps a conflict to its problem code", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const update = jest
+        .spyOn(service, "update")
+        .mockRejectedValue(new AppException(ErrorCode.PLUGIN_UP_TO_DATE));
+      const res = await postUpdate();
+      expect(res.status).toBe(409);
+      expect(body(res).code).toBe(ErrorCode.PLUGIN_UP_TO_DATE);
+      update.mockRestore();
+    });
+  });
+
+  describe("DELETE /plugins/:pluginId", () => {
+    function del(query = "") {
+      const csrf = createCsrfToken(SECRET);
+      return http()
+        .delete(`/api/v1/plugins/hello-plugin${query}`)
+        .set("Cookie", `sid=raw; csrf=${csrf}`)
+        .set("X-CSRF-Token", csrf);
+    }
+
+    it("answers 204 and keeps data by default", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const uninstall = jest.spyOn(service, "uninstall").mockResolvedValue(undefined);
+      const res = await del();
+      expect(res.status).toBe(204);
+      expect(uninstall).toHaveBeenCalledWith("hello-plugin", { purgeData: false });
+      uninstall.mockRestore();
+    });
+
+    it("passes purgeData=true", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const uninstall = jest.spyOn(service, "uninstall").mockResolvedValue(undefined);
+      const res = await del("?purgeData=true");
+      expect(res.status).toBe(204);
+      expect(uninstall).toHaveBeenCalledWith("hello-plugin", { purgeData: true });
+      uninstall.mockRestore();
+    });
+
+    it("rejects purgeData=maybe and unknown query keys with 422", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const uninstall = jest.spyOn(service, "uninstall");
+      for (const query of ["?purgeData=maybe", "?extra=1"]) {
+        const res = await del(query);
+        expect(res.status).toBe(422);
+        expect(body(res).code).toBe(ErrorCode.VALIDATION_FAILED);
+      }
+      expect(uninstall).not.toHaveBeenCalled();
+      uninstall.mockRestore();
+    });
+
+    it("forbids a USER", async () => {
+      sessions.authenticate.mockResolvedValue(user);
+      const uninstall = jest.spyOn(service, "uninstall");
+      const res = await del();
+      expect(res.status).toBe(403);
+      expect(body(res).code).toBe(ErrorCode.AUTH_INSUFFICIENT_ROLE);
+      expect(uninstall).not.toHaveBeenCalled();
+      uninstall.mockRestore();
+    });
+
+    it("rejects a missing session with 401", async () => {
+      sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+      const res = await del();
+      expect(res.status).toBe(401);
+    });
+
+    it("maps PLUGIN_NOT_MANAGED to 409", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const uninstall = jest
+        .spyOn(service, "uninstall")
+        .mockRejectedValue(new AppException(ErrorCode.PLUGIN_NOT_MANAGED));
+      const res = await del();
+      expect(res.status).toBe(409);
+      expect(body(res).code).toBe(ErrorCode.PLUGIN_NOT_MANAGED);
+      uninstall.mockRestore();
     });
   });
 

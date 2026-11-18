@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { lstat, mkdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -15,7 +15,7 @@ import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
-import { UserRole } from "../generated/prisma/enums";
+import { PluginInstallSource, UserRole } from "../generated/prisma/enums";
 import { MessagesService } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -26,11 +26,13 @@ import { PluginMessageGateway } from "./plugin-message-gateway";
 import {
   buildCatalog,
   type CatalogEntry,
+  compareVersions,
   selectRelease,
   toRegistryEntry,
 } from "./plugin-registry.catalog";
 import { PluginRegistryClient, type GetIndexOptions } from "./plugin-registry.client";
-import { preparePluginsDir } from "./plugins-directory";
+import { pluginPostgresSchema } from "./plugin-schema";
+import { pluginBackupPath, pluginStagingRoot, preparePluginsDir } from "./plugins-directory";
 
 type Catalog = Map<string, CatalogEntry>;
 
@@ -41,8 +43,8 @@ type Catalog = Map<string, CatalogEntry>;
 @Injectable()
 export class PluginsService implements OnModuleInit {
   private readonly logger = new Logger(PluginsService.name);
-  /** Ids with an install in flight in this process; runtime installs assume a single replica. */
-  private readonly installing = new Set<string>();
+  /** Ids with a lifecycle operation in flight in this process; runtime changes assume a single replica. */
+  private readonly busy = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -65,7 +67,7 @@ export class PluginsService implements OnModuleInit {
     for (const plugin of await this.host.discover()) {
       const row = await this.prisma.pluginInstall.upsert({
         where: { pluginId: plugin.pluginId },
-        create: { pluginId: plugin.pluginId, enabled: true },
+        create: { pluginId: plugin.pluginId, enabled: true, source: PluginInstallSource.LOCAL },
         update: {},
       });
 
@@ -84,14 +86,14 @@ export class PluginsService implements OnModuleInit {
       this.prisma.pluginInstall.findMany({ orderBy: { pluginId: "asc" } }),
       this.loadCatalog(),
     ]);
-    const enabledById = new Map(rows.map((row) => [row.pluginId, row.enabled]));
-    const ids = [...new Set([...enabledById.keys(), ...(catalog?.keys() ?? [])])].sort();
+    const rowById = new Map(rows.map((row) => [row.pluginId, row]));
+    const ids = [...new Set([...rowById.keys(), ...(catalog?.keys() ?? [])])].sort();
     const data = await Promise.all(
       ids.map(async (pluginId) => {
-        const enabled = enabledById.get(pluginId);
+        const row = rowById.get(pluginId);
         return {
           pluginId,
-          install: enabled === undefined ? null : await this.installState(pluginId, enabled),
+          install: row ? await this.installState(pluginId, row) : null,
           registry: registryOf(catalog, pluginId),
         };
       }),
@@ -104,46 +106,208 @@ export class PluginsService implements OnModuleInit {
    * launch keeps the files and the row and reports `running` false, like a failed enable.
    */
   async install({ pluginId, version }: InstallPluginInput): Promise<PluginListItem> {
-    if (this.installing.has(pluginId)) {
+    return this.withLock(pluginId, ErrorCode.PLUGIN_ALREADY_INSTALLED, () =>
+      this.installLocked(pluginId, version),
+    );
+  }
+
+  private async installLocked(
+    pluginId: string,
+    version: string | undefined,
+  ): Promise<PluginListItem> {
+    const pluginsDir = this.config.pluginsDir;
+    if (await pathExists(join(pluginsDir, pluginId))) {
       throw new AppException(ErrorCode.PLUGIN_ALREADY_INSTALLED);
     }
-    this.installing.add(pluginId);
-    try {
-      const pluginsDir = this.config.pluginsDir;
-      if (await pathExists(join(pluginsDir, pluginId))) {
-        throw new AppException(ErrorCode.PLUGIN_ALREADY_INSTALLED);
-      }
 
-      const { entry, release } = await this.selectForInstall(pluginId, version);
-      await this.installer.install(pluginId, release, pluginsDir);
+    const { entry, release } = await this.selectForInstall(pluginId, version);
+    await this.installer.install(pluginId, release, pluginsDir);
 
-      const row = await this.prisma.pluginInstall.upsert({
-        where: { pluginId },
-        create: { pluginId, enabled: true },
-        // An explicit install asks for the plugin to run, even over an earlier disabled row.
-        update: { enabled: true },
+    const row = await this.prisma.pluginInstall.upsert({
+      where: { pluginId },
+      create: { pluginId, enabled: true, source: PluginInstallSource.REGISTRY },
+      // An explicit install asks for the plugin to run, even over an earlier disabled row.
+      update: { enabled: true, source: PluginInstallSource.REGISTRY },
+    });
+    const plugin = await this.host.find(pluginId);
+    if (plugin) {
+      await this.host.launch(plugin, {
+        beforeStart: () => this.ensurePersona(pluginId, plugin.manifest, row.personaUserId),
       });
-      const plugin = await this.host.find(pluginId);
-      if (plugin) {
-        await this.host.launch(plugin, {
-          beforeStart: () => this.ensurePersona(pluginId, plugin.manifest, row.personaUserId),
-        });
-      } else {
-        this.logger.warn(`plugin ${pluginId} installed but its manifest is unreadable`);
-      }
-      this.logger.log(`Plugin [${pluginId}@${release.version}] installed.`);
+    } else {
+      this.logger.warn(`plugin ${pluginId} installed but its manifest is unreadable`);
+    }
+    this.logger.log(`Plugin [${pluginId}@${release.version}] installed.`);
 
-      return {
-        pluginId,
-        install: await this.installState(pluginId, true),
-        registry: toRegistryEntry(entry),
-      };
+    return {
+      pluginId,
+      install: await this.installState(pluginId, row),
+      registry: toRegistryEntry(entry),
+    };
+  }
+
+  /**
+   * Moves a registry-installed plugin to the registry's latest release. The new release is
+   * verified into staging while the old version keeps running; only then is the folder swapped.
+   * A failed swap or launch puts the old folder back and leaves the plugin stopped: migrations
+   * may have run, so the old code is not started against a possibly newer schema.
+   */
+  async update(pluginId: string): Promise<PluginListItem> {
+    return this.withLock(pluginId, ErrorCode.PLUGIN_BUSY, () => this.updateLocked(pluginId));
+  }
+
+  private async updateLocked(pluginId: string): Promise<PluginListItem> {
+    const row = await this.requireManaged(pluginId, { folderRequired: true });
+    const pluginsDir = this.config.pluginsDir;
+
+    const catalog = await this.loadCatalog({ fresh: true });
+    if (!catalog) {
+      throw new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE);
+    }
+    const entry = catalog.get(pluginId);
+    const selection = selectRelease(entry, undefined);
+    if (!entry || selection.kind !== "selected") {
+      throw new AppException(ErrorCode.PLUGIN_NOT_IN_REGISTRY);
+    }
+    const { release } = selection;
+
+    const current = await this.host.find(pluginId);
+    if (current && compareVersions(current.manifest.version, release.version) >= 0) {
+      throw new AppException(ErrorCode.PLUGIN_UP_TO_DATE);
+    }
+
+    const staged = await this.installer.stage(pluginId, release, pluginsDir);
+    const target = join(pluginsDir, pluginId);
+    const backup = pluginBackupPath(pluginsDir, pluginId);
+    try {
+      await rm(backup, { recursive: true, force: true });
+      await this.host.stop(pluginId);
+      await rename(target, backup);
+      await rename(staged, target);
+
+      if (row.enabled) {
+        const plugin = await this.host.find(pluginId);
+        const launched =
+          plugin !== null &&
+          (await this.host.launch(plugin, {
+            beforeStart: () => this.ensurePersona(pluginId, plugin.manifest, row.personaUserId),
+          }));
+        if (!launched) {
+          throw new Error(`plugin ${pluginId}@${release.version} did not start`);
+        }
+      }
+    } catch (error) {
+      await this.restoreBackup(pluginId, target, backup);
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`plugin ${pluginId} update to ${release.version} failed: ${message}`);
+      throw new AppException(ErrorCode.PLUGIN_UPDATE_FAILED, { cause: error });
     } finally {
-      this.installing.delete(pluginId);
+      // After a successful swap the staging path no longer exists, so this is a no-op.
+      await rm(staged, { recursive: true, force: true });
+    }
+
+    await rm(backup, { recursive: true, force: true });
+    this.logger.log(`Plugin [${pluginId}@${release.version}] updated.`);
+    return {
+      pluginId,
+      install: await this.installState(pluginId, row),
+      registry: toRegistryEntry(entry),
+    };
+  }
+
+  /** Puts the previous folder back and leaves the plugin stopped. Never throws. */
+  private async restoreBackup(pluginId: string, target: string, backup: string): Promise<void> {
+    try {
+      await this.host.stop(pluginId);
+      if (await pathExists(backup)) {
+        await rm(target, { recursive: true, force: true });
+        await rename(backup, target);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`plugin ${pluginId} restore after failed update failed: ${message}`);
     }
   }
 
+  /**
+   * Update and uninstall act only on registry installs whose folder is a real directory, so a
+   * developer's symlinked checkout or a hand-placed plugin is never changed or deleted.
+   */
+  private async requireManaged(pluginId: string, options: { folderRequired: boolean }) {
+    const row = await this.prisma.pluginInstall.findUnique({ where: { pluginId } });
+    if (!row) {
+      throw new AppException(ErrorCode.PLUGIN_NOT_FOUND);
+    }
+    if (row.source !== PluginInstallSource.REGISTRY) {
+      throw new AppException(ErrorCode.PLUGIN_NOT_MANAGED);
+    }
+    const folder = await lstat(join(this.config.pluginsDir, pluginId)).catch(() => null);
+    if (folder?.isSymbolicLink()) {
+      throw new AppException(ErrorCode.PLUGIN_NOT_MANAGED);
+    }
+    if (!folder && options.folderRequired) {
+      throw new AppException(ErrorCode.PLUGIN_NOT_FOUND);
+    }
+    return row;
+  }
+
+  /**
+   * Stops a registry-installed plugin and removes its folder and install row. With `purgeData` it
+   * also drops the plugin's Postgres schema. The persona user, its messages and its files are
+   * never deleted: removing messages would cascade to other users' replies. The folder is moved
+   * aside first so a failed row delete can put the plugin back as it was.
+   */
+  async uninstall(pluginId: string, { purgeData }: { purgeData: boolean }): Promise<void> {
+    return this.withLock(pluginId, ErrorCode.PLUGIN_BUSY, () =>
+      this.uninstallLocked(pluginId, purgeData),
+    );
+  }
+
+  private async uninstallLocked(pluginId: string, purgeData: boolean): Promise<void> {
+    await this.requireManaged(pluginId, { folderRequired: false });
+    const pluginsDir = this.config.pluginsDir;
+    const target = join(pluginsDir, pluginId);
+    const removed = join(pluginStagingRoot(pluginsDir), `${pluginId}-removed`);
+
+    await this.host.stop(pluginId);
+    const moved = await pathExists(target);
+    if (moved) {
+      await mkdir(pluginStagingRoot(pluginsDir), { recursive: true });
+      await rm(removed, { recursive: true, force: true });
+      await rename(target, removed);
+    }
+
+    try {
+      await this.prisma.pluginInstall.delete({ where: { pluginId } });
+    } catch (error) {
+      if (moved) {
+        await rename(removed, target).catch((restoreError: unknown) => {
+          const message =
+            restoreError instanceof Error ? restoreError.message : String(restoreError);
+          this.logger.error(`plugin ${pluginId} folder restore failed: ${message}`);
+        });
+      }
+      throw error;
+    }
+
+    await rm(removed, { recursive: true, force: true });
+    if (purgeData) {
+      // Prisma Client has no DDL API, so dropping the plugin's schema is the one raw statement.
+      // The identifier comes from the validated schema helper, never from request input.
+      await this.prisma.$executeRawUnsafe(
+        `DROP SCHEMA IF EXISTS "${pluginPostgresSchema(pluginId)}" CASCADE`,
+      );
+    }
+    this.logger.log(`Plugin [${pluginId}] uninstalled${purgeData ? " with its database" : ""}.`);
+  }
+
   async setEnabled(pluginId: string, enabled: boolean): Promise<PluginListItem> {
+    return this.withLock(pluginId, ErrorCode.PLUGIN_BUSY, () =>
+      this.setEnabledLocked(pluginId, enabled),
+    );
+  }
+
+  private async setEnabledLocked(pluginId: string, enabled: boolean): Promise<PluginListItem> {
     const row = await this.prisma.pluginInstall.findUnique({ where: { pluginId } });
     if (!row) {
       throw new AppException(ErrorCode.PLUGIN_NOT_FOUND);
@@ -166,7 +330,7 @@ export class PluginsService implements OnModuleInit {
 
     return {
       pluginId,
-      install: await this.installState(pluginId, enabled),
+      install: await this.installState(pluginId, { enabled, source: row.source }),
       registry: registryOf(await this.loadCatalog(), pluginId),
     };
   }
@@ -176,6 +340,10 @@ export class PluginsService implements OnModuleInit {
    * persona or launch leaves the plugin not running and `enabled` untouched.
    */
   async reload(pluginId: string): Promise<void> {
+    // A lifecycle operation starts the plugin itself from its final files.
+    if (this.busy.has(pluginId)) {
+      return;
+    }
     try {
       const row = await this.prisma.pluginInstall.findUnique({ where: { pluginId } });
       if (!row?.enabled) {
@@ -201,10 +369,30 @@ export class PluginsService implements OnModuleInit {
     }
   }
 
-  private async installState(pluginId: string, enabled: boolean): Promise<PluginInstallState> {
+  /**
+   * Runs `fn` while holding the per-plugin lock. `onBusy` is the error for a caller that finds it
+   * held: install keeps its historical `PLUGIN_ALREADY_INSTALLED`, other operations use `PLUGIN_BUSY`.
+   */
+  private async withLock<T>(pluginId: string, onBusy: ErrorCode, fn: () => Promise<T>): Promise<T> {
+    if (this.busy.has(pluginId)) {
+      throw new AppException(onBusy);
+    }
+    this.busy.add(pluginId);
+    try {
+      return await fn();
+    } finally {
+      this.busy.delete(pluginId);
+    }
+  }
+
+  private async installState(
+    pluginId: string,
+    row: { enabled: boolean; source: PluginInstallSource },
+  ): Promise<PluginInstallState> {
     const plugin = await this.host.find(pluginId);
     return {
-      enabled,
+      enabled: row.enabled,
+      source: row.source,
       running: this.host.isRunning(pluginId),
       version: plugin?.manifest.version ?? null,
     };
@@ -256,8 +444,21 @@ export class PluginsService implements OnModuleInit {
         return true;
       }
 
-      const passwordHash = await argon2.hash(randomBytes(32).toString("hex"));
+      // A data-keeping uninstall leaves the bot user behind; its unique email forbids a second one.
       const email = `${pluginId}@bot.example.com`.toLowerCase();
+      const kept = await this.prisma.user.findUnique({ where: { email } });
+      if (kept?.role === UserRole.BOT) {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.user.update({ where: { id: kept.id }, data: { name: manifest.persona?.name } });
+          await tx.pluginInstall.update({
+            where: { pluginId },
+            data: { personaUserId: kept.id },
+          });
+        });
+        return true;
+      }
+
+      const passwordHash = await argon2.hash(randomBytes(32).toString("hex"));
       await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: {

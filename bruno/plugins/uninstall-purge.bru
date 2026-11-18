@@ -1,0 +1,25 @@
+meta {
+  name: Uninstall And Drop Database
+  type: http
+  seq: 22
+}
+
+delete {
+  url: {{baseUrl}}/plugins/hello-plugin?purgeData=true
+  body: none
+  auth: none
+}
+
+params:query {
+  purgeData: true
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("removes the plugin and drops its database schema, keeping persona, messages and files", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

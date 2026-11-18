@@ -156,6 +156,32 @@ describe("PluginInstaller", () => {
     await expectNoLeftovers();
   });
 
+  describe("stage", () => {
+    it("unpacks into the staging area and leaves PLUGINS_DIR/<id> alone", async () => {
+      serve(validPluginArchive());
+      const staging = await installer.stage("hello-plugin", releaseOf(), pluginsDir);
+      expect(staging.startsWith(pluginStagingRoot(pluginsDir))).toBe(true);
+      expect(existsSync(join(staging, "plugin.json"))).toBe(true);
+      expect(existsSync(join(pluginsDir, "hello-plugin"))).toBe(false);
+    });
+
+    it("stages next to an existing plugin folder without touching it", async () => {
+      await mkdir(join(pluginsDir, "hello-plugin", "dist"), { recursive: true });
+      serve(validPluginArchive());
+      const staging = await installer.stage("hello-plugin", releaseOf(), pluginsDir);
+      expect(existsSync(join(staging, "plugin.json"))).toBe(true);
+      expect(await readdir(join(pluginsDir, "hello-plugin"))).toEqual(["dist"]);
+    });
+
+    it("removes its folder when verification fails", async () => {
+      serve(validPluginArchive(), "0".repeat(64) + `  ${ARCHIVE_NAME}\n`);
+      await expect(installer.stage("hello-plugin", releaseOf(), pluginsDir)).rejects.toMatchObject({
+        code: ErrorCode.PLUGIN_DOWNLOAD_FAILED,
+      } satisfies Partial<AppException>);
+      await expectNoLeftovers();
+    });
+  });
+
   it("passes a download failure through unchanged", async () => {
     download.mockRejectedValue(
       Object.assign(new Error("gone"), { code: "PLUGIN_DOWNLOAD_FAILED" }),

@@ -5,12 +5,18 @@ import { PLUGIN_ID_PATTERN, PLUGIN_VERSION_PATTERN } from "./manifest.schema";
 const pluginIdSchema = z.string().min(1).max(64).regex(PLUGIN_ID_PATTERN);
 const pluginVersionSchema = z.string().regex(PLUGIN_VERSION_PATTERN);
 
+/** Where a plugin came from. Only `REGISTRY` plugins can be updated or uninstalled by the host. */
+export const pluginInstallSourceSchema = z.enum(["REGISTRY", "LOCAL"]);
+
+export type PluginInstallSource = z.infer<typeof pluginInstallSourceSchema>;
+
 /** Install state of a plugin that has a `plugin_installs` row. `version` is the on-disk manifest, not a DB column. */
 export const pluginInstallStateSchema = z
   .object({
     enabled: z.boolean(),
     running: z.boolean(),
     version: z.string().nullable(),
+    source: pluginInstallSourceSchema,
   })
   .strict();
 
@@ -76,6 +82,18 @@ export const updatePluginInstallSchema = z
   .strict();
 
 export type UpdatePluginInstallInput = z.infer<typeof updatePluginInstallSchema>;
+
+/** Query of `DELETE /plugins/:pluginId`. Query strings are text, so only `"true"`/`"false"` are accepted. */
+export const uninstallPluginQuerySchema = z
+  .object({
+    purgeData: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+  })
+  .strict();
+
+export type UninstallPluginQuery = z.output<typeof uninstallPluginQuerySchema>;
 
 /** One running plugin that ships a panel entry. `script`/`style` are same-origin URLs that change with `version`. */
 export const pluginUiEntrySchema = z

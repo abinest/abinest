@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -30,7 +30,7 @@ describe("plugin contracts", () => {
     expect(
       pluginListItemSchema.parse({
         pluginId: "hello",
-        install: { enabled: true, running: true, version: "0.0.1" },
+        install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
         registry: null,
       }).pluginId,
     ).toBe("hello");
@@ -52,11 +52,16 @@ describe("PluginsService", () => {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
     },
     user: {
       create: jest.fn(),
       update: jest.fn(),
+      findUnique: jest.fn(),
+      delete: jest.fn(),
     },
+    message: { deleteMany: jest.fn() },
+    file: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
     $executeRawUnsafe: jest.fn(),
   };
@@ -78,6 +83,7 @@ describe("PluginsService", () => {
   };
   const installer = {
     install: jest.fn(),
+    stage: jest.fn(),
   };
   const versions = { core: "0.1.0", sdk: "0.1.0" };
   let pluginsDir: string;
@@ -179,7 +185,7 @@ describe("PluginsService", () => {
     await service.onModuleInit();
     expect(prisma.pluginInstall.upsert).toHaveBeenCalledWith({
       where: { pluginId: "hello" },
-      create: { pluginId: "hello", enabled: true },
+      create: { pluginId: "hello", enabled: true, source: "LOCAL" },
       update: {},
     });
     expect(host.launch).toHaveBeenCalledTimes(1);
@@ -208,15 +214,27 @@ describe("PluginsService", () => {
   });
 
   it("setEnabled false stops a running plugin", async () => {
-    prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
-    prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: false });
+    prisma.pluginInstall.findUnique.mockResolvedValue({
+      pluginId: "hello",
+      enabled: true,
+      source: "LOCAL",
+    });
+    prisma.pluginInstall.update.mockResolvedValue({
+      pluginId: "hello",
+      enabled: false,
+      source: "LOCAL",
+    });
     const item = await service.setEnabled("hello", false);
     expect(host.stop).toHaveBeenCalledWith("hello");
     expect(item.install?.enabled).toBe(false);
   });
 
   it("setEnabled is idempotent when already enabled", async () => {
-    prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
+    prisma.pluginInstall.findUnique.mockResolvedValue({
+      pluginId: "hello",
+      enabled: true,
+      source: "LOCAL",
+    });
     host.find.mockResolvedValue(hello());
     host.isRunning.mockReturnValue(true);
     const item = await service.setEnabled("hello", true);
@@ -232,18 +250,35 @@ describe("PluginsService", () => {
       enabled: false,
       personaUserId: null,
     });
-    prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: true });
+    prisma.pluginInstall.update.mockResolvedValue({
+      pluginId: "hello",
+      enabled: true,
+      source: "LOCAL",
+    });
     const item = await service.setEnabled("hello", true);
     expect(item.install).toMatchObject({ enabled: true, version: "0.0.1" });
     expect(host.launch).toHaveBeenCalledTimes(1);
   });
 
   it("setEnabled true does not launch a plugin whose manifest is unreadable", async () => {
-    prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: false });
-    prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: true });
+    prisma.pluginInstall.findUnique.mockResolvedValue({
+      pluginId: "hello",
+      enabled: false,
+      source: "LOCAL",
+    });
+    prisma.pluginInstall.update.mockResolvedValue({
+      pluginId: "hello",
+      enabled: true,
+      source: "LOCAL",
+    });
     const item = await service.setEnabled("hello", true);
     expect(host.launch).not.toHaveBeenCalled();
-    expect(item.install).toEqual({ enabled: true, running: false, version: null });
+    expect(item.install).toEqual({
+      enabled: true,
+      running: false,
+      version: null,
+      source: "LOCAL",
+    });
   });
 
   it("throws PLUGIN_NOT_FOUND when the row is missing", async () => {
@@ -256,14 +291,16 @@ describe("PluginsService", () => {
 
   it("lists running hello with the on-disk version", async () => {
     host.find.mockResolvedValue(hello());
-    prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "hello", enabled: true }]);
+    prisma.pluginInstall.findMany.mockResolvedValue([
+      { pluginId: "hello", enabled: true, source: "LOCAL" },
+    ]);
     host.isRunning.mockReturnValue(true);
     await expect(service.list()).resolves.toEqual({
       registry: { available: true },
       data: [
         {
           pluginId: "hello",
-          install: { enabled: true, running: true, version: "0.0.1" },
+          install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
           registry: null,
         },
       ],
@@ -291,6 +328,128 @@ describe("PluginsService", () => {
     expect(host.launch).toHaveBeenCalledTimes(1);
   });
 
+  describe("persona reuse after a data-keeping uninstall", () => {
+    it("relinks a kept bot user instead of creating one", async () => {
+      givenInstalled(hello({ persona: { name: "Hello" } }), { enabled: true, persona: null });
+      prisma.user.findUnique.mockResolvedValue({ id: "bot-kept", role: "BOT" });
+      prisma.user.update.mockResolvedValue({});
+      prisma.pluginInstall.update.mockResolvedValue({});
+      await service.onModuleInit();
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: "hello@bot.example.com" },
+      });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(prisma.pluginInstall.update).toHaveBeenCalledWith({
+        where: { pluginId: "hello" },
+        data: { personaUserId: "bot-kept" },
+      });
+      expect(host.launch).toHaveBeenCalledTimes(1);
+    });
+
+    it("creates the persona when no bot user has that email", async () => {
+      givenInstalled(hello({ persona: { name: "Hello" } }), { enabled: true, persona: null });
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({ id: "bot-1" });
+      prisma.pluginInstall.update.mockResolvedValue({});
+      await service.onModuleInit();
+      expect(prisma.user.create).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("install source", () => {
+    it("keeps the stored source of an existing row on boot", async () => {
+      givenInstalled(hello(), { enabled: true });
+      await service.onModuleInit();
+      const arg = (prisma.pluginInstall.upsert.mock.calls as unknown[][])[0]?.[0];
+      expect(arg).toMatchObject({ create: { source: "LOCAL" }, update: {} });
+    });
+
+    it("lists the source of a registry install", async () => {
+      prisma.pluginInstall.findMany.mockResolvedValue([
+        { pluginId: "hello", enabled: true, source: "REGISTRY" },
+      ]);
+      const list = await service.list();
+      expect(list.data[0]?.install?.source).toBe("REGISTRY");
+    });
+  });
+
+  describe("per-plugin lock", () => {
+    function deferred() {
+      let release!: () => void;
+      const promise = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { promise, release };
+    }
+
+    it("keeps PLUGIN_ALREADY_INSTALLED for a second concurrent install", async () => {
+      const gate = deferred();
+      registry.getIndex.mockImplementation(async () => {
+        await gate.promise;
+        return { formatVersion: 1, plugins: {} };
+      });
+      const first = service.install({ pluginId: "hello-plugin" });
+      await expect(service.install({ pluginId: "hello-plugin" })).rejects.toMatchObject({
+        code: ErrorCode.PLUGIN_ALREADY_INSTALLED,
+      } satisfies Partial<AppException>);
+      gate.release();
+      await expect(first).rejects.toMatchObject({
+        code: ErrorCode.PLUGIN_NOT_IN_REGISTRY,
+      } satisfies Partial<AppException>);
+    });
+
+    it("answers PLUGIN_BUSY to a patch while another patch runs", async () => {
+      const gate = deferred();
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: true,
+        source: "LOCAL",
+      });
+      prisma.pluginInstall.update.mockImplementation(async () => {
+        await gate.promise;
+        return {};
+      });
+      const first = service.setEnabled("hello", false);
+      await expect(service.setEnabled("hello", false)).rejects.toMatchObject({
+        code: ErrorCode.PLUGIN_BUSY,
+      } satisfies Partial<AppException>);
+      gate.release();
+      await first;
+    });
+
+    it("releases the lock after a failure", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValueOnce(null);
+      await expect(service.setEnabled("hello", true)).rejects.toMatchObject({
+        code: ErrorCode.PLUGIN_NOT_FOUND,
+      } satisfies Partial<AppException>);
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: true,
+        source: "LOCAL",
+      });
+      host.find.mockResolvedValue(hello());
+      await expect(service.setEnabled("hello", true)).resolves.toMatchObject({ pluginId: "hello" });
+    });
+
+    it("skips a reload while the plugin is locked", async () => {
+      const gate = deferred();
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: true,
+        source: "LOCAL",
+      });
+      prisma.pluginInstall.update.mockImplementation(async () => {
+        await gate.promise;
+        return {};
+      });
+      const patch = service.setEnabled("hello", false);
+      await service.reload("hello");
+      expect(host.stop).not.toHaveBeenCalled();
+      gate.release();
+      await patch;
+    });
+  });
+
   it("reuses persona and updates only the name", async () => {
     givenInstalled(hello({ persona: { name: "Hello Bot" } }), { enabled: true, persona: "bot-1" });
     prisma.user.update.mockResolvedValue({});
@@ -316,7 +475,11 @@ describe("PluginsService", () => {
       enabled: true,
       personaUserId: "bot-1",
     });
-    prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: false });
+    prisma.pluginInstall.update.mockResolvedValue({
+      pluginId: "hello",
+      enabled: false,
+      source: "LOCAL",
+    });
     await service.setEnabled("hello", false);
     expect(prisma.user.update).not.toHaveBeenCalled();
     expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
@@ -363,7 +526,11 @@ describe("PluginsService", () => {
         enabled: false,
         personaUserId: null,
       });
-      prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: true });
+      prisma.pluginInstall.update.mockResolvedValue({
+        pluginId: "hello",
+        enabled: true,
+        source: "LOCAL",
+      });
       givenIncompatible();
       const item = await service.setEnabled("hello", true);
       expect(item.install).toMatchObject({ enabled: true, running: false });
@@ -536,13 +703,15 @@ describe("PluginsService", () => {
 
     it("still lists installed plugins when the registry is unavailable", async () => {
       registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
-      prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "hello", enabled: true }]);
+      prisma.pluginInstall.findMany.mockResolvedValue([
+        { pluginId: "hello", enabled: true, source: "LOCAL" },
+      ]);
       await expect(service.list()).resolves.toEqual({
         registry: { available: false },
         data: [
           {
             pluginId: "hello",
-            install: { enabled: true, running: false, version: null },
+            install: { enabled: true, running: false, version: null, source: "LOCAL" },
             registry: null,
           },
         ],
@@ -557,12 +726,20 @@ describe("PluginsService", () => {
 
     it("returns registry null from PATCH when the registry is unavailable", async () => {
       registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
-      prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
-      prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: false });
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: true,
+        source: "LOCAL",
+      });
+      prisma.pluginInstall.update.mockResolvedValue({
+        pluginId: "hello",
+        enabled: false,
+        source: "LOCAL",
+      });
       const item = await service.setEnabled("hello", false);
       expect(item).toEqual({
         pluginId: "hello",
-        install: { enabled: false, running: false, version: null },
+        install: { enabled: false, running: false, version: null, source: "LOCAL" },
         registry: null,
       });
     });
@@ -586,6 +763,7 @@ describe("PluginsService", () => {
         prisma.pluginInstall.upsert.mockResolvedValue({
           pluginId: "hello-plugin",
           enabled: true,
+          source: "REGISTRY",
           personaUserId: "bot-1",
         });
         prisma.user.update.mockResolvedValue({});
@@ -606,13 +784,13 @@ describe("PluginsService", () => {
         );
         expect(prisma.pluginInstall.upsert).toHaveBeenCalledWith({
           where: { pluginId: "hello-plugin" },
-          create: { pluginId: "hello-plugin", enabled: true },
-          update: { enabled: true },
+          create: { pluginId: "hello-plugin", enabled: true, source: "REGISTRY" },
+          update: { enabled: true, source: "REGISTRY" },
         });
         expect(host.launch).toHaveBeenCalledTimes(1);
         expect(item).toMatchObject({
           pluginId: "hello-plugin",
-          install: { enabled: true, running: true, version: "0.1.0" },
+          install: { enabled: true, running: true, version: "0.1.0", source: "REGISTRY" },
           registry: { latestVersion: "0.1.0" },
         });
       });
@@ -620,7 +798,12 @@ describe("PluginsService", () => {
       it("reports running false and keeps the row when launch fails", async () => {
         host.launch.mockResolvedValue(false);
         const item = await service.install({ pluginId: "hello-plugin" });
-        expect(item.install).toEqual({ enabled: true, running: false, version: "0.1.0" });
+        expect(item.install).toEqual({
+          enabled: true,
+          running: false,
+          version: "0.1.0",
+          source: "REGISTRY",
+        });
         expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
       });
 
@@ -701,6 +884,316 @@ describe("PluginsService", () => {
         expect(host.launch).not.toHaveBeenCalled();
         await expect(service.install({ pluginId: "hello-plugin" })).resolves.toBeDefined();
       });
+    });
+  });
+
+  describe("update", () => {
+    const registryRow = {
+      pluginId: "hello-plugin",
+      enabled: true,
+      source: "REGISTRY",
+      personaUserId: null,
+    };
+
+    function index(...versions: string[]): RegistryIndex {
+      return {
+        formatVersion: 1,
+        plugins: {
+          "hello-plugin": {
+            repository: "abinest/hello-plugin",
+            releases: versions.map((version) => ({
+              version,
+              prerelease: false,
+              publishedAt: "2026-11-18T09:33:01Z",
+              manifest: {
+                id: "hello-plugin",
+                version,
+                engines: { core: "^0.1.0", sdk: "^0.1.0" },
+              },
+              assets: {
+                archive: { name: `hello-plugin-${version}.tgz`, url: "https://api.github.com/a" },
+                checksum: {
+                  name: `hello-plugin-${version}.tgz.sha256`,
+                  url: "https://api.github.com/c",
+                },
+              },
+            })),
+          },
+        },
+      };
+    }
+
+    function plugin(version: string): DiscoveredPlugin {
+      return {
+        pluginId: "hello-plugin",
+        root: join(pluginsDir, "hello-plugin"),
+        manifest: {
+          id: "hello-plugin",
+          version,
+          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        },
+      };
+    }
+
+    async function writeVersion(dir: string, version: string): Promise<void> {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "plugin.json"), version);
+    }
+
+    function folderVersion(): Promise<string> {
+      return readFile(join(pluginsDir, "hello-plugin", "plugin.json"), "utf8");
+    }
+
+    async function expectCode(promise: Promise<unknown>, code: ErrorCode): Promise<void> {
+      await expect(promise).rejects.toMatchObject({ code } satisfies Partial<AppException>);
+    }
+
+    beforeEach(async () => {
+      registry.getIndex.mockResolvedValue(index("0.2.0", "0.1.0"));
+      prisma.pluginInstall.findUnique.mockResolvedValue(registryRow);
+      await writeVersion(join(pluginsDir, "hello-plugin"), "0.1.0");
+      installer.stage.mockImplementation(async () => {
+        const staged = join(pluginStagingRoot(pluginsDir), "hello-plugin-new");
+        await writeVersion(staged, "0.2.0");
+        return staged;
+      });
+      host.find.mockResolvedValueOnce(plugin("0.1.0")).mockResolvedValue(plugin("0.2.0"));
+    });
+
+    it("swaps in the latest release and relaunches with migrations", async () => {
+      host.isRunning.mockReturnValue(true);
+      const item = await service.update("hello-plugin");
+      expect(await folderVersion()).toBe("0.2.0");
+      expect(existsSync(join(pluginStagingRoot(pluginsDir), "hello-plugin-old"))).toBe(false);
+      expect(host.stop).toHaveBeenCalledWith("hello-plugin");
+      expect(host.launch).toHaveBeenCalledTimes(1);
+      const options = (host.launch.mock.calls as unknown[][])[0]?.[1] as LaunchOptions;
+      expect(options.migrate).toBeUndefined();
+      expect(registry.getIndex).toHaveBeenCalledWith({ fresh: true });
+      expect(item).toMatchObject({
+        pluginId: "hello-plugin",
+        install: { enabled: true, running: true, version: "0.2.0", source: "REGISTRY" },
+      });
+      expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
+    });
+
+    it("replaces a disabled plugin without starting it", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ ...registryRow, enabled: false });
+      const item = await service.update("hello-plugin");
+      expect(await folderVersion()).toBe("0.2.0");
+      expect(host.launch).not.toHaveBeenCalled();
+      expect(item.install?.enabled).toBe(false);
+    });
+
+    it("answers PLUGIN_UP_TO_DATE for an equal or newer install", async () => {
+      host.find.mockReset();
+      host.find.mockResolvedValue(plugin("0.2.0"));
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_UP_TO_DATE);
+      host.find.mockResolvedValue(plugin("0.3.0"));
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_UP_TO_DATE);
+      expect(installer.stage).not.toHaveBeenCalled();
+      expect(host.stop).not.toHaveBeenCalled();
+    });
+
+    it("compares versions numerically", async () => {
+      registry.getIndex.mockResolvedValue(index("0.10.0", "0.9.0"));
+      host.find.mockReset();
+      host.find.mockResolvedValueOnce(plugin("0.9.0")).mockResolvedValue(plugin("0.10.0"));
+      await expect(service.update("hello-plugin")).resolves.toBeDefined();
+    });
+
+    it("answers PLUGIN_NOT_FOUND without a row", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue(null);
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_NOT_FOUND);
+    });
+
+    it("refuses a local plugin before touching anything", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ ...registryRow, source: "LOCAL" });
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_NOT_MANAGED);
+      expect(registry.getIndex).not.toHaveBeenCalled();
+      expect(host.stop).not.toHaveBeenCalled();
+    });
+
+    it("refuses a symlinked plugin folder", async () => {
+      const real = join(pluginsDir, "..", "checkout");
+      await writeVersion(real, "dev");
+      await rm(join(pluginsDir, "hello-plugin"), { recursive: true });
+      await symlink(real, join(pluginsDir, "hello-plugin"));
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_NOT_MANAGED);
+      expect(host.stop).not.toHaveBeenCalled();
+      expect(await readFile(join(real, "plugin.json"), "utf8")).toBe("dev");
+      await rm(real, { recursive: true, force: true });
+    });
+
+    it("answers PLUGIN_NOT_IN_REGISTRY when the fresh index lacks the plugin", async () => {
+      registry.getIndex.mockResolvedValue({ formatVersion: 1, plugins: {} });
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_NOT_IN_REGISTRY);
+      expect(host.stop).not.toHaveBeenCalled();
+    });
+
+    it("answers PLUGIN_REGISTRY_UNAVAILABLE without stopping the plugin", async () => {
+      registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE);
+      expect(host.stop).not.toHaveBeenCalled();
+    });
+
+    it("answers PLUGIN_INCOMPATIBLE when no release fits this host", async () => {
+      const incompatible = index("0.2.0");
+      const release = incompatible.plugins["hello-plugin"].releases[0];
+      release.manifest = {
+        id: "hello-plugin",
+        version: "0.2.0",
+        engines: { core: "^99.0.0", sdk: "^0.1.0" },
+      };
+      registry.getIndex.mockResolvedValue(incompatible);
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_INCOMPATIBLE);
+    });
+
+    it("leaves the running plugin alone when verification fails", async () => {
+      installer.stage.mockRejectedValue(new AppException(ErrorCode.PLUGIN_DOWNLOAD_FAILED));
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_DOWNLOAD_FAILED);
+      expect(host.stop).not.toHaveBeenCalled();
+      expect(await folderVersion()).toBe("0.1.0");
+    });
+
+    it("restores the old folder and stays stopped when the launch fails", async () => {
+      host.launch.mockResolvedValue(false);
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_UPDATE_FAILED);
+      expect(await folderVersion()).toBe("0.1.0");
+      expect(existsSync(join(pluginStagingRoot(pluginsDir), "hello-plugin-old"))).toBe(false);
+      expect(host.launch).toHaveBeenCalledTimes(1);
+      expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
+    });
+
+    it("frees the lock after a failed update", async () => {
+      host.launch.mockResolvedValueOnce(false);
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_UPDATE_FAILED);
+      host.find.mockReset();
+      host.find.mockResolvedValueOnce(plugin("0.1.0")).mockResolvedValue(plugin("0.2.0"));
+      await expect(service.update("hello-plugin")).resolves.toBeDefined();
+    });
+  });
+
+  describe("uninstall", () => {
+    const row = {
+      pluginId: "hello-plugin",
+      enabled: true,
+      source: "REGISTRY",
+      personaUserId: "bot-1",
+    };
+    let calls: string[];
+
+    function folder(): string {
+      return join(pluginsDir, "hello-plugin");
+    }
+
+    async function expectCode(promise: Promise<unknown>, code: ErrorCode): Promise<void> {
+      await expect(promise).rejects.toMatchObject({ code } satisfies Partial<AppException>);
+    }
+
+    beforeEach(async () => {
+      calls = [];
+      prisma.pluginInstall.findUnique.mockResolvedValue(row);
+      await mkdir(folder(), { recursive: true });
+      await writeFile(join(folder(), "plugin.json"), "{}");
+      host.stop.mockImplementation(async () => {
+        calls.push("stop");
+      });
+      prisma.pluginInstall.delete.mockImplementation(async () => {
+        calls.push("row");
+      });
+    });
+
+    it("keeps persona, messages and schema by default", async () => {
+      await service.uninstall("hello-plugin", { purgeData: false });
+      expect(calls).toEqual(["stop", "row"]);
+      expect(existsSync(folder())).toBe(false);
+      expect(existsSync(join(pluginStagingRoot(pluginsDir), "hello-plugin-removed"))).toBe(false);
+      expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    });
+
+    it("removes a disabled plugin without starting it", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ ...row, enabled: false });
+      await service.uninstall("hello-plugin", { purgeData: false });
+      expect(host.launch).not.toHaveBeenCalled();
+      expect(existsSync(folder())).toBe(false);
+    });
+
+    it("still deletes the row when the folder is already gone", async () => {
+      await rm(folder(), { recursive: true });
+      await service.uninstall("hello-plugin", { purgeData: false });
+      expect(prisma.pluginInstall.delete).toHaveBeenCalledWith({
+        where: { pluginId: "hello-plugin" },
+      });
+    });
+
+    it("answers PLUGIN_NOT_FOUND without a row", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue(null);
+      await expectCode(
+        service.uninstall("hello-plugin", { purgeData: false }),
+        ErrorCode.PLUGIN_NOT_FOUND,
+      );
+    });
+
+    it("refuses a local plugin and changes nothing", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ ...row, source: "LOCAL" });
+      await expectCode(
+        service.uninstall("hello-plugin", { purgeData: true }),
+        ErrorCode.PLUGIN_NOT_MANAGED,
+      );
+      expect(host.stop).not.toHaveBeenCalled();
+      expect(existsSync(folder())).toBe(true);
+    });
+
+    it("refuses a symlinked folder and leaves its target alone", async () => {
+      const real = join(pluginsDir, "..", "checkout-uninstall");
+      await mkdir(real, { recursive: true });
+      await writeFile(join(real, "plugin.json"), "dev");
+      await rm(folder(), { recursive: true });
+      await symlink(real, folder());
+      await expectCode(
+        service.uninstall("hello-plugin", { purgeData: true }),
+        ErrorCode.PLUGIN_NOT_MANAGED,
+      );
+      expect(await readFile(join(real, "plugin.json"), "utf8")).toBe("dev");
+      expect(host.stop).not.toHaveBeenCalled();
+      await rm(real, { recursive: true, force: true });
+    });
+
+    it("drops the plugin schema after the row and never touches the persona", async () => {
+      prisma.$executeRawUnsafe.mockImplementation(async () => {
+        calls.push("drop");
+      });
+      await service.uninstall("hello-plugin", { purgeData: true });
+      expect(calls).toEqual(["stop", "row", "drop"]);
+      expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
+        'DROP SCHEMA IF EXISTS "p_hello_plugin" CASCADE',
+      );
+      expect(prisma.message.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.file.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.user.delete).not.toHaveBeenCalled();
+      expect(existsSync(folder())).toBe(false);
+    });
+
+    it("restores the folder and drops nothing when the row delete fails", async () => {
+      prisma.pluginInstall.delete.mockRejectedValue(new Error("db"));
+      await expect(service.uninstall("hello-plugin", { purgeData: true })).rejects.toThrow("db");
+      expect(existsSync(join(folder(), "plugin.json"))).toBe(true);
+      expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    });
+
+    it("keeps the folder removed when the schema drop fails", async () => {
+      prisma.$executeRawUnsafe.mockRejectedValue(new Error("ddl"));
+      await expect(service.uninstall("hello-plugin", { purgeData: true })).rejects.toThrow("ddl");
+      expect(existsSync(folder())).toBe(false);
+    });
+
+    it("frees the lock after a failure", async () => {
+      prisma.pluginInstall.delete.mockRejectedValueOnce(new Error("db"));
+      await expect(service.uninstall("hello-plugin", { purgeData: false })).rejects.toThrow("db");
+      await expect(
+        service.uninstall("hello-plugin", { purgeData: false }),
+      ).resolves.toBeUndefined();
     });
   });
 

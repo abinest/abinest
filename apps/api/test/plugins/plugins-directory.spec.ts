@@ -1,9 +1,13 @@
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { pluginStagingRoot, preparePluginsDir } from "../../src/plugins/plugins-directory";
+import {
+  pluginBackupPath,
+  pluginStagingRoot,
+  preparePluginsDir,
+} from "../../src/plugins/plugins-directory";
 
 describe("preparePluginsDir", () => {
   let base: string;
@@ -35,6 +39,30 @@ describe("preparePluginsDir", () => {
     await mkdir(join(base, "hello-plugin"));
     await preparePluginsDir(base);
     expect(existsSync(join(base, "hello-plugin"))).toBe(true);
+  });
+
+  it("restores an update backup when its plugin folder is missing", async () => {
+    const backup = pluginBackupPath(base, "hello-plugin");
+    await mkdir(backup, { recursive: true });
+    await writeFile(join(backup, "plugin.json"), '{"version":"0.1.0"}');
+    await preparePluginsDir(base);
+    expect(await readFile(join(base, "hello-plugin", "plugin.json"), "utf8")).toBe(
+      '{"version":"0.1.0"}',
+    );
+    expect(existsSync(pluginStagingRoot(base))).toBe(false);
+  });
+
+  it("drops an update backup whose plugin folder exists", async () => {
+    await mkdir(join(base, "hello-plugin"));
+    await writeFile(join(base, "hello-plugin", "plugin.json"), '{"version":"0.2.0"}');
+    const backup = pluginBackupPath(base, "hello-plugin");
+    await mkdir(backup, { recursive: true });
+    await writeFile(join(backup, "plugin.json"), '{"version":"0.1.0"}');
+    await preparePluginsDir(base);
+    expect(await readFile(join(base, "hello-plugin", "plugin.json"), "utf8")).toBe(
+      '{"version":"0.2.0"}',
+    );
+    expect(existsSync(pluginStagingRoot(base))).toBe(false);
   });
 
   // Root ignores file modes, so the check only means something for a regular user.

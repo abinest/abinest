@@ -372,14 +372,21 @@ model MessageMention {
   @@map("message_mentions")
 }
 
+/// Where a plugin came from. Only REGISTRY plugins may be updated or uninstalled by the host.
+enum PluginInstallSource {
+  REGISTRY
+  LOCAL
+}
+
 /// First-party plugin enablement. Code lives on disk under /plugins; this row is "should it run?".
 model PluginInstall {
-  id            String   @id @default(cuid())
-  pluginId      String   @unique @db.VarChar(64)
-  enabled       Boolean  @default(true)
-  personaUserId String?  @unique
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id            String              @id @default(cuid())
+  pluginId      String              @unique @db.VarChar(64)
+  enabled       Boolean             @default(true)
+  source        PluginInstallSource @default(LOCAL)
+  personaUserId String?             @unique
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
   personaUser User? @relation(fields: [personaUserId], references: [id], onDelete: Restrict)
 

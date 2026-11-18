@@ -5,11 +5,12 @@ import {
   installPluginSchema,
   pluginListItemSchema,
   pluginListSchema,
+  uninstallPluginQuerySchema,
 } from "../../src/plugins/plugin.schema";
 
 const item = {
   pluginId: "hello-plugin",
-  install: { enabled: true, running: false, version: "0.1.0" },
+  install: { enabled: true, running: false, version: "0.1.0", source: "REGISTRY" },
   registry: {
     repository: "abinest/hello-plugin",
     latestVersion: "0.1.0",
@@ -81,5 +82,36 @@ describe("installPluginSchema", () => {
       installPluginSchema.safeParse({ pluginId: "hello-plugin", extra: 1 }).success,
       false,
     );
+  });
+});
+
+describe("pluginInstallStateSchema source", () => {
+  it("rejects an unknown source", () => {
+    const bad = { ...item, install: { ...item.install, source: "REMOTE" } };
+    assert.equal(pluginListItemSchema.safeParse(bad).success, false);
+  });
+
+  it("requires a source", () => {
+    const { source: _source, ...install } = item.install;
+    assert.equal(pluginListItemSchema.safeParse({ ...item, install }).success, false);
+  });
+});
+
+describe("uninstallPluginQuerySchema", () => {
+  it("defaults purgeData to false", () => {
+    assert.deepEqual(uninstallPluginQuerySchema.parse({}), { purgeData: false });
+  });
+
+  it("parses true and false", () => {
+    assert.deepEqual(uninstallPluginQuerySchema.parse({ purgeData: "true" }), { purgeData: true });
+    assert.deepEqual(uninstallPluginQuerySchema.parse({ purgeData: "false" }), {
+      purgeData: false,
+    });
+  });
+
+  it("rejects other values and unknown keys", () => {
+    assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "maybe" }).success, false);
+    assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "1" }).success, false);
+    assert.equal(uninstallPluginQuerySchema.safeParse({ extra: "x" }).success, false);
   });
 });

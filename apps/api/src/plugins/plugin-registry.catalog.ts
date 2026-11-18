@@ -127,6 +127,11 @@ function enginesSatisfied(manifest: PluginManifest, versions: PluginHostVersions
   return checkPluginEngines(manifest.engines, versions).length === 0;
 }
 
+/** Numeric `major.minor.patch` compare: negative when `a` is older than `b`. Unparsable sorts oldest. */
+export function compareVersions(a: string, b: string): number {
+  return compareVersionsDesc(b, a);
+}
+
 function compareVersionsDesc(a: string, b: string): number {
   const left = versionParts(a);
   const right = versionParts(b);

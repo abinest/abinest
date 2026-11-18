@@ -44,6 +44,23 @@ export class PluginInstaller {
     release: InstallableRelease,
     pluginsDir: string,
   ): Promise<string> {
+    const staging = await this.stage(pluginId, release, pluginsDir);
+    const target = join(pluginsDir, pluginId);
+    try {
+      await moveIntoPlace(staging, target);
+      return target;
+    } finally {
+      // After a successful rename the staging path no longer exists, so this is a no-op.
+      await rm(staging, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Downloads, verifies and unpacks a release into a fresh folder inside the staging area and
+   * returns its path. `PLUGINS_DIR/<id>` is never touched. On failure the folder is removed; on
+   * success the caller owns it and must move it into place or remove it.
+   */
+  async stage(pluginId: string, release: InstallableRelease, pluginsDir: string): Promise<string> {
     const { archive, checksum } = release.source.assets;
 
     // The checksum is tiny and fails fast when a release listed by the append-only index is gone.
@@ -56,14 +73,13 @@ export class PluginInstaller {
     const stagingRoot = pluginStagingRoot(pluginsDir);
     await mkdir(stagingRoot, { recursive: true });
     const staging = await mkdtemp(join(stagingRoot, `${pluginId}-`));
-    const target = join(pluginsDir, pluginId);
     try {
       await assertEntriesSafe(bytes);
       await unpack(bytes, staging);
       await assertManifest(staging, pluginId, release.version);
-      await moveIntoPlace(staging, target);
-      return target;
+      return staging;
     } catch (error) {
+      await rm(staging, { recursive: true, force: true });
       if (error instanceof ArchiveInvalidError) {
         this.logger.warn(
           `plugin ${pluginId}@${release.version} archive rejected: ${error.message}`,
@@ -74,9 +90,6 @@ export class PluginInstaller {
         });
       }
       throw error;
-    } finally {
-      // After a successful rename the staging path no longer exists, so this is a no-op.
-      await rm(staging, { recursive: true, force: true });
     }
   }
 
@@ -191,7 +204,7 @@ async function assertManifest(root: string, pluginId: string, version: string): 
   }
 }
 
-async function moveIntoPlace(staging: string, target: string): Promise<void> {
+export async function moveIntoPlace(staging: string, target: string): Promise<void> {
   try {
     await rename(staging, target);
   } catch (error) {

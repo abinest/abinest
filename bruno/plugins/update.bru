@@ -1,0 +1,26 @@
+meta {
+  name: Update To Latest
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/plugins/hello-plugin/update
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("moves a registry-installed plugin to the latest release", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.pluginId).to.equal("hello-plugin");
+    expect(body.install.source).to.equal("REGISTRY");
+    expect(body.install).to.have.property("running");
+    expect(body.install).to.have.property("version");
+  });
+}

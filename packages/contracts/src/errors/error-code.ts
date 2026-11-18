@@ -86,6 +86,10 @@ export const errorCodeSchema = z.enum([
   "PLUGIN_DOWNLOAD_FAILED",
   "PLUGIN_ARCHIVE_INVALID",
   "PLUGIN_REGISTRY_UNAVAILABLE",
+  "PLUGIN_NOT_MANAGED",
+  "PLUGIN_BUSY",
+  "PLUGIN_UP_TO_DATE",
+  "PLUGIN_UPDATE_FAILED",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
@@ -162,6 +166,10 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   PLUGIN_DOWNLOAD_FAILED: 502,
   PLUGIN_ARCHIVE_INVALID: 502,
   PLUGIN_REGISTRY_UNAVAILABLE: 503,
+  PLUGIN_NOT_MANAGED: 409,
+  PLUGIN_BUSY: 409,
+  PLUGIN_UP_TO_DATE: 409,
+  PLUGIN_UPDATE_FAILED: 500,
 };
 
 /** Resolves the conventional HTTP status for a given error code. */
