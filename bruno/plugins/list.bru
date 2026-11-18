@@ -11,16 +11,20 @@ get {
 }
 
 tests {
-  test("returns plugin installs without a cursor", function () {
+  test("returns installed and registry plugins without a cursor", function () {
     expect(res.getStatus()).to.equal(200);
     const body = res.getBody();
+    expect(body.registry).to.have.property("available");
     expect(body).to.have.property("data");
     expect(body).to.not.have.property("nextCursor");
-    if (body.data.length > 0) {
-      expect(body.data[0]).to.have.property("pluginId");
-      expect(body.data[0]).to.have.property("enabled");
-      expect(body.data[0]).to.have.property("running");
-      expect(body.data[0]).to.have.property("version");
+    for (const item of body.data) {
+      expect(item).to.have.all.keys("pluginId", "install", "registry");
+      if (item.install) {
+        expect(item.install).to.have.all.keys("enabled", "running", "version");
+      }
+      if (item.registry) {
+        expect(item.registry).to.have.all.keys("repository", "latestVersion", "releases");
+      }
     }
   });
 }

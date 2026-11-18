@@ -23,18 +23,26 @@ export function readHostVersions(): PluginHostVersions {
   };
 }
 
+export function findPackageVersion(fromDir: string, name: string): string {
+  return findPackage(fromDir, name).version;
+}
+
+export function findPackageRoot(fromDir: string, name: string): string {
+  return findPackage(fromDir, name).root;
+}
+
 /**
  * Walks up by package name rather than a fixed relative path, so the lookup works from `src/`
  * (jest, ts-node), `dist/src/` (workspace build) and `/app/dist/src/` (image).
  */
-export function findPackageVersion(fromDir: string, name: string): string {
+function findPackage(fromDir: string, name: string): { root: string; version: string } {
   let dir = fromDir;
   for (;;) {
     const file = join(dir, "package.json");
     if (existsSync(file)) {
       const pkg = JSON.parse(readFileSync(file, "utf8")) as { name?: unknown; version?: unknown };
       if (pkg.name === name && typeof pkg.version === "string") {
-        return pkg.version;
+        return { root: dir, version: pkg.version };
       }
     }
     const parent = dirname(dir);

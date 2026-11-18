@@ -15,10 +15,13 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
 import { MessagesService } from "../../src/messages/messages.service";
+import { PLUGIN_HOST_VERSIONS } from "../../src/plugins/host-versions";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginGatewayController } from "../../src/plugins/plugin-gateway.controller";
 import { PluginHost } from "../../src/plugins/plugin-host";
+import { PluginInstaller } from "../../src/plugins/plugin-installer";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
+import { PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginsController } from "../../src/plugins/plugins.controller";
 import { PluginsService } from "../../src/plugins/plugins.service";
@@ -46,6 +49,38 @@ describe("plugins HTTP", () => {
       upsert: jest.fn(),
     },
   };
+  const registry = {
+    getIndex: jest.fn(),
+  };
+  const installer = {
+    install: jest.fn(),
+  };
+  const helloIndex = {
+    formatVersion: 1,
+    plugins: {
+      "hello-plugin": {
+        repository: "abinest/hello-plugin",
+        releases: [
+          {
+            version: "0.1.0",
+            prerelease: false,
+            publishedAt: "2026-11-18T09:33:01Z",
+            manifest: {
+              id: "hello-plugin",
+              version: "0.1.0",
+              engines: { core: "^0.1.0", sdk: "^0.1.0" },
+            },
+            assets: {
+              archive: { name: "hello-plugin-0.1.0.tgz", url: "https://api.github.com/a" },
+              checksum: { name: "hello-plugin-0.1.0.tgz.sha256", url: "https://api.github.com/c" },
+            },
+          },
+        ],
+      },
+    },
+  };
+  const admin = { userId: "admin", email: "admin@example.com", role: "ADMIN", sessionId: "s1" };
+  const user = { userId: "u1", email: "ada@example.com", role: "USER", sessionId: "s1" };
 
   beforeAll(async () => {
     routes = new PluginRouteRegistry();
@@ -80,6 +115,9 @@ describe("plugins HTTP", () => {
         { provide: PluginRouteRegistry, useValue: routes },
         { provide: PluginCommandRegistry, useValue: commands },
         { provide: PluginMessageGateway, useValue: messageGateway },
+        { provide: PluginRegistryClient, useValue: registry },
+        { provide: PluginInstaller, useValue: installer },
+        { provide: PLUGIN_HOST_VERSIONS, useValue: { core: "0.1.0", sdk: "0.1.0" } },
         {
           provide: MessagesService,
           useValue: {
@@ -113,6 +151,8 @@ describe("plugins HTTP", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    registry.getIndex.mockResolvedValue({ formatVersion: 1, plugins: {} });
+    installer.install.mockResolvedValue(undefined);
     routes.removeAll("hello");
     routes.register("hello", {
       method: "GET",
@@ -305,10 +345,107 @@ describe("plugins HTTP", () => {
     });
     const res = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
     expect(res.status).toBe(200);
-    expect(body(res).data).toEqual([
-      expect.objectContaining({ pluginId: "hello", enabled: true, running: true }),
-    ]);
+    expect(res.body).toEqual({
+      registry: { available: true },
+      data: [
+        {
+          pluginId: "hello",
+          install: expect.objectContaining({ enabled: true, running: true }) as unknown,
+          registry: null,
+        },
+      ],
+    });
     jest.restoreAllMocks();
+  });
+
+  it("lists a registry plugin next to installs and reports an unavailable registry", async () => {
+    sessions.authenticate.mockResolvedValue(admin);
+    prisma.pluginInstall.findMany.mockResolvedValue([]);
+    registry.getIndex.mockResolvedValue(helloIndex);
+    const res = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      registry: { available: true },
+      data: [{ pluginId: "hello-plugin", install: null, registry: { latestVersion: "0.1.0" } }],
+    });
+
+    registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
+    const down = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(down.status).toBe(200);
+    expect(down.body).toEqual({ registry: { available: false }, data: [] });
+  });
+
+  describe("POST /plugins", () => {
+    function post(payload: unknown) {
+      const csrf = createCsrfToken(SECRET);
+      return http()
+        .post("/api/v1/plugins")
+        .set("Cookie", `sid=raw; csrf=${csrf}`)
+        .set("X-CSRF-Token", csrf)
+        .send(payload as object);
+    }
+
+    it("installs the latest release with 201 and the list item", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      registry.getIndex.mockResolvedValue(helloIndex);
+      prisma.pluginInstall.upsert.mockResolvedValue({
+        pluginId: "hello-plugin",
+        enabled: true,
+        personaUserId: null,
+      });
+      jest.spyOn(host, "find").mockResolvedValue({
+        pluginId: "hello-plugin",
+        root: "/tmp/unused-plugins/hello-plugin",
+        manifest: {
+          id: "hello-plugin",
+          version: "0.1.0",
+          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        },
+      });
+      jest.spyOn(host, "launch").mockResolvedValue(true);
+      jest.spyOn(host, "isRunning").mockReturnValue(true);
+
+      const res = await post({ pluginId: "hello-plugin" });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({
+        pluginId: "hello-plugin",
+        install: { enabled: true, running: true, version: "0.1.0" },
+        registry: { repository: "abinest/hello-plugin", latestVersion: "0.1.0" },
+      });
+      expect(installer.install).toHaveBeenCalledTimes(1);
+      jest.restoreAllMocks();
+    });
+
+    it("rejects an invalid body with 422 before downloading", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      const res = await post({ pluginId: "Hello", extra: 1 });
+      expect(res.status).toBe(422);
+      expect(body(res).code).toBe(ErrorCode.VALIDATION_FAILED);
+      expect(registry.getIndex).not.toHaveBeenCalled();
+      expect(installer.install).not.toHaveBeenCalled();
+    });
+
+    it("maps an unknown plugin to 404 PLUGIN_NOT_IN_REGISTRY", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      registry.getIndex.mockResolvedValue(helloIndex);
+      const res = await post({ pluginId: "missing-plugin" });
+      expect(res.status).toBe(404);
+      expect(body(res).code).toBe(ErrorCode.PLUGIN_NOT_IN_REGISTRY);
+    });
+
+    it("forbids a USER", async () => {
+      sessions.authenticate.mockResolvedValue(user);
+      const res = await post({ pluginId: "hello-plugin" });
+      expect(res.status).toBe(403);
+      expect(body(res).code).toBe(ErrorCode.AUTH_INSUFFICIENT_ROLE);
+      expect(installer.install).not.toHaveBeenCalled();
+    });
+
+    it("rejects a missing session with 401", async () => {
+      sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+      const res = await post({ pluginId: "hello-plugin" });
+      expect(res.status).toBe(401);
+    });
   });
 
   it("forbids a USER from patching plugins", async () => {
@@ -345,7 +482,11 @@ describe("plugins HTTP", () => {
       .set("X-CSRF-Token", csrf)
       .send({ enabled: false });
     expect(patch.status).toBe(200);
-    expect(body(patch).enabled).toBe(false);
+    expect(body(patch)).toMatchObject({
+      pluginId: "hello",
+      install: { enabled: false },
+      registry: null,
+    });
 
     sessions.authenticate.mockResolvedValue({
       userId: "u1",
@@ -415,7 +556,10 @@ describe("plugins HTTP", () => {
       .set("X-CSRF-Token", csrf)
       .send({ enabled: true });
     expect(patch.status).toBe(200);
-    expect(body(patch)).toMatchObject({ pluginId: "newer", enabled: true, running: false });
+    expect(body(patch)).toMatchObject({
+      pluginId: "newer",
+      install: { enabled: true, running: false },
+    });
     expect(prisma.pluginInstall.update).toHaveBeenCalledWith({
       where: { pluginId: "newer" },
       data: { enabled: true },

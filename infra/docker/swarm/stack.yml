@@ -64,10 +64,19 @@ services:
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
       NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
       NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
+      # Plugin registry. The token is only needed while plugin repositories are private.
+      PLUGIN_REGISTRY_REPO: ${PLUGIN_REGISTRY_REPO:-abinest/plugin-registry}
+      PLUGIN_REGISTRY_TOKEN: ${PLUGIN_REGISTRY_TOKEN:-}
+      PLUGIN_REGISTRY_CACHE_TTL_SECONDS: ${PLUGIN_REGISTRY_CACHE_TTL_SECONDS:-300}
       # Keep false while replicas=1. If you scale api, set true and migrate out-of-band.
       skip_migration: "false"
+    volumes:
+      # Installed plugins (default PLUGINS_DIR=/app/data/plugins) survive redeploys.
+      - api-data:/app/data
     deploy:
       <<: *deploy_defaults
+      # Runtime plugin installs assume one replica: each replica writes and launches only its own
+      # installs. Scaling api needs a shared plugin store and a reconcile step first.
       replicas: 1
       resources:
         limits:
@@ -95,6 +104,9 @@ services:
         limits:
           cpus: "0.5"
           memory: 128M
+
+volumes:
+  api-data:
 
 networks:
   dokploy-network:

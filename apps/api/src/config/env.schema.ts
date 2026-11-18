@@ -90,8 +90,17 @@ export const envSchema = z
     NOTIFICATION_EMAIL_ENABLED: boolFromEnv("false"),
     NOTIFICATION_SMS_ENABLED: boolFromEnv("false"),
 
-    // First-party plugins directory. Default is resolved from cwd in AppConfigService.
+    // Plugins directory. The default is resolved from the package root in AppConfigService.
     PLUGINS_DIR: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+
+    // Plugin registry: `<owner>/<name>` of the repository holding index.json.
+    PLUGIN_REGISTRY_REPO: z
+      .string()
+      .regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/, "must be <owner>/<name>")
+      .default("abinest/plugin-registry"),
+    // Unset for public repositories; only ever sent to api.github.com.
+    PLUGIN_REGISTRY_TOKEN: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    PLUGIN_REGISTRY_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).default(300),
 
     // Dev hot reload of plugins. Unset: on in development, off in production and test.
     PLUGINS_WATCH: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),

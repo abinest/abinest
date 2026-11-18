@@ -97,6 +97,36 @@ describe("validateEnv plugins dir", () => {
   });
 });
 
+describe("validateEnv plugin registry", () => {
+  it("defaults the repository and TTL and leaves the token unset", () => {
+    const env = validateEnv({ ...baseEnv, PLUGIN_REGISTRY_TOKEN: "" });
+    expect(env.PLUGIN_REGISTRY_REPO).toBe("abinest/plugin-registry");
+    expect(env.PLUGIN_REGISTRY_TOKEN).toBeUndefined();
+    expect(env.PLUGIN_REGISTRY_CACHE_TTL_SECONDS).toBe(300);
+  });
+
+  it("accepts an explicit repository, token and a zero TTL", () => {
+    const env = validateEnv({
+      ...baseEnv,
+      PLUGIN_REGISTRY_REPO: "acme/plugins.index",
+      PLUGIN_REGISTRY_TOKEN: "github_pat_x",
+      PLUGIN_REGISTRY_CACHE_TTL_SECONDS: "0",
+    });
+    expect(env.PLUGIN_REGISTRY_REPO).toBe("acme/plugins.index");
+    expect(env.PLUGIN_REGISTRY_TOKEN).toBe("github_pat_x");
+    expect(env.PLUGIN_REGISTRY_CACHE_TTL_SECONDS).toBe(0);
+  });
+
+  it("rejects a repository that is not owner/name", () => {
+    expect(() => validateEnv({ ...baseEnv, PLUGIN_REGISTRY_REPO: "not-a-repo" })).toThrow();
+  });
+
+  it("rejects a negative or fractional TTL", () => {
+    expect(() => validateEnv({ ...baseEnv, PLUGIN_REGISTRY_CACHE_TTL_SECONDS: "-1" })).toThrow();
+    expect(() => validateEnv({ ...baseEnv, PLUGIN_REGISTRY_CACHE_TTL_SECONDS: "1.5" })).toThrow();
+  });
+});
+
 describe("validateEnv plugins watch", () => {
   it("leaves PLUGINS_WATCH unset by default", () => {
     expect(validateEnv(baseEnv).PLUGINS_WATCH).toBeUndefined();

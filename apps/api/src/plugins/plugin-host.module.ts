@@ -25,6 +25,12 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
     PluginMessageGateway,
     PluginRouteRegistry,
   ],
-  exports: [PluginCommandRegistry, PluginHost, PluginMessageGateway, PluginRouteRegistry],
+  exports: [
+    PluginCommandRegistry,
+    PluginHost,
+    PluginMessageGateway,
+    PluginRouteRegistry,
+    PLUGIN_HOST_VERSIONS,
+  ],
 })
 export class PluginHostModule {}

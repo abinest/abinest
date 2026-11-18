@@ -1,0 +1,28 @@
+meta {
+  name: Install Forbidden
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/plugins
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "pluginId": "hello-plugin"
+  }
+}
+
+tests {
+  test("forbids a non-admin from installing plugins", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().code).to.equal("AUTH_INSUFFICIENT_ROLE");
+  });
+}

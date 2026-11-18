@@ -664,6 +664,20 @@ describe("PluginHost discovery and launch", () => {
     });
   });
 
+  it("does not discover dot-folders such as install staging", async () => {
+    await withDir(async (dir) => {
+      const manifest = {
+        id: "hello",
+        version: "0.0.1",
+        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      };
+      await writeFolder(dir, ".staging", manifest);
+      await writeFolder(dir, join(".staging", "hello"), manifest);
+      const { host } = createHost({ pluginsDir: dir });
+      assert.deepEqual(await host.discover(), []);
+    });
+  });
+
   it("skips a manifest without engines or with an invalid range", async () => {
     await withDir(async (dir) => {
       await writeFolder(dir, "noengines", { id: "noengines", version: "0.0.1" });

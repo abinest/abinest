@@ -55,7 +55,10 @@ export class PluginHost implements OnModuleDestroy {
     return this.supervisors.get(pluginId)?.isRunning() === true;
   }
 
-  /** Plugin folders under the plugins dir whose manifest is valid and whose id matches the folder. */
+  /**
+   * Plugin folders under the plugins dir whose manifest is valid and whose id matches the folder.
+   * Dot-folders (such as install staging) are never plugins; a plugin id cannot start with a dot.
+   */
   async discover(): Promise<DiscoveredPlugin[]> {
     let entries: { name: string; isDirectory(): boolean }[];
     try {
@@ -67,7 +70,7 @@ export class PluginHost implements OnModuleDestroy {
 
     const found: DiscoveredPlugin[] = [];
     for (const entry of entries) {
-      if (!entry.isDirectory()) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) {
         continue;
       }
       const plugin = await this.load(entry.name);

@@ -80,6 +80,12 @@ export const errorCodeSchema = z.enum([
   // Plugin domain
   "PLUGIN_NOT_FOUND",
   "PLUGIN_TIMEOUT",
+  "PLUGIN_NOT_IN_REGISTRY",
+  "PLUGIN_ALREADY_INSTALLED",
+  "PLUGIN_INCOMPATIBLE",
+  "PLUGIN_DOWNLOAD_FAILED",
+  "PLUGIN_ARCHIVE_INVALID",
+  "PLUGIN_REGISTRY_UNAVAILABLE",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
@@ -150,6 +156,12 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
 
   PLUGIN_NOT_FOUND: 404,
   PLUGIN_TIMEOUT: 504,
+  PLUGIN_NOT_IN_REGISTRY: 404,
+  PLUGIN_ALREADY_INSTALLED: 409,
+  PLUGIN_INCOMPATIBLE: 422,
+  PLUGIN_DOWNLOAD_FAILED: 502,
+  PLUGIN_ARCHIVE_INVALID: 502,
+  PLUGIN_REGISTRY_UNAVAILABLE: 503,
 };
 
 /** Resolves the conventional HTTP status for a given error code. */

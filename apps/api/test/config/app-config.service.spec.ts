@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { type ConfigService } from "@nestjs/config";
 
 import { AppConfigService } from "../../src/config/app-config.service";
@@ -7,6 +9,33 @@ function configWith(values: Partial<Record<keyof Env, unknown>>): AppConfigServi
   const config = { get: (key: keyof Env) => values[key] } as unknown as ConfigService<Env, true>;
   return new AppConfigService(config);
 }
+
+describe("AppConfigService.pluginsDir", () => {
+  const apiRoot = join(__dirname, "../..");
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("defaults to data/plugins under the api package root", () => {
+    expect(configWith({}).pluginsDir).toBe(join(apiRoot, "data", "plugins"));
+  });
+
+  it("does not depend on the working directory", () => {
+    const cwd = jest.spyOn(process, "cwd");
+    cwd.mockReturnValue(apiRoot);
+    const fromApp = configWith({}).pluginsDir;
+    cwd.mockReturnValue(join(apiRoot, "../.."));
+    const fromRepoRoot = configWith({}).pluginsDir;
+
+    expect(fromApp).toBe(fromRepoRoot);
+    expect(fromApp).toBe(join(apiRoot, "data", "plugins"));
+  });
+
+  it("lets an explicit directory win", () => {
+    expect(configWith({ PLUGINS_DIR: "/srv/plugins" }).pluginsDir).toBe("/srv/plugins");
+  });
+});
 
 describe("AppConfigService.pluginsWatch", () => {
   it("defaults to true in development", () => {

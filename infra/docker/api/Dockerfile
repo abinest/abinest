@@ -78,6 +78,11 @@ ENV NODE_ENV=production \
 COPY --from=builder --chown=nestjs:nodejs /prod/api ./
 COPY --chmod=755 infra/docker/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
+# Runtime data: registry-installed plugins live in /app/data/plugins (the default PLUGINS_DIR).
+# A fresh named volume copies this directory, ownership included, on first mount.
+RUN mkdir -p /app/data/plugins && chown -R nestjs:nodejs /app/data
+VOLUME ["/app/data"]
+
 USER nestjs
 
 EXPOSE 3000

@@ -1,7 +1,9 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+
+import { findPackageRoot } from "../plugins/host-versions";
 
 import { type Env } from "./env.schema";
 
@@ -44,6 +46,13 @@ export interface PluginWorkerConfig {
   pingIntervalMs: number;
   pingMaxMisses: number;
   maxOldGenerationSizeMb: number;
+}
+
+/** Resolved plugin registry source. */
+export interface PluginRegistryConfig {
+  repository: string;
+  token?: string;
+  cacheTtlSeconds: number;
 }
 
 /** Typed, discoverable accessor over the validated environment config. */
@@ -161,12 +170,16 @@ export class AppConfigService {
     };
   }
 
+  /**
+   * Installed plugins are mutable data, so the default lives under the package's `data/` folder
+   * and is resolved from the package root, never from the working directory.
+   */
   get pluginsDir(): string {
     const override = this.config.get("PLUGINS_DIR", { infer: true });
     if (override) {
       return resolve(override);
     }
-    return resolve(process.cwd(), "../../plugins");
+    return join(findPackageRoot(__dirname, "@abinest/api"), "data", "plugins");
   }
 
   get pluginsWatch(): boolean {
@@ -185,6 +198,14 @@ export class AppConfigService {
       pingIntervalMs: this.config.get("PLUGIN_PING_INTERVAL_MS", { infer: true }),
       pingMaxMisses: this.config.get("PLUGIN_PING_MAX_MISSES", { infer: true }),
       maxOldGenerationSizeMb: this.config.get("PLUGIN_WORKER_MAX_OLD_GEN_MB", { infer: true }),
+    };
+  }
+
+  get pluginRegistry(): PluginRegistryConfig {
+    return {
+      repository: this.config.get("PLUGIN_REGISTRY_REPO", { infer: true }),
+      token: this.config.get("PLUGIN_REGISTRY_TOKEN", { infer: true }),
+      cacheTtlSeconds: this.config.get("PLUGIN_REGISTRY_CACHE_TTL_SECONDS", { infer: true }),
     };
   }
 

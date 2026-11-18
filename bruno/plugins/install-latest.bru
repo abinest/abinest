@@ -1,0 +1,33 @@
+meta {
+  name: Install Latest
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/plugins
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "pluginId": "hello-plugin"
+  }
+}
+
+tests {
+  test("installs the newest compatible release, or conflicts when already installed", function () {
+    expect([201, 409]).to.include(res.getStatus());
+    const body = res.getBody();
+    if (res.getStatus() === 201) {
+      expect(body.install.version).to.equal(body.registry.latestVersion);
+    } else {
+      expect(body.code).to.equal("PLUGIN_ALREADY_INSTALLED");
+    }
+  });
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Install Unauthorized
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/plugins
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "pluginId": "hello-plugin"
+  }
+}
+
+script:pre-request {
+  bru.setCookie("{{baseUrl}}", "sid", "");
+}
+
+tests {
+  test("rejects an unauthenticated install", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

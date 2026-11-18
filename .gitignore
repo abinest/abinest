@@ -41,6 +41,9 @@ Thumbs.db
 # CLI test fixtures
 packages/cli/.fixture-*/
 
+# API runtime data (installed plugins, default PLUGINS_DIR)
+apps/api/data/
+
 # Plugin archives (abinest pack)
 out/
 *.tgz
