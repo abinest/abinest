@@ -31,13 +31,16 @@
     "clean": "turbo run clean && rm -rf node_modules",
     "changeset": "changeset",
     "changeset:version": "changeset version",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
     "@changesets/cli": "^2.31.1",
     "eslint": "^10.7.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.1",
     "prettier": "^3.9.6",
     "prettier-plugin-prisma": "^5.0.0",
     "turbo": "^2.3.3",
@@ -52,6 +55,11 @@
       "esbuild",
       "prisma",
       "unrs-resolver"
+    ]
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,vue}": [
+      "eslint --fix --max-warnings=0"
     ]
   }
 }
