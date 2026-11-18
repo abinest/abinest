@@ -1,9 +1,9 @@
 {
   "name": "@abinest/api",
   "version": "0.1.0",
-  "description": "SaaS boilerplate API (NestJS)",
+  "description": "abinest API (NestJS)",
+  "license": "Apache-2.0",
   "private": true,
-  "license": "UNLICENSED",
   "files": [
     "dist",
     "prisma",

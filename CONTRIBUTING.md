@@ -1,0 +1,87 @@
+# Contributing
+
+This guide covers working on the abinest monorepo. For using abinest, see the [documentation](https://abinest.github.io/docs/).
+
+## Requirements
+
+- Node `>= 22.19` and pnpm `>= 10`
+- PostgreSQL running locally. Redis, MinIO and Mailpit are only needed when the related feature flag is on.
+
+## Set up
+
+```bash
+pnpm install
+
+cp apps/api/.env.example apps/api/.env
+cp apps/panel/.env.example apps/panel/.env
+```
+
+In `apps/api/.env`, set a real `DATABASE_URL` and a `JWT_ACCESS_SECRET` of at least 32 characters. On an empty database the API also needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the first administrator.
+
+Storage, mail and notifications start disabled (`STORAGE_ENABLED`, `MAIL_ENABLED`, `NOTIFICATION_ENABLED`). Email notifications need both `MAIL_ENABLED=true` and `NOTIFICATION_EMAIL_ENABLED=true`.
+
+Prepare the database:
+
+```bash
+pnpm --filter @abinest/api db:generate
+pnpm --filter @abinest/api db:migrate
+pnpm --filter @abinest/api db:seed   # optional
+```
+
+## Run
+
+```bash
+pnpm dev          # API on :3000 and panel on :5173
+
+pnpm api:dev      # API only
+pnpm panel:dev    # panel only; Vite proxies /api to the API
+```
+
+`VITE_API_BASE_URL=/api/v1` keeps the panel on the same origin as its API calls.
+
+## Scripts
+
+Run tasks through the root scripts, not per-app ad-hoc commands.
+
+| Command                             | Description                           |
+| ----------------------------------- | ------------------------------------- |
+| `pnpm lint` / `pnpm lint:fix`       | Prisma lint and ESLint                |
+| `pnpm exec turbo run lint`          | Lint every package                    |
+| `pnpm format` / `pnpm format:check` | Prettier                              |
+| `pnpm typecheck`                    | Type-check every package              |
+| `pnpm test`                         | Run every package's tests             |
+| `pnpm build`                        | Build all packages and apps           |
+| `pnpm changeset`                    | Add a changeset                       |
+| `pnpm changeset:version`            | Apply changesets (version + CHANGELOG) |
+
+A pre-commit hook runs ESLint on staged files.
+
+## Conventions
+
+- **Contracts first.** Request and response shapes are Zod schemas in `@abinest/contracts`. Add a new DTO there first. The API and panel derive their types from it.
+- **Comments are in English** and explain intent, trade-offs or constraints. Do not narrate the code.
+- **User-visible text goes through i18n.**
+- **Dependencies.** Cross-package dependencies use `workspace:*`. Add new dependencies with the package manager rather than editing versions by hand.
+- **Secrets are never committed.** Only `.env.example` files are tracked.
+- **Endpoints and the API collection.** The Bruno collection in `bruno/` mirrors the API. Add or update the matching request when you change an endpoint.
+- **Migrations.** Create them with `pnpm --filter @abinest/api db:create-migration -- --name <name>` and never edit a generated migration.
+
+Path-scoped rules for coding agents live in `.claude/rules/`.
+
+## Specs
+
+Behaviour is specified with OpenSpec. Current specs are in `openspec/specs/`, one folder per capability. A change to behaviour goes through a change in `openspec/changes/`, which is archived when it is done.
+
+## Documentation
+
+User-facing documentation lives in the separate `abinest/docs` repository. When you change behaviour that affects self-hosters or plugin developers, update the matching page there, or open an issue.
+
+## Pull requests
+
+- Keep the change focused, and make sure `pnpm exec turbo run lint`, `pnpm typecheck` and `pnpm test` pass.
+- Add a changeset when you change a published package under `packages/`.
+- Releases are cut by maintainers, see [RELEASING.md](./RELEASING.md).
+
+## License
+
+By contributing you agree that your contribution is licensed under the [Apache License 2.0](./LICENSE).

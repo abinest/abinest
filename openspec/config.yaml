@@ -50,6 +50,7 @@ rules:
     - A task that changes the database MUST implement a requirement already written in the delta specs. Do not add schema, migration, or backfill work that the specs do not describe.
     - Tasks that read or write the database MUST use the Prisma Client query API. Do not prescribe `$queryRaw` or `$executeRaw` unless the design already shows that Prisma cannot express the query.
     - Do not add tasks that verify UI in a browser, at specific viewports, in light/dark, via Computer Use, or via screenshots. Browser verification is manual and happens after implementation.
+    - If the change alters behaviour that self-hosters or plugin developers rely on (env vars, images, Compose/Swarm files, `plugin.json`, plugin SDKs, the `abinest` CLI, plugin admin API), add a final task that names the `abinest/docs` pages to update. See `.claude/rules/docs.md`.
     - Agent verification tasks are lint, typecheck, unit/integration tests, and package builds for the touched packages. Do not add a checkbox the implementer must tick for rendered UI.
 
 # Per-operation guidance (optional)
@@ -74,3 +75,4 @@ operations:
   archive:
     guidance:
       - If the change requires a changeset (it touches a published or versioned package), the changeset MUST be created in `.changeset/` before the change is archived. Do not archive until it exists.
+      - If the change alters behaviour that self-hosters or plugin developers rely on, confirm the matching `abinest/docs` pages were updated, or that an issue exists in `abinest/docs`, before archiving. Say which in the archive summary. See `.claude/rules/docs.md`.

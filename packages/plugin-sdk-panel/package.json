@@ -2,6 +2,7 @@
   "name": "@abinest/plugin-sdk-panel",
   "version": "0.1.0",
   "description": "Panel plugin author SDK",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -27,7 +27,7 @@ services:
   api:
     image: ${API_IMAGE:-abinest-api:latest}
     networks:
-      - dokploy-network
+      - infra
     ports:
       - target: 3000
         published: 3000
@@ -38,8 +38,10 @@ services:
       PORT: "3000"
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
-      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
-      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-12}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       # Opt-in features (default false). When enabled, API Zod requires the matching vars.
       STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
@@ -86,7 +88,7 @@ services:
   panel:
     image: ${PANEL_IMAGE:-abinest-panel:latest}
     networks:
-      - abinest
+      - infra
     ports:
       - target: 8080
         published: 8080
@@ -109,5 +111,8 @@ volumes:
   api-data:
 
 networks:
-  dokploy-network:
+  # Pre-existing overlay network shared with Postgres. Both services join it so the panel can
+  # reach `api` by service name.
+  infra:
     external: true
+    name: ${EXTERNAL_NETWORK:-dokploy-network}

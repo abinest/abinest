@@ -1,0 +1,134 @@
+# Single-host abinest: Postgres + api + panel. Redis, MinIO and Mailpit are opt-in profiles.
+#
+# Usage:
+#   cp infra/docker/compose/.env.example infra/docker/compose/.env   # fill in values
+#   docker compose --env-file infra/docker/compose/.env \
+#     -f infra/docker/compose/docker-compose.yml up -d
+#
+# Optional services (add the matching *_ENABLED flags to .env too):
+#   docker compose ... --profile redis --profile minio --profile mail up -d
+#
+# Images must be pullable or already built (see infra/docker/{api,panel}/Dockerfile).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: abinest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: abinest
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U abinest -d abinest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: ${API_IMAGE:-abinest-api:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # The password is embedded in a URL, so use URL-safe characters (e.g. openssl rand -hex 24).
+      DATABASE_URL: postgresql://abinest:${POSTGRES_PASSWORD}@postgres:5432/abinest?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-12}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
+      STORAGE_PRESIGN_EXPIRES_SECONDS: ${STORAGE_PRESIGN_EXPIRES_SECONDS:-900}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-abinest <noreply@example.com>}
+      MAIL_APP_NAME: ${MAIL_APP_NAME:-abinest}
+      NOTIFICATION_ENABLED: ${NOTIFICATION_ENABLED:-false}
+      REDIS_URL: ${REDIS_URL:-}
+      NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
+      NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
+      NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
+      PLUGIN_REGISTRY_REPO: ${PLUGIN_REGISTRY_REPO:-abinest/plugin-registry}
+      PLUGIN_REGISTRY_TOKEN: ${PLUGIN_REGISTRY_TOKEN:-}
+      PLUGIN_REGISTRY_CACHE_TTL_SECONDS: ${PLUGIN_REGISTRY_CACHE_TTL_SECONDS:-300}
+    volumes:
+      # Registry-installed plugins (default PLUGINS_DIR=/app/data/plugins) survive recreates.
+      - api-data:/app/data
+
+  panel:
+    image: ${PANEL_IMAGE:-abinest-panel:latest}
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      API_BASE_URL: /api/v1
+      API_PROXY_TARGET: http://api:3000
+      APP_ENV: production
+    ports:
+      - "${PANEL_PORT:-8080}:8080"
+
+  redis:
+    profiles: [redis]
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+
+  minio:
+    profiles: [minio]
+    image: ${MINIO_IMAGE:-minio/minio:latest}
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_ACCESS_KEY:-minioadmin}
+    volumes:
+      - minio-data:/data
+
+  # Creates the bucket once MinIO is reachable, then exits.
+  minio-init:
+    profiles: [minio]
+    image: ${MINIO_MC_IMAGE:-minio/mc:latest}
+    depends_on:
+      - minio
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 "$$USER" "$$PASSWORD"; do sleep 1; done
+        mc mb --ignore-existing "local/$$BUCKET"
+    environment:
+      USER: ${STORAGE_ACCESS_KEY_ID:-minioadmin}
+      PASSWORD: ${STORAGE_SECRET_ACCESS_KEY:-minioadmin}
+      BUCKET: ${STORAGE_BUCKET:-app-uploads}
+
+  mailpit:
+    profiles: [mail]
+    image: ${MAILPIT_IMAGE:-axllent/mailpit:latest}
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+volumes:
+  postgres-data:
+  api-data:
+  redis-data:
+  minio-data:

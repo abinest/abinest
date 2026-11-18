@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SaaS boilerplate monorepo (NestJS + Vue)",
+  "description": "Self-hosted project workspace with chat, notifications and a plugin system",
+  "license": "Apache-2.0",
   "packageManager": "pnpm@10.32.1",
   "engines": {
     "node": ">=22.19",

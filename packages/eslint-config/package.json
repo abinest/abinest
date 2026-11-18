@@ -2,6 +2,7 @@
   "name": "@abinest/eslint-config",
   "version": "0.1.0",
   "description": "Shared ESLint flat config (TypeScript + Prettier)",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./index.js"
