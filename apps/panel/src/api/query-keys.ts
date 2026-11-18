@@ -37,6 +37,9 @@ export const queryKeys = {
     week: (week: string) => ["timesheet", week] as const,
     entries: (slug: string, q: string) => ["timesheet", "entries", slug, q] as const,
   },
+  plugins: {
+    list: ["plugins", "list"] as const,
+  },
   directory: ["directory"] as const,
   search: {
     grouped: (q: string) => ["search", "grouped", q] as const,

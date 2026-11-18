@@ -7,6 +7,7 @@ import {
   ClockIcon,
   FolderKanbanIcon,
   LogOutIcon,
+  PuzzleIcon,
   SettingsIcon,
   UserIcon,
   UsersIcon,
@@ -120,6 +121,8 @@ const projectsSelected = computed(
 
 const usersSelected = computed(() => route.name === "users" || route.name === "user-detail");
 
+const pluginsSelected = computed(() => route.name === "plugins");
+
 const activeMenuKey = computed(() => {
   if (route.name === "profile") {
     return "profile";
@@ -135,6 +138,9 @@ const activeMenuKey = computed(() => {
   }
   if (usersSelected.value) {
     return "users";
+  }
+  if (pluginsSelected.value) {
+    return "plugins";
   }
   return null;
 });
@@ -313,7 +319,10 @@ const options = computed<DropdownOption[]>(() => {
       key: "group-admin",
       type: "group",
       label: t("nav.admin"),
-      children: [destination("users", t("nav.users"), UsersIcon)],
+      children: [
+        destination("users", t("nav.users"), UsersIcon),
+        destination("plugins", t("nav.plugins"), PuzzleIcon),
+      ],
     });
   }
 
@@ -389,7 +398,8 @@ function onSelect(key: string): void {
     key === "preferences" ||
     key === "projects" ||
     key === "time" ||
-    key === "users"
+    key === "users" ||
+    key === "plugins"
   ) {
     void router.push({ name: key });
     emit("navigate");

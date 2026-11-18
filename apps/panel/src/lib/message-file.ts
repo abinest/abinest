@@ -1,4 +1,9 @@
-import { FILE_ALLOWED_MIME_TYPES, FILE_MAX_BYTE_SIZE, fileSchema, type File } from "@abinest/contracts";
+import {
+  FILE_ALLOWED_MIME_TYPES,
+  FILE_MAX_BYTE_SIZE,
+  fileSchema,
+  type File,
+} from "@abinest/contracts";
 
 const PREVIEW_MIME_TYPES = new Set<string>(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 

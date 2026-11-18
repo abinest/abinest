@@ -1,11 +1,7 @@
 import { type Room } from "@abinest/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { useMessage } from "naive-ui";
-import {
-  computed,
-  toValue,
-  type MaybeRefOrGetter,
-} from "vue";
+import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -15,9 +11,7 @@ import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useAuthStore } from "@/stores/auth.store";
 import { type PersonIdentity } from "@/stores/person-profile.store";
 
-export function usePersonChatAction(
-  person: MaybeRefOrGetter<PersonIdentity | null | undefined>,
-) {
+export function usePersonChatAction(person: MaybeRefOrGetter<PersonIdentity | null | undefined>) {
   const { t } = useI18n();
   const route = useRoute();
   const router = useRouter();
@@ -28,9 +22,7 @@ export function usePersonChatAction(
 
   const resolved = computed(() => toValue(person) ?? null);
 
-  const isSelf = computed(
-    () => resolved.value != null && auth.user?.id === resolved.value.id,
-  );
+  const isSelf = computed(() => resolved.value != null && auth.user?.id === resolved.value.id);
 
   const currentPrivatePeerId = computed(() => {
     const roomId = route.params.roomId;
@@ -38,7 +30,7 @@ export function usePersonChatAction(
       return null;
     }
     const room = queryClient.getQueryData<Room>(queryKeys.rooms.detail(roomId));
-    if (!room || room.kind !== "PRIVATE" || !room.otherUser) {
+    if (room?.kind !== "PRIVATE" || !room.otherUser) {
       return null;
     }
     return room.otherUser.id;
@@ -46,16 +38,12 @@ export function usePersonChatAction(
 
   const showMessage = computed(
     () =>
-      resolved.value != null &&
-      !isSelf.value &&
-      resolved.value.id !== currentPrivatePeerId.value,
+      resolved.value != null && !isSelf.value && resolved.value.id !== currentPrivatePeerId.value,
   );
 
   const showEditProfile = computed(() => isSelf.value);
 
-  const showActions = computed(
-    () => showMessage.value || showEditProfile.value,
-  );
+  const showActions = computed(() => showMessage.value || showEditProfile.value);
 
   const openPrivate = useMutation({
     mutationFn: (userId: string) => roomsApi.openPrivate(userId),

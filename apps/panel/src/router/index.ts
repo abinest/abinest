@@ -79,6 +79,12 @@ export const router = createRouter({
           component: () => import("@/views/users/UsersListView.vue"),
         },
         {
+          path: "plugins",
+          name: "plugins",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/plugins/PluginsView.vue"),
+        },
+        {
           path: "users/:id",
           name: "user-detail",
           meta: { requiresRole: "ADMIN" },

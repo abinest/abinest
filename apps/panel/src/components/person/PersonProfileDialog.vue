@@ -33,14 +33,8 @@ const dialogAriaLabel = computed(() => {
   return name.length > 0 ? name : person.email;
 });
 
-const {
-  showMessage,
-  showEditProfile,
-  showActions,
-  isPending,
-  messagePerson,
-  editProfile,
-} = usePersonChatAction(dialogPerson);
+const { showMessage, showEditProfile, showActions, isPending, messagePerson, editProfile } =
+  usePersonChatAction(dialogPerson);
 
 watch(dialogPerson, () => {
   writeError.value = null;
