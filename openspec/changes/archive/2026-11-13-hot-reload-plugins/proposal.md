@@ -2,37 +2,37 @@
 
 ## Why
 
-Plugin geliştirirken her `dist/index.js` değişikliğinden sonra API'yi elle yeniden başlatmak gerekiyor. `run-plugins-in-worker-threads` change'i plugin'i kendi worker'ına koydu: yeni worker temiz bir modül kaydıyla açılır, eski `import()` cache sorunu ve `?t=` hack'i kalmadı. Böylece `terminate` + yeniden başlatma ucuz ve güvenli hale geldi ve hot reload'ın önündeki teknik engel kalktı. Şimdi geliştirme döngüsünü kısaltmanın zamanı.
+While developing a plugin, you have to restart the API by hand after every `dist/index.js` change. The `run-plugins-in-worker-threads` change put the plugin in its own worker: a new worker opens with a clean module registry, and the old `import()` cache problem and the `?t=` hack are gone. So `terminate` + restart has become cheap and safe, and the technical obstacle in front of hot reload is gone. Now is the time to shorten the development loop.
 
 ## What Changes
 
-- API tarafında yeni bir `PluginWatcher` (chokidar) her keşfedilen plugin'in `dist/index.js` ve `plugin.json` dosyalarını izler. Değişiklikte plugin başına debounce'lanır ve `PluginsService.reload(pluginId)` çağrılır.
-- `PluginsService.reload` plugin başına seri çalışır: `enabled` değilse hiçbir şey yapmaz; aksi halde mevcut worker'ı durdurur, manifest'i diskten yeniden okur, persona'yı günceller ve yeni worker'ı başlatır. Reload sırasında bekleyen ek olaylar tek bir sonraki reload'a birleşir.
-- Reload'da `db.migrate` her zaman **false** geçilir. Plugin şeması `storage` true ise `CREATE SCHEMA IF NOT EXISTS` ile yine garanti edilir, ancak plugin `start` içinde migration çalıştırmaz. Yeni bir migration'ı uygulamak için API'yi yeniden başlatmak ya da plugin'i PATCH ile kapatıp açmak gerekir (bu yollar `migrate: true` kullanmaya devam eder).
-- Watcher yalnızca geliştirmede **varsayılan olarak açıktır**: yeni `PLUGINS_WATCH` env'i (boolean) varsayılanı `NODE_ENV === "development"` iken true, `production` ve `test` iken false'tur; açıkça verilen değer her ortamda önceliklidir. Kapalıyken `chokidar` hiç yüklenmez.
-- Bozuk bir build reload'ı başarısız bırakırsa plugin `running: false` kalır, `enabled` değişmez, hata loglanır; bir sonraki dosya değişikliği yeniden dener. Eski sürüm korunmaz (stop-then-start).
-- `pnpm dev` değişmez: yalnızca API ve panel çalışır. Plugin source'unu izlemek isteyen geliştirici ilgili plugin klasöründe `pnpm dev` (`abinest watch`) çalıştırır; `abinest watch` yalnızca `dist`'i yeniden yazar ve host'a sinyal göndermez.
-- `chokidar` (v4+) `apps/api` bağımlılığı olarak `pnpm add` ile eklenir.
+- On the API side, a new `PluginWatcher` (chokidar) watches the `dist/index.js` and `plugin.json` files of every discovered plugin. On a change it is debounced per plugin and calls `PluginsService.reload(pluginId)`.
+- `PluginsService.reload` runs serially per plugin: if not `enabled` it does nothing; otherwise it stops the current worker, re-reads the manifest from disk, updates the persona and starts the new worker. Extra events pending during a reload are merged into a single next reload.
+- On reload, `db.migrate` is always passed **false**. If `storage` is true, the plugin schema is still guaranteed with `CREATE SCHEMA IF NOT EXISTS`, but the plugin does not run a migration inside `start`. To apply a new migration you have to restart the API or turn the plugin off and on with PATCH (these paths keep using `migrate: true`).
+- The watcher is **on by default** only in development: the new `PLUGINS_WATCH` env (boolean) defaults to true when `NODE_ENV === "development"` and false for `production` and `test`; an explicitly given value takes precedence in every environment. When off, `chokidar` is never loaded.
+- If a broken build fails the reload, the plugin stays `running: false`, `enabled` does not change, and the error is logged; the next file change retries. The old version is not kept (stop-then-start).
+- `pnpm dev` does not change: only the API and panel run. A developer who wants to watch the plugin source runs `pnpm dev` (`abinest watch`) in the relevant plugin folder; `abinest watch` only rewrites `dist` and sends no signal to the host.
+- `chokidar` (v4+) is added as an `apps/api` dependency with `pnpm add`.
 
-Veritabanı değişmez: Prisma modeli, migration veya veri işi yok. HTTP yüzeyi, panel ve Bruno etkilenmez.
+The database does not change: no Prisma model, migration or data work. The HTTP surface, panel and Bruno are not affected.
 
-Kapsam dışı: kesintisiz (blue/green) swap, reload sırasında devam eden isteklerin korunması, bozuk build'de son çalışan sürümü tutma, yeni plugin klasörü ekleme/silme algılama, reload için admin API'si, `abinest watch`'un host'a bildirim göndermesi.
+Out of scope: a seamless (blue/green) swap, preserving in-flight requests during reload, keeping the last running version on a broken build, detecting added/removed plugin folders, an admin API for reload, `abinest watch` sending a notification to the host.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok.
+- None.
 
 ### Modified Capabilities
 
-- `plugins`: "Host does not recycle plugins on dist change" ve "API scripts do not watch plugin files" requirement'ları tersine çevrilir (dev'de izleme ve reload açık, prod/test'te kapalı); "Plugin schema is created then migrated before start" requirement'ına reload'da `db.migrate` false kuralı eklenir; `PLUGINS_WATCH` config'i tanımlanır.
+- `plugins`: The "Host does not recycle plugins on dist change" and "API scripts do not watch plugin files" requirements are reversed (watch and reload on in dev, off in prod/test); the `db.migrate` false rule on reload is added to the "Plugin schema is created then migrated before start" requirement; the `PLUGINS_WATCH` config is defined.
 
 ## Impact
 
-- `apps/api/src/plugins`: yeni `plugin-watcher.ts`, `plugin-host.ts` (`launch` için migrate seçeneği), `plugins.service.ts` (`reload`), `plugins.module.ts`/`plugin-host.module.ts` wiring, ilgili spec'ler ve `plugin-host.test.ts`.
+- `apps/api/src/plugins`: new `plugin-watcher.ts`, `plugin-host.ts` (the migrate option for `launch`), `plugins.service.ts` (`reload`), `plugins.module.ts`/`plugin-host.module.ts` wiring, the relevant specs and `plugin-host.test.ts`.
 - `apps/api/src/config`: `env.schema.ts` (`PLUGINS_WATCH`), `app-config.service.ts`, `.env.example`.
-- Bağımlılık: `chokidar` (yalnızca `apps/api`).
-- `ARCHITECTURE.md`: hot reload notu ("Hot reload ayrı iş" ifadesi güncellenir).
-- Bağımlı change: `run-plugins-in-worker-threads` (henüz arşivlenmedi). Onun "otomatik yeniden başlatma yok" kuralı çökme sonrası otomatik restart içindir; dosya değişimiyle tetiklenen reload bu kuralı bozmaz.
-- `@abinest/plugin-sdk-server`, `@abinest/cli`, `plugins/hello`, panel, Bruno, Prisma: değişmez.
+- Dependency: `chokidar` (only `apps/api`).
+- `ARCHITECTURE.md`: a hot reload note (the "Hot reload ayrı iş" phrase is updated).
+- Dependent change: `run-plugins-in-worker-threads` (not yet archived). Its "no automatic restart" rule is about automatic restart after a crash; a reload triggered by a file change does not break this rule.
+- `@abinest/plugin-sdk-server`, `@abinest/cli`, `plugins/hello`, panel, Bruno, Prisma: do not change.

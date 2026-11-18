@@ -1,31 +1,31 @@
 # Tasks
 
-## 1. Sözleşme
+## 1. Contract
 
-- [x] 1.1 `packages/contracts/src/errors/error-code.ts` içine `FILE_NOT_FOUND` ekle, varsayılan status 404 yap. `pnpm --filter @abinest/contracts typecheck` geçtiğini doğrula.
-- [x] 1.2 `packages/contracts/src/files/` altında `fileSchema` (`id`, `originalName`, `mimeType`, `byteSize`, `createdAt`; `storageKey` / `uploadedById` / `visibility` / `roomId` yok) ve mime/size sabitlerini tut. `fileVisibilitySchema` ve `uploadFileFieldsSchema` kaldır. `packages/contracts/src/index.ts` re-export etsin. `pnpm --filter @abinest/contracts build` ve typecheck geçtiğini doğrula.
+- [x] 1.1 Add `FILE_NOT_FOUND` to `packages/contracts/src/errors/error-code.ts` and set the default status to 404. Verify that `pnpm --filter @abinest/contracts typecheck` passes.
+- [x] 1.2 Under `packages/contracts/src/files/`, keep `fileSchema` (`id`, `originalName`, `mimeType`, `byteSize`, `createdAt`; no `storageKey` / `uploadedById` / `visibility` / `roomId`) and the mime/size constants. Remove `fileVisibilitySchema` and `uploadFileFieldsSchema`. `packages/contracts/src/index.ts` should re-export. Verify that `pnpm --filter @abinest/contracts build` and typecheck pass.
 
 ## 2. Prisma
 
-- [x] 2.1 `schema.prisma` `File` modelinden `visibility` ve `roomId` kaldır; `FileVisibility` enum ve `Room.files` ilişkisini kaldır. `uploadedById` Restrict, unique `storageKey`, `uploadedById` index, `@@map("files")` kalsın. `pnpm --filter @abinest/api exec prisma validate` geçtiğini doğrula.
-- [x] 2.2 Create-only migration ile şemayı üret (`add-files` yoksa onu; varsa kolon/enum drop migration). SQL elle yazma/düzeltme. `pnpm --filter @abinest/api db:generate` çalıştır.
+- [x] 2.1 Remove `visibility` and `roomId` from the `schema.prisma` `File` model; remove the `FileVisibility` enum and the `Room.files` relation. `uploadedById` Restrict, unique `storageKey`, the `uploadedById` index and `@@map("files")` should stay. Verify that `pnpm --filter @abinest/api exec prisma validate` passes.
+- [x] 2.2 Generate the schema with a create-only migration (`add-files` if it does not exist; if it does, a column/enum drop migration). Do not write/fix the SQL by hand. Run `pnpm --filter @abinest/api db:generate`.
 
 ## 3. Files API
 
-- [x] 3.1 `FilesService.upload` yalnız multipart `file`; max 10485760; mime allowlist; `putObject` sonra insert (`files/{id}`); insert fail'de `deleteObject`. `visibility` / `roomId` / `loadVisibleRoom` / `purgeByRoomIds` yok. `files.service.spec.ts` upload/validasyon dallarını doğrulasın. `pnpm --filter @abinest/api test -- files.service.spec.ts` geçtiğini doğrula.
-- [x] 3.2 Metadata ve content: oturum zorunlu; yalnız yükleyen; `FILE_NOT_FOUND` / `STORAGE_OBJECT_NOT_FOUND` → `FILE_NOT_FOUND`; `Cache-Control: private, no-store`. `@Public()` ve optional JWT kaldır. Spec'i `files.service.spec.ts` ile doğrula.
-- [x] 3.3 `DELETE /files/:id` yalnız yükleyen; object sonra satır; `204`. Liste/PATCH yok. Spec'i doğrula.
+- [x] 3.1 `FilesService.upload` should accept only the multipart `file`; max 10485760; mime allowlist; `putObject` then insert (`files/{id}`); `deleteObject` on insert failure. No `visibility` / `roomId` / `loadVisibleRoom` / `purgeByRoomIds`. `files.service.spec.ts` should verify the upload/validation branches. Verify that `pnpm --filter @abinest/api test -- files.service.spec.ts` passes.
+- [x] 3.2 Metadata and content: a session is required; only the uploader; `FILE_NOT_FOUND` / `STORAGE_OBJECT_NOT_FOUND` → `FILE_NOT_FOUND`; `Cache-Control: private, no-store`. Remove `@Public()` and the optional JWT. Verify the spec with `files.service.spec.ts`.
+- [x] 3.3 `DELETE /files/:id` only the uploader; the object, then the row; `204`. No list/PATCH. Verify the spec.
 
-## 4. Workspace ayrımı
+## 4. Workspace separation
 
-- [x] 4.1 `WorkspacesModule` / `WorkspacesService` içinden `FilesModule` import, `purgeByRoomIds` ve `@Optional() FilesService` kaldır. `workspaces.service.spec.ts` eski purge beklentilerini geri al. `pnpm --filter @abinest/api test -- workspaces.service.spec.ts` geçtiğini doğrula.
+- [x] 4.1 Remove the `FilesModule` import, `purgeByRoomIds` and `@Optional() FilesService` from `WorkspacesModule` / `WorkspacesService`. Revert the old purge expectations in `workspaces.service.spec.ts`. Verify that `pnpm --filter @abinest/api test -- workspaces.service.spec.ts` passes.
 
-## 5. Kablo, Bruno, i18n
+## 5. Wiring, Bruno, i18n
 
-- [x] 5.1 `AppModule` `STORAGE_ENABLED === "true"` iken `FilesModule` yüklensin. Path'ler `POST/GET/DELETE /files`, `GET /files/:id/content`.
-- [x] 5.2 `bruno/files/` upload (visibility/roomId yok), get, content, delete — hepsi bearer. Klasörün durduğunu doğrula.
-- [x] 5.3 Panel `en.ts` / `tr.ts` `errors.FILE_NOT_FOUND`. Composer/avatar ekleme.
+- [x] 5.1 `AppModule` should load `FilesModule` when `STORAGE_ENABLED === "true"`. The paths are `POST/GET/DELETE /files`, `GET /files/:id/content`.
+- [x] 5.2 `bruno/files/` upload (no visibility/roomId), get, content, delete — all bearer. Verify that the folder exists.
+- [x] 5.3 Panel `en.ts` / `tr.ts` `errors.FILE_NOT_FOUND`. Do not add a composer/avatar.
 
-## 6. Doğrulama
+## 6. Verification
 
-- [x] 6.1 `pnpm --filter @abinest/contracts typecheck`, `pnpm --filter @abinest/api typecheck` ve `pnpm --filter @abinest/api test` geçtiğini doğrula.
+- [x] 6.1 Verify that `pnpm --filter @abinest/contracts typecheck`, `pnpm --filter @abinest/api typecheck` and `pnpm --filter @abinest/api test` pass.

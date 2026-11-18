@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Proje üyesinin seçili haftada, üye olduğu bütün projelerdeki iş satırlarına Pazar–Cumartesi süresi yazmasını ve haftayı tek seferde kaydetmesini tanımlar. Proje, yalnızca yeni kayıt eklerken seçilir.
+Defines how a project member writes Sunday–Saturday durations for the work rows in all projects they belong to in the selected week, and saves the week in one go. The project is chosen only when adding a new entry.
 
 ## ADDED Requirements
 

@@ -2,59 +2,59 @@
 
 ## Context
 
-Üye listesi ve rol değiştirme `ProjectsService` içindedir. Admin yazmaları `findForCaller(..., { requireAdmin: true })` ile gider: proje veya çağıranın üyeliği yoksa `PROJECT_NOT_FOUND`, rol `MEMBER` ise `PROJECT_INSUFFICIENT_ROLE`. Rol düşürme, son `ADMIN` için `memberships` satırlarını `FOR UPDATE` ile kilitler ve `PROJECT_LAST_ADMIN` döner. `Timesheet.userId` üyeliğe yabancı anahtar değildir; hafta okuması yalnızca çağıranın güncel üyeliklerinin projelerini seçer. Katılım kabulü, üyelik yoksa `MEMBER` satırı açar. Bkz. proposal.md ve `specs/project-membership/spec.md`.
+The member list and role change live in `ProjectsService`. Admin writes go through `findForCaller(..., { requireAdmin: true })`: if the project or the caller's membership is missing, `PROJECT_NOT_FOUND`; if the role is `MEMBER`, `PROJECT_INSUFFICIENT_ROLE`. Demoting a role locks the `memberships` rows of the last `ADMIN` with `FOR UPDATE` and returns `PROJECT_LAST_ADMIN`. `Timesheet.userId` is not a foreign key to membership; the week read only selects the projects of the caller's current memberships. Accepting a join creates a `MEMBER` row if there is no membership. See proposal.md and `specs/project-membership/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Silme, mevcut admin kapısını ve rol değiştirmedeki satır kilidini kullansın.
-- Yalnız üyelik satırı silinsin. Saat, giriş başlığı, token ve bildirim yolu değişmesin.
+- Removal uses the existing admin gate and the row lock used in role changes.
+- Only the membership row is deleted. Time entries, entry titles, tokens and the notification path stay unchanged.
 
 **Non-Goals:**
 
-- Kendini çıkarma, `ADMIN` satırını silme, saat kaydını silme veya arşivleme.
-- Çıkarılan kişiye bildirim.
+- Self-removal, deleting an `ADMIN` row, deleting or archiving time records.
+- Notifying the removed person.
 
 ## Decisions
 
-### Uç
+### Endpoint
 
-`DELETE /projects/:slug/members/:userId`. Gövde yok. Başarı `204`. Oturum zorunlu. `findForCaller` admin ister; platform rolü bu kapıyı açmaz.
+`DELETE /projects/:slug/members/:userId`. No body. Success is `204`. A session is required. `findForCaller` requires admin; the platform role does not open this gate.
 
-Hedef transaction içinde kilitlenir, sonra silinir:
+The target is locked inside a transaction, then deleted:
 
 1. `SELECT id FROM "memberships" WHERE "projectId" = ? AND "userId" = ? FOR UPDATE`
-2. Satır yoksa `404` `MEMBERSHIP_NOT_FOUND`.
-3. `role` `ADMIN` ise `409` `PROJECT_ADMIN_NOT_REMOVABLE` ve `delete` çağrılmaz. Çağıranın kendi id'si de bu daldadır; ayrı kod yoktur.
-4. Aksi halde `membership.delete` yalnız `projectId_userId` anahtarıyla çalışır.
+2. If there is no row, `404` `MEMBERSHIP_NOT_FOUND`.
+3. If `role` is `ADMIN`, `409` `PROJECT_ADMIN_NOT_REMOVABLE`, and `delete` is not called. The caller's own id also takes this branch; there is no separate code.
+4. Otherwise, `membership.delete` runs only with the `projectId_userId` key.
 
-`PROJECT_ADMIN_NOT_REMOVABLE` sözleşmede `409` olur. `PROJECT_LAST_ADMIN` rol düşürmede kalır. İki yönetici varken biri diğerini yine çıkaramaz; önce `PATCH` ile `MEMBER` yapılır.
+`PROJECT_ADMIN_NOT_REMOVABLE` is `409` in the contract. `PROJECT_LAST_ADMIN` stays with role demotion. While there are two admins, one still cannot remove the other; first the target is changed to `MEMBER` with `PATCH`.
 
-Alternatif: `ADMIN` silmeyi `403` `PROJECT_INSUFFICIENT_ROLE` yapmak. Çağıranın yetkisi yeter; korunan hedeftir. `409` rol çakışmasıyla aynı ailede durur.
+Alternative: return `403` `PROJECT_INSUFFICIENT_ROLE` when removing an `ADMIN`. The caller has enough authority; the target is protected. `409` stays in the same family as the role conflict.
 
-Alternatif: kilitsiz `findUnique` sonra `delete`. Eşzamanlı rol yükseltmesi `ADMIN` satırını silebilir. Rol düşürmedeki `FOR UPDATE` bunu kapatır.
+Alternative: `findUnique` without a lock, then `delete`. A concurrent role promotion could delete an `ADMIN` row. The `FOR UPDATE` in role demotion prevents this.
 
-### Veri
+### Data
 
-Prisma şeması ve migration yok. `onDelete` üyeliği saat tablosuna bağlamaz; silme kodu `timesheet` veya `joinToken` çağırmaz. `ProjectNotifier.memberJoined` çağrılmaz. Kabul yolu aynı kalır: aktif token, üyeliği silinmiş kullanıcıya yeniden tek `MEMBER` satırı açar. Hafta okuması üyelik süzgecinde kaldığı için eski süreler üyelik dönünce yine görünür.
+No Prisma schema or migration. `onDelete` does not link membership to the time table; the delete code calls neither `timesheet` nor `joinToken`. `ProjectNotifier.memberJoined` is not called. The accept path stays the same: an active token opens a single new `MEMBER` row for a user whose membership was removed. The week read stays behind the membership filter, so old durations come back when membership returns.
 
 ### Panel
 
-`ProjectMembersView` üye tablosuna, proje silmedeki `NPopconfirm` ile aynı onay kalıbını ekler. Buton yalnız `row.role === "MEMBER"` satırındadır. Onay, `projectsApi` üzerinden `DELETE` çağırır. Buton bitene kadar meşgul kalır. Hata `NText` ve `errors.<code>` ile tablo akışında durur. Başarı `useMessage().success` ile çıkarmayı adlandırır ve üye sorgusunu geçersiz kılar. Ekran açık kalır.
+`ProjectMembersView` adds the same confirmation pattern as project delete (`NPopconfirm`) to the member table. The button appears only on rows where `row.role === "MEMBER"`. Confirming calls `DELETE` through `projectsApi`. The button stays busy until it finishes. Errors stay in the table flow as `NText` with `errors.<code>`. Success uses `useMessage().success` and names the removal, and invalidates the member query. The screen stays open.
 
-`en.ts` ve `tr.ts`: `errors.PROJECT_ADMIN_NOT_REMOVABLE`, çıkarma, onay ve başarı anahtarları.
+`en.ts` and `tr.ts`: `errors.PROJECT_ADMIN_NOT_REMOVABLE`, the removal, confirmation and success keys.
 
 ### Bruno
 
-`bruno/projects/remove-member.bru`: `DELETE {{baseUrl}}/projects/{{projectSlug}}/members/{{memberUserId}}`, bearer `{{accessToken}}`, gövde yok, `204`.
+`bruno/projects/remove-member.bru`: `DELETE {{baseUrl}}/projects/{{projectSlug}}/members/{{memberUserId}}`, bearer `{{accessToken}}`, no body, `204`.
 
 ## Risks / Trade-offs
 
-- [Çıkan kişinin saatleri haftalık gridde görünmez] → Satırlar durur. Aktif token ile üyelik geri gelince mevcut hafta okuması onları yine seçer. Ayrı rapor bu change'de yok.
-- [Liste eskiyken `MEMBER` görünen satır `ADMIN` olmuş olabilir] → Buton yüklenen role bakar. Kilitli silme `PROJECT_ADMIN_NOT_REMOVABLE` döner ve satır durur.
-- [Geri alma üyeliği geri getirmez] → Şema değişmediği için geri alma yalnız ucu ve butonu kaldırır. Silinmiş üyelik token ile yeniden katılır.
+- [The removed person's hours no longer appear in the weekly grid] → The rows stay. When membership returns through an active token, the current week read selects them again. There is no separate report in this change.
+- [If the list is stale, a `MEMBER` row may now be `ADMIN`] → The button checks the loaded role. The locked delete returns `PROJECT_ADMIN_NOT_REMOVABLE` and the row stays.
+- [Rollback does not restore membership] → Since the schema does not change, rollback only removes the endpoint and the button. A removed membership is regained by joining with a token again.
 
 ## Migration Plan
 
-Şema adımı yok. API ve panel birlikte çıkar. Eski panel yeni ucu çağırmaz. Yeni panel eski API'de bu yolu bulamaz; birlikte çıkmak bunu kapatır. Geri almada migration çalıştırılmaz.
+No schema step. The API and panel ship together. The old panel does not call the new endpoint. A new panel on an old API would not find this path; shipping together closes that gap. Rollback does not run a migration.

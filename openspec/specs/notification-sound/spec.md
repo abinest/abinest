@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Oturum sahibinin genel ve mention ding’ini seçmesini, oda sessizinde mention’ın delmesini ve aynı penceredeki unread’ler için tek ses çalmasını tanımlar.
+Defines how the session owner chooses the general and mention dings, how a mention breaks through a muted room, and how a single sound plays for unread items in the same window.
 
 ## Requirements
 

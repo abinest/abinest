@@ -2,87 +2,87 @@
 
 ## Context
 
-Giriş yapmış kabuk `AppLayout` içindedir. Geniş ekranda `NLayoutSider` `AppDirectory` basar; 1024 pikselin altında aynı sütun `NDrawer` içindedir. `AppDirectory` uygulama adını, arşiv düğmeli araç çubuğunu, kayan `DirectoryTree` ve `DirectoryFooter` basar. `DirectoryFooter` iki ikon menüsü ve yuvarlak `UserMenu` tutar. `AppTopbar` `NLayoutHeader` olarak arama kutusunu (`DirectorySearch`), `LocaleSwitcher`, `ThemeToggle` ve `NotificationBell` basar. Dar ekranda dizin düğmesi de bu bardadır. `DirectorySearch` yerel bir metin tutar ve istek atmaz. Avatar adresi `authApi.avatarUrl` ile kurulur; profil sayfası bunu `sm` boyunda kullanır. Baş harf `PersonAvatar` içindedir. Motivasyon `proposal.md` içindedir. Davranış `specs/` altındaki delta dosyalarındadır.
+The signed-in shell is in `AppLayout`. On a wide screen `NLayoutSider` prints `AppDirectory`; below 1024 pixels the same column is inside an `NDrawer`. `AppDirectory` prints the application name, the toolbar with the archive button, the scrolling `DirectoryTree` and `DirectoryFooter`. `DirectoryFooter` holds two icon menus and a round `UserMenu`. `AppTopbar` prints, as an `NLayoutHeader`, the search box (`DirectorySearch`), `LocaleSwitcher`, `ThemeToggle` and `NotificationBell`. On a narrow screen the directory button is in this bar too. `DirectorySearch` holds a local text and sends no request. The avatar address is built with `authApi.avatarUrl`; the profile page uses it at the `sm` size. The initials are in `PersonAvatar`. The motivation is in `proposal.md`. The behavior is in the delta files under `specs/`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Üst barı kaldırıp içeriği çerçevenin üstünden başlatmak.
-- Arama diyaloğunu ve kısayolu, dizin çekmecesi kapalıyken de ayakta tutmak.
-- Tema ve dil kontrollerini hesap menüsünün içinde, mevcut bileşenleriyle bırakmak.
-- Bildirim listesinin veri akışını yerinde bırakıp yalnız tetikleyicinin yerini değiştirmek.
+- Remove the top bar and start the content from the top of the frame.
+- Keep the search dialog and the shortcut alive even while the directory drawer is closed.
+- Leave the theme and locale controls inside the account menu, with their existing components.
+- Leave the notification list's data flow in place and change only the trigger's position.
 
 **Non-Goals:**
 
-- Dizin, oda, kullanıcı veya mesaj araması. Diyalog sonuç basmaz.
-- Bahsetme kutusunu araç çubuğuna taşımak.
-- Ayarlar sayfası.
-- Giriş ve katılım düzenlerindeki tema ve dilin yerini değiştirmek.
-- Oda mesajlarındaki baş harf avatarlarını fotoğrafla değiştirmek.
-- API, sözleşme veya veritabanı.
+- Directory, room, user or message search. The dialog prints no results.
+- Moving the mention box into the toolbar.
+- A settings page.
+- Moving the theme and locale in the sign-in and join layouts.
+- Replacing the initials avatars in room messages with photos.
+- API, contract or database.
 
 ## Decisions
 
-### Kabuk iki sütun kalır, üst bar kalkar
+### The shell stays two columns, the top bar is removed
 
-`AppLayout` `AppTopbar` basmaz. `AppTopbar.vue` kullanımdan kalkar. Ana sütun `height: 100%` flex kolondur. `NLayoutContent` kalan yüksekliği alır. Geniş ekranda bu sütunun tek çocuğu içeriktir. 1024 pikselin altında, içeriğin üstünde tek bir `NButton` durur: `MenuIcon`, erişilebilir adı `nav.directory`. Bu satır `NLayoutHeader` değildir ve başka kontrol taşımaz. Oda seçimi ve hesap menüsünden gidiş bugünkü `navigate` olayıyla çekmeceyi kapatır.
+`AppLayout` does not print `AppTopbar`. `AppTopbar.vue` goes out of use. The main column is a `height: 100%` flex column. `NLayoutContent` takes the remaining height. On a wide screen the only child of this column is the content. Below 1024 pixels, a single `NButton` sits above the content: `MenuIcon`, with the accessible name `nav.directory`. This row is not an `NLayoutHeader` and carries no other control. Room selection and navigating from the account menu close the drawer through today's `navigate` event.
 
 ```mermaid
 flowchart TD
   layout[AppLayout]
-  layout --> sider[Dizin sutunu]
-  layout --> frame[Icerik cercevesi]
+  layout --> sider[Directory column]
+  layout --> frame[Content frame]
   layout --> search[useShellSearch]
-  sider --> toolbar[Arac cubugu]
+  sider --> toolbar[Toolbar]
   sider --> tree[DirectoryTree]
   sider --> footer[DirectoryFooter]
-  toolbar --> archive[Arsiv]
-  toolbar --> searchIcon[Arama ikonu]
+  toolbar --> archive[Archive]
+  toolbar --> searchIcon[Search icon]
   footer --> bell[NotificationBell]
   searchIcon --> search
-  search --> dialog[Arama diyaloğu]
-  keys[Cmd veya Ctrl K] --> search
+  search --> dialog[Search dialog]
+  keys[Cmd or Ctrl K] --> search
   footer --> menu[UserMenu]
-  menu --> account[Hesap: Profil]
-  menu --> work[Calisma: Projeler]
-  menu --> admin[Yonetim: Kullanicilar]
-  menu --> prefs[Tercihler: tema ve dil]
-  menu --> signOut[Cikis]
-  frame --> opener[Dizin dugmesi 1024 altinda]
-  opener --> drawer[Sol cekmece]
+  menu --> account[Account: Profile]
+  menu --> work[Work: Projects]
+  menu --> admin[Admin: Users]
+  menu --> prefs[Preferences: theme and locale]
+  menu --> signOut[Sign out]
+  frame --> opener[Directory button below 1024]
+  opener --> drawer[Left drawer]
   frame --> route[RouterView]
 ```
 
-Alternatif: dar ekranda ince bir bar bırakmak. Atlandı. Spec içerik çerçevesinde tek kontrol ister.
+Alternative: leaving a thin bar on a narrow screen. Skipped. The spec wants a single control in the content frame.
 
-### Arama durumu kabukta durur
+### Search state lives in the shell
 
-`useShellSearch` modül düzeyinde tek bir `open` ref tutar. Diyalog ve `keydown` dinleyicisi `AppLayout` içindedir; ikon `AppDirectory` araç çubuğundadır ve aynı composable'ı açar. Böylece `NDrawer` içeriği çözülünce de `Cmd/Ctrl+K` çalışır. Dinleyici capture fazındadır ve kısayolu işlediğinde `preventDefault` çağırır; tarayıcının adres çubuğu bağını kabuk odaklandığında bırakır. Hedef `input`, `textarea` veya `contenteditable` ise ve diyalog kapalıysa olay işlenmez. Diyalog `NModal`dir, başlıksızdır, tek `NInput` içerir, açılınca odağı alana verir. Kapatma: Escape, maske, ikonun yeniden tıklanması, kısayol. Metin yerel `ref` olarak kalır. `DirectorySearch` kutusu bu ikon ve diyalog olur.
+`useShellSearch` holds a single module-level `open` ref. The dialog and the `keydown` listener are in `AppLayout`; the icon is in the `AppDirectory` toolbar and opens the same composable. So `Cmd/Ctrl+K` works even when the `NDrawer` content is unmounted. The listener is in the capture phase and calls `preventDefault` when it handles the shortcut; it releases the browser's address-bar binding when the shell has focus. If the target is `input`, `textarea` or `contenteditable` and the dialog is closed, the event is not handled. The dialog is an `NModal`, has no title, contains a single `NInput`, and gives focus to the field when it opens. Closing: Escape, the mask, clicking the icon again, the shortcut. The text stays a local `ref`. The `DirectorySearch` box becomes this icon and dialog.
 
-Alternatif: diyaloğu araç çubuğunun içine koymak. Atlandı. Çekmece kapalıyken bileşen ayakta olmayabilir.
+Alternative: putting the dialog inside the toolbar. Skipped. The component may not be mounted while the drawer is closed.
 
-### Hesap menüsü tek `NDropdown` olur
+### The account menu becomes a single `NDropdown`
 
-`DirectoryFooter` `UserMenu` ve onun sağında `NotificationBell` basar. Sayfalar ve yönetim dropdown'ları kalkar. Tetikleyici `block` bir `NButton`dur, daire değildir: avatar, `NEllipsis` ile görünen ad. `avatarUpdatedAt` doluysa `NAvatar` `:src` değeri `authApi.avatarUrl("thumb", avatarUpdatedAt)` olur. Boşsa `PersonAvatar` baş harf basar. Hata durumunda da baş harf görünür. Menü `placement="top-start"`. Seçenekler `type: "group"` ile Hesap, Çalışma, Yönetim, Tercihler sırasındadır. Yönetim grubu `user.role === "ADMIN"` iken children'a girer. Çıkış, gruplardan sonra `type: "divider"` ile ayrı bir satırdır. E-posta ve rol bugünkü `type: "render"` satırları olarak üstte kalır.
+`DirectoryFooter` prints `UserMenu` and, on its right, `NotificationBell`. The pages and admin dropdowns are removed. The trigger is a `block` `NButton`, not a circle: an avatar, and the name shown with `NEllipsis`. If `avatarUpdatedAt` is set, the `NAvatar` `:src` becomes `authApi.avatarUrl("thumb", avatarUpdatedAt)`. If empty, `PersonAvatar` prints the initials. On error the initials are shown too. The menu is `placement="top-start"`. The options are in the order Account, Work, Admin, Preferences with `type: "group"`. The Admin group enters the children when `user.role === "ADMIN"`. Sign-out is a separate row after the groups with `type: "divider"`. The email and role stay at the top as today's `type: "render"` rows.
 
-Gezinme anahtarları `profile`, `projects`, `time`, `users` rotalarına `router.push` eder ve `navigate` yayınlar. Seçili rota ilgili satıra bir onay ikonu basar. Rota kümesi bugünkü footer ile aynıdır: projeler `projects`, `project-create`, `project-detail`, `project-members`; zaman `time`; kullanıcılar `users`, `user-detail`; profil `profile`.
+The navigation keys `router.push` to the `profile`, `projects`, `time`, `users` routes and emit `navigate`. The selected route prints a check icon on the relevant row. The route set is the same as today's footer: projects `projects`, `project-create`, `project-detail`, `project-members`; time `time`; users `users`, `user-detail`; profile `profile`.
 
-Tercihler, grup çocuğu değil, menünün kökünde `type: "render"` bir bloktur. Naive grup çocuklarında `render` düğümünü çizmez. Blok `ThemeToggle` ile `LocaleSwitcher` basar. İç tıklama `@click.stop` ile dropdown seçimine çıkmaz; `@select` bu anahtarları yok sayar. Menü açık kalır, rota değişmez. `AuthLayout` ve `JoinLayout` bu iki bileşeni kendileri basmaya devam eder.
+Preferences is not a group child but a `type: "render"` block at the root of the menu. Naive does not draw a `render` node in group children. The block prints `ThemeToggle` and `LocaleSwitcher`. The inner click does not reach the dropdown selection with `@click.stop`; `@select` ignores these keys. The menu stays open, the route does not change. `AuthLayout` and `JoinLayout` keep printing these two components themselves.
 
-Alternatif: tema ve dili araç çubuğuna ikon olarak koymak. Atlandı. Üst bar kalkınca tercihlerin yeri hesap menüsü olarak spec'te duruyor.
+Alternative: putting the theme and locale in the toolbar as icons. Skipped. With the top bar gone, the spec places the preferences in the account menu.
 
-### Zil hesap tetikleyicisinin sağına iner
+### The bell lands to the right of the account trigger
 
-`NotificationBell` `DirectoryFooter` içinde, `UserMenu` tetikleyicisinin sağında durur. Sorgu, sekme, rozet ve göz düğmesi aynı kalır. `NPopover` `placement` değeri `top-end` olur; liste yukarı, sütunun içine doğru açılır. `AppTopbar` bu bileşeni basmaz.
+`NotificationBell` sits in `DirectoryFooter`, to the right of the `UserMenu` trigger. The query, tabs, badge and eye button stay the same. The `NPopover` `placement` becomes `top-end`; the list opens upward, into the column. `AppTopbar` does not print this component.
 
 ## Risks / Trade-offs
 
-- [Dar ekranda rozet çekmece açılmadan görünmez] → Zil dizin alt şeridindedir. Çekmece kapalıyken okunmamış sayısı içerik çerçevesine taşınmaz.
-- [`Cmd/Ctrl+K` tarayıcı adres çubuğuna gidebilir] → Capture dinleyicide `preventDefault`. Yazılabilir alanda ve diyalog kapalıyken olay tarayıcıya bırakılır.
-- [Dropdown, render edilen tema satırında kapanabilir] → İç kontrollerde `@click.stop`; `@select` yalnız gezinme ve çıkışı işler.
-- [Küçük tetikleyicide `sm` avatar fazla büyük iner] → Tetikleyici `thumb` ister. Profil sayfası `sm` kullanmaya devam eder.
+- [On a narrow screen the badge is not visible until the drawer opens] → The bell is in the directory footer. While the drawer is closed, the unread count is not moved to the content frame.
+- [`Cmd/Ctrl+K` can go to the browser address bar] → `preventDefault` in the capture listener. In an editable field and with the dialog closed, the event is left to the browser.
+- [The dropdown can close on the rendered theme row] → `@click.stop` on the inner controls; `@select` handles only navigation and sign-out.
+- [An `sm` avatar lands too large in a small trigger] → The trigger asks for `thumb`. The profile page keeps using `sm`.
 
 ## Migration Plan
 
-Panel derlemesi yeterlidir. Sunucu, çerez ve veritabanı aynı kalır. Geri almak panel sürümünü bir önceki kabuğa döndürmektir. Kullanıcı verisi taşınmaz.
+A panel build is enough. The server, cookie and database stay the same. Rolling back means returning the panel release to the previous shell. User data is not moved.

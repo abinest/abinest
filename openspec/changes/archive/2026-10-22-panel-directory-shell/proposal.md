@@ -2,29 +2,29 @@
 
 ## Why
 
-Giriş yapmış kullanıcı workspace ve odaları API dizininden okuyabiliyor, panel ise hâlâ düz bir menü. Sohbet, özel oda, grup ve thread aynı kabukta açılmadığı sürece dizin bir liste olarak kalır ve mesaj uçları ekrana bağlanmaz.
+A signed-in user can read workspaces and rooms from the API directory, but the panel is still a flat menu. Until chat, private rooms, groups and threads open in the same shell, the directory stays a list and the message endpoints are not wired to the screen.
 
 ## What Changes
 
-- Uygulama kabuğu sol dizini ve üstte bir arama kutusunu gösterir. Arama kutusu görünür; yazılan metin dizini süzmez, rota değiştirmez ve bir API çağırmaz.
-- Sol dizin `GET /directory` ağacını basar: proje, workspace, thread ve sohbet odaları, ardından özel odalar ve gruplar. `hiddenAt` dolu özel ve grup odaları ağaçta görünmez.
-- Proje ve workspace satırı yalnızca dalı açar veya kapatır. Proje admini aynı satırdaki `+` ile çalışma alanı veya oda oluşturur. Oda satırı `/rooms/:roomId` açar.
-- Dashboard, Projeler ve platform adminiyse Kullanıcılar ağacın altında kalır ve bugünkü rotalarını açar. Dar ekranda sol sütun çekmeceye iner.
-- Sağ taraf `NLayoutContent` içindeki aktif rotadır. Her sayfa kendi başlığını ve leading linklerini basar.
-- `CHAT`, `PRIVATE` ve `GROUP` aynı düz akışı kullanır. Sözleşmedeki `ANNOUNCEMENT` oda panelde thread odasıdır; bir thread `/rooms/:roomId/messages/:messageId` rotasında okunur ve cevaplanır.
-- Okunmamış işareti, `lastReadAt` yazması, mesaj araması ve canlı güncelleme bu değişikliğin dışındadır.
+- The application shell shows the left directory and a search box at the top. The search box is visible; the typed text does not filter the directory, change the route or call an API.
+- The left directory prints the `GET /directory` tree: project, workspace, thread and chat rooms, then private rooms and groups. Private and group rooms with `hiddenAt` set are not visible in the tree.
+- A project and workspace row only opens or closes the branch. A project admin creates a workspace or a room with the `+` on the same row. A room row opens `/rooms/:roomId`.
+- Dashboard, Projects and, for a platform admin, Users stay under the tree and open their current routes. On a narrow screen the left column drops into a drawer.
+- The right side is the active route inside `NLayoutContent`. Each page prints its own title and leading links.
+- `CHAT`, `PRIVATE` and `GROUP` use the same flat stream. The `ANNOUNCEMENT` room in the contract is the thread room in the panel; a thread is read and replied to on the `/rooms/:roomId/messages/:messageId` route.
+- The unread marker, writing `lastReadAt`, message search and live updates are outside this change.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `panel-directory-shell`: Giriş yapmış kullanıcının dizin kabuğu, etkisiz arama kutusu, rota başına sayfa yerleşimi ve oda türüne göre mesaj ekranı.
+- `panel-directory-shell`: The directory shell for a signed-in user, an inert search box, per-route page layout and a message screen by room kind.
 
 ### Modified Capabilities
 
-- Yok. `weekly-time-entry`, `project-membership` ve `admin-users` navigasyon girdileri ve rotaları aynı kalır. `workspace-rooms` ve `room-messages` HTTP sözleşmesi değişmez. `panel-feedback` mesaj yazmalarına da uygulanır.
+- None. The navigation entries and routes of `weekly-time-entry`, `project-membership` and `admin-users` stay the same. The `workspace-rooms` and `room-messages` HTTP contract does not change. `panel-feedback` also applies to message writes.
 
 ## Impact
 
-- `apps/panel`: uygulama kabuğu, dizin, oda rotaları, mesaj akışı ve thread ekranları. `en` / `tr` metinleri. Mevcut sayfa rotaları korunur.
-- API, Prisma ve `@abinest/contracts` bu değişiklikte değişmez. Panel mevcut dizin ve mesaj uçlarını kullanır.
+- `apps/panel`: the application shell, the directory, room routes, the message stream and thread screens. `en` / `tr` texts. The existing page routes are preserved.
+- The API, Prisma and `@abinest/contracts` do not change in this change. The panel uses the existing directory and message endpoints.

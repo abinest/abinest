@@ -2,66 +2,66 @@
 
 ## Context
 
-`User.role` zaten `USER | ADMIN`. `AuthService.register` rol vermez; yeni satır varsayılan `USER` olur ve şifreyi argon2 ile hash'ler. `apps/api/package.json` içinde `db:seed` script'i var, `prisma.config.ts` bir seed bağlamıyor. Env tek yerde Zod ile parse edilir (`env.schema.ts`) ve `AppConfigService` üzerinden okunur. `PrismaModule` globaldir ve `onModuleInit` içinde bağlanır. Bkz. proposal.md.
+`User.role` is already `USER | ADMIN`. `AuthService.register` does not assign a role; a new row defaults to `USER` and the password is hashed with argon2. `apps/api/package.json` has a `db:seed` script, but `prisma.config.ts` does not bind a seed. Env is parsed in one place with Zod (`env.schema.ts`) and read through `AppConfigService`. `PrismaModule` is global and connects in `onModuleInit`. See proposal.md.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Açılışta, trafik kabul edilmeden önce sıralı seed adımları çalışsın.
-- İlk adım, kullanıcı tablosu boşsa tek bir `ADMIN` oluştursun.
-- Yeni bir adım, mevcut adımları değiştirmeden listeye eklenebilsin.
+- Ordered seed steps run at startup, before traffic is accepted.
+- The first step creates a single `ADMIN` if the user table is empty.
+- A new step can be added to the list without changing existing steps.
 
 **Non-Goals:**
 
-- Prisma CLI seed, demo veri veya `db:seed` script'ini bağlamak.
-- `AuthService.register` üzerinden admin oluşturmak veya token üretmek.
-- `ADMIN_NAME` gibi ek env değişkenleri.
-- Şema veya migration değişikliği.
+- Hooking the Prisma CLI seed, demo data or the `db:seed` script.
+- Creating an admin through `AuthService.register` or issuing tokens.
+- Extra env variables such as `ADMIN_NAME`.
+- Schema or migration changes.
 
 ## Decisions
 
-### Runtime seed, Prisma CLI değil
+### Runtime seed, not the Prisma CLI
 
-Seed, Nest yaşam döngüsünde çalışır. `SeedModule` `AppModule` içine import edilir. `SeedService`, `PrismaService`'e bağımlı olduğu için Prisma `$connect` bittikten sonra `onModuleInit` çalışır; bu da `listen`'dan öncedir.
+The seed runs in the Nest lifecycle. `SeedModule` is imported into `AppModule`. Because `SeedService` depends on `PrismaService`, `onModuleInit` runs after Prisma's `$connect` finishes and before `listen`.
 
-Alternatif: `prisma db seed`. Ayrı bir komut, açılışta çalışmaz ve "ilk boot, boş tablo" kuralını taşımaz.
+Alternative: `prisma db seed`. It is a separate command, does not run at startup, and does not carry the "first boot, empty table" rule.
 
-### Sıralı adım listesi
+### Ordered list of steps
 
-Her adım `name` ve `run()` taşır. `SeedModule`, adımları sıralı bir dizi olarak kurar ve `SeedService`'e verir. Yeni adım yeni bir provider ve dizide bir satırdır. Adım kendi idempotency kuralını bilir; runner yalnızca sırayı uygular ve hatayı yukarı bırakır.
+Each step has a `name` and a `run()`. `SeedModule` builds the steps as an ordered array and gives it to `SeedService`. A new step is a new provider plus one line in the array. A step knows its own idempotency rule; the runner only applies the order and lets errors bubble up.
 
-Alternatif: her açılışta yansıma ile tarama. Sıra belirsiz kalır.
+Alternative: scan at every startup with reflection. The order would be unclear.
 
-### Admin kimliği env'den, koşullu zorunlu
+### Admin identity from env, conditionally required
 
-`ADMIN_EMAIL` ve `ADMIN_PASSWORD` şemada opsiyoneldir (boş string `undefined`). İkisi de yoksa parse başarılıdır. Biri set ise ikisi de gerekir: e-posta `z.email()`, şifre `min(8).max(128)` — register ile aynı sınır. Geçersiz veya yarım konfigürasyon Zod'da açılışı keser.
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` are optional in the schema (empty string becomes `undefined`). If neither is set, parsing succeeds. If one is set, both are required: the email uses `z.email()`, the password uses `min(8).max(128)`, the same limits as register. Invalid or partial configuration stops startup in Zod.
 
-Kullanıcı sayısı sıfırken ikisi de yoksa admin adımı açılışı bir hatayla keser. Tabloda kullanıcı varken unset env admin adımını atlatır.
+If the user count is zero and neither is set, the admin step stops startup with an error. If the table has users, an unset env lets the admin step pass.
 
-Değerler `AppConfigService` üzerinden okunur. `process.env` seed içinde kullanılmaz.
+Values are read through `AppConfigService`. `process.env` is not used inside the seed.
 
-### Doğrudan Prisma yazımı
+### Direct Prisma write
 
-Admin adımı `prisma.user.create` çağırır. E-posta `toLowerCase()` edilir. `role` açıkça `ADMIN` olur. `emailVerified` true yazılır; login bugün bu alana bakmıyor, sonraki bir doğrulama kapısı tek operatörü kilitlemesin diye. `name` null kalır; ayrı bir env istenmedi.
+The admin step calls `prisma.user.create`. The email is lowercased with `toLowerCase()`. `role` is set explicitly to `ADMIN`. `emailVerified` is written as true; login does not check this field today, and a later verification gate should not lock out the only operator. `name` stays null; no separate env was requested.
 
-`argon2.hash` auth servisindeki çağrıyla aynı kütüphanedir. `register` token üretir ve rolü `USER` bırakır, bu yüzden yeniden kullanılmaz.
+`argon2.hash` is the same library the auth service uses. `register` issues tokens and leaves the role as `USER`, so it is not reused.
 
-Oluşturma logu e-postayı içerir, şifreyi içermez.
+The creation log includes the email, never the password.
 
-### Eşzamanlı açılış
+### Concurrent startup
 
-İki süreç aynı e-posta ile insert ederse unique kısıt biri için hata döner (Prisma `P2002`). O hata, bu e-postayla bir kullanıcı artık varsa yutulur ve adım başarılı biter. Başka bir unique ihlali veya hata sonrası satır yoksa hata açılışı düşürür.
+If two processes insert the same email, the unique constraint fails for one of them (Prisma `P2002`). That error is swallowed and the step succeeds if a user with that email now exists. Any other unique violation, or an error with no row present, stops startup.
 
 ## Risks / Trade-offs
 
-- [Boş tablo kuralı, tüm kullanıcılar silinince sonraki açılışta admini yeniden oluşturur] → Bilinçli. Mevcut satır varken adım yazmaz.
-- [İki süreç farklı `ADMIN_EMAIL` ile boş tabloya bakarsa iki admin oluşur] → Aynı ortam değişkeni beklenir. Spec aynı e-postayı tek satıra indirger.
-- [Sayım ile insert arasında başka bir e-posta ile kullanıcı girerse admin yine oluşabilir] → Seed trafik öncesinde çalışır. Kabul edilen pencere dardır.
-- [Admin şifresi env'de durur] → Loglanmaz. `.env.example` yer tutucu kullanır, gerçek değer commit edilmez.
+- [The empty-table rule means that if all users are deleted, the next startup recreates the admin] → Intentional. The step writes nothing while an existing row is present.
+- [Two processes with different `ADMIN_EMAIL` values see an empty table and create two admins] → The same env variable is expected. The spec reduces this to one row for the same email.
+- [Between the count and the insert, a user with another email may sign up, and an admin may still be created] → The seed runs before traffic. The accepted window is narrow.
+- [The admin password stays in env] → It is not logged. `.env.example` uses a placeholder; the real value is not committed.
 
 ## Migration Plan
 
-1. Boş bir veritabanına ilk kez çıkmadan `ADMIN_EMAIL` ve `ADMIN_PASSWORD` tanımlanır.
-2. Dolu veritabanında değişkenler opsiyoneldir; açılış admin eklemez.
-3. Geri alma: seed modülünü çıkarmak yeter. Oluşmuş admin satırı kalır; şema değişmediği için migration geri alınması gerekmez.
+1. Before the first start on an empty database, set `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+2. On a populated database the variables are optional; startup does not add an admin.
+3. Rollback: removing the seed module is enough. An admin row that was already created stays; the schema did not change, so no migration rollback is needed.

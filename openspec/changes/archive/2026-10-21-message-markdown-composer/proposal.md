@@ -2,30 +2,30 @@
 
 ## Why
 
-Sohbet, özel oda, grup ve thread gövdesi düz textarea. Kalın, kod, liste ve link yazılamıyor; kayıtlı gövde ekranda da düz metin. Mention ve görsel daha sonra gelecek; onların oturacağı alan şimdi zengin metin olmalı, gövde ise bugünkü string sözleşmesinde kalmalı.
+The chat, private room, group and thread body is a plain textarea. Bold, code, lists and links cannot be written; the stored body is also plain text on screen. Mention and image will come later; the field they will sit in should be rich text now, while the body stays in today's string contract.
 
 ## What Changes
 
-- `CHAT`, `PRIVATE`, `GROUP` composer'ı ve thread yanıt composer'ı tek satırda kalan bir zengin metin alanı olur. Gönder kontrolü alanla aynı satırda, dikey hizada durur. Enter gönderir, Shift+Enter satır kırar. Kalıcı bir biçim çubuğu ikinci satır açmaz.
-- Thread başlığı düz tek satırlık alan olarak kalır. Thread gövdesi aynı zengin alanı kullanır; üstünde küçük bir biçim çubuğu olabilir. Bu gövdede Enter satır kırar, gönder ayrı kontroldedir.
-- Gönderilen `body` markdown string olarak kalır. Mevcut uzunluk kuralları bu string'e uygulanır: sohbet ve yanıt 1–4000, thread gövdesi en fazla 4000 ve boşsa gönderilmez. Başlık 1–120 düz metin kalır.
-- Akış, thread kökü ve yanıtlar gövdeyi ayrı bir renderer ile basar. Her mesaj için bir editör açılmaz. İzinli küme: kalın, italik, satır içi kod, kod bloğu, link, madde listesi, numaralı liste, satır kırılımı. Başlık, tablo, alıntı, görsel ve ham HTML yazılmaz ve yapı olarak basılmaz.
-- Kayıtlı düz metin olduğu gibi okunur. Küme dışı markdown metin olarak kalır. Link yalnız `http`, `https` ve `mailto` açar. Renderer gövdedeki HTML'i çalıştırmaz.
-- Mention, mention bildirimi, görsel veya dosya yükleme, mesaj düzenleme ve silme, ortak düzenleme bu değişikliğin dışındadır.
+- The `CHAT`, `PRIVATE`, `GROUP` composer and the thread reply composer become a rich text field that stays on a single row. The send control sits on the same row as the field, vertically aligned. Enter sends, Shift+Enter breaks the line. A permanent format bar does not open a second row.
+- The thread title stays a plain single-line field. The thread body uses the same rich field; a small format bar may sit above it. In this body Enter breaks the line, and send is a separate control.
+- The sent `body` stays a markdown string. The existing length rules apply to this string: chat and reply 1–4000, thread body at most 4000 and not sent if empty. The title stays plain text of 1–120.
+- The stream, thread root and replies print the body with a separate renderer. An editor is not opened for every message. Allowed set: bold, italic, inline code, code block, link, bullet list, numbered list, line break. Heading, table, quote, image and raw HTML are not written and not printed as structure.
+- Stored plain text is read as is. Markdown outside the set stays as text. A link opens only `http`, `https` and `mailto`. The renderer does not run HTML in the body.
+- Mention, mention notifications, image or file upload, message editing and deletion, and collaborative editing are outside this change.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `message-composer`: Sohbet ve thread gövdesinde sınırlı markdown yazılması, aynı string'in gönderilmesi ve akışta sanitize edilerek basılması.
+- `message-composer`: Writing limited markdown in the chat and thread body, sending the same string, and printing it sanitized in the stream.
 
 ### Modified Capabilities
 
-- Yok. `room-messages` gövdeyi kırpılmış string olarak tutmaya devam eder; sunucu markdown yorumlamaz. `realtime-room-events` aynı mesaj gövdesini taşır. `panel-feedback` gönderim başarısındaki kısa onayda kalır.
+- None. `room-messages` continues to hold the body as a trimmed string; the server does not interpret markdown. `realtime-room-events` carries the same message body. `panel-feedback` stays on the short confirmation on send success.
 
 ## Impact
 
-- `apps/panel`: `MessageComposer`, `ThreadComposer`, `MessageStream`, `ThreadCard`. `en` / `tr` metinleri. Yeni editör bağımlılığı. Akıştaki düz `NText` gövde basımı kalkar.
-- API, Prisma ve `@abinest/contracts` değişmez. Yeni tablo, kolon veya migration yoktur.
-- `design.md` bu akışın diyagramını içermelidir: iki composer yoğunluğu, tek alan, markdown string, ayrı renderer.
-- Sürmekte olan `panel-directory-shell` composer'ı düz textarea ve gövdeyi düz metin olarak yazar. Bu değişiklik o ekran davranışının yerine geçer; o change'in spec dosyası burada düzenlenmez.
+- `apps/panel`: `MessageComposer`, `ThreadComposer`, `MessageStream`, `ThreadCard`. `en` / `tr` texts. A new editor dependency. The plain `NText` body printing in the stream is removed.
+- API, Prisma and `@abinest/contracts` do not change. There is no new table, column or migration.
+- `design.md` must contain the diagram of this flow: two composer densities, one field, markdown string, separate renderer.
+- The in-progress `panel-directory-shell` writes the composer as a plain textarea and the body as plain text. This change replaces that screen behavior; that change's spec file is not edited here.

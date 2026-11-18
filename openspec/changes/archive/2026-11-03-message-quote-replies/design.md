@@ -2,54 +2,54 @@
 
 ## Context
 
-See proposal.md — Why. `MessagesService.createChat` `parentId` görünce `409 ROOM_KIND_INVALID` atar ve satırı `parentId: null` yazar. `createAnnouncement` parent’ı `parentId: null` kök ile sınırlar, `threadId` basar, kök `lastActivityAt` günceller. Chat listesi `parentId` filtrelemez (yalnız duyuru kökleri `parentId: null`). `toMessage` `replyTo` taşımaz. `messageWithAuthor` parent join etmez.
+See proposal.md — Why. When `MessagesService.createChat` sees `parentId`, it throws `409 ROOM_KIND_INVALID` and writes the row with `parentId: null`. `createAnnouncement` limits the parent to a root with `parentId: null`, stamps `threadId`, and updates the root's `lastActivityAt`. The chat list does not filter on `parentId` (only announcement roots are `parentId: null`). `toMessage` does not carry `replyTo`. `messageWithAuthor` does not join the parent.
 
-Panel `MessageStream` hover kalem + `MessageEditBanner` düzenleme kipi. Outbox `chat` yalnız `{ body }` gönderir. `matchesInFlight` chat için `event.message.parentId === null` ister. `writeConfirmed` `message.parentId` doluysa `queryKeys.messages.replies` yazar — chat quote bu yola düşerse sohbet akışına eklenmez.
+Panel `MessageStream` has a hover pencil + `MessageEditBanner` edit mode. The outbox `chat` sends only `{ body }`. `matchesInFlight` requires `event.message.parentId === null` for chat. `writeConfirmed` writes `queryKeys.messages.replies` if `message.parentId` is filled — if a chat quote falls into this path, it is not added to the chat stream.
 
-Prisma `Message.parentId` zaten var (`onDelete: Cascade`, index). Migration yok.
+Prisma `Message.parentId` already exists (`onDelete: Cascade`, index). No migration.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Chat / private / group create’te isteğe bağlı `parentId` + okumada canlı `replyTo`.
-- Panel hover Reply, composer quote şeridi (edit XOR), satırda tek katman quote, outbox `parentId`.
-- `message.created` chat quote’ta `threadId` null; `message.updated` çocuk `replyTo` yaması.
+- On chat / private / group create, an optional `parentId` + a live `replyTo` on read.
+- Panel hover Reply, a composer quote strip (edit XOR), a single-layer quote on the row, outbox `parentId`.
+- `message.created` has `threadId` null on a chat quote; `message.updated` patches the child `replyTo`.
 
 **Non-Goals:**
 
-- Yeni kolon / migration / silme / `SetNull`.
-- Duyuru thread modeli, `GET /messages/:id/replies` sohbete açmak, iç içe quote UI.
-- `message.replied` bildirimi, Reply’de otomatik mention.
-- Thread kartında quote bar.
+- A new column / migration / deletion / `SetNull`.
+- The announcement thread model, opening `GET /messages/:id/replies` to chat, a nested quote UI.
+- A `message.replied` notification, an automatic mention on Reply.
+- A quote bar on the thread card.
 
 ## Decisions
 
-### parentId reuse, ayrı replyToId yok
+### parentId reuse, no separate replyToId
 
-Chat quote ve duyuru cevabı aynı kolonu paylaşır; anlamı `room.kind` ayırır. Chat listesi zaten her satırı döner; `threadId` chat quote’ta null kalır, kök `lastActivityAt` oynamaz.
+Chat quote and announcement reply share the same column; `room.kind` distinguishes the meaning. The chat list already returns every row; `threadId` stays null on a chat quote, and the root `lastActivityAt` does not move.
 
-Alternatif: `replyToId` + `onDelete: SetNull`. Silme bu turda yok; ekstra kolon ve migration reddedildi. Cascade silme gelince quote’lar parent ile gider — risk aşağıda.
+Alternative: `replyToId` + `onDelete: SetNull`. There is no deletion in this round; the extra column and migration were rejected. When cascade deletion arrives, quotes go with the parent — the risk is below.
 
-### replyTo okuma join, snapshot kolonu yok
+### replyTo read join, no snapshot column
 
-`messageWithAuthor` `parent: { include: { author } }` ekler. `toMessage(row, roomKind)` duyuruda `replyTo: null`; sohbet/özel/grupta `parentId` doluysa `{ id, author, bodyPreview }`. `bodyPreview`: parent `body` ilk satır, trim, max 80, kesilince `…`. Parent yoksa (FK ihlali beklenmez) `replyTo` null.
+`messageWithAuthor` adds `parent: { include: { author } }`. `toMessage(row, roomKind)` gives `replyTo: null` on an announcement; on chat/private/group, if `parentId` is filled, `{ id, author, bodyPreview }`. `bodyPreview`: the first line of the parent `body`, trimmed, max 80, `…` when cut. If the parent is missing (an FK violation is not expected), `replyTo` is null.
 
-PATCH parent gövdesini değiştirir; quoting satırın DB’si değişmez. Canlı join bir sonraki HTTP okumada yeni preview verir. Açık oda için panel `applyMessageUpdated` içinde `parentId === updated.id` olan cache satırlarının `replyTo.bodyPreview` / author’ını yerinde yazar.
+PATCH changes the parent's body; the quoting row's DB does not change. The live join gives the new preview on the next HTTP read. For an open room, the panel writes, inside `applyMessageUpdated`, the `replyTo.bodyPreview` / author of the cache rows with `parentId === updated.id` in place.
 
-### createChat parent doğrulama
+### createChat parent validation
 
-`findFirst({ id: parentId, roomId: room.id })` — `parentId: null` filtresi yok (alıntılı mesaja alıntı serbest). Yoksa `404 MESSAGE_NOT_FOUND`. `title` hâlâ yasak. Persist `parentId: parent.id`. `emitAfterCommit(room, message, null, null)`.
+`findFirst({ id: parentId, roomId: room.id })` — there is no `parentId: null` filter (quoting a quoted message is free). If missing, `404 MESSAGE_NOT_FOUND`. `title` is still forbidden. Persist `parentId: parent.id`. `emitAfterCommit(room, message, null, null)`.
 
-`createChatMessageSchema` isteğe bağlı `parentId`. `updateChatMessageSchema` body-only kalır; create ile alias kalkar (`updateMessageSchema` zaten `parentId` almaz).
+`createChatMessageSchema` gets an optional `parentId`. `updateChatMessageSchema` stays body-only; the alias with create is removed (`updateMessageSchema` already takes no `parentId`).
 
-### Outbox ve cache
+### Outbox and cache
 
-`OutboxDraft` / `OutboxItem` chat için `parentId: string | null` ve failed persist için quote preview (yazar etiketi + `bodyPreview`). `createChat({ body, parentId? })`.
+`OutboxDraft` / `OutboxItem` have `parentId: string | null` for chat, and for failed persist a quote preview (author label + `bodyPreview`). `createChat({ body, parentId? })`.
 
-`matchesInFlight` chat: `threadId === null` ve `parentId` (yoksa null) event ile eşit.
+`matchesInFlight` chat: `threadId === null` and `parentId` (null if absent) equal to the event.
 
-`writeConfirmed` **kind** ile dallanır: `reply` → `messages.replies(threadId)`; `chat` / `thread` → `rooms.messages`. `message.parentId` anahtar seçmez.
+`writeConfirmed` branches by **kind**: `reply` → `messages.replies(threadId)`; `chat` / `thread` → `rooms.messages`. `message.parentId` does not choose the key.
 
 ```mermaid
 sequenceDiagram
@@ -74,11 +74,11 @@ sequenceDiagram
   end
 ```
 
-### Panel quote kipi
+### Panel quote mode
 
-Hover Lucide Reply, kalemin solunda; her onaylı satır (kendi dahil), arşiv / outbox yok. `MessageQuoteBanner` edit şeridiyle aynı yerleşim (vurgu + ilk satır + kapat). Composer state: Compose | Quote | Edit; Quote↔Edit birbirini iptal eder (edit’ten çıkınca taslak geri). Reply mention basmaz.
+Hover Lucide Reply, to the left of the pencil; every confirmed row (including your own), not on archive / outbox. `MessageQuoteBanner` has the same layout as the edit strip (emphasis + first line + close). Composer state: Compose | Quote | Edit; Quote↔Edit cancel each other (leaving edit brings the draft back). Reply does not print a mention.
 
-Alıntılı satır `lead: true`. Quote bara tıklayınca mevcut permalink. Preview tek katman: `replyTo`, parent’ın parent’ı çizilmez.
+A quoted row is `lead: true`. Clicking the quote bar opens the existing permalink. The preview is a single layer: `replyTo`, the parent's parent is not drawn.
 
 ```mermaid
 stateDiagram-v2
@@ -104,19 +104,19 @@ flowchart TD
 
 ## Risks / Trade-offs
 
-- [writeConfirmed parentId ile replies cache] → quote akışta görünmez. Mitigation: anahtar outbox `kind`, `parentId` değil.
-- [matchesInFlight parentId === null] → canlı event quote’u eşlemez, çift satır. Mitigation: chat eşleşmesi `parentId` karşılaştırır.
-- [onDelete Cascade] → ileride mesaj silme quote’ları da siler. Mitigation: silme bu turda yok; silme gelince `SetNull` veya ayrı kolon.
-- [replyTo stale until updated walk] → parent edit event’i kaçarsa reconnect HTTP listesi canlı join ile düzeltir.
-- [İki semantik bir kolon] → duyuru listesi hâlâ `parentId: null` kökler. Chat `threadId` null. Mapper `roomKind` ile `replyTo` bastırır.
+- [writeConfirmed uses the replies cache by parentId] → a quote is not visible in the stream. Mitigation: the key is the outbox `kind`, not `parentId`.
+- [matchesInFlight parentId === null] → the live event does not match a quote, a duplicate row. Mitigation: the chat match compares `parentId`.
+- [onDelete Cascade] → when message deletion arrives later, it deletes the quotes too. Mitigation: there is no deletion in this round; when deletion arrives, `SetNull` or a separate column.
+- [replyTo is stale until the updated walk] → if the parent edit event is missed, the reconnect HTTP list fixes it with the live join.
+- [Two semantics, one column] → the announcement list still has `parentId: null` roots. Chat `threadId` is null. The mapper suppresses `replyTo` by `roomKind`.
 
 ## Migration Plan
 
-1. Contracts: `replyTo` + `createChatMessageSchema.parentId`; PATCH alias ayrımı.
-2. API: include parent, `toMessage` `replyTo`, `createChat` parent doğrula; Bruno create quote örneği. Migration yok.
-3. Panel: outbox `parentId`, `matchesInFlight`, `writeConfirmed` kind, hover Reply, banner, quote bar, `applyMessageUpdated` çocuk yaması, i18n.
-4. Rollback: `parentId` dolu chat satırları zararsız kalır (eski API yok sayardı / 409); yeni istemci `replyTo` bekler — contracts+api+panel birlikte deploy. Veri geri dönüştürme yok.
+1. Contracts: `replyTo` + `createChatMessageSchema.parentId`; the PATCH alias split.
+2. API: include parent, `toMessage` `replyTo`, `createChat` parent validation; a Bruno create quote example. No migration.
+3. Panel: outbox `parentId`, `matchesInFlight`, `writeConfirmed` kind, hover Reply, banner, quote bar, `applyMessageUpdated` child patch, i18n.
+4. Rollback: chat rows with a filled `parentId` stay harmless (the old API would ignore / 409); the new client expects `replyTo` — deploy contracts+api+panel together. There is no data conversion back.
 
 ## Open Questions
 
-Yok.
+None.

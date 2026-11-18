@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Gönderilen sohbet, thread kökü ve thread yanıtının oturum boyunca bellekte sıraya girmesini ve yükleme, başarı ile hata durumunun satırda görünmesini tanımlar.
+Defines how a sent chat message, thread root and thread reply are queued in memory for the session, and how the loading, success and error states appear on the row.
 
 ## ADDED Requirements
 

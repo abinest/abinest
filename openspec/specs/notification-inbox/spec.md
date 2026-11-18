@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Oturum sahibinin kendi in-app bildirimlerini kabuktaki zilde, okunmamış ve okunmuş olarak ayrı görmesini ve tek satırı okundu yapmasını tanımlar.
+Defines how the session owner sees their own in-app notifications in the shell bell, separated into unread and read, and marks a single row as read.
 
 ## Requirements
 

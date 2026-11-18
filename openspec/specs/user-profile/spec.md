@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Oturumlu kullanıcının kendi adını, profile-owned avatarını ve şifresini yönetmesini ve panelde bunun için bir profil sayfası görmesini tanımlar. Oturumlu çağıran, kayıtlı avatar baytını kullanıcı id'si ile de okuyabilir; yükleme, silme ve profil önizlemesi sahibine aittir.
+Defines how a session user manages their own name, profile-owned avatar and password, and sees a profile page in the panel for that. A session caller can also read the stored avatar bytes by user id; upload, deletion and the profile preview belong to the owner.
 
 ## Requirements
 

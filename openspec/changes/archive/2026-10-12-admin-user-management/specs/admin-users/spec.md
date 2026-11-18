@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Platform admininin kullanıcıları listelemesini, tek kaydı görmesini ve isim ile rolünü güncellemesini tanımlar. Son adminin düşürülmesi reddedilir.
+Defines how a platform admin lists users, views a single record, and updates its name and role. Demoting the last admin is rejected.
 
 ## ADDED Requirements
 

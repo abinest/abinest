@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Panel kabuğunun gezinme, açık/koyu tema ve form doğrulamasını tanımlar. Görünüm varsayılan tema ile gelir; utility sınıfı veya elle yazılmış görsel sınıf taşımaz.
+Defines the panel shell's navigation, light/dark theme and form validation. The look comes from the default theme; it carries no utility classes or hand-written visual classes.
 
 ## ADDED Requirements
 

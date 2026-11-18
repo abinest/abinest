@@ -2,34 +2,34 @@
 
 ## Why
 
-Birinci parti eklentilerin kendi kalıcı verisi yok; AppCtx yalnızca log, route, komut ve `messages.send` veriyor. Hello `/hello` çağrılarını kaydedemiyor. Host `schema.prisma`’ya model eklemek eklentiyi çekirdek migration tarihine bağlar; aynı `public` içinde eklenti tablosu da çekirdek `migrate dev` drift’ine yol açar.
+First-party plugins have no persistent data of their own; AppCtx gives only log, route, command and `messages.send`. Hello cannot record `/hello` calls. Adding a model to the host `schema.prisma` ties the plugin to the core migration history; a plugin table in the same `public` also leads to core `migrate dev` drift.
 
 ## What Changes
 
-- `plugin.json` opsiyonel `storage` boolean alır (yok = `false`). Host `schema.prisma`’ya eklenti modeli yazılmaz. Eklenti Prisma projesi (`prisma/schema.prisma`, `prisma.config.ts`, `prisma/migrations`) `storage: true` iken gerekir.
-- Tablolar Postgres schema `plugin_<id>` içinde yaşar (`-` → `_`). Çekirdek `_prisma_migrations` ile çarpışmaz; `public`’te eklenti tablosu yoktur.
-- `storage: true` olan enabled plugin `start` olmadan hemen önce host `CREATE SCHEMA IF NOT EXISTS` (Prisma Client bunu ifade edemez) ve `db.migrate: true` geçer. Eklenti `start` içinde SDK `runPrismaMigration` ile `prisma migrate deploy` çalıştırır. `storage` yok/`false` → schema yok, `migrate: false`. Helper veya schema create fail → start throw / start yok, API ayakta. Hot reload `migrate: false` geçer. Disable şemayı silmez.
-- AppCtx `db: { url, schema, migrate }` ve `root`. Host schema’lı connection string verir. Eklenti kendi generate ettiği `PrismaClient` ve `PrismaPg`’yi kurar. `process.env.DATABASE_URL` eklenti API’si değildir.
-- `abinest build` / `watch` önce `prisma generate` (`provider = "prisma-client"`, OS query-engine yok). Create-only: `abinest migrate --create-only`. SQL elle yazılmaz.
-- Hello kanıtı: `"storage": true`, `HelloCall` tablosu. `/hello` bir satır yazar (string `roomId` / `messageId` / `userId`, çekirdek FK yok). Session `GET /calls` son kayıtları döner. Mevcut `/ping` ve persona send durur.
-- **Veritabanı:** Çekirdek Prisma modeli yok, backfill yok. Hello’nun `HelloCall` alanları ve `plugin_hello` schema’sı delta spec’te sayılır. design.md host migrate/start akışını Mermaid ile gösterir.
+- `plugin.json` gets an optional `storage` boolean (absent = `false`). No plugin model is written into the host `schema.prisma`. The plugin Prisma project (`prisma/schema.prisma`, `prisma.config.ts`, `prisma/migrations`) is required when `storage: true`.
+- Tables live in the Postgres schema `plugin_<id>` (`-` → `_`). It does not collide with the core `_prisma_migrations`; there is no plugin table in `public`.
+- Just before an enabled plugin with `storage: true` is `start`ed, the host runs `CREATE SCHEMA IF NOT EXISTS` (Prisma Client cannot express this) and passes `db.migrate: true`. Inside `start` the plugin runs `prisma migrate deploy` with the SDK `runPrismaMigration`. `storage` absent/`false` → no schema, `migrate: false`. A helper or schema create failure → start throws / no start, the API stays up. Hot reload passes `migrate: false`. Disable does not drop the schema.
+- AppCtx `db: { url, schema, migrate }` and `root`. The host provides the connection string with the schema. The plugin sets up its own generated `PrismaClient` and `PrismaPg`. `process.env.DATABASE_URL` is not a plugin API.
+- `abinest build` / `watch` first run `prisma generate` (`provider = "prisma-client"`, no OS query-engine). Create-only: `abinest migrate --create-only`. SQL is not written by hand.
+- Hello proof: `"storage": true`, the `HelloCall` table. `/hello` writes one row (string `roomId` / `messageId` / `userId`, no core FK). A session `GET /calls` returns the latest records. The existing `/ping` and persona send stay.
+- **Database:** No core Prisma model, no backfill. Hello's `HelloCall` fields and the `plugin_hello` schema are counted in the delta spec. design.md shows the host migrate/start flow with Mermaid.
 
-Kapsam dışı: KV, çekirdek şemaya gömme, uninstall/DROP SCHEMA, çekirdek FK / `tables.external`, `PluginInstall` hata kolonu, panel, process-split RPC, runtime `PrismaPg` paylaşımı.
+Out of scope: KV, embedding into the core schema, uninstall/DROP SCHEMA, core FK / `tables.external`, a `PluginInstall` error column, panel, process-split RPC, runtime `PrismaPg` sharing.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok.
+- None.
 
 ### Modified Capabilities
 
-- `plugins`: Manifest `storage`, eklentiye özel Postgres schema + Prisma migrate/generate, AppCtx `db`, hello `HelloCall` kaydı ve `GET /calls`.
+- `plugins`: Manifest `storage`, a plugin-specific Postgres schema + Prisma migrate/generate, AppCtx `db`, hello's `HelloCall` record and `GET /calls`.
 
 ## Impact
 
 - `@abinest/plugin-sdk-server`: AppCtx `db` + `root`, manifest `storage`, `runPrismaMigration`.
 - `@abinest/cli`: generate + `migrate --create-only`; adapter/`pg` esbuild external.
-- `apps/api`: start öncesi schema create; ctx’e url/schema/migrate + root. Çekirdek migration yok.
-- `plugins/hello`: Prisma projesi, `HelloCall`, komut persist, `GET /calls`, `@prisma/adapter-pg`.
-- Bruno `bruno/plugins` hello-calls. Panel yok.
+- `apps/api`: schema create before start; url/schema/migrate + root into ctx. No core migration.
+- `plugins/hello`: the Prisma project, `HelloCall`, command persist, `GET /calls`, `@prisma/adapter-pg`.
+- Bruno `bruno/plugins` hello-calls. No panel.

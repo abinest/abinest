@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Giriş yapmış kullanıcının, sohbet ve dizin kimliklerinden ortak bir salt okunur kişi önizlemesi ve diyalog açmasını tanımlar. Kendi profil düzenleme sayfası ve admin kullanıcı yönetimi bu yeteneğin parçası değildir.
+Defines how a signed-in user opens a shared read-only person preview and a dialog from chat and directory identities. The own-profile edit page and admin user management are not part of this capability.
 
 ## Requirements
 

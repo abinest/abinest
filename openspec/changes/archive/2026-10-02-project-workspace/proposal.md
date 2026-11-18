@@ -2,24 +2,24 @@
 
 ## Why
 
-README hâlâ bu repoyu bir GitHub şablonu olarak anlatıyor. abinest bir ürün: proje, üyelik ve kanal sohbeti. Okuyan kişi bunu ilk sayfada görmeli.
+The README still describes this repo as a GitHub template. abinest is a product: projects, membership and channel chat. A reader should see that on the first page.
 
 ## What Changes
 
-- `README.md` ürünü ve lokal çalıştırmayı anlatacak şekilde baştan yazılır.
-- Şablon türetme checklist'i ve `apps/web` rename adımları çıkar.
-- API, panel, Prisma, contracts ve Bruno bu değişiklikle değişmez.
+- `README.md` is rewritten to describe the product and local setup.
+- The template derivation checklist and the `apps/web` rename steps are removed.
+- API, panel, Prisma, contracts and Bruno do not change in this change.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok. Bu değişiklik sistem davranışı eklemez. `.openspec.yaml` içinde `skip_specs: true` durur.
+- None. This change does not add system behavior. `skip_specs: true` stays in `.openspec.yaml`.
 
 ### Modified Capabilities
 
-- Yok.
+- None.
 
 ## Impact
 
-- Yalnızca `README.md`.
+- `README.md` only.

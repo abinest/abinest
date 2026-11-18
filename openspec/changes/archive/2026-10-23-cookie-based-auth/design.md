@@ -2,53 +2,53 @@
 
 ## Context
 
-Bugün `JwtStrategy` Bearer JWT okur; `TokenService` access JWT + hash’li refresh (family/rotation) üretir; panel ikisini `localStorage`’da tutar. Redis auth için yok; bildirim Redis’i opt-in. Vite/nginx `/api` + `/socket.io` aynı origin. Şema alanları `specs/auth-session/spec.md`. Motivasyon: proposal.md.
+Today `JwtStrategy` reads a Bearer JWT; `TokenService` produces an access JWT + a hashed refresh (family/rotation); the panel keeps both in `localStorage`. Redis does not exist for auth; notification Redis is opt-in. Vite/nginx `/api` + `/socket.io` are same origin. The schema fields are in `specs/auth-session/spec.md`. Motivation: proposal.md.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Her istekte `sid` → `Session` lookup; logout/şifre diğer cihazları anında düşürsün.
-- Panel ve Socket.IO cookie-only; CSRF + production CORS allowlist.
+- A `sid` → `Session` lookup on every request; logout/password change should drop other devices immediately.
+- The panel and Socket.IO are cookie-only; CSRF + a production CORS allowlist.
 
 **Non-Goals:**
 
-- JWT access cookie, refresh rotation, `POST /auth/refresh`.
-- Redis/session store, split domain / `SameSite=None`.
-- Cihaz listesi UI, `__Host-` prefix.
+- A JWT access cookie, refresh rotation, `POST /auth/refresh`.
+- A Redis/session store, split domain / `SameSite=None`.
+- A device list UI, the `__Host-` prefix.
 
 ## Decisions
 
-### Opaque session, JWT değil
+### Opaque session, not JWT
 
-`SessionService` raw id üretir (`randomBytes` base64url), SHA-256 hash’i yazar, cookie’ye raw koyar. Guard her korumalı istekte hash lookup + `revokedAt` / `expiresAt` / `idleExpiresAt` kontrolü, sonra idle kaydırır. `JwtStrategy` / `issueTokens` / `rotate` kalkar. `JwtModule` request path’ten çıkar (başka imza gerekmezse paket de düşer).
+`SessionService` produces a raw id (`randomBytes` base64url), writes its SHA-256 hash, and puts the raw value in the cookie. On every protected request the guard does a hash lookup + a `revokedAt` / `expiresAt` / `idleExpiresAt` check, then slides the idle time. `JwtStrategy` / `issueTokens` / `rotate` are removed. `JwtModule` leaves the request path (and the package is dropped too if no other signing is needed).
 
-Alternatif (JWT cookie + RefreshToken): revoke anında olmaz, silent refresh kalır. Alternatif (Redis session): yeni altyapı; tek node Postgres yeterli.
+Alternative (JWT cookie + RefreshToken): revocation is not immediate, and silent refresh remains. Alternative (Redis session): new infrastructure; a single-node Postgres is enough.
 
-### Cookie seti
+### Cookie set
 
-| Cookie | Değer | HttpOnly | SameSite | Path | Secure |
+| Cookie | Value | HttpOnly | SameSite | Path | Secure |
 |---|---|---|---|---|---|
-| `sid` | opaque session id | evet | Lax | `/` | production veya HTTPS |
-| `csrf` | imzalı rastgele | hayır | Lax | `/` | production veya HTTPS |
+| `sid` | opaque session id | yes | Lax | `/` | production or HTTPS |
+| `csrf` | signed random | no | Lax | `/` | production or HTTPS |
 
-`Domain` yok. Nginx arkasında `trust proxy` — `X-Forwarded-Proto` `Secure` kararını bozmasın.
+There is no `Domain`. Behind nginx, `trust proxy` — `X-Forwarded-Proto` must not break the `Secure` decision.
 
-### Ömür
+### Lifetime
 
-`SESSION_TTL_DAYS` default 7 → `expiresAt`. `SESSION_IDLE_HOURS` default 12 → `idleExpiresAt`. Slide: `min(now + idle, expiresAt)`. İkisi de geçmişse 401 ve `sid` clear. `POST /auth/refresh` yok; panel 401 → login.
+`SESSION_TTL_DAYS` default 7 → `expiresAt`. `SESSION_IDLE_HOURS` default 12 → `idleExpiresAt`. Slide: `min(now + idle, expiresAt)`. If either is in the past, 401 and clear `sid`. There is no `POST /auth/refresh`; panel 401 → login.
 
-### CSRF ve CORS
+### CSRF and CORS
 
-Önceki kararla aynı: `GET /auth/csrf`, HMAC (`JWT_ACCESS_SECRET` veya yeni `CSRF_SECRET` gerekmez — mevcut secret), mutating’de Origin + `X-CSRF-Token`. Production’da boş `CORS_ORIGINS` boot fail.
+Same as the earlier decision: `GET /auth/csrf`, HMAC (`JWT_ACCESS_SECRET`; a new `CSRF_SECRET` is not needed — the existing secret), Origin + `X-CSRF-Token` on mutating requests. In production an empty `CORS_ORIGINS` fails boot.
 
-### Şema uygulaması
+### Schema implementation
 
-Create-only `replace_refresh_with_sessions` (veya eşdeğer ad). SQL elle yazılmaz. Backfill yok. Dev/local hard reset. Şema gerçeği spec’te.
+Create-only `replace_refresh_with_sessions` (or an equivalent name). The SQL is not written by hand. No backfill. Dev/local hard reset. The schema truth is in the spec.
 
 ### Panel / Socket / Bruno
 
-`withCredentials`, CSRF header, `Authorization` yok. Store: `user` + `sessionReady`. Boot eski `abinest.accessToken` / `refreshToken` siler. Socket handshake `sid` cookie; `auth.token` yok sayılır. Bruno cookie jar; `refresh.bru` silinir.
+`withCredentials`, CSRF header, no `Authorization`. Store: `user` + `sessionReady`. Boot deletes the old `abinest.accessToken` / `refreshToken`. The socket handshake uses the `sid` cookie; `auth.token` is ignored. Bruno uses a cookie jar; `refresh.bru` is deleted.
 
 ```mermaid
 sequenceDiagram
@@ -87,15 +87,15 @@ sequenceDiagram
 
 ## Risks / Trade-offs
 
-- [Her istekte DB lookup] → `tokenHash` unique + `userId`/`expiresAt` index; ölçek gerekirse sonra Redis.
-- [Idle 12 saat] → uzun açık tab sessizce düşer; 401 → login, refresh yok.
-- [Breaking drop] → Eski refresh satırları ve Bearer client kırılır; aynı release’de panel + Bruno.
-- [Same-origin kilit] → Absolute `API_BASE_URL` başka origin’e cookie göndermez.
+- [A DB lookup on every request] → `tokenHash` unique + `userId`/`expiresAt` index; Redis later if scale requires it.
+- [Idle 12 hours] → a long-open tab drops silently; 401 → login, no refresh.
+- [Breaking drop] → Old refresh rows and Bearer clients break; panel + Bruno in the same release.
+- [Same-origin lock] → An absolute `API_BASE_URL` does not send the cookie to another origin.
 
 ## Migration Plan
 
-Create-only migration `Session` add + `RefreshToken` drop. Backfill yok; herkes yeniden login. Geri alma: migration’ı uygulamamak / `RefreshToken` + JWT yoluna dönmek (ayrı change). Eski localStorage anahtarları panel boot’ta silinir.
+A create-only migration: add `Session` + drop `RefreshToken`. No backfill; everyone logs in again. Rollback: not applying the migration / going back to the `RefreshToken` + JWT path (a separate change). The old localStorage keys are deleted at panel boot.
 
 ## Open Questions
 
-Yok.
+None.

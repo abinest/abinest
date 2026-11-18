@@ -2,105 +2,105 @@
 
 ## Context
 
-Dizin `GET /directory` ile gelir. Workspace ve oda satırları elle yazılmış düğmelerdir. Ağaç bileşeni ve sürükleme kütüphanesi yoktur. Ad güncelleme `PATCH` uçları vardır ve slug'ı yeniden üretir. Oda oluşturma ve silme `directory.changed` yayınlar. Ad güncelleme yayınlamaz. Oda ekranı `GET /rooms/:roomId` ile odayı okur ve türe göre `MessageStream` veya `ThreadList` basar. Mesaj oluşturma `loadVisibleRoom` sonrası türe ayrılır.
+The directory comes with `GET /directory`. Workspace and room rows are hand-written buttons. There is no tree component and no drag library. Name update has `PATCH` endpoints and regenerates the slug. Room creation and deletion publish `directory.changed`. Name update does not publish. The room screen reads the room with `GET /rooms/:roomId` and prints `MessageStream` or `ThreadList` by kind. Message creation branches by kind after `loadVisibleRoom`.
 
-Gereksinimler `specs/workspace-rooms/spec.md`, `specs/room-messages/spec.md` ve `specs/panel-directory-shell/spec.md` içindedir. Motivasyon `proposal.md` içindedir.
+The requirements are in `specs/workspace-rooms/spec.md`, `specs/room-messages/spec.md` and `specs/panel-directory-shell/spec.md`. The motivation is in `proposal.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Sıra ve arşivi mevcut workspace servisinde, üyelik `ADMIN` kontrolüyle yazmak.
-- Panelde arşiv görünümünü ayrı bir istek olmadan, düzenleme modunu proje satırında tutmak.
-- Arşiv odanın mesaj ekranını bugünkü okuma yoluyla açık bırakıp yazma yüzeyini kapatmak.
+- Write order and archive in the existing workspace service, with the membership `ADMIN` check.
+- In the panel, show the archive view without a separate request, and keep edit mode on the project row.
+- Keep an archived room's message screen open through today's read path while closing the write surface.
 
 **Non-Goals:**
 
-- Workspace arşivi, odanın workspace'ler arası taşınması, sert silmenin kaldırılması, özel ve grup odalarının sırası.
-- Naive UI ağacına geçmek.
+- Workspace archive, moving a room between workspaces, removing hard delete, order of private and group rooms.
+- Moving to a Naive UI tree.
 
 ## Decisions
 
-### Sıra alanı ve arşiv zamanı
+### Order field and archive time
 
-`Workspace.position` zorunlu tam sayıdır. `Room.position` yalnız arşivlenmemiş `ANNOUNCEMENT` ve `CHAT` odalarında doludur. `Room.archivedAt` arşivi taşır. Ayrı bir durum enum'u yoktur. Position üzerinde veritabanı benzersizliği yoktur. Kardeş sıra, yazma transaction'ında `0..n-1` olarak yeniden yazılır. Bu, sıra değişiminde geçici çakışmayı ve ek bir unique index'i ortadan kaldırır.
+`Workspace.position` is a required integer. `Room.position` is filled only on non-archived `ANNOUNCEMENT` and `CHAT` rooms. `Room.archivedAt` carries the archive. There is no separate status enum. There is no database uniqueness on position. Sibling order is rewritten as `0..n-1` in the write transaction. This removes a temporary collision during order changes and an extra unique index.
 
-Alternatif: tek bir `sortKey` metni. Atlandı. Tam sayı, append ve backfill için yeterli.
+Alternative: a single `sortKey` text. Skipped. An integer is enough for append and backfill.
 
 ### Migration
 
-`pnpm --filter @abinest/api db:create-migration -- --name workspace_room_order` kolonları üretir. Prisma, mevcut satırı olan `Workspace.position` için doğrudan `NOT NULL` üretebilir. Üretilen dosyada kolon önce nullable eklenir, spec'teki ada göre backfill çalışır, sonra `Workspace.position` `NOT NULL` yapılır. Bu backfill ve `NOT NULL` adımı dosyadaki tek elle yazılan SQL'dir. `Room.position` ve `Room.archivedAt` nullable kalır. Uygulama hard-reset istemez.
+`pnpm --filter @abinest/api db:create-migration -- --name workspace_room_order` generates the columns. For `Workspace.position`, which has existing rows, Prisma may generate `NOT NULL` directly. In the generated file, the column is first added as nullable, the backfill runs by the name as in the spec, and then `Workspace.position` is made `NOT NULL`. This backfill and `NOT NULL` step is the only hand-written SQL in the file. `Room.position` and `Room.archivedAt` stay nullable. The implementation does not ask for a hard reset.
 
-### Yazma uçları
+### Write endpoints
 
-Mevcut controller'a, `order` slug'ından önce çözülecek rotalar eklenir:
+Routes that must resolve before the `order` slug are added to the existing controller:
 
 - `PUT /projects/:slug/workspaces/order`
 - `PUT /projects/:slug/workspaces/:workspaceSlug/rooms/order`
 - `POST /projects/:slug/workspaces/:workspaceSlug/rooms/:roomSlug/archive`
 - `POST /projects/:slug/workspaces/:workspaceSlug/rooms/:roomSlug/restore`
 
-Sıra yazması kardeş id kümesini karşılaştırır, transaction içinde position yazar, `204` döner. Arşiv, `archivedAt` yazar, position'ı boşaltır ve kalan aktif odaları sıkı sıraya çeker. Geri açma position'ı `max + 1` yapar. Ad güncellemesi, sıra, arşiv ve geri açma, oda oluşturma ve silmede olduğu gibi proje üyelerine `directory.changed` yayınlar.
+An order write compares the sibling id set, writes the position inside a transaction, and returns `204`. Archive writes `archivedAt`, empties the position and pulls the remaining active rooms into a tight order. Restore sets the position to `max + 1`. Name update, order, archive and restore publish `directory.changed` to the project members, as room creation and deletion do.
 
-`create` ve `createRoom` transaction'ı yeni satırı listenin sonuna koyar. Slug üretimi `order` değerini `new` ile aynı şekilde ayırır.
+The `create` and `createRoom` transaction puts the new row at the end of the list. Slug generation reserves `order` the same way as `new`.
 
-### Mesaj reddi
+### Message rejection
 
-`MessagesService.create`, görünür oda `ANNOUNCEMENT` veya `CHAT` ise ve `archivedAt` doluysa transaction'dan önce `409` `ROOM_ARCHIVED` döner. `GET /rooms/:roomId` yanıtına `archivedAt` eklenir. Özel ve grup odasında alan null kalır. Liste ve okuma cursor'ı değişmez.
+If the visible room is `ANNOUNCEMENT` or `CHAT` and `archivedAt` is filled, `MessagesService.create` returns `409` `ROOM_ARCHIVED` before the transaction. `archivedAt` is added to the `GET /rooms/:roomId` response. On private and group rooms the field stays null. The list and the read cursor do not change.
 
 ### Panel
 
-Arşiv düğmesi `AppDirectory` içinde, uygulama adının altında ve kayan ağacın üstünde durur. Basılı durum `DirectoryTree`'ye prop olarak iner. Dizin yanıtı arşiv odaları zaten taşıdığı için düğme istek atmaz. Ağaç, düğme kapalıyken `archivedAt` dolu satırları filtreler.
+The archive button sits in `AppDirectory`, under the application name and above the scrolling tree. The pressed state goes down to `DirectoryTree` as a prop. Since the directory response already carries archived rooms, the button sends no request. The tree filters rows with `archivedAt` filled when the button is off.
 
-Düzenleme modu, proje id'sini tutan yerel bir durumdur. Yalnız o satırda `membershipRole === 'ADMIN'` ise düğme görünür. İkinci proje, birincinin modunu kapatır. Mod açıkken o projenin workspace listesi ve her açık workspace'in aktif oda listesi ayrı `sortablejs` listesidir. Liste grupları paylaşılmaz. Böylece oda başka workspace'e düşmez. `sortablejs` doğrudan kullanılır. `@vueuse/integrations` eklenmez. Sürükleme, satırdaki dal, ekleme, ad, arşiv ve geri açma düğmelerinden başlamaz. Dokunmatik çekmecede kısa bir gecikme kaydırma ile sürüklemeyi ayırır.
+Edit mode is a local state holding the project id. The button is visible only on a row where `membershipRole === 'ADMIN'`. A second project closes the first one's mode. While the mode is open, that project's workspace list and the active-room list of every open workspace are each a separate `sortablejs` list. The list groups are not shared. So a room cannot fall into another workspace. `sortablejs` is used directly. `@vueuse/integrations` is not added. Dragging does not start from the row's branch, add, name, archive and restore buttons. On a touch drawer, a short delay separates scrolling from dragging.
 
-Bırakınca panel sırayı hemen gösterir, `PUT` bitene kadar kontrol meşgul kalır ve hata olursa dizin sorgusunu yeniden okuyup eski sıraya döner. Başarıda kısa onay çıkar, mod açık kalır.
+On drop, the panel shows the order immediately, the control stays busy until the `PUT` finishes, and on error it re-reads the directory query and returns to the old order. On success a short acknowledgement appears and the mode stays open.
 
-Ad diyaloğu `NModal` olur. Oluşturma formu popover olarak kalır. Diyalog mevcut `PATCH` ad uçlarını çağırır. Kapanmak modu kapatmaz.
+The name dialog becomes an `NModal`. The create form stays a popover. The dialog calls the existing `PATCH` name endpoints. Closing does not close the mode.
 
-`RoomView`, `archivedAt` dolu bir sohbet veya thread odasında composer, thread açma ve yanıt kontrollerini basmaz. Akış ve thread listesi kalır.
+`RoomView` does not print the composer, thread opening and reply controls in a chat or thread room with `archivedAt` filled. The stream and the thread list stay.
 
 ```mermaid
 flowchart TD
-  toolbar[AppDirectory arsiv dugmesi]
-  edit[Proje satiri duzenle dugmesi]
+  toolbar[AppDirectory archive button]
+  edit[Project row edit button]
   tree[DirectoryTree]
-  dialog[Ad diyalogu]
+  dialog[Name dialog]
   api[WorkspacesService]
   messages[MessagesService.create]
-  db[(position ve archivedAt)]
+  db[(position and archivedAt)]
   event[directory.changed]
-  other[Diger paneller dizini yeniden okur]
+  other[Other panels re-read the directory]
   room[RoomView]
 
-  toolbar -->|yerel gorunurluk| tree
-  edit -->|tek proje id| tree
-  tree -->|ad| dialog
-  dialog -->|PATCH ad| api
-  tree -->|PUT sira veya POST arsiv| api
+  toolbar -->|local visibility| tree
+  edit -->|single project id| tree
+  tree -->|name| dialog
+  dialog -->|PATCH name| api
+  tree -->|PUT order or POST archive| api
   api --> db
   api --> event
   event --> other
   event --> tree
-  room -->|GET oda archivedAt| messages
-  messages -->|arsivli yazma 409| db
+  room -->|GET room archivedAt| messages
+  messages -->|archived write 409| db
 ```
 
 ## Risks / Trade-offs
 
-- [Create-only SQL mevcut satırda `NOT NULL` ekler] → Migration planındaki nullable, backfill, `NOT NULL` sırası.
-- [Sürükleme, dal ve oda açma tıklamasıyla çakışır] → Mod kapalıyken sürükleme yoktur. Mod açıkken düğmeler sürükleme filtresindedir ve workspace odası rota açmaz.
-- [Dar çekmece kaydırırken sürüklenir] → Dokunmatik gecikme. Tutamak eklenmez.
-- [İki yöneticinin sırası yarışır] → Son yazan kazanır. `directory.changed` diğer ekranı sunucu sırasına çeker. Position unique olmadığı için yazma kilitlenmez.
-- [Slug `order` ayrılır] → `order` adlı ilk kayıt `order-2` olur. Mevcut `new` kuralıyla aynı sürpriz.
+- [Create-only SQL adds `NOT NULL` on an existing row] → The nullable, backfill, `NOT NULL` order in the migration plan.
+- [Dragging collides with the branch and room-open click] → There is no dragging while the mode is off. While the mode is on, the buttons are in the drag filter and a workspace room does not open a route.
+- [A narrow drawer is dragged while scrolling] → Touch delay. No handle is added.
+- [Two admins' orders race] → The last writer wins. `directory.changed` pulls the other screen to the server order. Since position is not unique, the write does not lock.
+- [The slug `order` is reserved] → The first record named `order` becomes `order-2`. The same surprise as the existing `new` rule.
 
 ## Migration Plan
 
-1. Prisma alanlarını ve index'leri ekle.
-2. Create-only migration üret, backfill ve `Workspace.position` `NOT NULL` adımını aynı dosyaya koy.
-3. Sözleşme, API ve panel bu sırayla gelir. Eski panel yeni alanları yok sayamaz. Alanlar eklendikten sonra panel aynı sürümde güncellenir.
-4. Geri alma: panel eski sürüm arşiv satırını gizleyemez ve sırayı ada göre bekler. Bu yüzden API ve panel birlikte döner. Migration geri alınırken position ve `archivedAt` kolonları düşer. Arşiv bilgisi bu geri almada durmaz.
+1. Add the Prisma fields and indexes.
+2. Generate a create-only migration, and put the backfill and the `Workspace.position` `NOT NULL` step in the same file.
+3. The contract, API and panel arrive in this order. The old panel cannot ignore the new fields. After the fields are added, the panel is updated in the same release.
+4. Rollback: the old panel version cannot hide the archive row and expects the order by name. So the API and panel roll back together. When the migration is reverted, the position and `archivedAt` columns are dropped. The archive information does not survive this rollback.
 
 ## Open Questions
 
-Yok.
+None.

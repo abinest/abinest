@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Sohbet, özel oda, grup ve thread gövdesinde sınırlı markdown yazılmasını ve aynı gövdenin akışta güvenli biçimde basılmasını tanımlar.
+Defines how limited markdown is written in the chat, private room, group and thread body, and how the same body is safely printed in the stream.
 
 ## ADDED Requirements
 

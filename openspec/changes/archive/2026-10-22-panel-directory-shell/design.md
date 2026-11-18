@@ -2,81 +2,81 @@
 
 ## Context
 
-Kimliği doğrulanmış kabuk `AppLayout.vue` içindedir: 240 px `AppSidebar`, 56 px `AppTopbar`, gövde `RouterView`. 1024 px altında sidebar `NDrawer` olur. Dizin ve mesaj uçları API'de hazırdır (`GET /directory`, `GET /rooms/:id`, `GET/POST /rooms/:id/messages`, `GET /messages/:id/replies`). Panel bu uçları çağırmaz. `PageTitle` her view'ın kendi gövdesindedir; bazıları `#leading` slotu taşır. Yazma geri bildirimi `panel-feedback` kuralıdır. Bkz. proposal.md ve `specs/panel-directory-shell/spec.md`.
+The authenticated shell is in `AppLayout.vue`: a 240 px `AppSidebar`, a 56 px `AppTopbar`, and a `RouterView` body. Below 1024 px the sidebar becomes an `NDrawer`. The directory and message endpoints are ready in the API (`GET /directory`, `GET /rooms/:id`, `GET/POST /rooms/:id/messages`, `GET /messages/:id/replies`). The panel does not call these endpoints. `PageTitle` is in each view's own body; some carry a `#leading` slot. Write feedback is the `panel-feedback` rule. See proposal.md and `specs/panel-directory-shell/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Sol sütun dizin ağacı ve mevcut uygulama bağlantıları olsun.
-- Sağ taraf tek çerçeve olsun; başlık şeridi view gövdesinden ayrılsın.
-- Oda türü `GET /rooms/:id` cevabından seçilsin. Akış sayfaları ters çevrilerek en yeni mesaj altta dursun.
+- The left column has the directory tree and the existing app links.
+- The right side is a single frame; the title strip is separate from the view body.
+- The room kind is chosen from the `GET /rooms/:id` response. Stream pages are reversed so the newest message sits at the bottom.
 
 **Non-Goals:**
 
-- Arama kutusuna davranış bağlamak. Ayrı bir süzgeç composable'ı yok.
-- `lastReadAt` yazmak, okunmamış işareti, mesaj gövdesi araması, WebSocket.
-- API, Prisma veya `@abinest/contracts` değiştirmek.
+- Wiring behavior to the search box. There is no separate filter composable.
+- Writing `lastReadAt`, an unread marker, message body search, WebSocket.
+- Changing the API, Prisma or `@abinest/contracts`.
 
 ## Decisions
 
-### Kabuk dosyaları
+### Shell files
 
-`AppSidebar.vue` kalkar. Yerine:
+`AppSidebar.vue` is removed. In its place:
 
-- `components/layout/AppDirectory.vue` — sütunu dizer: ağaç, altında `AppNav`.
-- `components/layout/DirectoryTree.vue` — proje / workspace dalı ve oda satırları. Proje ve workspace seçimi yalnızca `expanded` durumunu değiştirir. Oda seçimi `rooms` rotasına gider.
-- `components/layout/AppNav.vue` — Dashboard `/`, Projeler `/projects`, admin ise Kullanıcılar `/users`. Bugünkü rol koşulu burada kalır.
-- `components/layout/DirectorySearch.vue` — üst çubukta `NInput`. `v-model` yerel bir ref'tir; izlenmez, istek atmaz.
-- `components/layout/ContentFrame.vue` — başlık şeridi ve kaydırılan gövde. Gövde `RouterView`.
+- `components/layout/AppDirectory.vue` — lays out the column: the tree, with `AppNav` below it.
+- `components/layout/DirectoryTree.vue` — project / workspace branches and room rows. Selecting a project and workspace only changes the `expanded` state. Selecting a room goes to the `rooms` route.
+- `components/layout/AppNav.vue` — Dashboard `/`, Projects `/projects`, and for admins Users `/users`. Today's role condition stays here.
+- `components/layout/DirectorySearch.vue` — an `NInput` in the top bar. `v-model` is a local ref; it is not watched and sends no request.
+- `components/layout/ContentFrame.vue` — the title strip and the scrolling body. The body is `RouterView`.
 
-`AppLayout.vue` geniş ekranda sider olarak `AppDirectory`, dar ekranda aynı bileşeni drawer'a koyar. Kırılım bugünkü `(min-width: 1024px)` kalır. `AppTopbar.vue` ortaya `DirectorySearch` alır; dil, tema, zil ve kullanıcı menüsü sağda durur.
+On a wide screen `AppLayout.vue` uses `AppDirectory` as the sider; on a narrow screen it puts the same component in the drawer. The breakpoint stays today's `(min-width: 1024px)`. `AppTopbar.vue` takes `DirectorySearch` in the middle; language, theme, bell and user menu stay on the right.
 
-Alternatif: ağacı ve uygulama menüsünü tek dosyada tutmak. İki iş birbirine karışır. Alternatif: aramayı dizine bağlamak. Bu dilimde kutu bilinçli olarak boştur.
+Alternative: keeping the tree and the app menu in one file. The two jobs would get mixed. Alternative: wiring the search to the directory. In this slice the box is deliberately empty.
 
-### Dizin verisi
+### Directory data
 
-`api/rooms.api.ts` `GET /directory` ve `GET /rooms/:id` çağırır, cevapları `directorySchema` ve `roomSchema` ile doğrular. `useDirectoryQuery` TanStack Query kullanır. Anahtar `queryKeys.directory`. `hiddenAt` dolu özel ve grup odaları ağaca girmeden elenir. Özel oda etiketi `otherUser.name`, yoksa `otherUser.email`. Grup ve workspace odaları `name` kullanır. Boş workspace satırı durur.
+`api/rooms.api.ts` calls `GET /directory` and `GET /rooms/:id`, and validates the responses with `directorySchema` and `roomSchema`. `useDirectoryQuery` uses TanStack Query. The key is `queryKeys.directory`. Private and group rooms with `hiddenAt` set are dropped before entering the tree. The private room label is `otherUser.name`, or `otherUser.email` if absent. Group and workspace rooms use `name`. An empty workspace row stays.
 
-Hata `useErrorMessage` ile sütunda `NText` olur. Beklerken sütunda mevcut yükleme metni durur.
+The error becomes an `NText` in the column with `useErrorMessage`. While waiting, the existing loading text stays in the column.
 
-### Sayfa yerleşimi
+### Page layout
 
-`AppLayout` içerik tarafında `NLayoutContent` ve `RouterView` tutar. Her rota kendi `PageTitle` bileşenini basar; leading linkler o sayfanın içindedir. Paylaşılan çerçeve ve `Teleport` yoktur.
+`AppLayout` holds `NLayoutContent` and `RouterView` on the content side. Each route prints its own `PageTitle` component; the leading links are inside that page. There is no shared frame and no `Teleport`.
 
-Alternatif: başlığı route meta'ya koymak. Proje adı ve karşılama metni statik meta ile gelmez.
+Alternative: putting the title in route meta. The project name and the welcome text do not come with static meta.
 
-### Dizin oluşturma
+### Directory creation
 
-Proje `membershipRole` değeri `ADMIN` ise proje satırında çalışma alanı, workspace satırında oda oluşturan ayrı bir `+` vardır. Satırın kendisi hâlâ yalnız dalı açar. İstekler `POST /projects/:slug/workspaces` ve `POST /projects/:slug/workspaces/:workspaceSlug/rooms`. Oda türü sözleşmede `ANNOUNCEMENT` veya `CHAT` kalır; panel `ANNOUNCEMENT` etiketini thread olarak gösterir. Başarı `queryKeys.directory` sorgusunu yeniler.
+If the project's `membershipRole` is `ADMIN`, the project row has a separate `+` that creates a workspace, and the workspace row has one that creates a room. The row itself still only opens the branch. The requests are `POST /projects/:slug/workspaces` and `POST /projects/:slug/workspaces/:workspaceSlug/rooms`. The room kind stays `ANNOUNCEMENT` or `CHAT` in the contract; the panel shows the `ANNOUNCEMENT` label as thread. Success refreshes the `queryKeys.directory` query.
 
-### Oda ekranları
+### Room screens
 
-Rotalar `AppLayout` altında:
+Routes under `AppLayout`:
 
-- `rooms` → `/rooms/:roomId` → `views/rooms/RoomView.vue`. Kabuk bu rota için ayrı bir yükseklik seçmez.
-- `/rooms/:roomId/messages/:messageId` oda rotasına döner. Ayrı thread ekranı yoktur.
+- `rooms` → `/rooms/:roomId` → `views/rooms/RoomView.vue`. The shell does not choose a separate height for this route.
+- `/rooms/:roomId/messages/:messageId` returns to the room route. There is no separate thread screen.
 
-`RoomView` odayı `GET /rooms/:id` ile okur. `CHAT`, `PRIVATE`, `GROUP` için `MessageStream` kendi kutusunu içerik alanının altına kadar uzatır, composer o kutunun altında kalır, girdi ile gönder düğmesi aynı satırda dikey hizalanır. `ANNOUNCEMENT` için `ThreadList`. Sayfa başlığı: özel odada karşıdaki kişi, diğerlerinde oda adı. Panel bu odayı thread diye adlandırır; sözleşme türü `ANNOUNCEMENT` kalır. Thread formu kapalı başlar; "Post in channel" onu açar. Her thread kendi kartındadır. Yanıtlar kartta kompakt durur, genişletilince tam gövde ve yanıt formu çıkar. Kart seçimi rota değiştirmez.
+`RoomView` reads the room with `GET /rooms/:id`. For `CHAT`, `PRIVATE`, `GROUP`, `MessageStream` stretches its own box down to the bottom of the content area, the composer stays under that box, and the input and the send button are vertically aligned on the same row. For `ANNOUNCEMENT`, `ThreadList`. Page title: the other person in a private room, the room name in the others. The panel names this room a thread; the contract kind stays `ANNOUNCEMENT`. The thread form starts closed; "Post in channel" opens it. Each thread is in its own card. Replies sit compact in the card; when expanded, the full body and the reply form appear. Selecting a card does not change the route.
 
-`api/messages.api.ts` liste, oluşturma ve cevap listesini çağırır. Akış ve thread kökü `useInfiniteQuery` ile imleç sayfalar. Akış isteği `sort=createdAt:desc` kullanır (API varsayılanı da budur). Her sayfa ekranda ters çevrilir; sonraki imleç daha eski sayfayı getirir ve üste eklenir. Böylece ilk ekran en yeni sayfadır, okuma yukarıdan aşağı eskiden yeniye gider. Thread kökleri aynı azalan sırada, ters çevrilmeden, altta daha eskiler olacak şekilde durur. Cevaplar `GET /messages/:id/replies` varsayılan artan sırasını kullanır; sonraki sayfa alta eklenir.
+`api/messages.api.ts` calls list, create and reply list. The stream and thread root page by cursor with `useInfiniteQuery`. The stream request uses `sort=createdAt:desc` (this is also the API default). Each page is reversed on screen; the next cursor brings an older page and it is added to the top. So the first screen is the newest page and reading goes from old to new, top to bottom. Thread roots stay in the same descending order, not reversed, with older ones below. Replies use the default ascending order of `GET /messages/:id/replies`; the next page is added to the bottom.
 
-`MessageComposer` yalnız gövde alır (`createChatMessageSchema` / `createAnnouncementReplySchema`). `ThreadComposer` başlık ve isteğe bağlı gövde alır (`createAnnouncementRootSchema`) ve thread listesinin üstünde durur. Boş gönderim Zod'da kalır, istek gitmez.
+`MessageComposer` takes only a body (`createChatMessageSchema` / `createAnnouncementReplySchema`). `ThreadComposer` takes a title and an optional body (`createAnnouncementRootSchema`) and sits above the thread list. An empty submit stays in Zod and no request goes out.
 
-Başarılı yazma dönen mesajı ilgili sorguya ekler ve `useMessage().success` basar. Anahtarlar: `rooms.sent`, `rooms.threadPosted`, `rooms.replied`. Hata, o ekranın akışında `NText` ve `errors.<code>` olur. `en` ve `tr` içine `errors.ROOM_NOT_FOUND` ve `errors.MESSAGE_NOT_FOUND` eklenir.
+A successful write adds the returned message to the relevant query and prints `useMessage().success`. Keys: `rooms.sent`, `rooms.threadPosted`, `rooms.replied`. The error becomes an `NText` with `errors.<code>` in that screen's flow. `errors.ROOM_NOT_FOUND` and `errors.MESSAGE_NOT_FOUND` are added to `en` and `tr`.
 
-`ROOM_NOT_FOUND` oda sorgusu hata verince sayfada gösterilir, composer basılmaz. Thread sorgusu `MESSAGE_NOT_FOUND` verince aynı kalıp geçerlidir.
+When the room query errors with `ROOM_NOT_FOUND`, it is shown on the page and the composer is not printed. When the thread query gives `MESSAGE_NOT_FOUND`, the same pattern applies.
 
-### Mevcut sayfalar
+### Existing pages
 
-Dashboard, proje listesi, proje oluşturma, proje detayı, üyeler, kullanıcı listesi ve kullanıcı detayı kendi `PageTitle` bileşenini basar. Gövdeleri ve rotaları değişmez. Proje formu ve kullanıcı formu bu kabuğun içinde kalır.
+The dashboard, project list, project create, project detail, members, user list and user detail each print their own `PageTitle` component. Their bodies and routes do not change. The project form and the user form stay inside this shell.
 
 ## Risks / Trade-offs
 
-- [Azalan sayfayı ters çevirmek, sayfa sınırında sırayı bozabilir] → Her sayfa kendi içinde ters çevrilir, daha eski sayfa olduğu gibi üste eklenir. Yeni mesaj sorguyu baştan çekmez; dönen satır alta eklenir.
-- [Başlık route meta ile gelmez] → Her view kendi `PageTitle` bileşenini basar. Auth ve join de `PageTitle` bırakır.
-- [Dizin hatası boş ağaç gibi görünür] → Hata metni ağacın yerine basılır.
+- [Reversing a descending page can break the order at a page boundary] → Each page is reversed within itself, and an older page is added to the top as is. A new message does not refetch the query from the start; the returned row is added to the bottom.
+- [The title does not come with route meta] → Each view prints its own `PageTitle` component. Auth and join also leave `PageTitle`.
+- [A directory error can look like an empty tree] → The error text is printed in place of the tree.
 
 ## Migration Plan
 
-Yalnızca panel sürümü. API ve sözleşme aynı kalır. Geri alma, bu değişikliğin panel diff'ini geri almaktır.
+Only a panel release. The API and contract stay the same. Rollback is reverting this change's panel diff.

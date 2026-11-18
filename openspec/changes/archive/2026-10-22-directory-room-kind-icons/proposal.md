@@ -2,27 +2,27 @@
 
 ## Why
 
-Workspace altındaki konu ve sohbet odaları dizinde aynı satır olarak duruyor. Tür `GET /directory` cevabında var; oda açılınca ekran da ayrılıyor. Kullanıcı satıra bakınca hangisini açacağını göremiyor.
+The thread and chat rooms under a workspace appear in the directory as identical rows. The kind is in the `GET /directory` response; the screen also differs once a room is opened. When looking at a row, the user cannot see which one they will open.
 
 ## What Changes
 
-- Her `ANNOUNCEMENT` workspace oda satırı, adın önünde bir konu ikonu gösterir. Her `CHAT` workspace oda satırı, adın önünde farklı bir sohbet ikonu gösterir.
-- İkon, etkin dildeki mevcut konu ve sohbet etiketini erişilebilir ad olarak taşır. Oda adı, okunmamış rozeti ve `/rooms/:roomId` açılışı aynı kalır.
-- `PRIVATE` ve `GROUP` satırları bölüm başlıklarıyla kalır; bu ikonları almaz. Odalar tür başlıklarına bölünmez.
-- Kalıcı veri değişmez. API, Prisma ve `@abinest/contracts` aynı kalır.
-- `design.md` dizin satırının türden ikona giden akış diyagramını içerir.
+- Every `ANNOUNCEMENT` workspace room row shows a thread icon before the name. Every `CHAT` workspace room row shows a different chat icon before the name.
+- The icon carries the existing thread and chat label in the active language as its accessible name. The room name, the unread badge and opening `/rooms/:roomId` stay the same.
+- `PRIVATE` and `GROUP` rows stay with their section headings; they do not get these icons. Rooms are not split into kind headings.
+- Persistent data does not change. The API, Prisma and `@abinest/contracts` stay the same.
+- `design.md` contains the flow diagram from the directory row's kind to the icon.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok.
+- None.
 
 ### Modified Capabilities
 
-- `panel-directory-shell`: Workspace dizin satırları `ANNOUNCEMENT` ve `CHAT` türlerini ayrı ikonlarla gösterir.
+- `panel-directory-shell`: Workspace directory rows show the `ANNOUNCEMENT` and `CHAT` kinds with separate icons.
 
 ## Impact
 
-- `apps/panel/src/components/layout/DirectoryTree.vue`. Etiketler mevcut `rooms.thread` ve `rooms.chat` metinleridir; yeni kopya gerekmez.
-- `GET /directory` içindeki `workspaceRoomSchema.kind` kullanılır. Yeni istek, şema veya migrasyon yoktur.
+- `apps/panel/src/components/layout/DirectoryTree.vue`. The labels are the existing `rooms.thread` and `rooms.chat` texts; no new copy is needed.
+- `workspaceRoomSchema.kind` in `GET /directory` is used. There is no new request, schema or migration.

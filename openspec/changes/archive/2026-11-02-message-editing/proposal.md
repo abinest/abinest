@@ -2,37 +2,37 @@
 
 ## Why
 
-Yazılan mesajın yazım hatası veya eksik mention’ı düzeltmenin yolu yok. `room-messages` kasıtlı olarak create sonrası `title` / `body` / `parentId` değiştirmeyi kapalı tutuyor; kullanıcı silip yeniden yazmak zorunda kalır, permalink ve mention indeksi kopar.
+There is no way to fix a typo or a missing mention in a message once written. `room-messages` deliberately keeps changing `title` / `body` / `parentId` closed after create; the user has to delete and rewrite, and the permalink and the mention index break.
 
 ## What Changes
 
-- Prisma `Message` modeline nullable `editedAt` eklenir. Mevcut satırlar null kalır; backfill yoktur. Migration yalnız create-only script ile üretilir. `id`, `authorId`, `roomId`, `parentId`, `sequence` ve `lastActivityAt` düzenlemede değişmez. Delta spec her şema alanını saymalıdır.
-- **BREAKING (API şekli):** list, get, create cevapları ve `messageSchema` `editedAt` taşır (`string datetime | null`).
-- Yazar, gördüğü ve arşivli olmayan odadaki kendi mesajını `PATCH /messages/:id` ile günceller. Süre sınırı yoktur. Sohbet / özel / grup / duyuru cevabında gövde; duyuru kökünde başlık ve isteğe bağlı gövde, create ile aynı trim ve uzunluk kuralları. Başkasının mesajı `404` / `MESSAGE_NOT_FOUND`. Görünmeyen oda `404` / `ROOM_NOT_FOUND`. Arşiv `409` / `ROOM_ARCHIVED`. Trim sonrası içerik aynıysa satır, `editedAt`, mention indeksi ve olay değişmez.
-- Edit transaction’ı mention satırlarını gövdeye göre yeniden yazar (geçersiz hedef `422` / `MENTION_INVALID`, rollback). Commit sonrası yalnız **yeni** hedeflere `message.mentioned` gider; çıkan kişinin eski bildirimi durur; yazar ve zaten index’te olanlar ikinci bildirim almaz.
-- Commit sonrası oda kanalına `message.updated` yayınlanır. Okunmamış sayacı ve `lastActivityAt` oynatılmaz. Silme ucu hâlâ yoktur.
-- Panel: kendi onaylı satırında hover ile sağda kalem; düzenlenmiş satırda gövdenin sonunda küçük “düzenlendi”. Kalem composer’ı düzenleme kipine alır (sohbet/özel/grup: oda altı; duyuru kök ve cevap: o kartın içi). Şerit hedefi gösterir; vazgeç istek atmaz; kayıt bitene kadar kaydet meşgul, hata kutuda, başarı toast’u yok. Yeni mesaj taslağı kenara alınır, vazgeç veya başarıda geri gelir. Outbox’a düzenleme girmez. Dokunmatik jest ve klavye-odaklı kalem bu turun dışında.
+- A nullable `editedAt` is added to the Prisma `Message` model. Existing rows stay null; there is no backfill. The migration is produced only with the create-only script. `id`, `authorId`, `roomId`, `parentId`, `sequence` and `lastActivityAt` do not change on edit. The delta spec must list every schema field.
+- **BREAKING (API shape):** the list, get and create responses and `messageSchema` carry `editedAt` (`string datetime | null`).
+- The author updates their own message in a room they can see and that is not archived with `PATCH /messages/:id`. There is no time limit. Body for chat / private / group / announcement reply; title and optional body for an announcement root, with the same trim and length rules as create. Someone else's message is `404` / `MESSAGE_NOT_FOUND`. A room that cannot be seen is `404` / `ROOM_NOT_FOUND`. Archive is `409` / `ROOM_ARCHIVED`. If the content is the same after trim, the row, `editedAt`, the mention index and the event do not change.
+- The edit transaction rewrites the mention rows according to the body (an invalid target is `422` / `MENTION_INVALID`, rollback). After commit, `message.mentioned` goes only to **new** targets; the departing person's old notification stays; the author and those already in the index do not get a second notification.
+- After commit, `message.updated` is published to the room channel. The unread counter and `lastActivityAt` are not moved. There is still no delete endpoint.
+- Panel: on hover over their own confirmed row, a pencil on the right; on an edited row, a small "edited" at the end of the body. The pencil puts the composer into edit mode (chat/private/group: under the room; announcement root and reply: inside that card). A strip shows the target; cancel sends no request; save is busy until the save finishes, the error is in the box, no success toast. The new message draft is set aside and comes back on cancel or success. Edits do not enter the outbox. Touch gestures and a keyboard-focused pencil are outside this round.
 
-`design.md` PATCH → mention yeniden yazım → `message.updated` / fark bildirimi ve panel düzenleme kipini diyagramla göstermelidir.
+`design.md` must show PATCH → mention rewrite → `message.updated` / diff notification and the panel edit mode with a diagram.
 
 ## Capabilities
 
 ### New Capabilities
 
-- (yok)
+- (none)
 
 ### Modified Capabilities
 
-- `room-messages`: Create sonrası immutability kalkar; `editedAt`; `PATCH /messages/:id`; list/get şekli.
-- `message-mentions`: Edit’te index yeniden yazılır; bildirim yalnız yeni hedeflere.
-- `realtime-room-events`: `message.updated`; reconnect ile kaçan güncelleme.
-- `message-composer`: Composer düzenleme kipi, vazgeç, taslak saklama, kaydet meşgul.
-- `panel-directory-shell`: Kalem, “düzenlendi”, kaynak satır işareti, sohbet vs kart composer’ı.
-- `panel-feedback`: Düzenleme kaydı send’den ayrı: kontrol meşgul, hata kutuda, başarı onayı yok.
+- `room-messages`: Immutability after create is lifted; `editedAt`; `PATCH /messages/:id`; the list/get shape.
+- `message-mentions`: On edit the index is rewritten; notification only to new targets.
+- `realtime-room-events`: `message.updated`; an update missed during reconnect.
+- `message-composer`: Composer edit mode, cancel, draft preservation, save busy.
+- `panel-directory-shell`: Pencil, "edited", the source row marker, the chat vs card composer.
+- `panel-feedback`: The edit save is separate from send: control busy, error in the box, no success acknowledgement.
 
 ## Impact
 
-- `apps/api`: Prisma `editedAt`, create-only migration, `MessagesService` PATCH, `MentionNotifier` fark fan-out, `RealtimePublisher.emitMessageUpdated`, Bruno `patch`.
-- `@abinest/contracts`: `messageSchema.editedAt`, update DTO, `messageUpdatedEventSchema` discriminated union.
-- `apps/panel`: `messagesApi.update`, `useRealtimeRooms` id ile yerinde güncelleme (prepend değil), `MessageStream` / `ThreadCard` / composer’lar, i18n.
-- Dizin rozeti, sequence, permalink path ve outbox eşleşmesi değişmez.
+- `apps/api`: Prisma `editedAt`, create-only migration, `MessagesService` PATCH, `MentionNotifier` diff fan-out, `RealtimePublisher.emitMessageUpdated`, Bruno `patch`.
+- `@abinest/contracts`: `messageSchema.editedAt`, the update DTO, the `messageUpdatedEventSchema` discriminated union.
+- `apps/panel`: `messagesApi.update`, `useRealtimeRooms` in-place update by id (not prepend), `MessageStream` / `ThreadCard` / composers, i18n.
+- The directory badge, sequence, permalink path and outbox matching do not change.

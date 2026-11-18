@@ -2,29 +2,29 @@
 
 ## Why
 
-Proje üyeliği yalnızca oluşturan kişide duruyor. Ürün, başkasının projeye katılmasını anlatıyor; e-posta daveti ve bildirim kutusu bu dilimin dışında. Üyelik `ADMIN` olan kişi süreli bir katılım linki üretir, linki kendisi iletir ve link ile katılan kişi `MEMBER` olur.
+Project membership currently sits only with the person who created the project. The product describes someone else joining a project; email invitations and an inbox are outside this slice. A membership `ADMIN` creates a time-limited join link, sends the link themselves, and whoever joins with it becomes a `MEMBER`.
 
 ## What Changes
 
-- Üyelik rolü `ADMIN` olan kişi, proje için bir veya daha fazla katılım tokenı üretir. Süre oluşturma anında seçilir: süresiz, 30 gün, 7 gün, 1 gün veya 1 saat. Ham token saklanır ve aynı admin daha sonra linki tekrar görür.
-- Aynı token, kapatılana veya süresi dolana kadar birden fazla kişiyi üye yapar. Kapatmak kaydı silmez. Süresi dolmuş veya kapatılmış token yeni üyelik açmaz.
-- Giriş yapmış kullanıcı, katıl yazısıyla geçerli token üzerinden `MEMBER` olur. Adresi açmak üyelik yazmaz. Zaten üye olan kişi yeniden üye olmaz. Oturum yoksa kişi giriş veya kayıt sonrası aynı sayfaya döner.
-- Başarılı katılım, projedeki her `ADMIN` için `in_app` bildirim satırı yazar. Katılan kişiye satır açılmaz. Bildirim modülü kapalıysa veya kuyruk yazamazsa üyelik durur. Panelde bildirim kutusu yoktur.
-- Proje listesinde, çağıranın rolü `ADMIN` ise aksiyon kolonu üye ekranına gider. `MEMBER` bu ekranı ve token işlemlerini görmez. E-posta, üye çıkarma ve rol değiştirme yoktur.
+- A user with the membership role `ADMIN` creates one or more join tokens for a project. The duration is chosen when creating: unlimited, 30 days, 7 days, 1 day or 1 hour. The raw token is stored, and the same admin sees the link again later.
+- The same token adds more than one person as a member until it is revoked or expires. Revoking does not delete the record. An expired or revoked token does not open a new membership.
+- A signed-in user becomes a `MEMBER` with a valid token through the join action. Opening the address does not write a membership. A person who is already a member does not become one again. If there is no session, the person returns to the same page after sign-in or sign-up.
+- A successful join writes an `in_app` notification record for each `ADMIN` in the project. No record is opened for the joining person. If the notification module is off or the queue cannot write, the membership stays. The panel has no notification inbox.
+- In the project list, when the caller's role is `ADMIN`, the action column goes to the members screen. A `MEMBER` does not see this screen or token actions. Email, member removal and role change are not part of this change.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `project-join-link`: Üyelik admininin süreli katılım tokenı üretmesi, listelemesi ve kapatması; giriş yapmış kullanıcının token ile `MEMBER` olması; katılımın adminlere in-app bildirim satırı yazması.
+- `project-join-link`: the membership admin creates, lists and revokes time-limited join tokens; a signed-in user becomes a `MEMBER` with a token; a join writes an in-app notification record for the admins.
 
 ### Modified Capabilities
 
-- `project-membership`: Oluşturanın ilk ve tek `ADMIN` olması durur. `MEMBER` atamasını yasaklayan cümle daralır: katılım linkinin kabulü `MEMBER` üyeliği açabilir. Doğrudan rol atama, üye çıkarma ve rol değiştirme yoktur. Platform admini, üye değilse token yönetemez.
+- `project-membership`: the rule that the creator is the first and only `ADMIN` remains. The sentence forbidding `MEMBER` assignment is narrowed: accepting a join link can open a `MEMBER` membership. There is still no direct role assignment, member removal or role change. A platform admin who is not a member cannot manage tokens.
 
 ## Impact
 
-- `@abinest/contracts`: katılım tokenı şeması, süre seçenekleri, oluşturma ve kabul gövdeleri, katılım hata kodları.
-- `apps/api`: Prisma katılım tokenı, projects (veya join) modülünde üretme, listeleme, kapatma ve kabul, üyelik yazımı, `NotificationService.notify` ile `in_app` satırı, Bruno koleksiyonu. Migration yalnızca create-only script ile üretilir.
-- `apps/panel`: `/projects/:slug/members` ve `/join/:token`, liste aksiyon kolonu, `en` / `tr` metinleri. Yazma geri bildirimi mevcut panel kuralına uyar. Bildirim listesi ekranı eklenmez.
-- `project-membership` oluşturma, slug, liste, okuma, güncelleme ve silme davranışı değişmez. `weekly-time-entry`, `admin-users`, `panel-feedback` ve `runtime-seed` bu davranışı kapsamaz.
+- `@abinest/contracts`: join token schema, duration options, create and accept bodies, join error codes.
+- `apps/api`: Prisma join token; create, list, revoke and accept in the projects (or join) module; membership writes; the `in_app` record via `NotificationService.notify`; Bruno collection. The migration is generated only with the create-only script.
+- `apps/panel`: `/projects/:slug/members` and `/join/:token`, the list action column, `en` / `tr` texts. Write feedback follows the existing panel rule. No notification list screen is added.
+- The behavior of `project-membership` creation, slug, list, read, update and delete does not change. `weekly-time-entry`, `admin-users`, `panel-feedback` and `runtime-seed` do not cover this behavior.

@@ -2,54 +2,54 @@
 
 ## Context
 
-`DirectoryTree.vue` workspace oda satırını `room.name` ve `NBadge` ile basar. `workspace.rooms` öğesi `workspaceRoomSchema` üzerinden gelir; `kind` alanı `ANNOUNCEMENT` veya `CHAT` değerini taşır. Aynı dosya özel ve grup odalarını ayrı döngülerde, bölüm başlığıyla basar. Panelde bu türlerin etiketleri `rooms.thread` ve `rooms.chat` olarak durur. İkonlar `@lucide/vue` içinden `*Icon` adıyla alınır. Bkz. proposal.md ve `specs/panel-directory-shell/spec.md`.
+`DirectoryTree.vue` prints a workspace room row with `room.name` and `NBadge`. The `workspace.rooms` item comes through `workspaceRoomSchema`; the `kind` field carries `ANNOUNCEMENT` or `CHAT`. The same file prints private and group rooms in separate loops, with a section heading. In the panel, the labels of these kinds are `rooms.thread` and `rooms.chat`. Icons are taken from `@lucide/vue` with the `*Icon` name. See proposal.md and `specs/panel-directory-shell/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Workspace oda satırı `kind` değerinden iki ayrı ikon seçsin.
-- İkonun erişilebilir adı mevcut locale etiketinden gelsin.
+- The workspace room row picks one of two separate icons from the `kind` value.
+- The icon's accessible name comes from the existing locale label.
 
 **Non-Goals:**
 
-- Oda satırlarını tür başlıklarına bölmek.
-- Özel ve grup satırlarına tür ikonu eklemek.
-- Yeni locale anahtarı, istek, sözleşme veya kalıcı veri.
+- Splitting the room rows into kind headings.
+- Adding a kind icon to private and group rows.
+- A new locale key, request, contract or persistent data.
 
 ## Decisions
 
-### Satırdaki tür ikonu
+### Kind icon on the row
 
-Yalnız workspace odası döngüsü değişir. `CHAT` satırı `HashIcon`, `ANNOUNCEMENT` satırı `MessagesSquareIcon` kullanır. İkisi de 16 px olur ve `currentColor` ile düğmenin rengini alır. İkon `aria-hidden` kalır. Hemen yanında görsel olarak gizlenmiş bir `span` etkin dildeki `rooms.chat` veya `rooms.thread` metnini taşır, böylece düğmenin erişilebilir adı tür etiketini ve oda adını birlikte okur. Görünen ad ve okunmamış rozeti aynı `NFlex` satırında kalır. Seçim hâlâ `openRoom` ile `/rooms/:roomId` açar.
+Only the workspace room loop changes. A `CHAT` row uses `HashIcon`, an `ANNOUNCEMENT` row uses `MessagesSquareIcon`. Both are 16 px and take the button's color with `currentColor`. The icon stays `aria-hidden`. Right next to it, a visually hidden `span` carries the `rooms.chat` or `rooms.thread` text in the active language, so the button's accessible name reads the kind label and the room name together. The visible name and the unread badge stay in the same `NFlex` row. Selection still opens `/rooms/:roomId` with `openRoom`.
 
 ```mermaid
 flowchart TD
   query["useDirectoryQuery"] --> tree["DirectoryTree"]
   tree --> rooms["workspace.rooms"]
   rooms --> kind{"room.kind"}
-  kind -->|ANNOUNCEMENT| thread["MessagesSquareIcon aria-hidden + gizli rooms.thread"]
-  kind -->|CHAT| chat["HashIcon aria-hidden + gizli rooms.chat"]
-  thread --> row["görünen room.name ve NBadge"]
+  kind -->|ANNOUNCEMENT| thread["MessagesSquareIcon aria-hidden + hidden rooms.thread"]
+  kind -->|CHAT| chat["HashIcon aria-hidden + hidden rooms.chat"]
+  thread --> row["visible room.name and NBadge"]
   chat --> row
   row --> open["openRoom /rooms/:roomId"]
-  tree --> other["privateRooms ve groupRooms"]
-  other --> plain["mevcut etiket, tür ikonu yok"]
+  tree --> other["privateRooms and groupRooms"]
+  other --> plain["existing label, no kind icon"]
 ```
 
-Alternatif: `ANNOUNCEMENT` için megafon ikonu. Panel bu odaya konu der; megafon oluşturma formundaki etiketle çelişir. Alternatif: ikonun üstüne tooltip. Erişilebilir ad zaten düğme metnindedir; ikinci bir katman satırı kalabalıklaştırır.
+Alternative: a megaphone icon for `ANNOUNCEMENT`. The panel calls this room a thread; a megaphone would conflict with the label in the create form. Alternative: a tooltip on the icon. The accessible name is already in the button text; a second layer would crowd the row.
 
-### Gizli etiket
+### Hidden label
 
-Gizleme `DirectoryTree.vue` içinde yerel bir sınıftadır: öğe akıştan kırpılır, ekran okuyucu metni kalır. Yeni bir bileşen yoktur.
+The hiding is a local class inside `DirectoryTree.vue`: the element is clipped out of the flow while the screen reader text stays. There is no new component.
 
-Alternatif: ikonun `aria-label` değeri. Düğme hem ikon etiketini hem görünen adı birleştirirken çift okuma riski vardır. Metin düğümünün tek kaynak olması bunu keser.
+Alternative: an `aria-label` on the icon. When the button combines both the icon label and the visible name, there is a risk of double reading. Making the text node the single source avoids it.
 
 ## Risks / Trade-offs
 
-- [Dar sütunda ad kısalır] İkon 16 px yer kaplar. Tür başlığı eklenmez; rozet sağda kalır.
-- [İki şekil ilk bakışta tanıdık olmayabilir] Erişilebilir ad, oluşturma formundaki Sohbet ve Konu sözcüklerini kullanır. Ayrı bir sözlük eklenmez.
+- [The name gets shorter in a narrow column] The icon takes 16 px. No kind heading is added; the badge stays on the right.
+- [The two shapes may not be familiar at first glance] The accessible name uses the words Chat and Thread from the create form. No separate dictionary is added.
 
 ## Migration Plan
 
-Veri taşınmaz. Panel derlemesi satırı günceller. Geri alma önceki panel derlemesine dönmektir.
+No data is moved. The panel build updates the row. Rollback is returning to the previous panel build.

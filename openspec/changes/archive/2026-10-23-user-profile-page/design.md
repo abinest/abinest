@@ -30,7 +30,7 @@ See proposal.md — Why. Today: `GET /auth/me` only; admin can PATCH other users
 ### 2. Self-only avatar routes under auth
 
 - **Choice:** `POST/GET/DELETE /auth/me/avatar` with query `size=thumb|sm` on GET. No `/users/:id/avatar` in this change.
-- **Why:** Matches "profil sayfası only"; leaves a clean follow-up for shared reads.
+- **Why:** Matches "profile page only"; leaves a clean follow-up for shared reads.
 - **Alternative:** Add `/users/:id/avatar` now unused — deferred.
 
 ### 3. Process on upload (`thumb` + `sm` only)

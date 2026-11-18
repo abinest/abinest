@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Giriş yapmış kullanıcının yetkili olduğu odada duyuru kökü, duyuru cevabı veya düz sohbet mesajı yazmasını ve imleçli sayfa olarak okumasını tanımlar.
+Defines how a signed-in user writes an announcement root, an announcement reply or a plain chat message in a room they are authorized for, and reads them as a cursor-paged list.
 
 ## Requirements
 

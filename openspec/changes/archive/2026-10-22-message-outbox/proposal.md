@@ -2,30 +2,30 @@
 
 ## Why
 
-Sohbet composer'ı gönderince taslağı siler, istek bitince `MessageStream` aynı alanı bir kez daha siler. İstek sürerken yazılan metin kaybolur. Gönder düğmesi de bu sırada kilitli kalır. Aynı çift silme thread kökü ve thread yanıtında da vardır.
+When the chat composer sends, it clears the draft, and when the request finishes `MessageStream` clears the same field once more. Text typed while the request is in flight is lost. The send button also stays locked during that time. The same double clear exists for the thread root and the thread reply.
 
 ## What Changes
 
-- Geçerli bir sohbet gövdesi, thread başlığı veya thread yanıtı gönderilince composer o taslağı bir kez temizler ve kayıt hemen akışta görünür. İstek bitince composer'a tekrar yazılmaz.
-- Yükleme, başarı ve hata composer'da değil, satırın saat etiketinin yanında durur. Hata satırı çevrilmiş hata kodunu ve yeniden gönder kontrolünü gösterir. Satırı düşüren bir vazgeç kontrolü yoktur. Hatalı kayıt yenilemede durur; çıkış onu da siler.
-- Aynı odada tek istek yoldadır. Hata kuyruğu tutmaz. Farklı odalar birbirini beklemez. Oda değişince kutu durur.
-- Sohbet gönderimi, thread kökü ve thread yanıtı gönder düğmesini meşgul etmez, formda yazma hatası basmaz ve kısa ömürlü başarı onayı göstermez. Satırdaki belirteç bu üç yazmanın geri bildirimidir.
-- Uygulamanın kontrol akışı `design.md` içindeki diyagramda durur. Bu diyagram olmadan değişiklik uygulanmaz.
+- When a valid chat body, thread title or thread reply is sent, the composer clears that draft once and the item immediately appears in the stream. The composer is not written to again when the request finishes.
+- Loading, success and error sit not in the composer but next to the row's time label. An error row shows the translated error code and a resend control. There is no cancel control that drops the row. A failed item stays across a refresh; sign-out deletes it too.
+- Only one request is in flight in the same room. An error does not hold the queue. Different rooms do not wait for each other. When the room changes, the box stays.
+- Chat send, the thread root and the thread reply do not make the send button busy, do not print a write error in the form, and do not show a short-lived success confirmation. The marker on the row is the feedback for these three writes.
+- The control flow of the implementation is in the diagram in `design.md`. The change is not implemented without this diagram.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `message-outbox`: Oturum boyunca bellekte duran giden kutu; sohbet, thread kökü ve thread yanıtını sıraya koyar, satırda yükleme / başarı / hata gösterir ve hatalıyı yeniden gönderir.
+- `message-outbox`: An outbox that lives in memory for the session; it queues chat, the thread root and the thread reply, shows loading / success / error on the row, and resends a failed one.
 
 ### Modified Capabilities
 
-- `message-composer`: Gönderim sırasında gönder düğmesi meşgul kalmaz. Taslak yalnız gönderildiği anda temizlenir.
-- `panel-directory-shell`: Sohbet akışı ile thread kökü ve yanıtı, gönderimi kutuya bırakır. Başarı onayı ve formdaki yazma hatası bu üç yazmadan kalkar.
-- `panel-feedback`: Bu üç yazma, meşgul kontrol, formdaki yazma hatası ve kısa ömürlü başarı onayı kurallarının dışındadır. Belirteç satırdadır.
+- `message-composer`: During send, the send button does not stay busy. The draft is cleared only at the moment it is sent.
+- `panel-directory-shell`: The chat stream and the thread root and reply leave sending to the box. The success confirmation and the write error in the form are removed from these three writes.
+- `panel-feedback`: These three writes are outside the rules for a busy control, a write error in the form and a short-lived success confirmation. The marker is on the row.
 
 ## Impact
 
-- `apps/panel`: yeni Pinia `outbox` store; `MessageStream.vue`, `ThreadList.vue`, `ThreadCard.vue`, `MessageComposer.vue`, `ThreadComposer.vue`, `useRealtimeRooms.ts`, `en.ts` ve `tr.ts`. Çıkış kutuyu boşaltır.
-- API, `@abinest/contracts`, Prisma ve Bruno değişmez. Yeni tablo, alan veya migration yoktur.
-- `room-messages` ve `realtime-room-events` aynı kalır. Canlı olay hâlâ aynı mesaj id'siyle tek kopya üretir; kutunun eşlemesi `message-outbox` içindedir.
+- `apps/panel`: a new Pinia `outbox` store; `MessageStream.vue`, `ThreadList.vue`, `ThreadCard.vue`, `MessageComposer.vue`, `ThreadComposer.vue`, `useRealtimeRooms.ts`, `en.ts` and `tr.ts`. Sign-out empties the box.
+- The API, `@abinest/contracts`, Prisma and Bruno do not change. There is no new table, field or migration.
+- `room-messages` and `realtime-room-events` stay the same. A live event still produces a single copy with the same message id; the box's matching is in `message-outbox`.

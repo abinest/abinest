@@ -2,35 +2,35 @@
 
 ## Why
 
-Sohbet, özel ve grup akışında bir mesaja bağlanmanın yolu yok. `parentId` yalnız duyuru thread’inde geçerli; düz odada gönderilirse `409 ROOM_KIND_INVALID`. Kullanıcı ya mention’a ya da gövde içinde alıntı metnine kalıyor; hedef mesaja zıplanamıyor.
+In the chat, private and group stream there is no way to link to a message. `parentId` is valid only in an announcement thread; if sent in a flat room it is `409 ROOM_KIND_INVALID`. The user is left with a mention or quote text inside the body; the target message cannot be jumped to.
 
 ## What Changes
 
-- Prisma şeması değişmez. `Message.parentId` (nullable FK, `onDelete: Cascade`, mevcut index) sohbet / özel / grup satırında da dolu olabilir. Yeni kolon, index, enum, cascade veya migration yoktur. Backfill yoktur. Delta spec bu “şema durur, sohbet `parentId` değeri artık yasak değil” veri kuralını saymalıdır.
-- `CHAT` / `PRIVATE` / `GROUP` create isteğe bağlı `parentId` kabul eder. Parent aynı odadaki herhangi bir mesaj olabilir (alıntılı mesaj dahil). Başka oda, bilinmeyen id → `404 MESSAGE_NOT_FOUND`. `title` hâlâ yok. Parent’ın `lastActivityAt` / `sequence` değerine dokunulmaz. Duyuru odası, `GET /messages/:id/replies` ve cevaba-cevap yasağı aynı kalır.
-- **BREAKING (API şekli):** list, get, create, patch cevapları ve `message.created` / `message.updated` gövdesindeki `messageSchema` `replyTo` taşır. Chat quote’ta `{ id, author, bodyPreview }`; `parentId` boşsa veya duyuru mesajındaysa `null`. `bodyPreview` parent gövdesinin ilk satırı, en fazla 80 karakter (kesilince `…`). Author mevcut public user (`id`, `email`, `name`, `avatarUpdatedAt`). `replyTo` okuma anında join’dir; snapshot kolonu yoktur.
-- Alıntı yeni bildirim tipi üretmez ve mention token’ı otomatik eklemez. Unread mevcut create yoludur; ping isteyen gövdeye mention koyar.
-- Panel: onaylı sohbet satırında hover Reply (arşiv ve outbox satırında yok). Composer’da düzenleme şeridine benzer alıntı şeridi; alan + gönder aynı satırda kalır. Reply ve edit aynı anda durmaz. Satırda tek katman quote (yazar + preview); tıklayınca mevcut permalink. İç içe quote yığını yok. Alıntılı satır her zaman lead. Outbox `chat` taslağı `parentId` taşır.
+- The Prisma schema does not change. `Message.parentId` (nullable FK, `onDelete: Cascade`, the existing index) may be filled on a chat / private / group row as well. There is no new column, index, enum, cascade or migration. There is no backfill. The delta spec must list this data rule: "the schema stays, a chat `parentId` value is no longer forbidden".
+- `CHAT` / `PRIVATE` / `GROUP` create accepts an optional `parentId`. The parent may be any message in the same room (including a quoted message). Another room, an unknown id → `404 MESSAGE_NOT_FOUND`. There is still no `title`. The parent's `lastActivityAt` / `sequence` is not touched. The announcement room, `GET /messages/:id/replies` and the reply-to-reply ban stay the same.
+- **BREAKING (API shape):** `messageSchema` in the list, get, create, patch responses and the `message.created` / `message.updated` body carries `replyTo`. On a chat quote `{ id, author, bodyPreview }`; `null` if `parentId` is empty or on an announcement message. `bodyPreview` is the first line of the parent body, at most 80 characters (`…` when cut). Author is the existing public user (`id`, `email`, `name`, `avatarUpdatedAt`). `replyTo` is a join at read time; there is no snapshot column.
+- A quote does not produce a new notification type and does not add a mention token automatically. Unread is the existing create path; whoever wants a ping puts a mention in the body.
+- Panel: hover Reply on a confirmed chat row (not on archive and outbox rows). In the composer, a quote strip similar to the edit strip; the field + send stay on the same row. Reply and edit do not stand at the same time. A single-layer quote on the row (author + preview); clicking opens the existing permalink. There is no nested quote stack. A quoted row is always lead. The outbox `chat` draft carries `parentId`.
 
-`design.md` create → parent join → `replyTo` ve panel Reply / şerit / `message.updated` ile quote güncellemesini diyagramla göstermelidir.
+`design.md` must show with a diagram create → parent join → `replyTo` and the panel Reply / strip / the quote update with `message.updated`.
 
 ## Capabilities
 
 ### New Capabilities
 
-- (yok)
+- (none)
 
 ### Modified Capabilities
 
-- `room-messages`: Sohbet `parentId` yasağı kalkar; `replyTo`; quote create kuralları; liste hâlâ odadaki her mesajı döner.
-- `realtime-room-events`: Chat quote `threadId` null; `message.updated` cache’deki `replyTo` özetlerini günceller.
-- `message-composer`: Alıntı şeridi; Reply mention basmaz; edit XOR reply.
-- `panel-directory-shell`: Hover Reply, satırda tek katman quote, permalink, lead kuralı.
-- `message-outbox`: Chat taslağı `parentId` / quote preview; live eşleşme `parentId` ile.
+- `room-messages`: The chat `parentId` ban is lifted; `replyTo`; quote create rules; the list still returns every message in the room.
+- `realtime-room-events`: A chat quote has `threadId` null; `message.updated` updates the `replyTo` summaries in the cache.
+- `message-composer`: The quote strip; Reply does not print a mention; edit XOR reply.
+- `panel-directory-shell`: Hover Reply, a single-layer quote on the row, permalink, the lead rule.
+- `message-outbox`: The chat draft `parentId` / quote preview; live matching by `parentId`.
 
 ## Impact
 
-- `@abinest/contracts`: `createChatMessageSchema.parentId` isteğe bağlı; `messageSchema.replyTo`; PATCH şeması `parentId` almamaya devam eder (`updateChatMessageSchema` create ile alias kalmamalı).
-- `apps/api`: `MessagesService.createChat` parent doğrular ve persist eder; `toMessage` parent’ı join eder; Bruno create örneği. Prisma / migration yok.
-- `apps/panel`: `MessageStream` hover + şerit + quote satırı, outbox, `matchesInFlight`, `applyMessageUpdated` çocuk `replyTo` yaması, i18n.
-- Duyuru thread’i, mention inbox, bildirim tipleri, mesaj silme ve dizin rozeti bu turun dışında.
+- `@abinest/contracts`: `createChatMessageSchema.parentId` optional; `messageSchema.replyTo`; the PATCH schema continues not to take `parentId` (`updateChatMessageSchema` must not stay an alias of create).
+- `apps/api`: `MessagesService.createChat` validates and persists the parent; `toMessage` joins the parent; a Bruno create example. No Prisma / migration.
+- `apps/panel`: `MessageStream` hover + strip + quote row, outbox, `matchesInFlight`, `applyMessageUpdated` child `replyTo` patch, i18n.
+- The announcement thread, mention inbox, notification types, message deletion and the directory badge are outside this round.

@@ -1,33 +1,33 @@
 # Tasks
 
-## 1. Bağımlılık ve stil sıfırlama
+## 1. Dependencies and style reset
 
-- [x] 1.1 `pnpm` ile `apps/panel` içine `naive-ui` ekle. `tailwindcss`, `@tailwindcss/vite`, `tw-animate-css`, `shadcn-vue`, `reka-ui`, `vue-sonner`, `class-variance-authority`, `clsx`, `tailwind-merge`, `vee-validate` ve `@vee-validate/zod` paketlerini kaldır. `vite.config.ts` içinden Tailwind eklentisini çıkar. `package.json` içinde `naive-ui` durduğunu ve kalkan paket adlarının geçmediğini doğrula.
-- [x] 1.2 `src/style.css` dosyasını `html, body, #app { height: 100%; margin: 0; }` kuralına indir. `index.html` içindeki `h-full` sınıflarını sil. `style.css` ve `index.html` içinde `tailwind`, `shadcn`, `Geist` ve `h-full` geçmediğini doğrula.
+- [x] 1.1 Add `naive-ui` to `apps/panel` with `pnpm`. Remove the packages `tailwindcss`, `@tailwindcss/vite`, `tw-animate-css`, `shadcn-vue`, `reka-ui`, `vue-sonner`, `class-variance-authority`, `clsx`, `tailwind-merge`, `vee-validate` and `@vee-validate/zod`. Remove the Tailwind plugin from `vite.config.ts`. Verify that `naive-ui` is in `package.json` and the removed package names do not appear.
+- [x] 1.2 Reduce `src/style.css` to the rule `html, body, #app { height: 100%; margin: 0; }`. Delete the `h-full` classes in `index.html`. Verify that `tailwind`, `shadcn`, `Geist` and `h-full` do not appear in `style.css` and `index.html`.
 
-## 2. Tema, mesaj ve form kuralı
+## 2. Theme, message and form rule
 
-- [x] 2.1 `App.vue` içinde `NConfigProvider` ve onun altında `NMessageProvider` kur. Koyu modda `darkTheme` ver, açık modda tema prop'unu boş bırak. `themeOverrides` kullanma. vue-i18n `tr` iken `trTR` / `dateTrTR`, aksi halde `enUS` / `dateEnUS` bağla. `theme.store` `abinest.theme` ve sistem tercihini okumaya devam etsin, `classList` yazmasın. `App.vue` ve `theme.store.ts` içinde `classList` ve `themeOverrides` olmadığını doğrula.
-- [x] 2.2 `src/composables/useZodForm.ts` ekle: Zod `safeParse` başarısız olunca `t("validation.email" | "validation.password" | "validation.name")` dönsün, `issue.message` dönmesin. `en.ts` ve `tr.ts` içine bu üç anahtarı ekle. Composable'ın `issue.message` içermediğini doğrula.
-- [x] 2.3 `useErrorToast` `useMessage().error` kullansın. Başlık `common.error`, gövde `errors.<ErrorCode>` kalsın. Dosyada `vue-sonner` importu olmadığını doğrula.
+- [x] 2.1 In `App.vue`, set up `NConfigProvider` and `NMessageProvider` under it. Pass `darkTheme` in dark mode and leave the theme prop empty in light mode. Do not use `themeOverrides`. Bind `trTR` / `dateTrTR` when vue-i18n is `tr`, otherwise `enUS` / `dateEnUS`. `theme.store` should keep reading `abinest.theme` and the system preference, and should not write `classList`. Verify that `classList` and `themeOverrides` are absent from `App.vue` and `theme.store.ts`.
+- [x] 2.2 Add `src/composables/useZodForm.ts`: when Zod `safeParse` fails it should return `t("validation.email" | "validation.password" | "validation.name")`, and not return `issue.message`. Add these three keys to `en.ts` and `tr.ts`. Verify that the composable does not contain `issue.message`.
+- [x] 2.3 `useErrorToast` should use `useMessage().error`. The title should stay `common.error` and the body `errors.<ErrorCode>`. Verify that there is no `vue-sonner` import in the file.
 
-## 3. Kabuk
+## 3. Shell
 
-- [x] 3.1 `AppLayout` genişliği `useMediaQuery("(min-width: 1024px)")` ile ayırsın. Genişte `n-layout` + `n-layout-sider`. Darda sider olmasın; topbar düğmesi aynı menüyü `n-drawer` içinde açsın, gezinme veya kapatma çekmeceyi kapatsın. Şablonda `class` olmadığını ve `1024` eşiğinin durduğunu doğrula.
-- [x] 3.2 Sidebar `n-menu` olsun: dashboard her zaman, users yalnız `ADMIN`. Topbar'da tema `n-button`, dil `n-button-group`, hesap `n-dropdown` ile çıkış olsun. Auth layout uygulama adı, tema ve dil kontrollerini göstersin. Bu dosyalarda `components/ui` importu ve `class` olmadığını doğrula.
+- [x] 3.1 `AppLayout` should split on width with `useMediaQuery("(min-width: 1024px)")`. When wide, `n-layout` + `n-layout-sider`. When narrow, there should be no sider; the topbar button should open the same menu in an `n-drawer`, and navigating or closing should close the drawer. Verify that there is no `class` in the template and the `1024` threshold is present.
+- [x] 3.2 The sidebar should be an `n-menu`: the dashboard always, users only for `ADMIN`. In the topbar, the theme should be an `n-button`, the language an `n-button-group`, the account an `n-dropdown` with sign-out. The auth layout should show the application name, theme and language controls. Verify that these files have no `components/ui` import and no `class`.
 
-## 4. Ekranlar
+## 4. Screens
 
-- [x] 4.1 Login `loginSchema`, register `registerSchema` ile `n-form` kullansın. Geçersiz e-posta ve 8 karakterden kısa şifre istek yollamasın, alan `validation.*` metnini göstersin. Şifre alanı `show-password-on` kullansın. İki view'da `vee-validate` ve `class` olmadığını doğrula.
-- [x] 4.2 Dashboard karşılama ve hesap özetini `n-card`, `n-text` ve `n-tag` ile göstersin. `DashboardView.vue` içinde `class` olmadığını doğrula.
-- [x] 4.3 Kullanıcı listesi `n-input`, `n-select` ve `n-data-table` kullansın. Sayfa numarası ekleme. `hasMore` iken "daha fazla" düğmesi bir sonraki imleci istemeye devam etsin. Detay `n-form` ile boş ismi `null` yollasın, 120 karakter üstünü `validation.name` ile reddetsin, rolü `n-select` ile güncellesin. `ComboboxSelect` dosyasını sil. Liste ve detayda `components/ui` importu ve `class` olmadığını doğrula.
+- [x] 4.1 Login should use `n-form` with `loginSchema`, register with `registerSchema`. An invalid email and a password shorter than 8 characters should not send a request, and the field should show the `validation.*` text. The password field should use `show-password-on`. Verify that the two views have no `vee-validate` and no `class`.
+- [x] 4.2 The dashboard should show the welcome and account summary with `n-card`, `n-text` and `n-tag`. Verify that `DashboardView.vue` has no `class`.
+- [x] 4.3 The user list should use `n-input`, `n-select` and `n-data-table`. Do not add page numbers. When `hasMore`, the "load more" button should keep asking for the next cursor. The detail should use `n-form` to send an empty name as `null`, reject more than 120 characters with `validation.name`, and update the role with `n-select`. Delete the `ComboboxSelect` file. Verify that the list and detail have no `components/ui` import and no `class`.
 
-## 5. Kalan shadcn yüzeyi ve doküman
+## 5. Remaining shadcn surface and documentation
 
-- [x] 5.1 `src/components/ui`, `src/components/combobox-select`, `components.json` ve `src/lib/utils.ts` dosyalarını sil. `apps/panel/src` altında bu yollara import kalmadığını doğrula.
-- [x] 5.2 `ARCHITECTURE.md`, `README.md` ve `.cursor/rules/panel.mdc` panel UI satırını Naive UI ve varsayılan tema olarak güncelle. Landing satırını, uygulama repoda yokken, panel ile aynı Naive dili olarak yaz. Üç dosyada panel için `shadcn` ve `Tailwind` geçmediğini doğrula.
+- [x] 5.1 Delete `src/components/ui`, `src/components/combobox-select`, `components.json` and `src/lib/utils.ts`. Verify that no import of these paths remains under `apps/panel/src`.
+- [x] 5.2 Update the panel UI line in `ARCHITECTURE.md`, `README.md` and `.cursor/rules/panel.mdc` to Naive UI and the default theme. Write the landing line, while the app is not in the repo, as the same Naive language as the panel. Verify that `shadcn` and `Tailwind` do not appear for the panel in the three files.
 
-## 6. Doğrulama
+## 6. Verification
 
-- [x] 6.1 `pnpm --filter @abinest/panel typecheck` ve `pnpm --filter @abinest/panel lint` komutlarının geçtiğini doğrula.
-- [x] 6.2 `apps/panel` kaynaklarında `tailwind`, `shadcn`, `reka-ui`, `vee-validate`, `vue-sonner` ve Vue şablonlarında `class=` aramasının boş döndüğünü doğrula.
+- [x] 6.1 Verify that the commands `pnpm --filter @abinest/panel typecheck` and `pnpm --filter @abinest/panel lint` pass.
+- [x] 6.2 Verify that a search for `tailwind`, `shadcn`, `reka-ui`, `vee-validate`, `vue-sonner` in the `apps/panel` sources and `class=` in the Vue templates returns empty.

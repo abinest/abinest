@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Oturumlu kullanıcının kendi adını, profile-owned avatarını ve şifresini yönetmesini ve panelde bunun için bir profil sayfası görmesini tanımlar. Başka kullanıcının avatarını veya oda yüzünü kapsamaz.
+Defines how a signed-in user manages their own name, profile-owned avatar and password, and sees a profile page in the panel for this. It does not cover another user's avatar or the room face.
 
 ## ADDED Requirements
 

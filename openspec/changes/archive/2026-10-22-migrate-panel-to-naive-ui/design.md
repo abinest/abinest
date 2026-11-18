@@ -2,82 +2,82 @@
 
 ## Context
 
-Panel Vite + Vue 3 SPA'dır. Görünüm `src/components/ui` altındaki shadcn-vue kopyaları, `reka-ui`, Tailwind v4 (`@tailwindcss/vite`, `src/style.css` oklch token'ları) ve `class="..."` utility'leriyle gelir. `index.html` kökünde `h-full` vardır. `theme.store` tercihi `localStorage` anahtarı `abinest.theme` ile saklar ve `<html class="dark">` yazar. Login ve register `vee-validate` + `toTypedSchema` kullanır. Kullanıcı detayı isim ve rolü elle kontrol eder. Liste `useInfiniteQuery` ile imleçli "daha fazla" yükler. Hatalar `useErrorToast` içinde `vue-sonner` ile `errors.<ErrorCode>` çevirisine gider. `src/lib/utils.ts` yalnızca `cn()` içerir. Bkz. proposal.md ve `specs/panel-shell/spec.md`.
+The panel is a Vite + Vue 3 SPA. The look comes from the shadcn-vue copies under `src/components/ui`, `reka-ui`, Tailwind v4 (`@tailwindcss/vite`, the oklch tokens in `src/style.css`) and `class="..."` utilities. The `index.html` root has `h-full`. `theme.store` stores the preference in `localStorage` under the key `abinest.theme` and writes `<html class="dark">`. Login and register use `vee-validate` + `toTypedSchema`. The user detail checks name and role by hand. The list loads "load more" with a cursor through `useInfiniteQuery`. Errors go to the `errors.<ErrorCode>` translation through `vue-sonner` in `useErrorToast`. `src/lib/utils.ts` contains only `cn()`. See proposal.md and `specs/panel-shell/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Panelde tek UI bağımlılığı `naive-ui` olsun; bileşenler isimli import ile gelsin.
-- Kabuk, form, tablo ve mesaj spec'teki davranışları Naive prop'larıyla karşılasın.
-- Zod sözleşmesi formun doğrulama kaynağı kalsın; ekranda locale metni görünsün.
+- The only UI dependency in the panel is `naive-ui`; components come with named imports.
+- The shell, form, table and message meet the behaviors in the spec with Naive props.
+- The Zod contract stays the validation source of the form; the locale text is what appears on screen.
 
 **Non-Goals:**
 
-- `themeOverrides`, Geist veya shadcn paletini yeniden kurmak.
-- Landing uygulamasını (`apps/web`) bu değişiklikle oluşturmak.
-- Sözleşme, API, Prisma veya Bruno değiştirmek.
-- Listeyi sayfa numaralı remote tabloya çevirmek.
-- `unplugin-auto-import` / `unplugin-vue-components` eklemek.
+- Rebuilding `themeOverrides`, Geist or the shadcn palette.
+- Creating the landing app (`apps/web`) with this change.
+- Changing the contract, API, Prisma or Bruno.
+- Turning the list into a page-numbered remote table.
+- Adding `unplugin-auto-import` / `unplugin-vue-components`.
 
 ## Decisions
 
-### İsimli `naive-ui` importu
+### Named `naive-ui` import
 
-Bileşenler `import { NButton, darkTheme } from "naive-ui"` ile gelir. `app.use` ile tüm kütüphane kaydedilmez. Repo import sırası ve açık bağımlılık böyle kalır.
+Components come with `import { NButton, darkTheme } from "naive-ui"`. The whole library is not registered with `app.use`. The repo import order and the explicit dependency stay this way.
 
-Alternatif: auto-import eklentisi. Şablonlarda bileşen kaynağı gizlenir ve ESLint import düzeniyle çelişir.
+Alternative: an auto-import plugin. It hides the component source in templates and conflicts with the ESLint import layout.
 
-### Tema ve locale provider'da
+### Theme and locale in the provider
 
-`App.vue` ağacı `NConfigProvider` ve onun içinde `NMessageProvider` ile sarılır. `theme` değeri `theme.store` koyu iken `darkTheme`, açık iken boştur. Override nesnesi yoktur. `locale` ve `date-locale`, vue-i18n dili `tr` ise Naive'in `trTR` / `dateTrTR` çifti, aksi halde `enUS` / `dateEnUS` olur. `theme.store` `localStorage` ve `prefers-color-scheme` okumaya devam eder; `documentElement.classList` yazmayı bırakır.
+The `App.vue` tree is wrapped with `NConfigProvider` and, inside it, `NMessageProvider`. The `theme` value is `darkTheme` when `theme.store` is dark and empty when light. There is no override object. `locale` and `date-locale` are Naive's `trTR` / `dateTrTR` pair when the vue-i18n language is `tr`, otherwise `enUS` / `dateEnUS`. `theme.store` keeps reading `localStorage` and `prefers-color-scheme`; it stops writing `documentElement.classList`.
 
-Alternatif: `.dark` sınıfını da tutmak. Tailwind kalkınca sınıfın bağlandığı token kalmaz.
+Alternative: keeping the `.dark` class too. Once Tailwind is gone, there is no token left for the class to bind to.
 
-### Yükseklik reseti, sınıf yok
+### Height reset, no classes
 
-`src/style.css` yalnızca `html, body, #app { height: 100%; margin: 0; }` olur. Tailwind, Geist ve `@layer` kalkar. `index.html` içindeki `h-full` sınıfları silinir. `vite.config.ts` içinden `@tailwindcss/vite` çıkar. Şablonlarda görsel `class` kalmaz. Sayfa ölçüsü `n-layout-content` `content-style` nesnesi veya `n-space` / `n-flex` prop'u ile verilir. Lucide ikonları `size` prop'u alır.
+`src/style.css` becomes only `html, body, #app { height: 100%; margin: 0; }`. Tailwind, Geist and `@layer` go away. The `h-full` classes in `index.html` are deleted. `@tailwindcss/vite` is removed from `vite.config.ts`. No visual `class` remains in templates. Page sizing is given with the `n-layout-content` `content-style` object or an `n-space` / `n-flex` prop. Lucide icons take the `size` prop.
 
-Alternatif: layout için Tailwind'i bırakmak. Kullanıcı utility ve özel sınıfların da kalkmasını istedi.
+Alternative: leaving Tailwind for layout. The user wanted utility and custom classes gone too.
 
-### Kabuk: sider ve drawer
+### Shell: sider and drawer
 
-`@vueuse/core` `useMediaQuery("(min-width: 1024px)")` geniş eşiği okur. Genişte `n-layout` `has-sider` ve `n-layout-sider` içinde `n-menu`. Darda sider yoktur; topbar düğmesi aynı menü seçeneklerini `n-drawer` içinde açar, gezinince veya dışarı tıklayınca kapanır. Menü seçenekleri bugünkü gibi dashboard ve, oturum `ADMIN` ise, users olur. Hesap menüsü `n-dropdown`, dil `n-button-group`, tema `n-button` quaternary olur.
+`@vueuse/core` `useMediaQuery("(min-width: 1024px)")` reads the wide threshold. When wide, `n-layout` `has-sider` and `n-menu` inside `n-layout-sider`. When narrow, there is no sider; the topbar button opens the same menu options in an `n-drawer`, which closes on navigation or an outside click. The menu options are the dashboard and, if the session is `ADMIN`, users, as today. The account menu is an `n-dropdown`, the language an `n-button-group`, the theme an `n-button` quaternary.
 
-Alternatif: `n-layout-sider` `collapsed` ile daraltmak. Spec overlay ve kapanan gezinme ister; collapse ikon şeridi bırakır.
+Alternative: shrinking with `n-layout-sider` `collapsed`. The spec wants an overlay and closing navigation; collapse leaves an icon strip.
 
-### Form kuralı Zod'u çağırır, metni i18n verir
+### The form rule calls Zod, i18n supplies the text
 
-`src/composables/useZodForm.ts` bir Zod şemasından `n-form` `rules` üretir. Alan kuralı ilgili şema parçasını `safeParse` eder. Başarısızlıkta `Error` mesajı `t("validation.<field>")` olur. `issue.message` ekrana yazılmaz. Login `loginSchema`, register `registerSchema` kullanır. Kullanıcı düzenlemede boş isim gönderilmeden önce `null` yapılır; alan kuralı boş ismi kabul eder, 120 karakter üstünü `validation.name` ile reddeder. Gönderim `n-form` validate geçtikten sonra parse edilmiş gövdeyi yollar. `vee-validate` ve `@vee-validate/zod` kalkar.
+`src/composables/useZodForm.ts` produces the `n-form` `rules` from a Zod schema. A field rule runs `safeParse` on the relevant schema part. On failure, the `Error` message is `t("validation.<field>")`. `issue.message` is not written to the screen. Login uses `loginSchema`, register uses `registerSchema`. In user edit, an empty name is made `null` before sending; the field rule accepts an empty name and rejects more than 120 characters with `validation.name`. Submit sends the parsed body after the `n-form` validate passes. `vee-validate` and `@vee-validate/zod` are removed.
 
-Yeni anahtarlar `en.ts` ve `tr.ts` içinde `validation.email`, `validation.password`, `validation.name` olur. Mevcut `errors.*` anahtarları durur.
+The new keys in `en.ts` and `tr.ts` are `validation.email`, `validation.password`, `validation.name`. The existing `errors.*` keys stay.
 
-Alternatif: Naive'in hazır `required` kuralları. Metin İngilizce kalır ve sözleşme ile ikinci bir kural seti oluşur.
+Alternative: Naive's ready-made `required` rules. The text stays English and a second rule set forms next to the contract.
 
-### Liste tablosu imleçli kalır
+### The list table stays cursor-based
 
-`n-data-table` birikmiş sayfaları gösterir. Sayfalama prop'u yoktur. `hasMore` iken altta "daha fazla" `n-button` bir sonraki imleci ister. Rol filtresi ve detaydaki rol `n-select` olur. `ComboboxSelect` ve `src/components/ui` silinir.
+`n-data-table` shows the accumulated pages. There is no pagination prop. When `hasMore`, a "load more" `n-button` below asks for the next cursor. The role filter and the role in the detail become `n-select`. `ComboboxSelect` and `src/components/ui` are deleted.
 
-Alternatif: `n-data-table` remote pagination. API imleç zarfı kullanır; sayfa numarası sözleşmeyi değiştirir.
+Alternative: `n-data-table` remote pagination. The API uses a cursor envelope; a page number would change the contract.
 
-### Mesaj, mevcut hata kodu çevirisini kullanır
+### Message uses the existing error code translation
 
-`useErrorToast` `toast.error` yerine `useMessage().error` çağırır. Metin bugünkü gibi başlık `common.error` ve açıklama `errors.<code>` kalır. `useMessage` yalnızca `NMessageProvider` altındaki setup'ta çağrılır; view'lar zaten böyle kullanır.
+`useErrorToast` calls `useMessage().error` instead of `toast.error`. The text stays as today: title `common.error` and description `errors.<code>`. `useMessage` is called only in a setup under `NMessageProvider`; views already use it this way.
 
-### Dokümantasyon
+### Documentation
 
-`ARCHITECTURE.md` panel UI satırı, karar maddesi ve karar günlüğü Naive UI + varsayılan tema olur. Landing satırı, uygulama henüz yokken, panel ile aynı Naive dili olarak yazılır. `README.md` panel satırı ve `.cursor/rules/panel.mdc` UI bölümü shadcn/Tailwind yerine Naive bileşen prop'larını söyler. `components.json` ve `src/lib/utils.ts` silinir.
+The panel UI line, the decision item and the decision log in `ARCHITECTURE.md` become Naive UI + default theme. The landing line, while the app does not exist yet, is written as the same Naive language as the panel. The `README.md` panel line and the `.cursor/rules/panel.mdc` UI section speak of Naive component props instead of shadcn/Tailwind. `components.json` and `src/lib/utils.ts` are deleted.
 
-Paketler `pnpm` ile çıkar: `tailwindcss`, `@tailwindcss/vite`, `tw-animate-css`, `shadcn-vue`, `reka-ui`, `vue-sonner`, `class-variance-authority`, `clsx`, `tailwind-merge`, `vee-validate`, `@vee-validate/zod`. `naive-ui` eklenir. `@lucide/vue` ve `@vueuse/core` kalır.
+The packages removed with `pnpm`: `tailwindcss`, `@tailwindcss/vite`, `tw-animate-css`, `shadcn-vue`, `reka-ui`, `vue-sonner`, `class-variance-authority`, `clsx`, `tailwind-merge`, `vee-validate`, `@vee-validate/zod`. `naive-ui` is added. `@lucide/vue` and `@vueuse/core` stay.
 
 ## Risks / Trade-offs
 
-- [Naive varsayılan görünümü shadcn nötr/Geist'ten ayrılır] → Kabul edilen karar. Override eklenmez.
-- [Zod `issue.message` İngilizce sızar] → Kural yardımcısı yalnızca `t("validation.*")` döner.
-- [`useMessage` provider dışında çağrılırsa sessizce kırılır] → Provider `App.vue`'da router'dan dışta durur; composable view setup'ında kalır.
-- [Kalmış `class` veya Tailwind importu spec'i bozar] → Uygulama sonunda panel kaynaklarında `tailwind`, `shadcn`, `reka-ui`, `vee-validate` ve görsel `class=` taranır.
-- [`naive-ui` paketi büyüktür] → İsimli import. Tüm kütüphane `app.use` ile bağlanmaz.
+- [The Naive default look departs from shadcn neutral/Geist] → An accepted decision. No override is added.
+- [Zod `issue.message` leaks English] → The rule helper returns only `t("validation.*")`.
+- [`useMessage` breaks silently if called outside the provider] → The provider sits outside the router in `App.vue`; the composable stays in the view setup.
+- [A leftover `class` or Tailwind import breaks the spec] → At the end of implementation, the panel sources are scanned for `tailwind`, `shadcn`, `reka-ui`, `vee-validate` and visual `class=`.
+- [The `naive-ui` package is large] → Named imports. The whole library is not attached with `app.use`.
 
 ## Migration Plan
 
-Tek değişiklik olarak panel, kural ve mimari doküman birlikte güncellenir. Veri veya API geçişi yoktur. Geri alma, değişikliği geri çevirmektir. `pnpm --filter @abinest/panel typecheck` ve `pnpm --filter @abinest/panel lint` geçmeden iş bitmez.
+As a single change, the panel, the rule and the architecture document are updated together. There is no data or API migration. Rollback is reverting the change. The work is not done until `pnpm --filter @abinest/panel typecheck` and `pnpm --filter @abinest/panel lint` pass.

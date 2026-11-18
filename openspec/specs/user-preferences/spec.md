@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Oturum sahibinin hesap tercihlerine generic satırlar üzerinden yazmasını, eksik anahtarlarda default uygulamasını ve self `PublicUser` cevabında bir kez okumasını tanımlar.
+Defines how the session owner writes to their account preferences through generic rows, how defaults apply for missing keys, and how they are read once in the self `PublicUser` response.
 
 ## Requirements
 

@@ -2,38 +2,38 @@
 
 ## Context
 
-Dizin sütunu `AppDirectory` içindedir. Ağaç `DirectoryTree`, altındaki metin menü `AppNav` içindeki `NMenu` satırlarıdır. Hesap menüsü `UserMenu` olarak `AppTopbar` sağındadır ve ad metnini düğme olarak basar. Panel rotası `DashboardView` içinde karşılama ve hesap kartıdır. Dizin verisi `useDirectoryQuery` ve `queryKeys.directory` ile okunur. Proje oluşturma `projectsApi.create`, workspace ve oda oluşturma `workspacesApi.create` ile `workspacesApi.createRoom` üzerinden gider. Oda oluşturma `id` döner. Baş harf kuralı `PersonAvatar` içindedir. Motivasyon `proposal.md` içindedir. Davranış `specs/panel-directory-shell/spec.md` içindedir.
+The directory column is in `AppDirectory`. The tree is `DirectoryTree`; the text menu under it is the `NMenu` rows in `AppNav`. The account menu is `UserMenu` on the right of `AppTopbar` and prints the name text as a button. The panel route is a welcome and account card in `DashboardView`. Directory data is read with `useDirectoryQuery` and `queryKeys.directory`. Project creation goes through `projectsApi.create`, workspace and room creation through `workspacesApi.create` and `workspacesApi.createRoom`. Room creation returns an `id`. The initial-letter rule is in `PersonAvatar`. The motivation is in `proposal.md`. The behavior is in `specs/panel-directory-shell/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Alt şeridi mevcut dizin sütununun flex düzeninde, ağacın dışında tutmak.
-- Panel inişini `DashboardView` içinde, paylaşılan dizin sorgusundan türetmek.
-- Kurulum adımını dizin verisinden türetmek. Ayrı bir kurulum kaydı tutmamak.
+- Keep the bottom strip in the existing directory column's flex layout, outside the tree.
+- Derive the panel landing inside `DashboardView` from the shared directory query.
+- Derive the setup step from the directory data. Do not keep a separate setup record.
 
 **Non-Goals:**
 
-- `ProjectCreateView` akışını değiştirmek. O ekran proje detayına gitmeye devam eder.
-- Router'daki giriş, bilinmeyen adres ve yetkisiz rol dönüşlerini başka bir rotaya almak.
-- Son açılan odayı hatırlamak.
-- Ayarlar ekranı.
+- Changing the `ProjectCreateView` flow. That screen keeps going to the project detail.
+- Moving the router's sign-in, unknown address and unauthorized role returns to another route.
+- Remembering the last opened room.
+- A settings screen.
 
 ## Decisions
 
-### Alt şerit `AppNav` yerine geçer
+### The bottom strip replaces `AppNav`
 
-`AppDirectory` ağaçtan sonra `DirectoryFooter` basar. `AppNav` kalkar. Üst araç çubuğu ve kayan ağaç yerinde kalır. Sütun `height: 100%` flex kolonudur. Ağaç `flex: 1` ve `min-height: 0` ile kayar. Footer kolonun son çocuğudur, bu yüzden kaydırınca yerinde kalır. Dar ekranda aynı sütun `NDrawer` içine girdiği için footer çekmecede de durur.
+After the tree, `AppDirectory` prints `DirectoryFooter`. `AppNav` is removed. The top toolbar and the scrolling tree stay in place. The column is a `height: 100%` flex column. The tree scrolls with `flex: 1` and `min-height: 0`. The footer is the last child of the column, so it stays in place when scrolling. On a narrow screen the same column goes into `NDrawer`, so the footer is in the drawer too.
 
-`DirectoryFooter` üç `NDropdown` tutar. Sayfalar ve yönetim `placement="top-start"`, hesap `placement="top-end"`. Tek bir `openKey` aynı anda bir menüyü açık bırakır. Sayfalar ikonu `LayoutGridIcon`, yönetim ikonu `UsersIcon`. Seçili rota `NButton` `type="primary"` olur. Hesap, mevcut `UserMenu` çıkış akışını kullanır. Tetik, ad metni yerine `PersonAvatar` olur. `size` 28. Menüdeki e-posta satırı kalır. Rol satırı `users.roleAdmin` ve `users.roleUser` ile basılır. `AppTopbar` `UserMenu` basmaz.
+`DirectoryFooter` holds three `NDropdown`s. Pages and admin use `placement="top-start"`, account `placement="top-end"`. A single `openKey` leaves only one menu open at a time. The pages icon is `LayoutGridIcon`, the admin icon `UsersIcon`. The selected route becomes `NButton` `type="primary"`. The account uses the existing `UserMenu` sign-out flow. The trigger becomes `PersonAvatar` instead of the name text. `size` 28. The email row in the menu stays. The role row is printed with `users.roleAdmin` and `users.roleUser`. `AppTopbar` does not print `UserMenu`.
 
-Alternatif: metin satırlarını ikon yapmak ve hesabı üst barda bırakmak. Atlandı. İki grup ve hesap aynı şeritte toplanıyor.
+Alternative: turning the text rows into icons and leaving the account in the top bar. Skipped. The two groups and the account are gathered in the same strip.
 
-### Panel inişi view içindedir
+### The panel landing is in the view
 
-`DashboardView` `useDirectoryQuery` okur. Sorgu beklerken `common.loading`, hata verince `useErrorMessage` basılır. İlk aktif workspace odası bulunursa `router.replace({ name: "rooms", params: { roomId } })` çalışır. `replace` panel rotasını geçmişte bırakmaz. Başka rotalar bu view'i açmadığı için yönlendirme onlarda çalışmaz. `router.beforeEach` içindeki panel dönüşleri değişmez.
+`DashboardView` reads `useDirectoryQuery`. While the query is pending, `common.loading` is printed; on error, `useErrorMessage`. If the first active workspace room is found, `router.replace({ name: "rooms", params: { roomId } })` runs. `replace` leaves the panel route out of the history. Other routes do not open this view, so the redirect does not run on them. The panel returns in `router.beforeEach` do not change.
 
-İlk oda yürüyüşü saf bir fonksiyondadır. Projeler dizin dizisinin sırasındadır. Workspace'ler `position` sırasındadır. `archivedAt === null` olan ilk `ANNOUNCEMENT` veya `CHAT` oda hedeftir.
+The first-room walk is in a pure function. Projects are in the order of the directory array. Workspaces are in `position` order. The first `ANNOUNCEMENT` or `CHAT` room with `archivedAt === null` is the target.
 
 ```mermaid
 flowchart TD
@@ -54,22 +54,22 @@ flowchart TD
   roomForm -->|room id| replace
 ```
 
-### Kurulum adımı dizinden türer
+### The setup step is derived from the directory
 
-`setupStep` aynı dizin nesnesini okur.
+`setupStep` reads the same directory object.
 
-- Proje yoksa adım `project`.
-- `membershipRole === "ADMIN"` olan ilk proje yoksa adım `member`.
-- O projenin workspace'i yoksa adım `workspace`.
-- Varsa adım `room` ve hedef o projenin ilk workspace'idir.
+- If there is no project, the step is `project`.
+- If there is no first project with `membershipRole === "ADMIN"`, the step is `member`.
+- If that project has no workspace, the step is `workspace`.
+- If it has, the step is `room` and the target is that project's first workspace.
 
-Proje formu `createProjectSchema` ile doğrulanır. Başarıda `queryKeys.projects.all` ve `queryKeys.directory` geçersiz kılınır. View proje detayına gitmez. Workspace ve oda formları `DirectoryCreate` ile aynı şemayı ve `CHAT` başlangıcını kullanır. Oda başarısında dönen `WorkspaceRoom.id` ile `replace` çalışır ve dizin geçersiz kılınır. Boş ad istek atmaz. Hata `messageFor` ile adımda kalır. Gönder düğmesi mutation bitene kadar meşguldür.
+The project form is validated with `createProjectSchema`. On success, `queryKeys.projects.all` and `queryKeys.directory` are invalidated. The view does not go to the project detail. The workspace and room forms use the same schema as `DirectoryCreate` and the `CHAT` initial value. On room success, `replace` runs with the returned `WorkspaceRoom.id` and the directory is invalidated. An empty name sends no request. The error stays in the step with `messageFor`. The send button is busy until the mutation finishes.
 
-Üye kopyası form basmaz. Dizin satırından workspace veya oda eklemek bugünkü `DirectoryCreate` ile durur. Rehber açıkken dizin değişirse adım yeniden türer.
+The member copy prints no form. Adding a workspace or room from a directory row stays with today's `DirectoryCreate`. If the directory changes while the guide is open, the step is derived again.
 
-Yönerge `NCard` ve `NForm` kullanır. Yeni renk paleti ve yardımcı sınıf sayfası yoktur. Metinler `en.ts` ve `tr.ts` içine `dashboard.setup` altında eklenir. İkon adları `nav.pages` ve `nav.admin` olur.
+The guide uses `NCard` and `NForm`. There is no new color palette and no helper-class page. The texts are added to `en.ts` and `tr.ts` under `dashboard.setup`. The icon names are `nav.pages` and `nav.admin`.
 
-### Kabuk ilişkisi
+### Relation to the shell
 
 ```mermaid
 flowchart LR
@@ -93,19 +93,19 @@ flowchart LR
   admin --> usersRoute["/users"]
 ```
 
-Yönetim düğmesi yalnız `user.role === "ADMIN"` iken basılır. Çekmece, footer'dan rota açılınca `AppDirectory` `navigate` olayını bugünkü gibi yukarı taşır ve `AppLayout` çekmeceyi kapatır.
+The admin button is printed only when `user.role === "ADMIN"`. When a route is opened from the footer, `AppDirectory` passes the `navigate` event up as today and `AppLayout` closes the drawer.
 
 ## Risks / Trade-offs
 
-- [Soğuk dizin sorgusu panelde bir an yükleme metni gösterir] → Sidebar aynı sorguyu kabuk açılınca başlatır. Önbellek doluysa yönlendirme aynı turda olur. Karşılama kartı basılmaz.
-- [İlk oda ada göre ilk projedir, son kullanılan oda değildir] → Spec bunu seçer. Ayrı bir son oda kaydı yok.
-- [Üye, odası olmayan bir projedeyken form görmez] → Kopya bunu söyler. Proje oluşturma yalnızca dizinde hiç proje yokken açıktır.
-- [`ProjectCreateView` hâlâ detaya gider] → Rehber ayrı giriş noktasıdır. İki akış birbirinin başarısını paylaşmaz.
+- [A cold directory query shows loading text for a moment on the panel] → The sidebar starts the same query when the shell opens. If the cache is full, the redirect happens in the same turn. The welcome card is not printed.
+- [The first room is the first project by name, not the last used room] → The spec chooses this. There is no separate last-room record.
+- [A member in a project with no room sees no form] → The copy says so. Project creation is open only when there is no project at all in the directory.
+- [`ProjectCreateView` still goes to the detail] → The guide is a separate entry point. The two flows do not share each other's success.
 
 ## Migration Plan
 
-Panel sürümü yeter. Veri taşınmaz. Geri almak panel kabuğunu ve panel sayfasını eski haline döndürmektir. Eski metin satırları ve karşılama kartı API'ye bağlı değildir.
+A panel release is enough. No data is moved. Rolling back means returning the panel shell and the panel page to their old state. The old text rows and the welcome card are not tied to the API.
 
 ## Open Questions
 
-Yok.
+None.

@@ -2,70 +2,70 @@
 
 ## Context
 
-`Notification.readAt` okundu halidir. `GET /notifications` imleçli sayfa döner; `filter[unread]=true` `readAt` boş satırları seçer. `false` şemada boolean olur ama servis bunu yok sayar ve tümünü döner. `PATCH /notifications/:id/read` tek satırı işaretler; ikinci çağrı aynı `readAt` ile 200 döner. `NotificationModule` her zaman yüklenir. `NOTIFICATION_ENABLED` kapalıyken servis iş yapmaz ve disabled loglar; liste boş sayfa döner. BullMQ ve Redis yalnız bayrak açıkken bağlanır. Katılım bildiriminin `data` alanı bugün `projectSlug` ve `joinedUserId` taşır; `title` ve `body` İngilizcedir. Panel bildirim çağırmaz. Üst çubuk dil, tema ve kullanıcı menüsüdür. Sorgu istemcisi 30 saniye bayatlar ve pencere odağında yenilemez. Bkz. proposal.md ve `specs/notification-inbox/spec.md`.
+`Notification.readAt` is the read state. `GET /notifications` returns a cursor page; `filter[unread]=true` selects rows with an empty `readAt`. `false` is a boolean in the schema, but the service ignores it and returns everything. `PATCH /notifications/:id/read` marks a single row; a second call returns 200 with the same `readAt`. `NotificationModule` is always loaded. When `NOTIFICATION_ENABLED` is off, the service does no work and logs disabled; the list returns an empty page. BullMQ and Redis connect only when the flag is on. The `data` field of the join notification carries `projectSlug` and `joinedUserId` today; `title` and `body` are English. The panel does not call notifications. The top bar is the language, theme and user menu. The query client goes stale after 30 seconds and does not refetch on window focus. See proposal.md and `specs/notification-inbox/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Unread ve Read ayrı sorgular olsun. `filter[unread]=false` yalnız okunmuşları seçsin.
-- Zil, sekme seçimi ve göz mevcut liste ve tekil okundu uçlarını kullansın.
-- `project.member_joined` cümlesi `data` içindeki ad ve e-postadan aktif dilde kurulsun.
+- Unread and Read are separate queries. `filter[unread]=false` selects only read ones.
+- The bell, the tab selection and the eye use the existing list and single-read endpoints.
+- The `project.member_joined` sentence is built in the active language from the name and email in `data`.
 
 **Non-Goals:**
 
-- Bildirim rotası, satıra tıklayınca gezinme, tümünü okundu, okunmadıya çevirme, WebSocket, gövde metni.
-- Yeni kolon veya migration.
+- A notification route, navigating on row click, mark all read, marking back as unread, WebSocket, body text.
+- A new column or migration.
 
 ## Decisions
 
-### Okunmuş filtresi
+### Read filter
 
-`listForUser` üç dal kullanır. `unread === true` ise `readAt: null`. `unread === false` ise `readAt: { not: null }`. Alan yoksa `readAt` koşulu yoktur. Sıra eskisi gibi, sort boşsa `createdAt desc`. Şema yeni alan açmaz; `notificationListFilterSchema` yorumu `false` değerini okunmuş olarak yazar.
+`listForUser` uses three branches. If `unread === true`, `readAt: null`. If `unread === false`, `readAt: { not: null }`. If the field is absent, there is no `readAt` condition. The order is as before, `createdAt desc` if sort is empty. The schema adds no new field; the `notificationListFilterSchema` comment writes `false` as read.
 
-Alternatif: `filter[read]=true`. Aynı ayrımı ikinci bir parametreyle tekrarlar. `false` zaten parse ediliyor.
+Alternative: `filter[read]=true`. It repeats the same distinction with a second parameter. `false` is already parsed.
 
-### İki sonsuz sorgu
+### Two infinite queries
 
-`notifications.api.ts` `limit`, `cursor` ve `unread: boolean` alır. İstek `filter[unread]` olarak gider; yanıt `notificationListPageSchema` ile doğrulanır. `queryKeys.notifications.unread` ve `queryKeys.notifications.read` ayrı imleç tutar. Sayfa boyu 10'dur. `More notifications` açık sekmede `fetchNextPage` çağırır. `hasMore` yoksa kontrol render edilmez.
+`notifications.api.ts` takes `limit`, `cursor` and `unread: boolean`. The request goes as `filter[unread]`; the response is validated with `notificationListPageSchema`. `queryKeys.notifications.unread` and `queryKeys.notifications.read` hold separate cursors. The page size is 10. `More notifications` calls `fetchNextPage` on the open tab. If there is no `hasMore`, the control is not rendered.
 
-Rozet, okunmamış sorgunun ilk sayfasından gelir. İlk sayfa `hasMore` ise değer `10+`, değilse o sayfanın uzunluğudur. Uzunluk 0 ise rozet yoktur.
+The badge comes from the first page of the unread query. If the first page has `hasMore`, the value is `10+`; otherwise it is the length of that page. If the length is 0, there is no badge.
 
-### Sekme bir kez seçilir
+### The tab is chosen once
 
-`NotificationBell` `AppTopbar` içinde, tema ile kullanıcı menüsü arasındadır. `NPopover` açılır. İçinde iki `NTabs`. Popover kapalıdan açığa geçince, okunmamış sorgusu yerleştikten sonra seçim yapılır: ilk sayfa boş değilse `unread`, boşsa `read`. Açıkken son satır okundu olunca seçim değişmez; Unread boş metni kalır. Kullanıcı sekmeyi elle değiştirebilir. Bir sonraki açılış seçimi yeniden kurar.
+`NotificationBell` is in `AppTopbar`, between the theme and the user menu. An `NPopover` opens. Inside are two `NTabs`. When the popover goes from closed to open, the choice is made after the unread query settles: `unread` if the first page is not empty, `read` if it is empty. When the last row becomes read while open, the choice does not change; the Unread empty text stays. The user can change the tab by hand. The next opening sets the choice again.
 
-Yükleme bitene kadar sekme metni yerine bekleyen metin durur. Önbellek varsa seçim hemen önbelleğe bakar, açılış yine de listeyi yeniden ister.
+Until loading finishes, a pending text stands in place of the tab text. If there is a cache, the choice looks at the cache immediately, but opening still requests the lists again.
 
-### Göz
+### Eye
 
-Göz yalnız `readAt` boş satırdadır. Lucide `Eye`. `PATCH` bitene kadar o kontrol `:loading` olur. Başarıda iki sorgu geçersiz kılınır; `useMessage().success` çağrılmaz. Hata, popover içinde `NText` ve `messageFor` olur. Başka kullanıcının id'si `NOTIFICATION_NOT_FOUND` metnini basar, satır yerinde kalır.
+The eye is only on a row with an empty `readAt`. Lucide `Eye`. That control is `:loading` until the `PATCH` finishes. On success the two queries are invalidated; `useMessage().success` is not called. The error is an `NText` with `messageFor` inside the popover. Another user's id prints the `NOTIFICATION_NOT_FOUND` text and the row stays in place.
 
-Alternatif: satırı yerelde düşürüp Read önbelleğine eklemek. Geçersiz kılma aynı sonucu verir ve imleci elle kaydırmaz.
+Alternative: dropping the row locally and adding it to the Read cache. Invalidation gives the same result and does not shift the cursor by hand.
 
-### Cümle
+### Sentence
 
-`ProjectNotifier.memberJoined` `data` içine `projectName` ve `joinedUserEmail` ekler. `projectSlug` ve `joinedUserId` kalır. `title` ve `body` İngilizce kalır. Panel satırda `type === "project.member_joined"` ve iki alan da boş olmayan string ise `t('notifications.memberJoined', { email, project })` basar. Aksi halde `title` basar. `body` basılmaz. `createdAt` kısa yerel tarih olarak ikinci satırda durur.
+`ProjectNotifier.memberJoined` adds `projectName` and `joinedUserEmail` to `data`. `projectSlug` and `joinedUserId` stay. `title` and `body` stay English. If a row has `type === "project.member_joined"` and both fields are non-empty strings, the panel prints `t('notifications.memberJoined', { email, project })`. Otherwise it prints `title`. `body` is not printed. `createdAt` sits on the second line as a short local date.
 
-### Kapalı servis
+### Disabled service
 
-`NotificationModule` `AppModule` içinde her zaman durur. `NOTIFICATION_ENABLED` kapalıyken BullMQ, worker ve kanal adaptörleri register edilmez; Redis gerekmez. `NotificationService` kurulumda `Notifications are disabled` loglar. `notify` `null` döner ve satır yazmaz. `listForUser` `{ data: [], nextCursor: null, hasMore: false }` döner. `markRead` `NOTIFICATION_NOT_FOUND` fırlatır. `markAllRead` `{ updated: 0 }` döner. `ProjectsModule` `ProjectNotifier`'ı doğrudan sağlar. `JOIN_NOTIFIER` ve `DisabledJoinNotifier` yoktur.
+`NotificationModule` always stays in `AppModule`. When `NOTIFICATION_ENABLED` is off, BullMQ, the worker and the channel adapters are not registered; Redis is not needed. `NotificationService` logs `Notifications are disabled` at setup. `notify` returns `null` and writes no row. `listForUser` returns `{ data: [], nextCursor: null, hasMore: false }`. `markRead` throws `NOTIFICATION_NOT_FOUND`. `markAllRead` returns `{ updated: 0 }`. `ProjectsModule` provides `ProjectNotifier` directly. There is no `JOIN_NOTIFIER` and no `DisabledJoinNotifier`.
 
-Liste `404` dönerse panel sorgu fonksiyonu yine boş sayfa döner. Global filtre bu yanıtı `NOT_FOUND` problem koduyla verir. Popover boş metin gösterir, rozet yoktur. Başka bir status domain koduyla gelirse fonksiyon fırlatır; popover `errors.<code>` basar.
+If the list returns `404`, the panel query function still returns an empty page. The global filter gives this response with the `NOT_FOUND` problem code. The popover shows the empty text, and there is no badge. If another status arrives with a domain code, the function throws; the popover prints `errors.<code>`.
 
-Okunmamış sorgu, kabuk açıkken 60 saniyede bir yenilenir. Popover açılınca iki sorgu da yenilenir. Genel istemcinin pencere odağı ayarı değişmez.
+The unread query refreshes every 60 seconds while the shell is open. When the popover opens, both queries refresh. The general client's window-focus setting does not change.
 
-### Panel kuralı
+### Panel rule
 
-`.cursor/rules/panel.mdc` başarı cümlesine bir istisna eklenir: bildirimi okundu işaretlemek `useMessage().success` basmaz. Göz meşgul kalır. Hata popover akışında `NText` olur.
+An exception is added to the success sentence in `.cursor/rules/panel.mdc`: marking a notification read does not print `useMessage().success`. The eye stays busy. The error is an `NText` in the popover flow.
 
 ## Risks / Trade-offs
 
-- [`filter[unread]=false` bugün tümünü döndürür] → Yorum ve Bruno örneği yeni anlamı yazar. Parametresiz liste tümünü döndürmeye devam eder. Panel, API ile aynı sürümde `false` göndermelidir.
-- [Eski katılım satırında ad ve e-posta yoktur] → Satır kayıtlı `title` gösterir.
-- [Bildirim kapalıyken liste boş sayfa döner] → Zil hata basmaz. Eski satırlar bayrak kapalıyken okunmaz.
-- [Başarı onayı kuralı gözü de kapsardı] → `panel-feedback` delta'sı ve panel kuralı bu yazmayı dışarıda bırakır.
+- [`filter[unread]=false` returns everything today] → The comment and the Bruno example write the new meaning. A list without the parameter keeps returning everything. The panel must send `false` in the same release as the API.
+- [An old join row has no name and email] → The row shows the stored `title`.
+- [When notifications are off, the list returns an empty page] → The bell prints no error. Old rows are not read while the flag is off.
+- [The success-confirmation rule would also cover the eye] → The `panel-feedback` delta and the panel rule leave this write outside.
 
 ## Migration Plan
 
-Şema değişmez. API filtresi ve panel aynı teslimde gider. Geri alma, bu değişikliğin diff'ini geri almaktır. Eski satırlar `title` ile okunur.
+The schema does not change. The API filter and the panel ship in the same delivery. Rollback is reverting this change's diff. Old rows are read with `title`.

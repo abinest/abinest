@@ -1,28 +1,28 @@
 # Tasks
 
-## 1. Metinler
+## 1. Texts
 
-- [x] 1.1 `en.ts` ve `tr.ts` içine hesap menüsü grup etiketlerini ekle: Hesap, Çalışma, Tercihler. Yönetim grubu mevcut `nav.admin` anahtarını kullansın. Profil, projeler, zaman, kullanıcılar ve çıkış mevcut anahtarlarda kalsın. İki dosyada aynı anahtarların durduğunu dosyaları karşılaştırarak doğrula.
+- [x] 1.1 Add the account menu group labels to `en.ts` and `tr.ts`: Account, Work, Preferences. The Admin group should use the existing `nav.admin` key. Profile, projects, time, users and sign-out should stay in the existing keys. Verify by comparing the files that the same keys exist in both.
 
-## 2. Üst bar
+## 2. Top bar
 
-- [x] 2.1 `AppLayout` `AppTopbar` basmasın ve `AppTopbar.vue` kullanımdan kalksın. Ana sütun flex kolon olsun; `NLayoutContent` kalan yüksekliği alsın. 1024 pikselin altında içeriğin üstünde tek dizin düğmesi dursun, `nav.directory` adını taşısın ve çekmeceyi açsın. Bu satır arama, zil, tema veya dil basmasın. Geniş ekranda düğme satırı render edilmesin. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
+- [x] 2.1 `AppLayout` should not print `AppTopbar` and `AppTopbar.vue` should go out of use. The main column should be a flex column; `NLayoutContent` should take the remaining height. Below 1024 pixels a single directory button should sit above the content, carry the name `nav.directory` and open the drawer. This row should not print search, bell, theme or locale. On a wide screen the button row should not be rendered. Verify that `pnpm --filter @abinest/panel typecheck` passes.
 
-## 3. Arama diyaloğu
+## 3. Search dialog
 
-- [x] 3.1 `useShellSearch` modül düzeyinde tek `open` durumu tutsun. Diyalog ve capture fazındaki `Cmd/Ctrl+K` dinleyicisi `AppLayout` içinde dursun. Kısayol işlendiğinde `preventDefault` çağrılsın. Hedef `input`, `textarea` veya `contenteditable` ise ve diyalog kapalıysa olay işlenmesin. Diyalog açıksa aynı kısayol onu kapatsın. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
-- [x] 3.2 `DirectorySearch` her zaman görünen kutuyu bıraksın. Dizin araç çubuğunda, arşivin yanında bir arama ikonu aynı `open` durumunu açsın. Diyalog başlıksız tek alan bassın, açılınca odağı alana versin, Escape ve maskeyle kapansın. Alana yazmak dizin sorgusunu, rotayı ve istekleri değiştirmesin. `AuthLayout` ve `JoinLayout` bu diyaloğu basmasın. Bunu `AppLayout` ve iki auth düzeninin şablonunu okuyarak doğrula.
+- [x] 3.1 `useShellSearch` should hold a single module-level `open` state. The dialog and the capture-phase `Cmd/Ctrl+K` listener should be in `AppLayout`. `preventDefault` should be called when the shortcut is handled. If the target is `input`, `textarea` or `contenteditable` and the dialog is closed, the event should not be handled. If the dialog is open, the same shortcut should close it. Verify that `pnpm --filter @abinest/panel typecheck` passes.
+- [x] 3.2 `DirectorySearch` should drop the always-visible box. In the directory toolbar, a search icon next to the archive should open the same `open` state. The dialog should print a single field without a title, give focus to the field when it opens, and close with Escape and the mask. Typing in the field should not change the directory query, the route or the requests. `AuthLayout` and `JoinLayout` should not print this dialog. Verify this by reading the templates of `AppLayout` and the two auth layouts.
 
-## 4. Hesap menüsü
+## 4. Account menu
 
-- [x] 4.1 `DirectoryFooter` sayfalar ve yönetim dropdown'larını basmasın; şerit genişliğinde tek `UserMenu` kalsın. Tetikleyici daire olmasın: avatar ve `NEllipsis` ile ad (ad yoksa e-posta). `avatarUpdatedAt` doluysa `authApi.avatarUrl("thumb", ...)` aynı origin `src` olsun; boşsa veya görsel hata verirse `PersonAvatar` baş harf bassın. Blob adres ve `Authorization` başlığı kullanılmasın. Menü yukarı açılsın. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
-- [x] 4.2 Menü e-posta ve rolü, sonra Hesap (profil), Çalışma (projeler, zaman), `ADMIN` için Yönetim (kullanıcılar), Tercihler (`ThemeToggle`, `LocaleSwitcher`) gruplarını bassın. Çıkış grupların altında, divider ile ayrı dursun. `USER` yönetim grubunu görmesin. Seçili rota ilgili satırda onay ikonu göstersin. Tema veya dil tıklaması menüyü kapatmasın ve rota değiştirmesin. Profil, projeler, zaman ve kullanıcılar bugünkü rotaları açsın ve `navigate` yayınlasın. Çıkış mevcut akışla oturumu kapatıp giriş ekranını açsın. `AuthLayout` ve `JoinLayout` tema ile dili kendi şablonlarında basmaya devam etsin. Bunu `UserMenu` seçenek listesini ve iki auth düzenini okuyarak doğrula.
+- [x] 4.1 `DirectoryFooter` should not print the pages and admin dropdowns; a single strip-wide `UserMenu` should remain. The trigger should not be a circle: an avatar and the name with `NEllipsis` (the email if there is no name). If `avatarUpdatedAt` is set, `authApi.avatarUrl("thumb", ...)` should be the same-origin `src`; if empty or if the image errors, `PersonAvatar` should print initials. No blob address and no `Authorization` header should be used. The menu should open upward. Verify that `pnpm --filter @abinest/panel typecheck` passes.
+- [x] 4.2 The menu should print the email and role, then the groups Account (profile), Work (projects, time), Admin (users) for `ADMIN`, and Preferences (`ThemeToggle`, `LocaleSwitcher`). Sign-out should sit below the groups, separated by a divider. A `USER` should not see the admin group. The selected route should show a check icon on the relevant row. A theme or locale click should not close the menu or change the route. Profile, projects, time and users should open today's routes and emit `navigate`. Sign-out should end the session with the existing flow and open the sign-in screen. `AuthLayout` and `JoinLayout` should keep printing the theme and locale in their own templates. Verify this by reading the `UserMenu` option list and the two auth layouts.
 
-## 5. Zil
+## 5. Bell
 
-- [x] 5.1 `NotificationBell` dizin araç çubuğunda, arşivin yanında dursun. Popover `bottom-start` açılsın. Sekme, rozet, sayfalama ve okundu işareti aynı kalsın. `AppTopbar` kalktığı için zil üst barda durmasın. Giriş ve katılım düzenleri zil basmasın. Bunu `AppDirectory` şablonunu ve iki auth düzenini okuyarak doğrula.
+- [x] 5.1 `NotificationBell` should sit in the directory toolbar, next to the archive. The popover should open `bottom-start`. The tab, badge, paging and read mark should stay the same. Since `AppTopbar` is gone, the bell should not be in the top bar. The sign-in and join layouts should not print the bell. Verify this by reading the `AppDirectory` template and the two auth layouts.
 
-## 6. Doğrulama
+## 6. Verification
 
-- [x] 6.1 `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
-- [ ] 6.2 Elle: geniş ekranda üst bar yoktur; araç çubuğunda arama ikonu, arşiv ve zil vardır; alt şerit avatar ve ad gösterir. Menüde gruplar vardır, `USER` kullanıcıları görmez, tema menüyü kapatmaz. Arama diyaloğu ikon ve `Cmd/Ctrl+K` ile açılır, yazmak rota değiştirmez. 1024 altında içerikte yalnız dizin düğmesi vardır, çekmece kapalıyken kısayol diyaloğu açar, menüden bir sayfa çekmeceyi kapatır.
+- [x] 6.1 Verify that `pnpm --filter @abinest/panel typecheck` passes.
+- [ ] 6.2 By hand: on a wide screen there is no top bar; the toolbar has the search icon, the archive and the bell; the bottom strip shows an avatar and a name. The menu has groups, a `USER` does not see users, the theme does not close the menu. The search dialog opens with the icon and `Cmd/Ctrl+K`, and typing does not change the route. Below 1024 there is only the directory button in the content, the shortcut opens the dialog while the drawer is closed, and selecting a page from the menu closes the drawer.

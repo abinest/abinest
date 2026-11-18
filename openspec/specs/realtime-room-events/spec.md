@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Kimliği doğrulanmış kullanıcının görebildiği odalara canlı abone olmasını ve mesaj ile okunma durumunu bağlantı kayıplarında güvenli biçimde uzlaştırmasını tanımlar.
+Defines how an authenticated user subscribes live to the rooms they can see, and safely reconciles messages and read state after connection losses.
 
 ## Requirements
 

@@ -1,22 +1,22 @@
 # Tasks
 
-## 1. Metinler
+## 1. Texts
 
-- [x] 1.1 `en.ts` ve `tr.ts` içine `nav.pages`, `nav.admin` ve `dashboard.setup` metinlerini ekle. Proje, workspace ve oda adımları, üye açıklaması ve rol etiketleri mevcut `users.roleAdmin` / `users.roleUser` anahtarlarını kullansın. İki dosyada aynı anahtarların durduğunu doğrula.
+- [x] 1.1 Add the `nav.pages`, `nav.admin` and `dashboard.setup` texts to `en.ts` and `tr.ts`. The project, workspace and room steps, the member explanation and the role labels should use the existing `users.roleAdmin` / `users.roleUser` keys. Verify that the same keys exist in both files.
 
-## 2. Dizin alt şeridi
+## 2. Directory bottom strip
 
-- [x] 2.1 `DirectoryFooter` ekle ve `AppDirectory` içinde `AppNav` yerine bas. Sayfalar menüsü `/projects` açsın, yönetim menüsü `/users` açsın, `USER` yönetim ikonunu görmesin. Seçili rota ilgili ikonu `primary` yapsın. Menüler yukarı açılsın ve biri açılınca diğeri kapansın. Panel, Projeler ve Kullanıcılar satırları ağacın altında durmasın. `AppNav` kullanımdan kalksın. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
-- [x] 2.2 `UserMenu` tetikleyicisini `PersonAvatar` yap. Menüde e-posta satırı, platform rolü ve çıkış kalsın. Çıkış oturumu kapatıp giriş ekranını açsın. `AppTopbar` hesap menüsünü basmasın. Üst barda arama, dil, tema ve bildirim kalsın. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
-- [x] 2.3 Footer'dan bir hedef seçilince `AppDirectory` `navigate` yayınlasın. Dar çekmece bu olayla kapansın. Footer, kayan ağacın dışında kalsın. Bunu `AppLayout` çekmece kapatma akışının footer seçimine bağlı olduğunu okuyarak doğrula.
+- [x] 2.1 Add `DirectoryFooter` and print it in `AppDirectory` in place of `AppNav`. The pages menu should open `/projects`, the admin menu should open `/users`, and a `USER` should not see the admin icon. The selected route should make the relevant icon `primary`. The menus should open upward and when one opens the other should close. The Panel, Projects and Users rows should not stay under the tree. `AppNav` should be removed from use. Verify that `pnpm --filter @abinest/panel typecheck` passes.
+- [x] 2.2 Make the `UserMenu` trigger a `PersonAvatar`. The email row, the platform role and sign-out should stay in the menu. Sign-out should close the session and open the sign-in screen. `AppTopbar` should not print the account menu. Search, language, theme and notifications should stay in the top bar. Verify that `pnpm --filter @abinest/panel typecheck` passes.
+- [x] 2.3 When a target is selected from the footer, `AppDirectory` should emit `navigate`. The narrow drawer should close with this event. The footer should stay outside the scrolling tree. Verify this by reading that the `AppLayout` drawer-closing flow is tied to the footer selection.
 
-## 3. Panel inişi
+## 3. Panel landing
 
-- [x] 3.1 İlk aktif workspace odasını ve kurulum adımını dizin nesnesinden türeten saf fonksiyonları ekle. Yürüyüş arşivli, özel ve grup odaları atlasın. Adım, proje yoksa `project`, yönetilebilir proje workspace'sizse `workspace`, workspace varsa `room`, hiç üyelik admini yoksa `member` olsun. Fonksiyonların bu dört sonucu ayırdığını dosyadaki dallanmadan doğrula.
-- [x] 3.2 `DashboardView` dizin sorgusu beklerken yükleme, hata verince yerelleştirilmiş hata bassın. Aktif oda varsa `router.replace` ile `/rooms/:roomId` açsın. Karşılama kartını basmasın. `/projects` ve `/time` bu view'i açmadığı için yönlendirme orada çalışmasın. `router.beforeEach` panel dönüşleri aynı kalsın. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
-- [x] 3.3 Rehberde sıradaki adımın formunu bas. Proje oluşturma panel rotasında kalsın ve dizin ile proje sorgularını geçersiz kılsın. Workspace oluşturma oda adımına geçsin. Oda oluşturma dönen `id` ile odayı açsın. Boş ad istek atmasın. Hata adımda kalsın. Gönder düğmesi yazma bitene kadar meşgul olsun. Üye adımı form basmasın. `ProjectCreateView` proje detayına gitmeye devam etsin. `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
+- [x] 3.1 Add pure functions that derive the first active workspace room and the setup step from the directory object. The walk should skip archived, private and group rooms. The step should be `project` if there is no project, `workspace` if a manageable project has no workspace, `room` if a workspace exists, and `member` if there is no membership admin at all. Verify from the branching in the file that the functions distinguish these four outcomes.
+- [x] 3.2 `DashboardView` should print loading while the directory query is pending and a localized error on failure. If there is an active room, it should open `/rooms/:roomId` with `router.replace`. It should not print the welcome card. The redirect should not run on `/projects` and `/time`, since they do not open this view. The `router.beforeEach` panel returns should stay the same. Verify that `pnpm --filter @abinest/panel typecheck` passes.
+- [x] 3.3 Print the form of the next step in the guide. Project creation should stay on the panel route and invalidate the directory and project queries. Workspace creation should move to the room step. Room creation should open the room with the returned `id`. An empty name should send no request. The error should stay in the step. The send button should be busy until the write finishes. The member step should print no form. `ProjectCreateView` should keep going to the project detail. Verify that `pnpm --filter @abinest/panel typecheck` passes.
 
-## 4. Doğrulama
+## 4. Verification
 
-- [x] 4.1 `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula.
-- [ ] 4.2 Elle: `USER` hesapta yönetim ikonu yoktur, hesap menüsü alt şerittedir ve üst barda değildir. Aktif workspace odası olan hesap `/` açınca o odaya gider. Projesi olmayan hesap proje formunu görür. Yalnız `MEMBER` olduğu boş projede form görmez.
+- [x] 4.1 Verify that `pnpm --filter @abinest/panel typecheck` passes.
+- [ ] 4.2 By hand: a `USER` account has no admin icon, and the account menu is in the bottom strip, not in the top bar. An account with an active workspace room goes to that room when it opens `/`. An account with no project sees the project form. In an empty project where they are only a `MEMBER`, they see no form.

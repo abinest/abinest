@@ -2,67 +2,67 @@
 
 ## Context
 
-`MessageComposer` sohbet, özel oda, grup ve thread yanıtında `NInput` textarea kullanır. `ThreadComposer` başlığı düz `NInput`, gövdeyi textarea tutar. İkisi de `body` string'ini mevcut Zod şemasıyla doğrular. `MessageStream` ve `ThreadCard` gövdeyi `NText` ile basar. Mesaj gönderildikten sonra düzenlenmez. Panelde test çalıştırıcısı yoktur. Bkz. proposal.md ve `specs/message-composer/spec.md`.
+`MessageComposer` uses an `NInput` textarea for chat, private rooms, groups and thread replies. `ThreadComposer` keeps the title as a plain `NInput` and the body as a textarea. Both validate the `body` string with the existing Zod schema. `MessageStream` and `ThreadCard` print the body with `NText`. A message is not edited after it is sent. The panel has no test runner. See proposal.md and `specs/message-composer/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Tek alan bileşeni iki yoğunlukta çalışsın: `compact` ve `thread`.
-- Kayıt ve ekran aynı markdown string'i kullansın. Editör akışta tekrar açılmasın.
-- Biçim kümesi spec'teki listeyle sınırlı kalsın. Açık ve koyu tema Naive değişkenlerinden gelsin.
+- One field component that works at two densities: `compact` and `thread`.
+- The stored value and the screen use the same markdown string. The editor is not opened again in the stream.
+- The set of formats stays limited to the list in the spec. The light and dark themes come from Naive variables.
 
 **Non-Goals:**
 
-- TipTap ücretli eklentileri, ortak düzenleme, panel için yeni bir test çalıştırıcısı.
-- Sunucuda markdown ayrıştırmak.
+- Paid TipTap extensions, collaborative editing, a new test runner for the panel.
+- Parsing markdown on the server.
 
 ## Decisions
 
-### TipTap, başsız
+### TipTap, headless
 
-Alan `@tiptap/vue-3` `useEditor` ve `EditorContent` ile kurulur. Paketler: `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/markdown`, `@tiptap/extension-link`, `@tiptap/extension-placeholder`. StarterKit içinden heading, strike, blockquote ve horizontal rule kapatılır. Link ve placeholder ayrıca eklenir. Markdown eklentisi gövdeyi string yapar: gönderimde `getMarkdown()`, boş alana `contentType: 'markdown'`.
+The field is built with `@tiptap/vue-3` `useEditor` and `EditorContent`. Packages: `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/markdown`, `@tiptap/extension-link`, `@tiptap/extension-placeholder`. Heading, strike, blockquote and horizontal rule are turned off inside StarterKit. Link and placeholder are added separately. The markdown extension makes the body a string: `getMarkdown()` on send, `contentType: 'markdown'` for the empty field.
 
-Milkdown Crepe alternatifti. Belgesi markdown'dır; Vue 3 bağı vardır. Crepe kendi teması ve blok yüzeyini getirir. Tek satırlık sohbet alanına ve Naive temasına uymaz. Mention ile görsel daha sonra atom node isteyecek; bu kalıp TipTap eklentisinde durur.
+Milkdown Crepe was an alternative. Its document is markdown; it has a Vue 3 binding. Crepe brings its own theme and block surface. It does not fit a single-line chat field and the Naive theme. Mention and image will later want an atom node; that pattern lives in a TipTap extension.
 
-Ücretli TipTap paketleri kurulmaz.
+Paid TipTap packages are not installed.
 
-### İki yoğunluk, tek bileşen
+### Two densities, one component
 
-`RichMessageField` `v-model` olarak markdown string tutar. `density` `compact` veya `thread` olur.
+`RichMessageField` holds a markdown string as `v-model`. `density` is `compact` or `thread`.
 
-`MessageComposer` bu alanı gönder düğmesiyle aynı satırda kullanır. Seçim üzerinde Naive `NPopover` biçim kontrollerini açar; kontrol satırı eklemez. Kısayollar da açıktır: `**kalın**`, `` `kod` ``, satır başında `- ` ve `1. `.
+`MessageComposer` uses this field on the same row as the send button. On a selection, a Naive `NPopover` opens the format controls; it does not add a control row. Shortcuts are also open: `**bold**`, `` `code` ``, `- ` and `1. ` at the start of a line.
 
-`ThreadComposer` başlığı `NInput` bırakır. Gövde `thread` yoğunluğudur. Gövdenin üstünde `NButton` satırı aynı komutları çalıştırır: kalın, italik, satır içi kod, kod bloğu, madde listesi, numaralı liste, link.
+`ThreadComposer` leaves the title as an `NInput`. The body has `thread` density. A row of `NButton` above the body runs the same commands: bold, italic, inline code, code block, bullet list, numbered list, link.
 
-Link her iki yoğunlukta `NPopover` içindeki `NInput` ile alınır. `http`, `https` ve `mailto` dışı adres editöre yazılmaz. Editörde link tıklanınca sayfa açılmaz.
+At both densities the link is taken with an `NInput` inside an `NPopover`. An address other than `http`, `https` and `mailto` is not written into the editor. Clicking a link in the editor does not open the page.
 
 Enter:
 
-- `compact` ve imleç kod bloğunun dışındayken Enter gönderir. Kod bloğunun içinde Enter satır ekler.
-- Shift+Enter her zaman yeni paragraf açar ve göndermez.
-- `thread` gövdede Enter göndermez. Kod bloğunun dışında yeni paragraf, liste maddesinde TipTap'in liste davranışı, kod bloğunda yeni satır.
+- At `compact` density, while the caret is outside a code block, Enter sends. Inside a code block, Enter adds a line.
+- Shift+Enter always opens a new paragraph and does not send.
+- In the `thread` body, Enter does not send. Outside a code block it is a new paragraph, in a list item it is TipTap's list behavior, in a code block a new line.
 
-Paragrafların dış boşluğu sıfırdır. Yeni paragraf ekranda satır kırılımı gibi durur. Placeholder mevcut `rooms.body` metnidir. `disabled` editörü `setEditable(false)` yapar.
+The outer margin of paragraphs is zero. A new paragraph looks like a line break on screen. The placeholder is the existing `rooms.body` text. `disabled` makes the editor `setEditable(false)`.
 
-Doğrulama gönderimde kalır. `getMarkdown().trim()` mevcut `createChatMessageSchema` veya thread gövde şemasına girer. 4000 sınırı bu string'indir. Ayrı bir sayaç gösterilmez.
+Validation stays at send. `getMarkdown().trim()` goes into the existing `createChatMessageSchema` or the thread body schema. The 4000 limit applies to this string. No separate counter is shown.
 
-Yapıştırılan görsel ve dosya yok sayılır. HTML yapıştırması kümede kalan işaretlere iner; küme dışı düğümler düz metin olur.
+Pasted images and files are ignored. Pasted HTML falls to the marks that remain in the set; nodes outside the set become plain text.
 
-### Ayrı renderer
+### Separate renderer
 
-`renderMessageMarkdown` saf fonksiyondur. `markdown-it` `html: false` ile çalışır ve heading, blockquote, hr, lheading, image, table kuralları kapalıdır. Çıktı DOMPurify'dan geçer. İzinli etiketler `p`, `br`, `strong`, `em`, `code`, `pre`, `a`, `ul`, `ol`, `li`. İzinli öznitelikler `href`, `rel`, `target`. `http`, `https` ve `mailto` dışı `href` kalkar. `http` ve `https` yeni sekmede `rel="noopener noreferrer"` alır.
+`renderMessageMarkdown` is a pure function. `markdown-it` runs with `html: false`, and the heading, blockquote, hr, lheading, image and table rules are turned off. The output goes through DOMPurify. The allowed tags are `p`, `br`, `strong`, `em`, `code`, `pre`, `a`, `ul`, `ol`, `li`. The allowed attributes are `href`, `rel`, `target`. An `href` other than `http`, `https` and `mailto` is removed. `http` and `https` open in a new tab with `rel="noopener noreferrer"`.
 
-`MessageBody` bu string'i basar. `MessageStream` satırı, canlı eklenen satır ve `ThreadCard` kök ile yanıtı bunu kullanır. Boş gövde bileşen basmaz. `vue/no-v-html` bu tek bağda, sanitize edilmiş string'i adlandıran bir istisna ister.
+`MessageBody` prints this string. The `MessageStream` row, the live-added row, and the `ThreadCard` root and reply use it. An empty body renders no component. `vue/no-v-html` asks for one exception at this single binding, naming the sanitized string.
 
 ```mermaid
 flowchart TD
-  subgraph write [Yazma]
+  subgraph write [Write]
     MC[MessageComposer compact]
-    TC[ThreadComposer govde]
+    TC[ThreadComposer body]
     Field[RichMessageField TipTap]
     MD[markdown string]
-    Zod[mevcut body semasi]
+    Zod[existing body schema]
     Post[POST messages]
     MC --> Field
     TC --> Field
@@ -70,8 +70,8 @@ flowchart TD
     MD --> Zod
     Zod --> Post
   end
-  subgraph read [Okuma]
-    Http[liste ve create yaniti]
+  subgraph read [Read]
+    Http[list and create response]
     Live[message.created]
     Render[renderMessageMarkdown]
     Body[MessageBody]
@@ -87,20 +87,20 @@ flowchart TD
   end
 ```
 
-### Stil
+### Style
 
-Alan scoped CSS ile çizilir. `style` ve `:style` kullanılmaz. `.ProseMirror` rengi ve kod zemini Naive metin ve yüzey değişkenlerinden gelir. Biçim kontrollerinin metinleri `en` ve `tr` içine eklenir.
+The field is drawn with scoped CSS. `style` and `:style` are not used. The `.ProseMirror` color and the code background come from the Naive text and surface variables. The texts of the format controls are added to `en` and `tr`.
 
 ## Risks / Trade-offs
 
-- [TipTap'in markdown çıktısı ile `markdown-it` aynı kümede ayrışır] → Küme küçük tutulur. Tarayıcıda kalın, kod bloğu, liste ve link aynı gövdeyle yazılır ve geri okunur.
-- [API her string'i kabul eder] → Renderer HTML'i kapatır, küme dışı kuralları tanımaz, DOMPurify ve şema filtresi uygular.
-- [Eski gövdede `*` veya `#` varsa artık biçim veya düz metin olur] → Geriye dönük dönüştürme yoktur. Düz cümleler cümle olarak kalır.
-- [4000 sınırına işaretler de girer] → Kullanıcı daha az görünür metin yazar. Sayaç eklenmez.
-- [Kod bloğunda Enter gönderirse blok yazılamaz] → Compact Enter yalnız kod bloğunun dışında gönderir.
-- [`panel-directory-shell` textarea yazar] → Bu change o ekranın composer ve gövde basımının yerine geçer. Diğer change'in dosyası düzenlenmez.
-- [Geri alınca yeni mesajlar ham markdown görünür] → Geri alma panel diff'ini geri almaktır. Kayıtlı string geçerliliğini korur.
+- [TipTap's markdown output and `markdown-it` parse the same set differently] → The set is kept small. In the browser, bold, code block, list and link are written with the same body and read back.
+- [The API accepts every string] → The renderer turns HTML off, does not recognize rules outside the set, and applies DOMPurify and a scheme filter.
+- [If an old body has `*` or `#`, it now becomes formatting or plain text] → There is no backward conversion. Plain sentences stay as sentences.
+- [Marks also count toward the 4000 limit] → The user writes less visible text. No counter is added.
+- [If Enter sent inside a code block, the block could not be written] → Compact Enter sends only outside a code block.
+- [`panel-directory-shell` writes a textarea] → This change replaces that screen's composer and body printing. The other change's file is not edited.
+- [On rollback, new messages look like raw markdown] → Rollback is reverting the panel diff. The stored string stays valid.
 
 ## Migration Plan
 
-Şema değişmez. Yalnız panel gider. Dağıtım panel sürümüdür. Geri alma bu değişikliğin panel diff'ini geri almaktır.
+The schema does not change. Only the panel ships. Deployment is a panel release. Rollback is reverting this change's panel diff.

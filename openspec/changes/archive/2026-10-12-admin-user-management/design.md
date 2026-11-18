@@ -2,62 +2,62 @@
 
 ## Context
 
-`User.role` `USER | ADMIN`. `RolesGuard` ve `@Roles(...)` claim rank'ine bakar; `ADMIN`, `USER` gereksinimini karşılar, tersi `403` / `AUTH_INSUFFICIENT_ROLE` olur. Global JWT guard oturumsuz isteği `401` yapar. `GET /auth/me` ve login, `toPublicUser` ile `passwordHash` düşürür. Liste sözleşmesi `createCursorQuerySchema` / `buildCursorPage` ve bildirim listesinde `limit + 1` olarak duruyor. Panelde users route'u, rol meta'sı ve tablo componenti yok; hatalar `errors.<ErrorCode>` ile çevriliyor. Bkz. proposal.md.
+`User.role` is `USER | ADMIN`. `RolesGuard` and `@Roles(...)` check the claim rank; `ADMIN` satisfies a `USER` requirement, and the reverse returns `403` / `AUTH_INSUFFICIENT_ROLE`. The global JWT guard returns `401` for unauthenticated requests. `GET /auth/me` and login drop `passwordHash` through `toPublicUser`. The list contract is `createCursorQuerySchema` / `buildCursorPage`, and the notification list uses `limit + 1`. The panel has no users route, role metadata or table component; errors are translated through `errors.<ErrorCode>`. See proposal.md.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Admin kullanıcı listesi, detay ve isim/rol güncellemesi tek bir users modülünde dursun.
-- Son admin düşürme, sayım ile yazmanın yarışında da `USER_LAST_ADMIN` ile kırılsın.
-- Panel menüsü ve route'u rolü istemcide gizlesin; yetki yine API'de kalsın.
+- Admin user list, detail and name/role update live in a single users module.
+- Demoting the last admin fails with `USER_LAST_ADMIN`, even under a race between the count and the write.
+- The panel menu and route hide the screen from non-admins; authorization stays enforced in the API.
 
 **Non-Goals:**
 
-- Access token'ı düşürme anında iptal etmek. Refresh zaten rolü veritabanından okur.
-- Şema, migration veya `AuthService.register` değişikliği.
+- Revoking access tokens when a role is demoted. Refresh already reads the role from the database.
+- Changes to the schema, migrations or `AuthService.register`.
 
 ## Decisions
 
-### Ayrı users modülü
+### Separate users module
 
-`apps/api/src/users/` controller, service ve DTO'yu tutar. `AppModule` onu import eder. Controller'da iş kuralı yok; Prisma yalnızca servistedir. `@Roles("ADMIN")` üç route'ta da vardır.
+`apps/api/src/users/` holds the controller, service and DTOs. `AppModule` imports it. The controller has no business logic; Prisma is used only in the service. `@Roles("ADMIN")` is on all three routes.
 
-Alternatif: uçları `AuthController` altına koymak. `auth/me` oturan kişiyi, bu uçlar başkasını yönetir.
+Alternative: put the endpoints under `AuthController`. `auth/me` is about the caller; these endpoints manage someone else.
 
-### Sözleşme `@abinest/contracts` içinde
+### Contract in `@abinest/contracts`
 
-Yeni `users` şeması `publicUserSchema` öğesini tekrarlar, liste sorgusunu `createCursorQuerySchema` ile kurar. Sıralanabilir alanlar `createdAt` ve `email`. Filtre: `role` (`USER` | `ADMIN`, opsiyonel) ve `email` (opsiyonel alt dizgi). Güncelleme gövdesi `name` (trim, 1–120 veya `null`) ve `role` alanlarından en az birini ister. `USER_LAST_ADMIN`, `errorCodeSchema` ve `DEFAULT_STATUS_BY_CODE` içinde `409` olur.
+The new `users` schema repeats the `publicUserSchema` fields and builds the list query with `createCursorQuerySchema`. Sortable fields are `createdAt` and `email`. Filters: `role` (`USER` | `ADMIN`, optional) and `email` (optional substring). The update body requires at least one of `name` (trimmed, 1–120 or `null`) and `role`. `USER_LAST_ADMIN` maps to `409` in `errorCodeSchema` and `DEFAULT_STATUS_BY_CODE`.
 
-Alternatif: DTO'yu yalnızca API'de tutmak. Panel aynı şemayla form ve sorgu kurduğu için paylaşılır.
+Alternative: keep the DTOs only in the API. The panel builds its forms and queries from the same schema, so they are shared.
 
-### Liste, bildirim sayfasıyla aynı zarf
+### List uses the same envelope as notifications
 
-Servis `take: limit + 1` ve `buildCursorPage` kullanır. İmleç kullanıcı `id`'sidir. `orderBy`, istenen alandan sonra `id` bağlar; böylece aynı `createdAt` veya e-posta sayfayı kaydırmaz. Varsayılan sıra `createdAt desc`, sonra `id`. E-posta filtresi Prisma `contains` + `mode: insensitive` olur. Yanıt `passwordHash` seçmeden `publicUser` alanlarına map edilir; tarihler ISO string olur.
+The service uses `take: limit + 1` and `buildCursorPage`. The cursor is the user `id`. `orderBy` adds `id` after the requested field so that equal `createdAt` values or emails do not make the page skip rows. The default order is `createdAt desc`, then `id`. The email filter is Prisma `contains` + `mode: insensitive`. The response maps to `publicUser` fields without selecting `passwordHash`; dates become ISO strings.
 
-### Son admin kilidi
+### Last-admin lock
 
-İsim-only güncelleme kilit almaz. Rol `ADMIN` → `USER` olacaksa güncelleme bir transaction içindedir: `role = ADMIN` satırları `FOR UPDATE` ile kilitlenir, hedef satır okunur, hedef dışında admin sayısı sıfırsa `AppException(ErrorCode.USER_LAST_ADMIN)` fırlatılır ve yazılmaz. Sayı en az birse rol güncellenir. İki eşzamanlı düşürme aynı kilit sırasında bekler; ikincisi sıfır kalan admin görür.
+A name-only update takes no lock. If a role is changing from `ADMIN` to `USER`, the update runs in a transaction: the `role = ADMIN` rows are locked with `FOR UPDATE`, the target row is read, and if zero admins remain other than the target, `AppException(ErrorCode.USER_LAST_ADMIN)` is thrown and nothing is written. If at least one remains, the role is updated. Two concurrent demotions wait on the same lock; the second one sees zero remaining admins.
 
-Alternatif: önce `count`, sonra `update`. İki admin birbirini aynı anda düşürebilir.
+Alternative: `count` first, then `update`. Two admins could demote each other at the same time.
 
 ### Panel
 
-`/users` liste ve `/users/:id` detay, `meta.requiresAuth` ve `meta.requiresRole: "ADMIN"`. Guard, oturum rolü yetmiyorsa dashboard'a yollar. Sidebar öğesi `user.role === "ADMIN"` iken eklenir. Liste ve detay TanStack Query ile `src/api/users.api.ts` çağırır; sunucu verisi Pinia'ya yazılmaz. `USER_LAST_ADMIN` metni `en.ts` ve `tr.ts` içine eklenir. Tablo primitivi yoksa shadcn table eklenir; sayfalama imleçle "daha fazla" olur.
+`/users` (list) and `/users/:id` (detail) use `meta.requiresAuth` and `meta.requiresRole: "ADMIN"`. If the session role is not sufficient, the guard redirects to the dashboard. The sidebar item is added when `user.role === "ADMIN"`. The list and detail call `src/api/users.api.ts` through TanStack Query; server data is not written to Pinia. The `USER_LAST_ADMIN` text is added to `en.ts` and `tr.ts`. If there is no table primitive, a shadcn table is added; pagination is "load more" through the cursor.
 
-Bruno: `bruno/users/` altında list, get, update.
+Bruno: list, get and update under `bruno/users/`.
 
 ## Risks / Trade-offs
 
-- [Düşürülen adminin access token'ı süre dolana kadar `ADMIN` claim'i taşır] → Refresh yeni rolü basar. Bu değişiklik oturum iptal etmez.
-- [İstemci menüyü gizler, API yine de yetkilidir] → `USER` doğrudan URL açsa da guard ve API `403` üretir.
-- [`FOR UPDATE` tüm admin satırlarını kilitler] → Admin sayısı küçüktür. İsim güncellemesi bu kilide girmez.
+- [A demoted admin's access token still carries the `ADMIN` claim until it expires] → Refresh issues the new role. This change does not revoke sessions.
+- [The client hides the menu, but the API still enforces authorization] → A `USER` who opens the URL directly gets a guard redirect, and the API returns `403`.
+- [`FOR UPDATE` locks all admin rows] → The number of admins is small. A name update does not take this lock.
 
 ## Migration Plan
 
-1. Sözleşme ve hata kodu, ardından API ve panel birlikte çıkar. Şema değişmediği için migration yoktur.
-2. Geri alma: users modülünü, panel route'unu ve hata kodunu çıkarmak yeter. Mevcut roller durur.
+1. The contract and error code ship first, then the API and panel together. The schema does not change, so there is no migration.
+2. Rollback: removing the users module, the panel route and the error code is enough. Existing roles stay.
 
 ## Open Questions
 
-Yok.
+None.

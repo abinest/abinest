@@ -1,23 +1,23 @@
 # Tasks
 
-## 1. Ortak metin ve kural
+## 1. Shared text and rule
 
-- [x] 1.1 `useErrorToast` dosyasını `useErrorMessage` yap. `show`, `useMessage` ve `h` kalksın; `messageFor` kalsın. `LoginView`, `RegisterView`, `UserMenu` dışındaki mevcut çağıranlar (`ProjectsListView`, `ProjectDetailView`, `ProjectCreateView`, `UsersListView`, `UserDetailView`) yeni adı içe aktarsın. `apps/panel/src` içinde `useErrorToast` ve `message.error` kalmadığını doğrula.
-- [x] 1.2 `en.ts` ve `tr.ts` içine `auth.signedIn`, `auth.signedUp`, `auth.signedOut`, `projects.created`, `projects.saved`, `projects.deleted` ve `users.saved` anahtarlarını ekle. İki dosyada da yedi anahtarın durduğunu doğrula.
-- [x] 1.3 `.cursor/rules/panel.mdc` UI bölümüne yazma geri bildirimi ilkesini ekle: kontrol meşgul hali, hata sayfa akışında `NText` ve `errors.<code>`, başarı `useMessage().success` ve işlemi adlandıran i18n anahtarı. Okuma, alan doğrulaması, tema ve dil başarı mesajı üretmesin. Yeni composable olmasın. Dosyada bu üçünün durduğunu doğrula.
+- [x] 1.1 Rename `useErrorToast` to `useErrorMessage`. Remove `show`, `useMessage` and `h`; keep `messageFor`. Existing callers other than `LoginView`, `RegisterView` and `UserMenu` (`ProjectsListView`, `ProjectDetailView`, `ProjectCreateView`, `UsersListView`, `UserDetailView`) import the new name. Verify that neither `useErrorToast` nor `message.error` remains in `apps/panel/src`.
+- [x] 1.2 Add the keys `auth.signedIn`, `auth.signedUp`, `auth.signedOut`, `projects.created`, `projects.saved`, `projects.deleted` and `users.saved` to `en.ts` and `tr.ts`. Verify that all seven keys exist in both files.
+- [x] 1.3 Add the write-feedback principle to the UI section of `.cursor/rules/panel.mdc`: the control shows a busy state; errors stay in the page flow as `NText` with `errors.<code>`; success uses `useMessage().success` with an i18n key that names the action. Reads, field validation, theme and locale must not produce a success message. No new composable. Verify that all three are present in the file.
 
-## 2. Oturum yazmaları
+## 2. Session writes
 
-- [x] 2.1 `LoginView` gönderim hatasını form akışında `NText type="error"` ile göstersin, metin `messageFor` olsun, yeni deneme ve başarıda temizlensin. Başarıda `useMessage().success(t("auth.signedIn"))` çağrılsın. Buton `:loading` kalsın. Şablonda yüzen hata kalmadığını ve başarı çağrısının durduğunu doğrula.
-- [x] 2.2 `RegisterView` aynı hata düzenini kullansın ve başarıda `auth.signedUp` göstersin. Buton `:loading` kalsın. Şablonda yüzen hata kalmadığını ve başarı çağrısının durduğunu doğrula.
-- [x] 2.3 `UserMenu` çıkış sürerken hesap butonunu `:loading` yapsın. `logout()` döndükten sonra `auth.signedOut` başarı mesajını göstersin. `auth.store` çıkış hatasını yutmaya devam etsin ve `useMessage` çağırmasın. Butonun meşgul hali, başarı çağrısı ve store'daki `catch` durduğunu doğrula.
+- [x] 2.1 `LoginView` shows the submit error in the form flow with `NText type="error"`, the text comes from `messageFor`, and it is cleared on a new attempt and on success. On success call `useMessage().success(t("auth.signedIn"))`. The button stays `:loading`. Verify that no floating error remains in the template and that the success call is present.
+- [x] 2.2 `RegisterView` uses the same error layout and shows `auth.signedUp` on success. The button stays `:loading`. Verify that no floating error remains in the template and that the success call is present.
+- [x] 2.3 `UserMenu` sets the account button to `:loading` while sign-out is in progress. After `logout()` returns, it shows the `auth.signedOut` success message. `auth.store` keeps swallowing the sign-out error and does not call `useMessage`. Verify the busy button, the success call, and the `catch` in the store.
 
-## 3. Proje ve kullanıcı yazmaları
+## 3. Project and user writes
 
-- [x] 3.1 `ProjectCreateView` hatayı form akışında `NText` ile göstersin, yeni deneme ve başarıda temizlesin. Başarıda, detay rotasına gitmeden `projects.created` göstersin. Buton `:loading` kalsın. Hata metninin ve başarı çağrısının durduğunu doğrula.
-- [x] 3.2 `ProjectDetailView` güncelleme ve silme için ayrı hata ref'i tutsun. Her hata kendi kontrolünün yanında `NText` olsun. Başarıda ilgili ref temizlensin ve `projects.saved` veya `projects.deleted` gösterilsin. Ad değişince yeni slug'a gidiş ve silme sonrası listeye dönüş kalsın. İki ref'in ve iki başarı anahtarının durduğunu doğrula.
-- [x] 3.3 `UserDetailView` güncelleme hatasını form akışında `NText` ile göstersin, yeni deneme ve başarıda temizlesin. Başarıda `users.saved` göstersin. Buton `:loading` kalsın. Okuma hatasının mevcut `NText` düzeni kalsın. Yazma hatası metninin ve başarı çağrısının durduğunu doğrula.
+- [x] 3.1 `ProjectCreateView` shows the error with `NText` in the form flow, and clears it on a new attempt and on success. On success, show `projects.created` before navigating to the detail route. The button stays `:loading`. Verify the error text and the success call.
+- [x] 3.2 `ProjectDetailView` keeps a separate error ref for update and for delete. Each error is an `NText` next to its own control. On success, clear the relevant ref and show `projects.saved` or `projects.deleted`. Keep navigation to the new slug after a name change and the return to the list after delete. Verify the two refs and the two success keys.
+- [x] 3.3 `UserDetailView` shows the update error with `NText` in the form flow, and clears it on a new attempt and on success. On success show `users.saved`. The button stays `:loading`. The existing `NText` layout for read errors stays. Verify the write-error text and the success call.
 
-## 4. Doğrulama
+## 4. Verification
 
-- [ ] 4.1 `pnpm --filter @abinest/panel typecheck` geçtiğini doğrula. Giriş hatası, proje kaydı, proje oluşturma, proje silme ve kullanıcı kaydında butonun meşgul olduğunu, hatanın sayfada kaldığını ve başarının kısa onay olarak göründüğünü tarayıcıda doğrula.
+- [ ] 4.1 Verify that `pnpm --filter @abinest/panel typecheck` passes. In the browser, verify that the button is busy during sign-in, project save, project create, project delete and user save, that the error stays on the page, and that success appears as a short confirmation.

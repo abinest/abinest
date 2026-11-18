@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Birinci parti sunucu eklentilerinin diskteki manifest ile tanımlanmasını, aynı API process’inde yüklenmesini, enable durumunun veritabanında kalmasını ve session’lı HTTP kapısından sunulmasını tanımlar.
+Defines how first-party server plugins are described by an on-disk manifest, loaded in the same API process, have their enable state persisted in the database, and are served through the session-guarded HTTP gate.
 
 ## Requirements
 

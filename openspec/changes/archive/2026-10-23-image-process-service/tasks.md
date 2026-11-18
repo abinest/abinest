@@ -1,18 +1,18 @@
 # Tasks
 
-## 1. Sözleşme ve bağımlılık
+## 1. Contract and dependency
 
-- [x] 1.1 `packages/contracts/src/errors/error-code.ts` içine `IMAGE_PROCESS_FAILED` ekle; `DEFAULT_STATUS_BY_CODE` için 422 ata. `pnpm --filter @abinest/contracts typecheck` geçtiğini doğrula.
-- [x] 1.2 Panel `en.ts` / `tr.ts` `errors.IMAGE_PROCESS_FAILED` mesajlarını ekle. Anahtarların durduğunu doğrula.
-- [x] 1.3 `@abinest/api` altına `sharp` ekle (`pnpm --filter @abinest/api add sharp` ve gerekirse `@types`). `pnpm --filter @abinest/api typecheck` sharp import'u derlenecek şekilde geçsin (henüz kullanılmasa da paket çözülsün).
+- [x] 1.1 Add `IMAGE_PROCESS_FAILED` to `packages/contracts/src/errors/error-code.ts`; assign 422 in `DEFAULT_STATUS_BY_CODE`. Verify that `pnpm --filter @abinest/contracts typecheck` passes.
+- [x] 1.2 Add the panel `en.ts` / `tr.ts` `errors.IMAGE_PROCESS_FAILED` messages. Verify that the keys exist.
+- [x] 1.3 Add `sharp` under `@abinest/api` (`pnpm --filter @abinest/api add sharp` and `@types` if needed). `pnpm --filter @abinest/api typecheck` should pass such that the sharp import compiles (the package should resolve even though it is not used yet).
 
-## 2. Image process modülü
+## 2. Image process module
 
-- [x] 2.1 `apps/api/src/image-process/image-profiles.ts` içinde `thumb` / `sm` / `md` / `lg` katalog sabitlerini (geometry, fit, webp, quality 80) tanımla. Tipleri `image-process.types.ts` içinde tut (`ImageProfileName`, `ImageVariant`). Katalog isimlerinin dört profil olduğunu typecheck ile doğrula.
-- [x] 2.2 `ImageProcessService.process(buffer, profiles)` uygula: boş / unknown / duplicate → `VALIDATION_FAILED`; decode/encode fail → `IMAGE_PROCESS_FAILED` (kısmi sonuç yok); başarıda sıra korunmuş `ImageVariant[]` (`mimeType` `image/webp`, `byteSize`, `width`, `height`). EXIF `rotate`, `withoutEnlargement`, animasyonda ilk kare. `ImageProcessModule` export etsin; controller olmasın.
-- [x] 2.3 `image-process.service.spec.ts`: geçerli PNG/JPEG fixture ile `["sm","lg"]` sırası ve webp çıktısı; boş liste, unknown, duplicate → `VALIDATION_FAILED`; non-image buffer → `IMAGE_PROCESS_FAILED`. `pnpm --filter @abinest/api test -- image-process.service.spec.ts` geçtiğini doğrula.
+- [x] 2.1 In `apps/api/src/image-process/image-profiles.ts`, define the `thumb` / `sm` / `md` / `lg` catalog constants (geometry, fit, webp, quality 80). Keep the types in `image-process.types.ts` (`ImageProfileName`, `ImageVariant`). Verify with typecheck that the catalog names are the four profiles.
+- [x] 2.2 Implement `ImageProcessService.process(buffer, profiles)`: empty / unknown / duplicate → `VALIDATION_FAILED`; decode/encode failure → `IMAGE_PROCESS_FAILED` (no partial result); on success an order-preserving `ImageVariant[]` (`mimeType` `image/webp`, `byteSize`, `width`, `height`). EXIF `rotate`, `withoutEnlargement`, first frame for animation. `ImageProcessModule` should export it; there should be no controller.
+- [x] 2.3 `image-process.service.spec.ts`: with a valid PNG/JPEG fixture, the `["sm","lg"]` order and webp output; empty list, unknown, duplicate → `VALIDATION_FAILED`; non-image buffer → `IMAGE_PROCESS_FAILED`. Verify that `pnpm --filter @abinest/api test -- image-process.service.spec.ts` passes.
 
-## 3. Kablo ve doğrulama
+## 3. Wiring and verification
 
-- [x] 3.1 `AppModule` `ImageProcessModule` import etsin (`STORAGE_ENABLED`'e bağlı olmasın). Files/upload hook ekleme. `pnpm --filter @abinest/api typecheck` geçtiğini doğrula.
-- [x] 3.2 `pnpm --filter @abinest/contracts typecheck`, `pnpm --filter @abinest/api typecheck` ve `pnpm --filter @abinest/api test -- image-process.service.spec.ts` geçtiğini doğrula.
+- [x] 3.1 `AppModule` should import `ImageProcessModule` (not tied to `STORAGE_ENABLED`). Do not add a Files/upload hook. Verify that `pnpm --filter @abinest/api typecheck` passes.
+- [x] 3.2 Verify that `pnpm --filter @abinest/contracts typecheck`, `pnpm --filter @abinest/api typecheck` and `pnpm --filter @abinest/api test -- image-process.service.spec.ts` pass.

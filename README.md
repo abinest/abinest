@@ -1,143 +1,143 @@
 # abinest
 
-Proje içi çalışma alanı. Giriş yapmış bir kullanıcı proje açar, başkalarını e-posta ile davet eder ve iş o projenin içinde döner.
+An in-project workspace. A signed-in user opens a project, invites others by email, and the work happens inside that project.
 
 ```
-  Proje
-    |-- uyeler
-    |-- kanallar --> sohbet
+  Project
+    |-- members
+    |-- channels --> chat
 ```
 
-- **Üyeler.** Projeyi açan kişi ilk üyedir. Üye, bir e-posta adresini davet eder. Davet kabul edilince üyelik başlar. İçeriği yalnızca üyeler görür.
-- **Kanallar ve sohbet.** Kanal, projenin odasıdır. Mesajlar kanalda zaman sırasıyla akar. Düz metindir. Yazar kendi mesajını düzenler ve siler.
+- **Members.** The person who opens the project is the first member. A member invites an email address. Membership starts when the invitation is accepted. Only members can see the content.
+- **Channels and chat.** A channel is a room of the project. Messages flow in a channel in chronological order. They are plain text. The author edits and deletes their own messages.
 
 ---
 
 ## Stack
 
-| Katman        | Teknoloji                                             |
-| ------------- | ----------------------------------------------------- |
-| Monorepo      | pnpm workspaces + Turborepo                           |
-| API           | NestJS + Prisma (PostgreSQL)                          |
-| Panel         | Vue 3 SPA (Vite + Naive UI)                           |
-| Contracts     | Zod-first `@abinest/contracts` (tek doğruluk kaynağı) |
-| Queue / cache | Redis + BullMQ                                        |
-| Storage       | S3 uyumlu (MinIO / AWS S3)                            |
-| Mail          | SMTP + MJML                                           |
-| Logging       | Pino (`@abinest/logger`)                              |
-| CI / release  | GitHub Actions + Changesets + GHCR                    |
+| Layer         | Technology                                              |
+| ------------- | ------------------------------------------------------- |
+| Monorepo      | pnpm workspaces + Turborepo                             |
+| API           | NestJS + Prisma (PostgreSQL)                            |
+| Panel         | Vue 3 SPA (Vite + Naive UI)                             |
+| Contracts     | Zod-first `@abinest/contracts` (single source of truth) |
+| Queue / cache | Redis + BullMQ                                          |
+| Storage       | S3-compatible (MinIO / AWS S3)                          |
+| Mail          | SMTP + MJML                                             |
+| Logging       | Pino (`@abinest/logger`)                                |
+| CI / release  | GitHub Actions + Changesets + GHCR                      |
 
-**Gereksinimler:** Node `>= 22.19`, pnpm `>= 10`.
+**Requirements:** Node `>= 22.19`, pnpm `>= 10`.
 
 ---
 
-## Repo yapısı
+## Repo structure
 
 ```
 apps/
   api/          NestJS API (+ Prisma, mail, storage, notifications)
-  panel/        Vue 3 paneli
+  panel/        Vue 3 panel
 packages/
-  contracts/    Zod şemaları, ErrorCode, pagination zarfları
+  contracts/    Zod schemas, ErrorCode, pagination envelopes
   logger/       Pino wrapper
   eslint-config/
   tsconfig/
-infra/docker/   Dockerfile'lar + Swarm stack
+infra/docker/   Dockerfiles + Swarm stack
 .github/workflows/
-bruno/          API koleksiyonu
+bruno/          API collection
 ```
 
-Paket adları `@abinest/*` şeklindedir (`@abinest/api`, `@abinest/panel`, …).
+Package names follow the `@abinest/*` pattern (`@abinest/api`, `@abinest/panel`, …).
 
 ---
 
-## Lokal çalıştırma
+## Running locally
 
-### 1. Bağımlılıklar
+### 1. Dependencies
 
 ```bash
 pnpm install
 ```
 
-### 2. Ortam dosyaları
+### 2. Environment files
 
 ```bash
 cp apps/api/.env.example apps/api/.env
 cp apps/panel/.env.example apps/panel/.env
 ```
 
-API `.env` içinde gerçek `DATABASE_URL` ve `JWT_ACCESS_SECRET` (≥ 32 karakter) gerekir.
-Storage, mail ve notification kapalı başlar (`STORAGE_ENABLED`, `MAIL_ENABLED`, `NOTIFICATION_ENABLED`).
-E-posta bildirimi için `MAIL_ENABLED=true` ve `NOTIFICATION_EMAIL_ENABLED=true` birlikte gerekir.
+The API `.env` needs a real `DATABASE_URL` and `JWT_ACCESS_SECRET` (≥ 32 characters).
+Storage, mail and notification start disabled (`STORAGE_ENABLED`, `MAIL_ENABLED`, `NOTIFICATION_ENABLED`).
+Email notifications require both `MAIL_ENABLED=true` and `NOTIFICATION_EMAIL_ENABLED=true`.
 
-Postgres yerel olarak ayakta olmalıdır. Redis, MinIO ve Mailpit yalnızca ilgili bayrak açılınca gerekir.
+Postgres must be running locally. Redis, MinIO and Mailpit are only needed when the related flag is enabled.
 
-### 3. Veritabanı
+### 3. Database
 
 ```bash
 pnpm --filter @abinest/api db:generate
 pnpm --filter @abinest/api db:migrate
-# isteğe bağlı:
+# optional:
 pnpm --filter @abinest/api db:seed
 ```
 
-### 4. Geliştirme sunucuları
+### 4. Development servers
 
 ```bash
 pnpm dev          # API (http://localhost:3000) + panel (http://localhost:5173)
 
-# veya ayrı ayrı
+# or separately
 pnpm api:dev      # http://localhost:3000
 pnpm panel:dev    # http://localhost:5173  (/api → API proxy)
 ```
 
-Panel, Vite üzerinden `/api` yolunu API'ye proxy eder. `VITE_API_BASE_URL=/api/v1` same-origin akış içindir.
+The panel proxies the `/api` path to the API through Vite. `VITE_API_BASE_URL=/api/v1` is for the same-origin flow.
 
-### Sık kullanılan scriptler
+### Common scripts
 
-| Komut                               | Açıklama               |
-| ----------------------------------- | ---------------------- |
-| `pnpm lint` / `pnpm lint:fix`       | ESLint                 |
-| `pnpm format` / `pnpm format:check` | Prettier               |
-| `pnpm typecheck`                    | Turbo typecheck        |
-| `pnpm test`                         | Turbo test             |
-| `pnpm build`                        | Tüm paketleri derle    |
-| `pnpm changeset`                    | Changeset ekle         |
-| `pnpm changeset:version`            | Sürüm + CHANGELOG bump |
-| `pnpm release`                      | Tag (`X.Y.Z`) + push   |
+| Command                             | Description                |
+| ----------------------------------- | -------------------------- |
+| `pnpm lint` / `pnpm lint:fix`       | ESLint                     |
+| `pnpm format` / `pnpm format:check` | Prettier                   |
+| `pnpm typecheck`                    | Turbo typecheck            |
+| `pnpm test`                         | Turbo test                 |
+| `pnpm build`                        | Build all packages         |
+| `pnpm changeset`                    | Add a changeset            |
+| `pnpm changeset:version`            | Version + CHANGELOG bump   |
+| `pnpm release`                      | Tag (`X.Y.Z`) + push       |
 
 ---
 
-## Uygulamalar
+## Applications
 
 ### API (`apps/api`)
 
-- NestJS, Zod validation, RFC 7807 problem+json, paylaşılan `ErrorCode`
+- NestJS, Zod validation, RFC 7807 problem+json, shared `ErrorCode`
 - Auth: JWT access + refresh rotation (`register`, `login`, `refresh`, `logout`, `me`)
-- Platform rolleri: `USER` | `ADMIN`. Proje içi yetki bundan ayrıdır ve üyelikle gelir
-- Storage, mail ve notifications env ile açılır
-- Env şeması: `apps/api/src/config/env.schema.ts`
+- Platform roles: `USER` | `ADMIN`. In-project authorization is separate and comes with membership
+- Storage, mail and notifications are enabled through env
+- Env schema: `apps/api/src/config/env.schema.ts`
 
-Bruno koleksiyonu: `bruno/`.
+Bruno collection: `bruno/`.
 
 ### Panel (`apps/panel`)
 
-- Giriş, kayıt ve uygulama kabuğu (sidebar / topbar), light/dark
-- Pinia (oturum, tema) + TanStack Query (sunucu durumu)
+- Sign-in, sign-up and the app shell (sidebar / topbar), light/dark
+- Pinia (session, theme) + TanStack Query (server state)
 - Runtime config: `/env.js` → `window.__ENV__`
-- Dev'de Vite `/api` proxy; prod'da nginx aynı deseni kullanır
+- In dev, Vite proxies `/api`; in prod, nginx uses the same pattern
 
 ---
 
-## Ortam
+## Environments
 
-| Ortam     | Amaç                             |
-| --------- | -------------------------------- |
-| `dev`     | Lokal; Mailpit, seed, hot-reload |
-| `staging` | Prod-benzeri; test anahtarları   |
-| `prod`    | Canlı                            |
+| Environment | Purpose                           |
+| ----------- | --------------------------------- |
+| `dev`       | Local; Mailpit, seed, hot-reload  |
+| `staging`   | Prod-like; test keys              |
+| `prod`      | Live                              |
 
-Repoda yalnızca `.env.example` dosyaları commit edilir.
+Only `.env.example` files are committed to the repo.
 
 - [`apps/api/.env.example`](./apps/api/.env.example)
 - [`apps/panel/.env.example`](./apps/panel/.env.example)
@@ -145,69 +145,69 @@ Repoda yalnızca `.env.example` dosyaları commit edilir.
 
 ---
 
-## Docker ve sürüm
+## Docker and releases
 
-İmajlar: `infra/docker/api/Dockerfile`, `infra/docker/panel/Dockerfile`.
+Images: `infra/docker/api/Dockerfile`, `infra/docker/panel/Dockerfile`.
 
-`main` üzerindeki [`.github/workflows/build.yml`](./.github/workflows/build.yml) değişen paketleri derler.
-Tag akışı: `pnpm changeset` → `pnpm changeset:version` → commit → `pnpm release`.
-[`.github/workflows/release.yml`](./.github/workflows/release.yml) `api` ve `panel` imajlarını GHCR'ye gönderir; ayrıca `packages/*` altındaki paketleri GitHub Packages'a yayınlar (tag ile paket sürümleri eşleşmezse job başlamadan fail olur).
+[`.github/workflows/build.yml`](./.github/workflows/build.yml) on `main` builds the changed packages.
+Tag flow: `pnpm changeset` → `pnpm changeset:version` → commit → `pnpm release`.
+[`.github/workflows/release.yml`](./.github/workflows/release.yml) pushes the `api` and `panel` images to GHCR; it also publishes the packages under `packages/*` to GitHub Packages (if the package versions do not match the tag, the job fails before it starts).
 
-Changesets, `@abinest/*` paketlerini birlikte bump eder. Root `package.json` `version` alanı tag kaynağıdır.
+Changesets bumps the `@abinest/*` packages together. The root `package.json` `version` field is the source of the tag.
 
 ### Release
 
-1. **Hazırlık:** `main` güncel ve working tree temiz olsun. `pnpm exec turbo run lint`, `pnpm typecheck` ve `pnpm test` geçmeli.
-2. **Changeset ekle:** `pnpm changeset` çalıştır, değişen paketleri ve bump türünü (patch / minor / major) seç, özeti yaz. Oluşan `.changeset/*.md` dosyasını commit'le. Paketler tek grupta (`fixed`) olduğu için hepsi aynı sürüme çıkar.
-3. **Sürümü yükselt:** `pnpm changeset:version` çalıştır. `packages/*`, `apps/*` ve `plugins/*` sürümleri ile `CHANGELOG.md` dosyaları güncellenir.
-4. **Root sürümünü eşitle:** Root `package.json` `version` alanını Changesets bump etmez; elle aynı sürüme (`X.Y.Z`) çek. Tag bu alandan üretilir ve release workflow'u paket sürümleri tag ile eşleşmezse fail olur.
-5. **Commit'le:** `git commit -am "Release X.Y.Z"`. Working tree temiz olmalı.
-6. **Tag at ve push et:** `pnpm release` çalıştır. `X.Y.Z` tag'ini (başında `v` yok) oluşturur, `HEAD` ve tag'i `origin`'e gönderir.
-7. **Workflow'u izle** (GitHub → Actions → Release):
-   - `publish-packages`: sürümleri tag ile karşılaştırır, `packages/*` paketlerini GitHub Packages'a yayınlar.
-   - `github-release`: paket yayınından sonra `CHANGELOG.md` notlarıyla GitHub Release'i oluşturur. Image onayını beklemez.
-   - `build-and-push`: `docker-release` environment'ında onay bekler. **Review deployments** ile onaylayınca `api` ve `panel` imajları GHCR'ye gider.
-8. **Doğrula:** Repo → Packages altında altı paketi, Releases altında `X.Y.Z` sürümünü ve onaydan sonra GHCR imajlarını kontrol et.
+1. **Prepare:** `main` is up to date and the working tree is clean. `pnpm exec turbo run lint`, `pnpm typecheck` and `pnpm test` must pass.
+2. **Add a changeset:** run `pnpm changeset`, select the changed packages and the bump type (patch / minor / major), and write the summary. Commit the resulting `.changeset/*.md` file. Because the packages are in a single group (`fixed`), they all get the same version.
+3. **Bump the version:** run `pnpm changeset:version`. The `packages/*`, `apps/*` and `plugins/*` versions and the `CHANGELOG.md` files are updated.
+4. **Sync the root version:** Changesets does not bump the root `package.json` `version` field; set it manually to the same version (`X.Y.Z`). The tag is generated from this field, and the release workflow fails if the package versions do not match the tag.
+5. **Commit:** `git commit -am "Release X.Y.Z"`. The working tree must be clean.
+6. **Tag and push:** run `pnpm release`. It creates the `X.Y.Z` tag (no leading `v`) and pushes `HEAD` and the tag to `origin`.
+7. **Watch the workflow** (GitHub → Actions → Release):
+   - `publish-packages`: compares the versions with the tag and publishes the `packages/*` packages to GitHub Packages.
+   - `github-release`: after the packages are published, creates the GitHub Release with the `CHANGELOG.md` notes. It does not wait for image approval.
+   - `build-and-push`: waits for approval in the `docker-release` environment. Once approved with **Review deployments**, the `api` and `panel` images go to GHCR.
+8. **Verify:** check the six packages under Repo → Packages, the `X.Y.Z` release under Releases, and, after approval, the GHCR images.
 
-Hata olursa: yayınlanmış bir paket sürümü ezilemez, düzeltmeyi yeni bir patch sürümüyle çıkar. Job'ı yeniden çalıştırmak güvenlidir; zaten yayınlanmış sürümler atlanır.
+If something goes wrong: a published package version cannot be overwritten, so ship the fix as a new patch version. Re-running the job is safe; versions that are already published are skipped.
 
 ---
 
-## Paketleri kullanma
+## Using the packages
 
-`packages/*` paketleri (`@abinest/contracts`, `logger`, `plugin-sdk-server`, `plugin-sdk-panel`, `cli`, `eslint-config`, `tsconfig`) GitHub Packages npm registry'sine yayınlanır (`https://npm.pkg.github.com`). Repo private olduğu için paketlere yalnız `abinest` org üyeleri erişir; GitHub Packages public paketlerde bile token ister.
+The `packages/*` packages (`@abinest/contracts`, `logger`, `plugin-sdk-server`, `plugin-sdk-panel`, `cli`, `eslint-config`, `tsconfig`) are published to the GitHub Packages npm registry (`https://npm.pkg.github.com`). Because the repo is private, only members of the `abinest` org can access the packages; GitHub Packages asks for a token even for public packages.
 
-1. `read:packages` yetkisi olan bir PAT (classic) oluşturun ve `GITHUB_TOKEN` ortam değişkenine koyun.
-2. Projenizin `.npmrc` dosyasına ekleyin:
+1. Create a PAT (classic) with the `read:packages` scope and put it in the `GITHUB_TOKEN` environment variable.
+2. Add this to your project's `.npmrc` file:
 
    ```
    @abinest:registry=https://npm.pkg.github.com
    //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
    ```
 
-3. Kurun:
+3. Install:
 
    ```bash
    pnpm add @abinest/plugin-sdk-server
-   pnpm add @abinest/plugin-sdk-panel   # yalnız panel UI giriş noktası (`ui: true`) olan pluginler için
+   pnpm add @abinest/plugin-sdk-panel   # only for plugins that have a panel UI entry point (`ui: true`)
    pnpm add -D @abinest/cli
    ```
 
-Scope satırı zorunludur: `@abinest/cli` bağımlılıkları (`@abinest/logger` vb.) de aynı registry'den çözülür.
+The scope line is required: the `@abinest/cli` dependencies (`@abinest/logger`, etc.) are also resolved from the same registry.
 
-### Plugin arşivi oluşturma (`abinest pack`)
+### Building a plugin archive (`abinest pack`)
 
-`abinest build` server girişini (`src/index.ts`) bağımlılıklarıyla birlikte tek bir `dist/index.js` içine gömer. Yalnız Node.js yerleşik modülleri dışarıda kalır; bundle `node_modules` olmadan çalışır. Native addon (`.node`) desteklenmez. Source map `dist/index.js.map` olarak yazılır, minify yapılmaz.
+`abinest build` bundles the server entry (`src/index.ts`) together with its dependencies into a single `dist/index.js`. Only Node.js built-in modules stay external; the bundle runs without `node_modules`. Native addons (`.node`) are not supported. The source map is written as `dist/index.js.map`, and nothing is minified.
 
-`abinest build`, `watch` ve `pack` Prisma CLI'ı çağırmaz. Plugin kaynağı üretilmiş Prisma client'ını import ediyorsa `prisma generate --config prisma.config.ts` adımını plugin geliştiricisi build'den önce kendisi çalıştırır (örneğin `build` ve `dev` script'lerinin başında).
+`abinest build`, `watch` and `pack` do not call the Prisma CLI. If the plugin source imports a generated Prisma client, the plugin developer runs the `prisma generate --config prisma.config.ts` step before the build (for example at the start of the `build` and `dev` scripts).
 
-`plugin.json` içinde `engines.core` ve `engines.sdk` zorunludur. İkisi de geçerli bir semver aralığıdır (`^0.1.0`, `>=0.1.0 <1.0.0`, `*`). Eksik, boş ya da geçersiz bir aralık manifesti reddettirir: host plugin'i atlar, `abinest build`, `watch` ve `pack` hata verir. Manifest şeması `@abinest/contracts` içindeki `pluginManifestSchema`'dır.
+`engines.core` and `engines.sdk` are required in `plugin.json`. Both are valid semver ranges (`^0.1.0`, `>=0.1.0 <1.0.0`, `*`). A missing, empty or invalid range gets the manifest rejected: the host skips the plugin, and `abinest build`, `watch` and `pack` fail. The manifest schema is `pluginManifestSchema` in `@abinest/contracts`.
 
-Aralıklar uygulanır:
+The ranges are enforced:
 
-- **Host (launch):** `engines.core` host'un `@abinest/api` sürümüyle, `engines.sdk` host'ta kurulu `@abinest/plugin-sdk-server` sürümüyle karşılaştırılır. Bu kontrol boot'ta, `PATCH` ile enable'da ve reload'da yapılır. Sürümün yalnız `major.minor.patch` kısmı karşılaştırılır; `0.1.0-snapshot-…` sürümü `0.1.0` sayılır ve `^0.1.0`'ı karşılar. Uymayan bir plugin başlatılmaz ve uyarı loglanır (`engines.core ^0.2.0 is not satisfied by host core 0.1.0`). Persona kullanıcısı, şema ve worker oluşmaz. `plugin_installs` satırı ve `enabled` değeri korunur; listede `running: false` görünür. Host sürümü tam olarak `0.0.0` ise (workspace'te çalışan sürümsüz build) kontrol atlanır ve bir kez uyarı verilir.
-- **CLI (`build`, `watch`, `pack`):** `engines.sdk`, plugin kökünden çözülen `@abinest/plugin-sdk-server` sürümüyle aynı kuralla karşılaştırılır. Uymazsa komut hata verir, `dist/` ve arşiv yazılmaz. SDK çözülemezse ya da sürümü `0.0.0` ise uyarı verilir ve build devam eder. CLI `engines.core`'u kontrol etmez.
-- `*` her sürümü karşılar; uyumluluğu bilinçli olarak plugin yazarına bırakır.
+- **Host (launch):** `engines.core` is checked against the host's `@abinest/api` version, and `engines.sdk` against the `@abinest/plugin-sdk-server` version installed on the host. This check runs at boot, on enable via `PATCH`, and on reload. Only the `major.minor.patch` part of the version is compared; a `0.1.0-snapshot-…` version counts as `0.1.0` and satisfies `^0.1.0`. A plugin that does not match is not started and a warning is logged (`engines.core ^0.2.0 is not satisfied by host core 0.1.0`). No persona user, schema or worker is created. The `plugin_installs` row and the `enabled` value are kept; the plugin shows as `running: false` in the list. If the host version is exactly `0.0.0` (an unversioned build running in the workspace), the check is skipped and a warning is given once.
+- **CLI (`build`, `watch`, `pack`):** `engines.sdk` is checked, with the same rule, against the `@abinest/plugin-sdk-server` version resolved from the plugin root. If it does not match, the command fails and neither `dist/` nor the archive is written. If the SDK cannot be resolved or its version is `0.0.0`, a warning is given and the build continues. The CLI does not check `engines.core`.
+- `*` matches every version; it deliberately leaves compatibility to the plugin author.
 
 ```json
 {
@@ -217,45 +217,45 @@ Aralıklar uygulanır:
 }
 ```
 
-`abinest pack` önce `abinest build` ile aynı build'i çalıştırır, sonra yayına hazır bir arşiv üretir. Build hata verirse arşiv yazılmaz.
+`abinest pack` first runs the same build as `abinest build`, then produces a release-ready archive. If the build fails, no archive is written.
 
 ```bash
 abinest pack                  # <plugin>/out/hello-0.0.1.tgz
-abinest pack --out ../dist    # arşivi başka bir klasöre yazar (yoksa oluşturur)
+abinest pack --out ../dist    # writes the archive to another folder (creates it if missing)
 ```
 
-Arşiv adı `plugin.json` içindeki `<id>-<version>` değerinden gelir. İçerik manifest'e göre belirlenir ve dosyalar arşivin kökünde durur:
+The archive name comes from the `<id>-<version>` value in `plugin.json`. The contents are determined by the manifest, and the files sit at the root of the archive:
 
-| Koşul           | Dosyalar                                                           |
+| Condition       | Files                                                              |
 | --------------- | ------------------------------------------------------------------ |
-| her zaman       | `plugin.json`, `dist/index.js`, `dist/index.js.map`                |
-| `ui: true`      | `dist/ui.js`, `dist/ui.css` (varsa)                                |
+| always          | `plugin.json`, `dist/index.js`, `dist/index.js.map`                |
+| `ui: true`      | `dist/ui.js`, `dist/ui.css` (if present)                           |
 | `storage: true` | `prisma.config.ts`, `prisma/schema.prisma`, `prisma/migrations/**` |
 
-Kaynak kod, `node_modules`, `package.json`, gizli dosyalar ve symlink'ler arşive girmez. Aynı dosya içeriği her işletim sisteminde aynı baytları üretir (dosya zamanı, izin ve sıra etkilemez).
+Source code, `node_modules`, `package.json`, hidden files and symlinks do not go into the archive. The same file content produces the same bytes on every operating system (file time, permissions and order have no effect).
 
-Arşivin yanına `<id>-<version>.tgz.sha256` yazılır ve komut digest'i ekrana basar. Dosya `sha256sum` biçimindedir:
+A `<id>-<version>.tgz.sha256` file is written next to the archive and the command prints the digest to the screen. The file is in `sha256sum` format:
 
 ```bash
 sha256sum -c hello-0.0.1.tgz.sha256   # hello-0.0.1.tgz: OK
 ```
 
-Migration'ların kim tarafından uygulanacağı arşivi indirip kuran API değişikliğinin konusudur; `pack` yalnız migration dosyalarını taşır.
+Who applies the migrations is a matter for the API change that downloads and installs the archive; `pack` only carries the migration files.
 
 ---
 
 ## Contracts
 
-`@abinest/contracts` tek kaynaktır: istek ve yanıt Zod şemaları, `ErrorCode`, cursor sayfalama (`limit` / `cursor` / `sort` / `filter` → `{ data, nextCursor, hasMore }`).
+`@abinest/contracts` is the single source: request and response Zod schemas, `ErrorCode`, cursor pagination (`limit` / `cursor` / `sort` / `filter` → `{ data, nextCursor, hasMore }`).
 
-Yeni bir DTO önce contracts'a eklenir. API ve panel oradan türetir.
+A new DTO is added to contracts first. The API and panel derive from there.
 
 ---
 
-## Geliştirme
+## Development
 
-- Yorumlar İngilizce. Kullanıcıya görünen metinler i18n üzerinden gider.
-- Paketler arası bağımlılık `workspace:*`.
-- Görevler kök script'lerle çalışır: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
-- Secret commit edilmez.
-- Cursor kuralları: `.cursor/rules/`.
+- Comments are in English. User-visible text goes through i18n.
+- Cross-package dependencies use `workspace:*`.
+- Tasks run through the root scripts: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- Secrets are never committed.
+- Cursor rules: `.cursor/rules/`.

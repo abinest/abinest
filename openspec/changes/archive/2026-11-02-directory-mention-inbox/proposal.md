@@ -2,34 +2,34 @@
 
 ## Why
 
-`message.mentioned` satırları üyelik bildirimleriyle aynı zilde duruyor. Mention bir odaya aittir; dizin araç çubuğu oda ağacının hemen üstündedir. Zil, mention ile üyelik olayını aynı rozet ve aynı listede saydığı için ikisi birbirinin sayfasını doldurur.
+The `message.mentioned` rows sit in the same bell as the membership notifications. A mention belongs to a room; the directory toolbar is right above the room tree. Since the bell counts a mention and a membership event in the same badge and the same list, the two fill each other's page.
 
 ## What Changes
 
-- Dizin araç çubuğunda, arama ikonunun hemen solunda bir `@` kontrolü açılır. Yalnız `message.mentioned` satırlarını gösterir. Okunmuş ve okunmamış aynı listede, yeniden eskiye durur. Sekme yoktur. Okunmamış satır temanın vurgu rengindedir. Okunmuş satır soluktur. Göz ikonu okunmamış satırda kalır, mesaja gitmeden okundu yapar ve satırı listede bırakır.
-- Satırın ikinci satırı, kabuğun yüklediği dizindeki etikettir: kanal, duyuru ve grupta oda adı, özel odada karşı kişinin adı. Bildirim kaydına oda adı yazılmaz. Özel odanın kayıtlı adı `private` gösterilmez.
-- Satıra basmak kutuyu kapatır, bildirimi okundu yapar ve `/rooms/:roomId/messages/:messageId` açar. Göz rotayı değiştirmez.
-- Zil `message.mentioned` satırını listelemez ve rozetine katmaz. Üyelik ve sonraki genel türler zilde, okunmamış ve okunmuş sekmeleriyle kalır. Zil satırı mesaj rotası açmaz.
-- `GET /notifications` `filter[type]` ve `filter[excludeType]` kazanır. İkisi birlikte gönderilirse istek reddedilir. İkisi de yokken mevcut tüm türler davranışı durur. `filter[unread]` aynı kalır ve tür süzgeciyle birlikte uygulanır.
-- Prisma şeması, migration ve bildirim fan-out verisi değişmez. `data` hâlâ `messageId`, `roomId`, `mentionKind` taşır.
+- In the directory toolbar, immediately to the left of the search icon, an `@` control opens. It shows only `message.mentioned` rows. Read and unread are in the same list, from new to old. There are no tabs. An unread row is in the theme's emphasis color. A read row is dimmed. The eye icon stays on an unread row, marks it read without going to the message and leaves the row in the list.
+- The second line of a row is the label in the directory the shell has loaded: the room name for a channel, announcement and group, the other person's name for a private room. The room name is not written into the notification record. The stored name `private` of a private room is not shown.
+- Pressing a row closes the box, marks the notification read and opens `/rooms/:roomId/messages/:messageId`. The eye does not change the route.
+- The bell does not list `message.mentioned` rows and does not include them in its badge. Membership and later general types stay in the bell, with the unread and read tabs. A bell row does not open a message route.
+- `GET /notifications` gains `filter[type]` and `filter[excludeType]`. If both are sent together, the request is rejected. When neither is present, the existing all-types behavior stands. `filter[unread]` stays the same and is applied together with the type filter.
+- The Prisma schema, the migration and the notification fan-out data do not change. `data` still carries `messageId`, `roomId`, `mentionKind`.
 
-**Non-goals:** kayıtlı İngilizce başlığı yerelleştirmek, mesaj gövdesinden parça göstermek, bildirim listesi rotası, gözü kaldırmak, `project.member_joined` için gezinme, email/SMS.
+**Non-goals:** localizing the stored English title, showing a snippet from the message body, a notification list route, removing the eye, navigation for `project.member_joined`, email/SMS.
 
-`design.md` iki kutunun isteklerini, rozet sayımını ve dizin etiketinin nasıl çözüldüğünü diyagramla göstermelidir.
+`design.md` must show with a diagram the requests of the two boxes, the badge counting and how the directory label is resolved.
 
 ## Capabilities
 
 ### New Capabilities
 
-- (yok)
+- (none)
 
 ### Modified Capabilities
 
-- `notification-inbox`: Liste türe göre süzülür. Zil mention dışlar. `@` kutusu karışık mention listesi, vurgu rengi, göz, dizin etiketi ve permalink açar.
-- `panel-directory-shell`: `@` kontrolü dizin araç çubuğunda, arama ikonunun hemen solundadır. Dar ekranda dizin çekmecesinin içindedir.
+- `notification-inbox`: The list is filtered by type. The bell excludes mentions. The `@` box opens a mixed mention list, the emphasis color, the eye, the directory label and the permalink.
+- `panel-directory-shell`: The `@` control is in the directory toolbar, immediately to the left of the search icon. On a narrow screen it is inside the directory drawer.
 
 ## Impact
 
-- `@abinest/contracts`: `notificationListFilterSchema` iki opsiyonel tür alanı. Yeni persist şekli yoktur.
-- `apps/api`: `NotificationService.listForUser` where koşulu, service spec, `bruno/notifications/list.bru`. Mark-read ucu aynı kalır.
-- `apps/panel`: araç çubuğuna mention popover, `notificationsApi.list` tür parametresi, ayrı query anahtarları, zil sorgularından mention çıkarma, `en`/`tr` metinleri. Dizin sorgusu etiketi çözmek için yeniden kullanılır. `useNotificationNavError` kalır.
+- `@abinest/contracts`: `notificationListFilterSchema` two optional type fields. There is no new persisted shape.
+- `apps/api`: the `NotificationService.listForUser` where condition, the service spec, `bruno/notifications/list.bru`. The mark-read endpoint stays the same.
+- `apps/panel`: the mention popover in the toolbar, the `notificationsApi.list` type parameter, separate query keys, removing mentions from the bell queries, `en`/`tr` texts. The directory query is reused to resolve the label. `useNotificationNavError` stays.

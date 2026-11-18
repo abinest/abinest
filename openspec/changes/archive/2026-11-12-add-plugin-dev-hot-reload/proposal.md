@@ -2,34 +2,34 @@
 
 ## Why
 
-Plugin host `dist/index.js`’i bir kez import edip ESM cache’te tutuyor; `@abinest/cli` yalnızca tek seferlik `abinest build` biliyor. Geliştirici kaynağı kaydedince ne dist yenileniyor ne de çalışan process yeni handle’ı görüyor. Lokal DX için `PLUGINS_DIR` ile first-party kökün dışına çıkıldığında Nest watch da o klasörü görmüyor.
+The plugin host imports `dist/index.js` once and keeps it in the ESM cache; `@abinest/cli` knows only a one-shot `abinest build`. When a developer saves the source, neither does dist refresh nor does the running process see the new handle. For local DX, when you step outside the first-party root with `PLUGINS_DIR`, Nest watch does not see that folder either.
 
 ## What Changes
 
-- `@abinest/cli` `abinest watch` komutu ekler: `src/index.ts` → ESM `dist/index.js` (mevcut `abinest build` ile aynı esbuild sözleşmesi).
-- `PluginHost` her `start`’ta `loaded` cache’ini atar ve `dist/index.js`’i query-string cache-bust ile yeniden import eder. Disable/enable de güncel dist’i alır.
-- `NODE_ENV=development` iken host, `PLUGINS_DIR` altındaki enabled plugin’lerin `dist/index.js` değişimini izler; değişince o plugin’i process’i öldürmeden `stop` + `start` ile recycle eder. Production ve test izlemez.
-- `PLUGINS_DIR` zaten var; bu change onu lokal geliştirme kaçışı olarak belgeler (parent dizin, plugin kökü değil). Yeni env yok.
-- `plugins/hello` `dev` script’i `abinest watch` olur. Kök `pnpm dev` filter’ına hello eklenmez.
+- `@abinest/cli` adds the `abinest watch` command: `src/index.ts` → ESM `dist/index.js` (the same esbuild contract as the existing `abinest build`).
+- On every `start`, `PluginHost` discards the `loaded` cache and re-imports `dist/index.js` with a query-string cache-bust. Disable/enable also picks up the current dist.
+- With `NODE_ENV=development`, the host watches changes to `dist/index.js` of the enabled plugins under `PLUGINS_DIR`; when it changes, it recycles that plugin with `stop` + `start` without killing the process. Production and test do not watch.
+- `PLUGINS_DIR` already exists; this change documents it as a local development escape hatch (the parent directory, not the plugin root). There is no new env.
+- The `plugins/hello` `dev` script becomes `abinest watch`. Hello is not added to the root `pnpm dev` filter.
 
-Kapsam dışı: Nest `--watch` / `watchAssets`, symlink keşfi, runtime’da yeni klasör upsert, admin panel UI, publish/registry, sandbox, UI SDK.
+Out of scope: Nest `--watch` / `watchAssets`, symlink discovery, upserting a new folder at runtime, an admin panel UI, publish/registry, sandbox, a UI SDK.
 
-Veritabanı değişmez.
+The database does not change.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok.
+- None.
 
 ### Modified Capabilities
 
-- `plugins`: Development’ta dist değişince in-process recycle; `start` her seferinde diskteki entry’yi yeniden yükler; `abinest watch` dist üretir. `PLUGINS_DIR` override’ı first-party kökün yerine geçer.
+- `plugins`: In development an in-process recycle when dist changes; `start` reloads the entry on disk every time; `abinest watch` produces dist. The `PLUGINS_DIR` override replaces the first-party root.
 
 ## Impact
 
 - `packages/cli`: `abinest watch`, bin usage, unit test.
 - `packages/plugin-sdk-server`: host reload / cache-bust import, development file watch, unit test.
-- `apps/api`: development’ta host watch’ı bağla; `PLUGINS_DIR` `.env.example` notu. HTTP, Prisma, contracts yok.
-- `plugins/hello`: `dev` script.
-- Panel, Bruno, Nest CLI watch grafı yok. design.md host recycle akışını Mermaid ile gösterir.
+- `apps/api`: wire the host watch in development; a `PLUGINS_DIR` `.env.example` note. No HTTP, Prisma, contracts.
+- `plugins/hello`: the `dev` script.
+- No panel, Bruno or Nest CLI watch graph. design.md shows the host recycle flow with Mermaid.

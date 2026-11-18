@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Kullanıcının başlattığı API yazmalarında işlemin sürdüğünü, başarılı bittiğini ve hata verdiğini ayırt edilebilir geri bildirimle tanımlar. Hata sayfa akışında kalır; başarı kısa ömürlü bir onaydır.
+Defines distinguishable feedback for user-initiated API writes: that the operation is in progress, that it succeeded, and that it failed. An error stays in the page flow; success is a short-lived confirmation.
 
 ## ADDED Requirements
 

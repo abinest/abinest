@@ -2,62 +2,62 @@
 
 ## Context
 
-See proposal.md — Why. `GET /rooms/:id/messages` imleç sayfası (sohbet `createdAt:desc`, announcement kökleri). Tek mesaj okuma yok. `/rooms/:roomId/messages/:messageId` `rooms` rotasına redirect eder, `messageId` düşer. `MessageStream` tek yönlü infinite query + `pinToBottom`; realtime `prependConfirmedMessage` ile `queryKeys.rooms.messages(roomId)` başına yazar. `routeActiveRoomId` yalnız `route.name === "rooms"`. `findThreadRoot` sayfa yürür, çağrılmaz. Mention `data` zaten `roomId` + `messageId`. Prisma değişmez.
+See proposal.md — Why. `GET /rooms/:id/messages` is a cursor page (chat `createdAt:desc`, announcement roots). There is no single-message read. `/rooms/:roomId/messages/:messageId` redirects to the `rooms` route and `messageId` is dropped. `MessageStream` is a one-direction infinite query + `pinToBottom`; realtime writes to the head of `queryKeys.rooms.messages(roomId)` with `prependConfirmedMessage`. `routeActiveRoomId` is only `route.name === "rooms"`. `findThreadRoot` walks pages and is not called. The mention `data` already has `roomId` + `messageId`. Prisma does not change.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- `GET /messages/:id` + mevcut listenin iki yönü ile around pencere.
-- Aynı `RoomView`; path odak taşır.
-- Zil mention satırı aynı path’e gider.
+- `GET /messages/:id` + an around window with the two directions of the existing list.
+- The same `RoomView`; the path carries the focus.
+- The bell mention row goes to the same path.
 
 **Non-Goals:**
 
-- Yeni `around=` sorgu alanı, yeni persist, bildirim listesi rotası.
+- A new `around=` query field, new persistence, a notification list route.
 
 ## Decisions
 
-### Read-by-id, listReplies erişimi
+### Read-by-id, listReplies access
 
-`MessagesService.get(userId, id)`: `findUnique` → yoksa `MESSAGE_NOT_FOUND` → `loadVisibleRoom(userId, message.roomId)` → `toMessage`. Controller `GET messages/:id`. Bruno `bruno/messages/get.bru`. Contracts’ta yeni şekil yok.
+`MessagesService.get(userId, id)`: `findUnique` → if missing, `MESSAGE_NOT_FOUND` → `loadVisibleRoom(userId, message.roomId)` → `toMessage`. Controller `GET messages/:id`. Bruno `bruno/messages/get.bru`. No new shape in contracts.
 
-Alternatif: oda path’i `GET /rooms/:roomId/messages/:id` — URL’deki yanlış oda sunucuda 404 olur; kanonik `replace` için mesajın gerçek `roomId`’si lazım. Reddedildi.
+Alternative: the room path `GET /rooms/:roomId/messages/:id` — a wrong room in the URL becomes a 404 on the server; the canonical `replace` needs the message's real `roomId`. Rejected.
 
-### Router: redirect kalkar, aynı view
+### Router: the redirect is removed, the same view
 
 ```
 rooms          /rooms/:roomId
 room-message   /rooms/:roomId/messages/:messageId
 ```
 
-İkisi `RoomView`. `RouterView` `key` yalnız `roomId`. `routeActiveRoomId` `rooms` ve `room-message` için `params.roomId` döner (subscribe, mark-read, foreground). Dizin satırı hâlâ `{ name: "rooms" }`.
+Both are `RoomView`. The `RouterView` `key` is only `roomId`. `routeActiveRoomId` returns `params.roomId` for `rooms` and `room-message` (subscribe, mark-read, foreground). The directory row is still `{ name: "rooms" }`.
 
-Alternatif: query `?message=` — login `redirect` çalışır ama mevcut path rezerve ve paylaşım semantiği zayıf. Reddedildi.
+Alternative: query `?message=` — the login `redirect` works, but the existing path is reserved and the sharing semantics are weak. Rejected.
 
-### Around: üç istek, ayrı cache
+### Around: three requests, separate cache
 
-Yeni `around=` yok. Odakta:
+There is no new `around=`. On focus:
 
 1. `GET /messages/:id`
 2. `list(roomId, { limit: 20, cursor: id, sort: "createdAt:desc" })` → older
 3. `list(roomId, { limit: 20, cursor: id, sort: "createdAt:asc" })` → newer
 
-Anahtarlar: `queryKeys.messages.detail(id)`, `messages.older(roomId, id)`, `messages.newer(roomId, id)`. `rooms.messages(roomId)` yalnız `/rooms/:roomId` stream’i. Reconnect invalidate around’u silmez. `live` yerel dizi (inişten sonra `message.created` / outbox).
+Keys: `queryKeys.messages.detail(id)`, `messages.older(roomId, id)`, `messages.newer(roomId, id)`. `rooms.messages(roomId)` is only the `/rooms/:roomId` stream. A reconnect invalidate does not delete around. `live` is a local array (`message.created` / outbox after landing).
 
-Ekran: `older` (asc) + target + `newer` + (newer.hasMore ? load-newer : ∅) + live. `pinToBottom` yalnız newer bitişikken ve kullanıcı live dibindeyse.
+Screen: `older` (asc) + target + `newer` + (newer.hasMore ? load-newer : ∅) + live. `pinToBottom` only when newer is adjacent and the user is at the live bottom.
 
 ```mermaid
 flowchart TD
   URL["/rooms/:roomId/messages/:messageId"] --> GetMsg["GET /messages/:id"]
   GetMsg -->|404 MESSAGE_NOT_FOUND| ErrMsg["errors.MESSAGE_NOT_FOUND"]
   GetMsg -->|404 ROOM_NOT_FOUND| ErrRoom["errors.ROOM_NOT_FOUND"]
-  GetMsg -->|roomId mismatch| Replace["replace kanonik path"]
+  GetMsg -->|roomId mismatch| Replace["replace with canonical path"]
   Replace --> GetMsg
   GetMsg -->|ok| Kind{room.kind}
-  Kind -->|CHAT PRIVATE GROUP| Around["older + target + newer paralel"]
-  Kind -->|ANNOUNCEMENT + parentId| ThreadReply["kok karti + showAll + kaydir"]
-  Kind -->|ANNOUNCEMENT + kok| ThreadRoot["kok karti + kaydir"]
+  Kind -->|CHAT PRIVATE GROUP| Around["older + target + newer in parallel"]
+  Kind -->|ANNOUNCEMENT + parentId| ThreadReply["root card + showAll + scroll"]
+  Kind -->|ANNOUNCEMENT + root| ThreadRoot["root card + scroll"]
   Around --> Render["scroll + focus class"]
   ThreadReply --> Render
   ThreadRoot --> Render
@@ -66,15 +66,15 @@ flowchart TD
   Live -->|no| Append["message.created -> newer"]
 ```
 
-Alternatif: en yeniden walk — spec yasaklar. Alternatif: tek `around` envelope — üç mevcut uç yeterli.
+Alternative: walking from the newest — the spec forbids. Alternative: a single `around` envelope — the three existing endpoints are enough.
 
 ### Thread seek
 
-GET cevapsa `parentId` kök. `ThreadList` o kökü ilk sayfada yoksa GET kök ile cache’e koyar, karta kaydırır. Cevap: `showAll`, replies sayfalarını hedef görünene kadar, satıra kaydır. `findThreadRoot` kullanılmaz (kök listesinde cevap yok).
+If the GET is a reply, `parentId` is the root. If `ThreadList` does not have that root on the first page, it puts it in the cache with a GET root and scrolls to the card. For a reply: `showAll`, the replies pages until the target is visible, scroll to the row. `findThreadRoot` is not used (there is no reply in the root list).
 
-### Realtime ve okundu
+### Realtime and read
 
-`useRealtimeRooms` chat `message.created`: odak + `newer.hasMore` ise `live`; aksi halde mevcut prepend (`rooms.messages` veya newer). Mark-read görünen max `sequence` (live dahil). Foreground permalink rotasını da oda sayar.
+`useRealtimeRooms` chat `message.created`: if focused and `newer.hasMore`, to `live`; otherwise today's prepend (`rooms.messages` or newer). Mark-read is the visible max `sequence` (including live). Foreground also counts the permalink route as a room.
 
 ```mermaid
 sequenceDiagram
@@ -98,25 +98,25 @@ sequenceDiagram
   end
 ```
 
-### Zaman etiketi ve zil
+### Time label and bell
 
-Onaylı satırda zaman `RouterLink` `room-message`. Primary click: `clipboard` tam origin+path, path güncelle, `useMessage().success` kopya i18n. Outbox link değil. Join kopya kalıbı (`navigator.clipboard`).
+On a confirmed row the time is a `RouterLink` `room-message`. Primary click: `clipboard` full origin+path, update the path, `useMessage().success` copy i18n. The outbox is not a link. The join copy pattern (`navigator.clipboard`).
 
-Zil: mention satır tık → popover kapat, `markRead`, `push` permalink. Mark fail olsa da gezin; hata destinasyonda `NText`. Göz `@click.stop`, yalnız mark. Join satırı inert.
+Bell: a mention row click → close the popover, `markRead`, `push` the permalink. It navigates even if the mark fails; the error is an `NText` at the destination. The eye has `@click.stop`, only marks. The join row is inert.
 
 ## Risks / Trade-offs
 
-- [Prisma cursor `createdAt` + id tie-break] → `orderBy` zaten `{ createdAt, id }`; around her iki yönde aynı.
-- [Reconnect `rooms.messages` invalidate] → around ayrı key; live event ile devam.
-- [Yanlış `name === "rooms"`] → `room-message` de aktif oda sayılmazsa subscribe/mark-read düşer. Mitigation: `routeActiveRoomId` her iki ad.
-- [Clipboard izin reddi] → `errors.unknown` (join link ile aynı).
+- [Prisma cursor `createdAt` + id tie-break] → `orderBy` is already `{ createdAt, id }`; around is the same in both directions.
+- [Reconnect `rooms.messages` invalidate] → around is a separate key; continues with the live event.
+- [A wrong `name === "rooms"`] → if `room-message` is not counted as an active room too, subscribe/mark-read drop. Mitigation: `routeActiveRoomId` both names.
+- [Clipboard permission denied] → `errors.unknown` (the same as the join link).
 
 ## Migration Plan
 
 1. API `GET /messages/:id` + Bruno + service spec.
-2. Panel router, around stream, thread seek, zaman linki, zil.
-3. Rollback: route’u tekrar redirect yap, GET’i kapat; veri migration yok.
+2. Panel router, around stream, thread seek, time link, bell.
+3. Rollback: make the route a redirect again, close the GET; there is no data migration.
 
 ## Open Questions
 
-Yok.
+None.

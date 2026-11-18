@@ -2,41 +2,41 @@
 
 ## Context
 
-See proposal.md — Why. `MessagesService` create transaction’ı sequence + `Message` + `MessageMention` yazar; commit sonrası `emitMessageCreated` ve `room.unread.updated`, sonra `MentionNotifier.messageMentioned`. `messageSchema` ve `toMessage` `editedAt` taşımaz. Controller’da PATCH yoktur. Realtime union yalnız `message.created`. `useRealtimeRooms` kalan olayları create sayıp `prependConfirmedMessage` yazar; `message.updated` bugün ikinci kopya ekler. Compact composer `MessageComposer` outbox’a send eder; thread kök formu `ThreadList` tepesinde, cevap formu `ThreadCard` içindedir. `updatedAt` duyuru cevabında kök `lastActivityAt` güncellenince de değişir; “düzenlendi” için ayrı alan gerekir.
+See proposal.md — Why. The `MessagesService` create transaction writes the sequence + `Message` + `MessageMention`; after commit, `emitMessageCreated` and `room.unread.updated`, then `MentionNotifier.messageMentioned`. `messageSchema` and `toMessage` do not carry `editedAt`. There is no PATCH in the controller. The realtime union has only `message.created`. `useRealtimeRooms` counts the remaining events as create and writes `prependConfirmedMessage`; today `message.updated` would add a second copy. The compact composer `MessageComposer` sends to the outbox; the thread root form is at the top of `ThreadList`, the reply form is inside `ThreadCard`. `updatedAt` also changes when the root's `lastActivityAt` is updated on an announcement reply; a separate field is needed for "edited".
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- `PATCH /messages/:id` + nullable `editedAt` + mention index farkı + `message.updated`.
-- Panel’de hover kalem, composer düzenleme kipi, satırda “düzenlendi”, cache’de id ile yerinde replace.
+- `PATCH /messages/:id` + nullable `editedAt` + the mention index diff + `message.updated`.
+- In the panel, a hover pencil, a composer edit mode, "edited" on the row, and an in-place replace by id in the cache.
 
 **Non-Goals:**
 
-- Mesaj silme, sürüm geçmişi, ETag, dokunmatik / klavye-odaklı kalem, outbox’a edit girişi, `lastActivityAt` / unread yan etkisi.
+- Message deletion, version history, ETag, a touch / keyboard-focused pencil, edit entering the outbox, `lastActivityAt` / unread side effects.
 
 ## Decisions
 
-### editedAt, updatedAt değil
+### editedAt, not updatedAt
 
-Prisma `Message.editedAt DateTime?`. Yalnız trim sonrası `title` veya `body` gerçekten değişince yazılır. `updatedAt` `@updatedAt` olarak kalır.
+Prisma `Message.editedAt DateTime?`. Written only when `title` or `body` actually changes after trim. `updatedAt` stays `@updatedAt`.
 
-Alternatif: `updatedAt != createdAt` — kök `lastActivityAt` yazımı `updatedAt`’i kirletir; reddedildi.
+Alternative: `updatedAt != createdAt` — writing the root `lastActivityAt` pollutes `updatedAt`; rejected.
 
-Schema ve migration kuralları delta spec’te. Uygulama: `pnpm --filter @abinest/api db:create-migration -- --name message-edited-at`. Backfill yok; mevcut satırlar null.
+The schema and migration rules are in the delta spec. Implementation: `pnpm --filter @abinest/api db:create-migration -- --name message-edited-at`. No backfill; existing rows are null.
 
 ### PATCH /messages/:id
 
-`GET /messages/:id` ile aynı kaynak. Body’de `parentId` yok.
+The same resource as `GET /messages/:id`. There is no `parentId` in the body.
 
-- Chat / private / group / duyuru cevabı: `createChatMessageSchema` (`body` 1–4000).
-- Duyuru kökü: `createAnnouncementRootSchema` (`title`, isteğe bağlı `body`).
+- Chat / private / group / announcement reply: `createChatMessageSchema` (`body` 1–4000).
+- Announcement root: `createAnnouncementRootSchema` (`title`, optional `body`).
 
-`MessagesService.update`: `findUnique` → yoksa `MESSAGE_NOT_FOUND` → `loadVisibleRoom` → `archivedAt` ise `ROOM_ARCHIVED` → `authorId !== caller` ise `MESSAGE_NOT_FOUND` (yeni yetki kodu yok). Kind’e göre alanlar create ile aynı şekilde doğrulanır.
+`MessagesService.update`: `findUnique` → if missing, `MESSAGE_NOT_FOUND` → `loadVisibleRoom` → if `archivedAt`, `ROOM_ARCHIVED` → if `authorId !== caller`, `MESSAGE_NOT_FOUND` (no new authorization code). The fields are validated by kind the same way as create.
 
-No-op: trim(`title`)+trim(`body`) stored ile eşitse transaction yazılmaz, mention dokunulmaz, olay yok, mevcut `toMessage` döner.
+No-op: if trim(`title`)+trim(`body`) equals the stored values, no transaction is written, mention is not touched, no event, and the current `toMessage` is returned.
 
-Eşzamanlı iki PATCH last-write-wins; version kolonu yok.
+Two concurrent PATCHes are last-write-wins; there is no version column.
 
 ```mermaid
 sequenceDiagram
@@ -65,15 +65,15 @@ sequenceDiagram
   end
 ```
 
-### Mention replace ve fark bildirimi
+### Mention replace and diff notification
 
-Transaction içinde eski `MessageMention` satırları okunur, `buildMentionRows` yeni gövdeye uygulanır, `deleteMany` + `createMany`. Rollback eski index’i bırakır.
+Inside the transaction the old `MessageMention` rows are read, `buildMentionRows` is applied to the new body, then `deleteMany` + `createMany`. Rollback leaves the old index.
 
-Fan-out: mevcut `MentionNotifier.resolveTargets` eski satırlar ve yeni satırlar için çağrılır. Bildirim yalnız `newTargets \ oldTargets`. `@everyone` eklenince expansion’daki yeni kişiler alınır. Çıkan kişinin `Notification` satırı silinmez.
+Fan-out: the existing `MentionNotifier.resolveTargets` is called for the old rows and the new rows. Notification only for `newTargets \ oldTargets`. When `@everyone` is added, the new people in the expansion are taken. The `Notification` row of a person who dropped out is not deleted.
 
-`NOTIFICATION_ENABLED` false ise index yine yazılır.
+If `NOTIFICATION_ENABLED` is false, the index is still written.
 
-### message.updated, prepend değil
+### message.updated, not prepend
 
 Contracts:
 
@@ -81,25 +81,25 @@ Contracts:
 { type: "message.updated", roomId, message }
 ```
 
-`message` tam `messageSchema` (`editedAt` dahil). `threadId` / `threadLastActivityAt` yok; thread sırası oynamaz. `RealtimePublisher.emitMessageUpdated` oda kanalına yazar. Unread emit yok.
+`message` is the full `messageSchema` (including `editedAt`). There is no `threadId` / `threadLastActivityAt`; the thread order does not move. `RealtimePublisher.emitMessageUpdated` writes to the room channel. No unread emit.
 
-`useRealtimeRooms` `type` ile dallanır. `message.updated` `replaceConfirmedMessage` ile şu cache’lerde id eşleşen satırı değiştirir: `rooms.messages`, `messages.older`, `messages.newer`, `messages.detail`, `messages.replies`. Yoksa no-op (satır ekranda değil). `message.created` prepend yoluna düşmez.
+`useRealtimeRooms` branches on `type`. `message.updated` uses `replaceConfirmedMessage` to replace the row matching the id in these caches: `rooms.messages`, `messages.older`, `messages.newer`, `messages.detail`, `messages.replies`. If absent, a no-op (the row is not on screen). `message.created` does not fall into the prepend path.
 
-Reconnect `rooms.messages(roomId)` yanında `["messages"]` prefix’ini de invalidate eder; around / detail / replies kaçan edit’i HTTP ile alır.
+Reconnect also invalidates the `["messages"]` prefix next to `rooms.messages(roomId)`; around / detail / replies get a missed edit over HTTP.
 
-HTTP PATCH cevabı ve sonraki event aynı id: tek kopya.
+The HTTP PATCH response and the later event with the same id: a single copy.
 
-Düzenleme açıkken gelen `message.updated` (diğer sekme) satırı günceller, composer taslağını ezmez.
+A `message.updated` arriving while editing is open (from another tab) updates the row and does not overwrite the composer draft.
 
-### Panel düzenleme kipi
+### Panel edit mode
 
-Yazar id `auth.me`. Kalem Lucide, satır hover’ında sağ kenar, `aria-label` locale. Outbox / in-flight satırda ve `readOnly` (arşiv) odada yok.
+The author id is `auth.me`. The pencil is Lucide, on the right edge on row hover, with a locale `aria-label`. It is absent on an outbox / in-flight row and in a `readOnly` (archived) room.
 
-Sohbet: `MessageStream` alt `MessageComposer` `mode=edit`. Duyuru: `ThreadCard` iç composer (kökte title+body, cevapta body). `ThreadList` tepedeki yeni kök formu edit olmaz.
+Chat: the bottom `MessageComposer` of `MessageStream` with `mode=edit`. Announcement: the inner composer of `ThreadCard` (title+body on the root, body on a reply). The new-root form at the top of `ThreadList` is not edit.
 
-Aynı anda bir hedef. Yeni mesaj taslağı kenara alınır; vazgeç ve başarılı kayıt geri koyar. Kaydet `useMutation`, kontrol meşgul, hata composer’da `NText`, `useMessage().success` yok. Outbox `enqueue` çağrılmaz.
+One target at a time. The new message draft is set aside; cancel and a successful save put it back. Save is a `useMutation`, the control is busy, the error is an `NText` in the composer, no `useMessage().success`. Outbox `enqueue` is not called.
 
-Oda değişimi / çıkış / reload edit kipini düşürür; `beforeunload` yok.
+Room change / sign-out / reload drops edit mode; there is no `beforeunload`.
 
 ```mermaid
 stateDiagram-v2
@@ -125,20 +125,20 @@ flowchart TD
   Save -->|fail| Banner
 ```
 
-`replaceConfirmedMessage` HTTP `onSuccess` ve socket’te ortak. `editedAt` dolu satırda gövde sonunda küçük locale etiket; zaman permalink’inin yerini almaz.
+`replaceConfirmedMessage` is shared by the HTTP `onSuccess` and the socket. On a row with `editedAt` filled, a small locale label sits at the end of the body; it does not take the place of the time permalink.
 
 ## Risks / Trade-offs
 
-- [Last-write-wins] → iki sekme son kaydı tutar. Mitigation: version yok; composer diğer sekmenin event’iyle ezilmez.
-- [Kaçan edit, around cache] → yalnız `rooms.messages` invalidate yetmez. Mitigation: reconnect `messages` prefix.
-- [created handler updated’i prepend eder] → çift satır. Mitigation: discriminated union önce `message.updated`.
-- [Mention display text değişir, id aynı] → body string değişir, `editedAt` yazılır, bildirim yok. Beklenen.
-- [Rozet edit’te artmaz] → arka plandaki kullanıcı düzeltmeyi oda açınca görür. Ürün kararı.
+- [Last-write-wins] → two tabs keep the last save. Mitigation: no version; the composer is not overwritten by the other tab's event.
+- [A missed edit, the around cache] → invalidating only `rooms.messages` is not enough. Mitigation: reconnect `messages` prefix.
+- [The created handler prepends updated] → a duplicate row. Mitigation: the discriminated union checks `message.updated` first.
+- [The mention display text changes, the id stays] → the body string changes, `editedAt` is written, no notification. Expected.
+- [The badge does not increase on edit] → a user in the background sees the correction when they open the room. A product decision.
 
 ## Migration Plan
 
-1. `messageSchema.editedAt` + `messageUpdatedEventSchema` + union.
-2. Prisma `editedAt` + create-only migration; `toMessage` map.
-3. `MessagesService.update` + notifier fark + `emitMessageUpdated` + Bruno `patch.bru`.
-4. Panel API, cache replace, composer kipi, kalem / etiket, i18n.
-5. Rollback: migration uygulanmadıysa kolon yok; uygulandıysa kolon null kalır, PATCH kaldırılır, panel kalemi gizler. Veri geri dönüştürme yok.
+1. `messageSchema.editedAt` + `messageUpdatedEventSchema` + the union.
+2. Prisma `editedAt` + create-only migration; the `toMessage` map.
+3. `MessagesService.update` + notifier diff + `emitMessageUpdated` + Bruno `patch.bru`.
+4. Panel API, cache replace, composer mode, pencil / label, i18n.
+5. Rollback: if the migration was not applied, the column does not exist; if applied, the column stays null, PATCH is removed, the panel hides the pencil. There is no data conversion back.

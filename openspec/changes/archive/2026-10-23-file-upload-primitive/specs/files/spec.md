@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Giriş yapmış kullanıcının dosyayı API üzerinden yüklemesini, kendi dosyasının metadata ve içeriğini okumasını ve silmesini tanımlar. Görünürlük ve oda bağı bu yeteneğin dışındadır; wrapper'lar karar verir.
+Defines how a signed-in user uploads a file through the API, and reads and deletes the metadata and content of their own file. Visibility and the room link are outside this capability; wrappers decide.
 
 ## ADDED Requirements
 

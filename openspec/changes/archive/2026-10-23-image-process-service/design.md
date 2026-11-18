@@ -2,45 +2,45 @@
 
 ## Context
 
-`FilesService` + `StorageService` orijinal baytları tutar; thumbnail non-goal idi (`file-upload-primitive`). API'de image kütüphanesi yok. Infra kalıbı: `StorageModule` / `MailModule` gibi feature klasörü + Nest DI; HTTP zorunlu değil. Bkz. proposal.md — Why.
+`FilesService` + `StorageService` keep the original bytes; thumbnails were a non-goal (`file-upload-primitive`). There is no image library in the API. The infra pattern: a feature folder like `StorageModule` / `MailModule` + Nest DI; HTTP is not required. See proposal.md — Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- `ImageProcessService.process(buffer, profiles)` senkron transform; named katalog tek kaynak.
-- `FilesService` / storage / Prisma'ya bağımlılık yok; tüketiciler sonra inject eder.
-- Birim testleriyle katalog, sıra, validation ve decode fail kanıtlanır.
+- `ImageProcessService.process(buffer, profiles)` is a synchronous transform; the named catalog is the single source.
+- No dependency on `FilesService` / storage / Prisma; consumers inject it later.
+- Unit tests prove the catalog, order, validation and decode failure.
 
 **Non-Goals:**
 
-- Controller, Bruno, upload hook, `FileVariant` tablosu, BullMQ, CDN, SVG, animated output.
+- Controller, Bruno, upload hook, a `FileVariant` table, BullMQ, CDN, SVG, animated output.
 
 ## Decisions
 
-### Modül yerleşimi ve wiring
+### Module placement and wiring
 
-`apps/api/src/image-process/`: `ImageProcessModule` (exports service), `ImageProcessService`, `image-profiles.ts` (katalog sabiti), `image-process.types.ts`, `*.spec.ts`. Env flag yok (credential / dış servis yok). `AppModule` her zaman `ImageProcessModule` import eder — `STORAGE_ENABLED`'e bağlanmaz.
+`apps/api/src/image-process/`: `ImageProcessModule` (exports the service), `ImageProcessService`, `image-profiles.ts` (the catalog constant), `image-process.types.ts`, `*.spec.ts`. No env flag (no credential / external service). `AppModule` always imports `ImageProcessModule` — it is not tied to `STORAGE_ENABLED`.
 
-**Alternatif:** Storage ile opt-in. Reddedildi: transform storage'sız anlamlı; unused servis zararsız.
+**Alternative:** Opt-in with Storage. Rejected: the transform is meaningful without storage; an unused service is harmless.
 
-### Kütüphane: sharp
+### Library: sharp
 
-`sharp` (libvips). Pipeline: `rotate()` (EXIF), sonra profil başına resize + `webp({ quality: 80 })`, `withoutEnlargement: true`. GIF/animasyon: varsayılan ilk kare. Pixel bomb: sharp limit defaults.
+`sharp` (libvips). Pipeline: `rotate()` (EXIF), then per-profile resize + `webp({ quality: 80 })`, `withoutEnlargement: true`. GIF/animation: the first frame by default. Pixel bomb: sharp limit defaults.
 
-**Alternatif:** `jimp` / `squoosh`. Reddedildi: performans ve webp desteği.
+**Alternative:** `jimp` / `squoosh`. Rejected: performance and webp support.
 
-### Yüzey
+### Surface
 
 ```typescript
 process(input: Buffer, profiles: ImageProfileName[]): Promise<ImageVariant[]>
 ```
 
-`ImageProfileName` = `"thumb" | "sm" | "md" | "lg"`. Katalog feature-local; HTTP olmadığı için `@abinest/contracts`'a public schema yok. `IMAGE_PROCESS_FAILED` contracts'ta; default status **422** (işlenemeyen girdi). Profil listesi hataları mevcut `VALIDATION_FAILED`.
+`ImageProfileName` = `"thumb" | "sm" | "md" | "lg"`. The catalog is feature-local; since there is no HTTP, there is no public schema in `@abinest/contracts`. `IMAGE_PROCESS_FAILED` is in contracts; default status **422** (unprocessable input). Profile list errors use the existing `VALIDATION_FAILED`.
 
-Doğrulama sırası: boş liste / unknown / duplicate → `VALIDATION_FAILED` (sharp'a gitmeden). Sonra decode + encode; fail → `IMAGE_PROCESS_FAILED`, kısmi dizi yok.
+Validation order: empty list / unknown / duplicate → `VALIDATION_FAILED` (before going to sharp). Then decode + encode; failure → `IMAGE_PROCESS_FAILED`, no partial array.
 
-### Katalog (kod sabiti)
+### Catalog (code constant)
 
 | name  | geometry   | fit    | format | quality |
 |-------|------------|--------|--------|---------|
@@ -49,7 +49,7 @@ Doğrulama sırası: boş liste / unknown / duplicate → `VALIDATION_FAILED` (s
 | md    | 800w       | inside | webp   | 80      |
 | lg    | 1600w      | inside | webp   | 80      |
 
-### Akış
+### Flow
 
 ```mermaid
 flowchart TD
@@ -67,22 +67,22 @@ flowchart TD
 
 ### Docker / native
 
-sharp platform binary paketleriyle libvips taşır. Builder zaten `python3` / `make` / `g++` içerir. Runner'da ek apt yalnız CI/prod'da native load fail olursa eklenir; bu change varsayılanı ekstra paket eklememek.
+sharp carries libvips in its platform binary packages. The builder already includes `python3` / `make` / `g++`. Extra apt in the runner is added only if the native load fails in CI/prod; this change's default is to add no extra package.
 
 ### Panel i18n
 
-HTTP yok; yine de `IMAGE_PROCESS_FAILED` için `en.ts` / `tr.ts` anahtarı eklenir (diğer ErrorCode'larla tutarlı).
+There is no HTTP; still, an `en.ts` / `tr.ts` key is added for `IMAGE_PROCESS_FAILED` (consistent with the other ErrorCodes).
 
 ## Risks / Trade-offs
 
-- [Sync CPU on request path when later wired] → Bu change bağlanmaz; ileride büyük görsellerde queue ayrı change.
-- [sharp native binary / CI] → Jest'te gerçek sharp veya mock; fixture PNG ile integration-style unit test tercih (mock davranış kaybettirir).
-- [Katalog breaking change] → İsimler ölçü; tüketici gelmeden önce değiştirmek ucuz, sonra pahalı — katalog spec'te kilitli.
+- [Sync CPU on request path when later wired] → This change does not wire it; a queue for large images is a separate change later.
+- [sharp native binary / CI] → Real sharp or a mock in Jest; an integration-style unit test with a fixture PNG is preferred (a mock loses behavior).
+- [Catalog breaking change] → The names are measurements; changing them before a consumer arrives is cheap, afterwards expensive — the catalog is locked in the spec.
 
 ## Migration Plan
 
-Yalnız kod + dependency. Migration/backfill yok. Geri alma: modül + `sharp` + error code kaldırılır.
+Code + dependency only. No migration/backfill. Rollback: remove the module + `sharp` + the error code.
 
 ## Open Questions
 
-Yok.
+None.

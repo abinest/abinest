@@ -2,7 +2,7 @@
 
 ## Purpose
 
-API açılışında sıralı runtime seed adımlarını çalıştırır ve kullanıcı tablosu boşsa yapılandırılmış sistem adminini oluşturur.
+Runs ordered runtime seed steps at API startup and creates the configured system admin if the user table is empty.
 
 ## ADDED Requirements
 

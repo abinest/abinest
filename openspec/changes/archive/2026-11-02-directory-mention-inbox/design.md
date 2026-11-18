@@ -2,52 +2,52 @@
 
 ## Context
 
-See proposal.md — Why. `GET /notifications` yalnız `filter[unread]` bilir. `NotificationBell` iki infinite query ile ilk 10 satırı okur; rozet o okunmamış sayfadır. `message.mentioned` `data` içinde `messageId`, `roomId`, `mentionKind` taşır. Oda adı yoktur. Özel odanın kayıtlı adı `private` dir. Dizin etiketi `DirectoryTree` içinde çözülür: kanal, duyuru ve grup `room.name`, özel oda `otherUser` adı ya da e-postası. `GET /directory` arşivli ve `hiddenAt` dolu odaları da döner. Ağaç onları gizler. Prisma ve mention fan-out değişmez.
+See proposal.md — Why. `GET /notifications` knows only `filter[unread]`. `NotificationBell` reads the first 10 rows with two infinite queries; the badge is that unread page. `message.mentioned` carries `messageId`, `roomId`, `mentionKind` in `data`. There is no room name. The stored name of a private room is `private`. The directory label is resolved in `DirectoryTree`: channel, announcement and group `room.name`, a private room the `otherUser` name or email. `GET /directory` also returns archived and `hiddenAt`-filled rooms. The tree hides them. Prisma and the mention fan-out do not change.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Tek liste ucunda tür süzgeci. Zil ve `@` ayrı sayfa ve ayrı rozet.
-- `@` karışık liste, vurgu ve soluk başlık, dizin etiketi, göz ve permalink.
-- Dar çekmece, permalink satırında kapanır.
+- A type filter on the single list endpoint. The bell and `@` are separate pages and separate badges.
+- `@` is a mixed list, with emphasis and a dimmed title, a directory label, an eye and a permalink.
+- The narrow drawer closes on the permalink row.
 
 **Non-Goals:**
 
-- Bildirim satırına oda adı yazmak. Başlığı yerelleştirmek. Ortak bir gelen kutusu bileşeni.
+- Writing the room name into the notification row. Localizing the title. A shared inbox component.
 
 ## Decisions
 
-### Tür süzgeci mevcut listede
+### Type filter on the existing list
 
-`notificationListFilterSchema` iki opsiyonel alan alır: `type` ve `excludeType`, ikisi de 1–120 karakter. İkisi birden gelirse Zod `422` `VALIDATION_FAILED`. Servis `where.type` eşitlik veya `not` yazar. `unread` ile AND. İkisi de yokken where’e tür koşulu girmez. Bruno `list.bru` bu parametreleri belgeler.
+`notificationListFilterSchema` gets two optional fields: `type` and `excludeType`, both 1–120 characters. If both come, Zod gives `422` `VALIDATION_FAILED`. The service writes `where.type` as equality or `not`. ANDed with `unread`. When neither is present, no type condition enters the where. Bruno `list.bru` documents these parameters.
 
-Alternatif: istemcide ilk sayfayı süzmek. On mention, üyelik satırını ve her iki rozeti bozar. Reddedildi. Alternatif: ayrı uç. İmleç ve mark-read zaten bu listededir. Reddedildi.
+Alternative: filtering the first page on the client. With many mentions, it breaks the membership rows and both badges. Rejected. Alternative: a separate endpoint. The cursor and mark-read are already on this list. Rejected.
 
-### Dört sorgu, ortak önek
+### Four queries, a shared prefix
 
-`notificationsApi.list` `unread`’i opsiyonel yapar. Gönderilmezse `filter[unread]` gitmez.
+`notificationsApi.list` makes `unread` optional. If not sent, `filter[unread]` is not sent.
 
-| Anahtar | İstek |
+| Key | Request |
 | --- | --- |
 | `notifications.bell.unread` | `unread=true`, `excludeType=message.mentioned` |
 | `notifications.bell.read` | `unread=false`, `excludeType=message.mentioned` |
 | `notifications.mentions` | `type=message.mentioned` |
 | `notifications.mentions.unread` | `unread=true`, `type=message.mentioned` |
 
-Eski `notifications.unread` ve `notifications.read` kalkar. Yalnız `NotificationBell` kullanıyor. Okundu yazması `["notifications"]` önekini geçersiz kılar. Zil okunmamış ve mention rozeti `refetchInterval: 60_000`. Karışık mention listesi de aynı aralıkta yenilenir. Açılış ayrıca `refetch` eder.
+The old `notifications.unread` and `notifications.read` are removed. Only `NotificationBell` uses them. A read write invalidates the `["notifications"]` prefix. The bell unread and the mention badge have `refetchInterval: 60_000`. The mixed mention list refreshes at the same interval. Opening also does a `refetch`.
 
-Alternatif: tek unread sayfasını iki bileşenin paylaşması. Sayfa karışıktır. Reddedildi.
+Alternative: the two components sharing a single unread page. The page is mixed. Rejected.
 
-### İki bileşen
+### Two components
 
-`MentionInbox.vue` araç çubuğunda, `DirectorySearch`’in hemen solunda. `AppDirectory` sağ kümeyi `archive` solda, `@` ve arama sağda kurar. İkon `AtSign`. Erişilebilir ad aktif dilde. Popover zil ile aynı genişliktedir. Sekme yoktur.
+`MentionInbox.vue` is in the toolbar, immediately to the left of `DirectorySearch`. `AppDirectory` builds the right cluster with `archive` on the left, `@` and search on the right. The icon is `AtSign`. The accessible name is in the active language. The popover is the same width as the bell. There are no tabs.
 
-`NotificationBell` mention permalink ve `mentionPermalink` yardımcısını bırakır. Satır tıklaması rota değiştirmez. Sekmeler `excludeType` ile dolar.
+`NotificationBell` drops the mention permalink and the `mentionPermalink` helper. A row click does not change the route. The tabs are filled with `excludeType`.
 
-Göz ve satır tıklaması aynı `notificationsApi.markRead`. Göz `@click.stop`. Satır tıklaması `useNotificationNavError` ile hata taşır. `RoomView` zaten o metni gösterir. Başarıda `useMessage` yoktur.
+The eye and the row click use the same `notificationsApi.markRead`. The eye has `@click.stop`. The row click carries an error with `useNotificationNavError`. `RoomView` already shows that text. There is no `useMessage` on success.
 
-Dar çekmece: permalink açan satır `navigate` yayar. `AppDirectory` bunu kabuğa iletir. Göz yaymaz.
+Narrow drawer: the row that opens the permalink emits `navigate`. `AppDirectory` forwards it to the shell. The eye does not emit.
 
 ```mermaid
 flowchart TD
@@ -57,23 +57,23 @@ flowchart TD
   mention --> badge["GET unread + type=message.mentioned"]
   bell --> bellUnread["GET unread + excludeType=message.mentioned"]
   bell --> bellRead["GET read + excludeType=message.mentioned"]
-  mixed --> rows["tek liste"]
-  badge --> count["rozet veya bos"]
-  rows --> eye["goz: markRead, satir kalir, soluk"]
-  rows --> open["satir: kapat, markRead, permalink, drawer kapanir"]
-  directory["useDirectoryQuery"] --> label["ikinci satir"]
+  mixed --> rows["single list"]
+  badge --> count["badge or empty"]
+  rows --> eye["eye: markRead, row stays, dimmed"]
+  rows --> open["row: close, markRead, permalink, drawer closes"]
+  directory["useDirectoryQuery"] --> label["second line"]
   rows --> label
 ```
 
-### Dizin etiketi canlı çözülür
+### The directory label is resolved live
 
-`mentionRoomLabel(directory, roomId)` saf fonksiyondur. `projects.workspaces.rooms` içinde `CHAT` ve `ANNOUNCEMENT` için `name`. `groupRooms` için `name`. `privateRooms` için kırpılmış ad, boşsa e-posta. `hiddenAt` ve `archivedAt` elemez. Eşleşme yoksa veya dizin hatasıysa `t("mentions.roomMissing")`. Dizin `isPending` iken ikinci satır basılmaz. Ham id ve `private` basılmaz.
+`mentionRoomLabel(directory, roomId)` is a pure function. In `projects.workspaces.rooms`, `name` for `CHAT` and `ANNOUNCEMENT`. For `groupRooms`, `name`. For `privateRooms`, the trimmed name, or the email if empty. It does not eliminate `hiddenAt` and `archivedAt`. If there is no match or the directory errored, `t("mentions.roomMissing")`. While the directory is `isPending`, the second line is not printed. The raw id and `private` are not printed.
 
-Başlık `NText` `type="primary"` okunmamışta, `depth="3"` okunmuşta. Oda satırı ve saat her iki durumda `depth="3"`. Naive tema rengi kullanılır. Sabit hex yoktur.
+The title is `NText` `type="primary"` when unread, `depth="3"` when read. The room line and the time are `depth="3"` in both states. The Naive theme color is used. There is no fixed hex.
 
-Alternatif: fan-out anında `roomName` yazmak. Özel oda `private` kalır, yeniden adlandırmada eski ad kalır. Reddedildi.
+Alternative: writing `roomName` at fan-out time. A private room stays `private`, and on rename the old name stays. Rejected.
 
-### Satır durumları
+### Row states
 
 ```mermaid
 sequenceDiagram
@@ -81,8 +81,8 @@ sequenceDiagram
   participant MentionInbox
   participant API
   participant Router
-  User->>MentionInbox: satir
-  MentionInbox->>MentionInbox: popover kapanir
+  User->>MentionInbox: row
+  MentionInbox->>MentionInbox: popover closes
   MentionInbox->>API: PATCH /notifications/:id/read
   alt mark ok
     MentionInbox->>Router: room-message
@@ -90,18 +90,18 @@ sequenceDiagram
     MentionInbox->>MentionInbox: navError
     MentionInbox->>Router: room-message
   end
-  User->>MentionInbox: goz
+  User->>MentionInbox: eye
   MentionInbox->>API: PATCH /notifications/:id/read
-  Note over MentionInbox: rota ayni, satir listede, baslik solar
+  Note over MentionInbox: route unchanged, row stays in the list, title fades
 ```
 
 ## Risks / Trade-offs
 
-- [Rozet toplam değil, ilk sayfa] → Zil ile aynı `10+` kuralı. Ayrı sayım ucu yok.
-- [Dizin gecikirse oda satırı bir an yok] → Başlık ve saat durur. Dizin gelince satır dolar. Hata ve kayıp oda yedek metne düşer.
-- [Özel odada ikinci satır çoğu zaman yazarın adıdır] → Dizin etiketi budur. Başlık da aynı adı içerir. Kabul.
-- [Panel, süzgeçsiz API’ye karşı mention’ı zilde göstermeye devam eder] → API ve panel aynı sürümde çıkar. Eski panel yeni API’de süzgeçsiz listeyi kullanmaya devam eder.
+- [The badge is the first page, not the total] → The same `10+` rule as the bell. There is no separate count endpoint.
+- [If the directory is late, the room line is missing for a moment] → The title and time stay. The row fills when the directory arrives. An error and a missing room fall back to the fallback text.
+- [In a private room, the second line is often the author's name] → That is the directory label. The title also contains the same name. Accepted.
+- [The panel keeps showing mentions in the bell against an unfiltered API] → The API and panel ship in the same release. An old panel keeps using the unfiltered list on the new API.
 
 ## Migration Plan
 
-Şema ve veri değişmez. `filter[type]` ve `filter[excludeType]` eklenir. Eski isteğin cevabı aynı kalır. Panel bu süzgeçleri göndermeye başladığında zil ve `@` ayrılır. Geri almak paneli önceki liste çağrısına döndürmektir. Bildirim satırları yerinde kalır.
+The schema and data do not change. `filter[type]` and `filter[excludeType]` are added. The response to the old request stays the same. When the panel starts sending these filters, the bell and `@` separate. Rolling back means returning the panel to the previous list call. The notification rows stay in place.

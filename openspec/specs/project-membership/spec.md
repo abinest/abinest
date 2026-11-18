@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Giriş yapmış kullanıcının proje oluşturmasını, salt okunur bir slug almasını ve üyelik rolüne göre projeyi listelemesini, açmasını, güncellemesini ve silmesini tanımlar.
+Defines how a signed-in user creates a project, gets a read-only slug, and lists, opens, updates and deletes the project according to their membership role.
 
 ## Requirements
 

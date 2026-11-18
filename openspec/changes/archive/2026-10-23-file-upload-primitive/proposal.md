@@ -2,31 +2,31 @@
 
 ## Why
 
-Storage katmanı (`StorageService` + RustFS/S3) duruyor; dosya kaydı ve HTTP yükleme/serve yok. Avatar, oda eki ve benzeri tüketiciler ayrı change'lerde kendi wrapper'larıyla bu primitive'e bağlanacak. Önce generic uç ve şema kilitlenmezse her tüketici kendi upload yolunu açar.
+The storage layer (`StorageService` + RustFS/S3) exists; the file record and HTTP upload/serve do not. Consumers such as the avatar and room attachments will attach to this primitive in separate changes with their own wrappers. If the generic endpoint and schema are not locked first, every consumer opens its own upload path.
 
 ## What Changes
 
-- Prisma'ya `File` modeli eklenir: `uploadedById`, `originalName`, `mimeType`, `byteSize`, unique `storageKey`. `visibility`, `roomId`, `purpose` yoktur. Delta spec her kolon, ilişki, indeks, cascade ve migration kuralını sayar. Backfill yoktur.
-- `POST /files` multipart ile yükler; byte'lar API üzerinden `StorageService.putObject`'e gider. Client RustFS/S3/presigned URL çağırmaz. Formda visibility / roomId alanı yoktur.
-- `GET /files/:id` metadata, `GET /files/:id/content` gövde, `DELETE /files/:id` siler. Üçü de oturum ister; yalnız yükleyen erişir. Liste, replace, panel UI yoktur.
-- Public/private ve oda erişimi bu change'in dışındadır; sonraki wrapper'lar (ör. RoomFile, avatar) kendi ACL'lerini uygular.
-- Workspace/oda silme File satırlarını temizlemez (oda–dosya bağı yok).
-- Panel ekranı yok. Tüketici bağları (avatar, mesaj eki, composer) bu change'in dışındadır.
+- A `File` model is added to Prisma: `uploadedById`, `originalName`, `mimeType`, `byteSize`, unique `storageKey`. There is no `visibility`, `roomId` or `purpose`. The delta spec lists every column, relation, index, cascade and the migration rule. There is no backfill.
+- `POST /files` uploads via multipart; the bytes go through the API to `StorageService.putObject`. The client does not call RustFS/S3/presigned URLs. There is no visibility / roomId field in the form.
+- `GET /files/:id` metadata, `GET /files/:id/content` body, `DELETE /files/:id` deletes. All three require a session; only the uploader has access. There is no list, replace or panel UI.
+- Public/private and room access are outside this change; later wrappers (e.g. RoomFile, avatar) apply their own ACLs.
+- Workspace/room deletion does not clean up File rows (there is no room–file link).
+- There is no panel screen. Consumer links (avatar, message attachment, composer) are outside this change.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `files`: Generic file primitive — yükleme, metadata, content stream, silme; yalnız yükleyen erişimi; şema. Erişim politikası ve oda bağı yok.
+- `files`: A generic file primitive — upload, metadata, content stream, delete; uploader-only access; schema. No access policy and no room link.
 
 ### Modified Capabilities
 
-- _(yok)_ `workspace-rooms` aynı kalır.
+- _(none)_ `workspace-rooms` stays the same.
 
 ## Impact
 
-- `@abinest/contracts`: `fileSchema`, mime/size sabitleri; `FILE_NOT_FOUND`.
-- `apps/api`: `File` + create-only migration; `src/files/` (`STORAGE_ENABLED` ile opt-in); birim testleri; `bruno/files/`.
-- `apps/panel`: yalnız `FILE_NOT_FOUND` i18n. Dosya ekranı, composer, avatar yok.
-- `room-messages`, `message-composer`, `workspace-rooms`, `admin-users` değişmez.
-- `design.md` yükleme/serve akışını Mermaid ile gösterir; şema gerçeği spec'tedir.
+- `@abinest/contracts`: `fileSchema`, mime/size constants; `FILE_NOT_FOUND`.
+- `apps/api`: `File` + create-only migration; `src/files/` (opt-in with `STORAGE_ENABLED`); unit tests; `bruno/files/`.
+- `apps/panel`: only the `FILE_NOT_FOUND` i18n. No file screen, composer or avatar.
+- `room-messages`, `message-composer`, `workspace-rooms`, `admin-users` do not change.
+- `design.md` shows the upload/serve flow with Mermaid; the schema truth is in the spec.

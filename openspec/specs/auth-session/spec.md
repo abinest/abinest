@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Tarayıcı kimliğini HttpOnly session cookie ve Postgres `Session` kaydı ile tutar; JS credential görmez, oturum anında iptal edilebilir, mutating istekler CSRF ile kapanır.
+Holds the browser identity with an HttpOnly session cookie and a Postgres `Session` record; JS never sees credentials, a session can be revoked instantly, and mutating requests are protected by CSRF.
 
 ## Requirements
 

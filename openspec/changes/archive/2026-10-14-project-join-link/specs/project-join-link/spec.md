@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Üyelik admininin süreli katılım linki üretmesini, link ile giriş yapmış kullanıcının projeye `MEMBER` olarak katılmasını ve bu katılımın adminlere in-app bildirim kaydı yazmasını tanımlar.
+Defines how a membership admin generates a time-limited join link, how a signed-in user joins the project as `MEMBER` with the link, and how that join writes an in-app notification record to the admins.
 
 ## ADDED Requirements
 

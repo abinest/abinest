@@ -3,8 +3,8 @@
 ## REMOVED Requirements
 
 ### Requirement: A disabled composer cannot be edited
-**Reason**: Gönderim sırasında düğmenin meşgul kalması, giden kutudaki satır belirteciyle değişir. Kapalı composer hâlâ düzenlenemez.
-**Migration**: Aynı koruma ve yeni gönderim hali `A disabled composer cannot be edited and a send leaves the field ready` gereksinimindedir.
+**Reason**: The send button staying busy during send is replaced by the row marker in the outbox. A disabled composer still cannot be edited.
+**Migration**: The same protection and the new send state are in the requirement `A disabled composer cannot be edited and a send leaves the field ready`.
 
 ## ADDED Requirements
 

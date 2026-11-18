@@ -8,61 +8,62 @@ web
 
 ## Users
 
-Birincil kullanıcılar küçük yazılım ve ürün ekipleridir. Ekip üyeleri proje iletişimini
-aynı çalışma alanında yürütmek ister.
+The primary users are small software and product teams. Team members want to run project
+communication in a single shared workspace.
 
-Proje yöneticileri üyeleri, davetleri, çalışma alanlarını ve odaları yönetir. Ekip üyeleri
-kendilerine açık proje alanlarında iletişim kurar.
+Project admins manage members, invitations, workspaces and rooms. Team members communicate in
+the project spaces that are open to them.
 
 ## Product Purpose
 
-abinest, proje etrafında yürüyen ekip çalışmasını tek bir web uygulamasında toplar. Proje
-üyeliği, sohbet ve konu odalarını bir araya getirerek ekibin bağlam ve araç değiştirme
-maliyetini azaltır.
+abinest brings the team work that revolves around a project into a single web app. By combining
+project membership with chat and topic rooms, it reduces the team's cost of switching context
+and tools.
 
-Başarı; bir ekibin günlük proje iletişimini ayrı araçlara dağılmadan yürütebilmesidir.
+Success is a team being able to run its daily project communication without scattering it
+across separate tools.
 
 ## Positioning
 
-abinest'in ayrıştırıcı ilkesi, dağınık ekip araçlarını proje merkezli ve sade tek bir çalışma
-alanında birleştirmektir. Üyelik ve iletişim aynı proje bağlamını paylaşır.
+abinest's distinguishing principle is to unite scattered team tools in a single, project-centered,
+simple workspace. Membership and communication share the same project context.
 
 ## Operating Context
 
-- Kullanıcılar kimlik doğrulamasından sonra bir veya daha fazla projede çalışır.
-- Proje yöneticileri üyeleri ve katılım bağlantılarını, çalışma alanlarını ve odaları yönetir.
-- Ekip iletişimi sohbet, konu, direkt mesaj ve grup odalarında gerçekleşir.
-- Mesajlaşma; yanıt, alıntı, bahsetme, düzenleme, kalıcı bağlantı, bildirim ve arama akışlarını
-  içerir.
-- Arayüz Türkçe ve İngilizce kullanılır.
+- Users work in one or more projects after authentication.
+- Project admins manage members, join links, workspaces and rooms.
+- Team communication takes place in chat, topic, direct message and group rooms.
+- Messaging covers replies, quotes, mentions, editing, permalinks, notifications and search
+  flows.
+- The interface is used in Turkish and English.
 
 ## Capabilities and Constraints
 
-- Uygulanan panel kapsamı; hesap ve profil yönetimi, projeler, üyeler, katılım bağlantıları,
-  çalışma alanları, odalar, mesajlaşma, bildirimler ve global aramadır.
-- Proje içeriği üyelik ve rol sınırlarıyla korunur. Platform rolleri ile proje rolleri farklı
-  sorumlulukları temsil eder.
-- Panel bir Vue 3 SPA'dır ve masaüstü ile dar ekranlarda çalışır.
-- Kullanıcıya görünen metinler Türkçe ve İngilizce yerelleştirme kaynaklarından gelir.
+- The implemented panel scope is account and profile management, projects, members, join links,
+  workspaces, rooms, messaging, notifications and global search.
+- Project content is protected by membership and role boundaries. Platform roles and project
+  roles represent different responsibilities.
+- The panel is a Vue 3 SPA and works on desktop and narrow screens.
+- User-visible text comes from Turkish and English localization resources.
 
 ## Brand Commitments
 
-- Ürün adı `abinest` olarak, küçük harfle yazılır.
-- Ürün dili kısa, doğrudan ve görev odaklıdır.
-- Türkçe ve İngilizce deneyimler yapısal olarak eşdeğer tutulur.
+- The product name is written as `abinest`, in lowercase.
+- The product voice is short, direct and task-oriented.
+- Turkish and English experiences are kept structurally equivalent.
 
 ## Evidence on Hand
 
-- Ürün kapsamı ve temel iş akışları `README.md` içinde belgelenmiştir.
-- Mevcut yetenekler panel rotaları, görünümleri, yerelleştirme metinleri ve API sözleşmeleriyle
-  doğrulanabilir.
-- Doğrulanmış müşteri referansı, kullanım metriği, performans iddiası veya pazarlama kanıtı
-  bulunmamaktadır; gelecek çalışmalar bunları uydurmamalıdır.
+- The product scope and core workflows are documented in `README.md`.
+- Current capabilities can be verified through panel routes, views, localization strings and API
+  contracts.
+- There is no verified customer reference, usage metric, performance claim or marketing proof;
+  future work must not invent them.
 
 ## Product Principles
 
-1. Proje bağlamını iletişim boyunca koru.
-2. Sık kullanılan ekip işlerini az adımlı ve kolay taranabilir tut.
-3. Yetki ve üyelik sınırlarını arayüzde açık, sunucuda kesin uygula.
-4. Türkçe ve İngilizce kullanıcı deneyimlerini birlikte tamamla.
-5. Henüz uygulanmamış yetenekleri mevcut veya kanıtlanmış gibi sunma.
+1. Preserve project context throughout communication.
+2. Keep frequent team tasks short in steps and easy to scan.
+3. Make authorization and membership boundaries clear in the UI and strict on the server.
+4. Complete the Turkish and English user experiences together.
+5. Do not present capabilities that are not yet implemented as existing or proven.

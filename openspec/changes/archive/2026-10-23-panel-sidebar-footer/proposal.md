@@ -2,31 +2,31 @@
 
 ## Why
 
-Dizin ağacının altındaki metin menüsü ve sağ üstteki ad düğmesi, kabuğun asıl gezintisi olan dizinin önüne geçiyor. Panel sayfası da yalnızca karşılama ve hesap kartı gösteriyor. Hesabı olan biri odaya, projesi olmayan biri ilk kuruluma düşmeli.
+The text menu under the directory tree and the name button at the top right get ahead of the directory, which is the shell's actual navigation. The panel page also shows only a welcome and an account card. Someone who has an account should land in a room, and someone with no project should land in first-time setup.
 
 ## What Changes
 
-- Hesap menüsü sağ üstten çıkar. Dizin sütununun altında, baş harf ikonu olarak sabit kalır. Menü yukarı açılır ve e-posta, platform rolü ve çıkışı gösterir.
-- Panel, Projeler ve Kullanıcılar satırları ağacın altından kalkar. Projeler bir sayfalar menüsündedir. Kullanıcılar, platform rolü `ADMIN` olan hesapta ayrı bir yönetim menüsündedir. `USER` bu ikonu görmez.
-- Dil, tema, bildirim ve arama üst barda kalır. Uygulama adı etiket olarak kalır.
-- Panel rotası (`/`) durur ve menüde yer almaz. Görünür bir workspace odası varsa dizin sırasındaki ilk aktif odaya gider. Yoksa panelde kurulum yönergesi kalır: proje, sonra workspace, sonra ilk oda. Yönerge platform rolüne bakmaz. Proje oluşturma bugün her giriş yapmış hesapta açıktır.
-- Özel ve grup odaları bu inişin hedefi değildir. Arşivli oda, arşiv düğmesi kapalıyken hedef değildir.
-- Ayarlar ekranı eklenmez. Veritabanı değişmez.
+- The account menu leaves the top right. It stays fixed under the directory column as an initial-letter icon. The menu opens upward and shows the email, the platform role and sign-out.
+- The Panel, Projects and Users rows leave under the tree. Projects is in a pages menu. Users is in a separate admin menu for an account whose platform role is `ADMIN`. A `USER` does not see this icon.
+- Language, theme, notifications and search stay in the top bar. The application name stays as a label.
+- The panel route (`/`) stays and is not in the menu. If there is a visible workspace room, it goes to the first active room in directory order. If not, the setup guide stays on the panel: project, then workspace, then the first room. The guide does not look at the platform role. Project creation is open today to every signed-in account.
+- Private and group rooms are not targets of this landing. An archived room is not a target while the archive button is off.
+- A settings screen is not added. The database does not change.
 
-`design.md` panel inişini ve alt şeridin kabukla ilişkisini bir Mermaid diyagramıyla gösterir.
+`design.md` shows the panel landing and the bottom strip's relation to the shell with a Mermaid diagram.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok.
+- None.
 
 ### Modified Capabilities
 
-- `panel-directory-shell`: Kullanıcı kontrolü üst bardan dizin altındaki ikon menüsüne iner. Ağaç altındaki Panel, Projeler ve Kullanıcılar satırları iki ikon menüsü olur. Panel rotası ilk aktif workspace odasına gider ya da kurulum yönergesini gösterir.
+- `panel-directory-shell`: The user control moves from the top bar to the icon menu under the directory. The Panel, Projects and Users rows under the tree become two icon menus. The panel route goes to the first active workspace room or shows the setup guide.
 
 ## Impact
 
-- `apps/panel` kabuğu: `AppTopbar`, `UserMenu`, `AppNav`, `AppDirectory`, `DashboardView`, `en` / `tr`.
-- Yeni API yok. Proje, workspace ve oda oluşturma mevcut uçları kullanır.
-- `panel-shell` gereksinimleri yer değiştirmiyor: hesap menüsü, dil ve tema görünür kalır. Dar ekranda dizin hâlâ çekmecededir.
+- The `apps/panel` shell: `AppTopbar`, `UserMenu`, `AppNav`, `AppDirectory`, `DashboardView`, `en` / `tr`.
+- No new API. Project, workspace and room creation use the existing endpoints.
+- The `panel-shell` requirements do not move: the account menu, language and theme stay visible. On a narrow screen the directory is still in the drawer.

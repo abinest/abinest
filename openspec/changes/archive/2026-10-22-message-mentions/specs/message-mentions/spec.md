@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Oda mesajlarında katılımcı ve `@everyone` mention token’larını kalıcı indexlemek, create’te doğrulamak, aday listesi sunmak ve etiketlenen kullanıcılara in-app bildirim göndermek.
+Defines how participant and `@everyone` mention tokens in room messages are persistently indexed, validated at create, offered as a candidate list, and delivered as in-app notifications to the tagged users.
 
 ## ADDED Requirements
 

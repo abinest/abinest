@@ -151,8 +151,8 @@ When notifications are disabled, listing notifications MUST return an empty page
 ## REMOVED Requirements
 
 ### Requirement: A mention row opens the message permalink and marks the notification read
-**Reason**: `message.mentioned` satırları zilden çıkar. Permalink ve okundu işareti `@` kontrolündedir.
-**Migration**: Aynı gezinme ve göz davranışı `A mention row opens the message permalink` ve `The mention eye marks the row read and leaves it listed` gereksinimlerindedir. Zil satırı rota değiştirmez.
+**Reason**: `message.mentioned` rows leave the bell. The permalink and the read mark are in the `@` control.
+**Migration**: The same navigation and eye behavior is in the requirements `A mention row opens the message permalink` and `The mention eye marks the row read and leaves it listed`. A bell row does not change the route.
 
 ## ADDED Requirements
 

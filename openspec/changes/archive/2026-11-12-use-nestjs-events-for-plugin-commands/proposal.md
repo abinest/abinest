@@ -2,32 +2,32 @@
 
 ## Why
 
-Host slash-komut dinleyicisi constructor’da elle `PluginEventDispatcher.on` ile bağlanıyor; `MessagesModule` bu bus için `PluginHostModule` import ediyor. Nest’in `@OnEvent` yüzeyi aynı in-process, fire-and-forget sözleşmesini host-native DI ile verir ve messages’ın plugin host tipine bağımlılığını keser.
+The host slash-command listener is wired by hand with `PluginEventDispatcher.on` in the constructor; `MessagesModule` imports `PluginHostModule` for this bus. Nest's `@OnEvent` surface gives the same in-process, fire-and-forget contract with host-native DI and cuts messages' dependency on the plugin host type.
 
 ## What Changes
 
-- `@nestjs/event-emitter` eklenir. `EventEmitterModule.forRoot` wildcard kapalı açılır.
-- `MessagesService` commit sonrası `message.command` event’ini `EventEmitter2.emit` ile yayınlar (`emitAsync` yok).
-- `PluginMessageCommandListener` aynı event’i `@OnEvent` ile dinler; constructor `events.on` kalkar. Listener fire-and-forget ve throw izolasyonu bugünkü spec’le aynı kalır (`201` handle’ı beklemez, API düşmez).
-- `PluginEventDispatcher` ve spec’i silinir. `MessagesModule` `PluginHostModule` import etmez.
-- Plugin SDK, `commands.register`, hello ve HTTP sözleşmeleri değişmez. Plugin kodu Nest event kullanmaz.
+- `@nestjs/event-emitter` is added. `EventEmitterModule.forRoot` is opened with wildcard off.
+- After commit, `MessagesService` publishes the `message.command` event with `EventEmitter2.emit` (no `emitAsync`).
+- `PluginMessageCommandListener` listens to the same event with `@OnEvent`; the constructor `events.on` is removed. The listener's fire-and-forget and throw isolation stay the same as today's spec (the `201` does not wait for the handle, the API does not go down).
+- `PluginEventDispatcher` and its spec are deleted. `MessagesModule` does not import `PluginHostModule`.
+- The plugin SDK, `commands.register`, hello and the HTTP contracts do not change. Plugin code does not use Nest events.
 
-Kapsam dışı: plugin’e `app.events` / `@OnEvent`, yeni domain event’ler, `emitAsync` ile bekleme, kuyruk/outbox, panel, Prisma.
+Out of scope: `app.events` / `@OnEvent` for plugins, new domain events, waiting with `emitAsync`, a queue/outbox, panel, Prisma.
 
-Veritabanı değişmez. design.md host emit/listen ve modül grafını Mermaid ile gösterir.
+The database does not change. design.md shows the host emit/listen and the module graph with Mermaid.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok. Bu değişiklik sistem davranışı eklemez. `.openspec.yaml` içinde `skip_specs: true` durur. Mevcut `room-messages` komut dispatch ve `plugins` komut registry gereksinimleri korunur.
+- None. This change adds no system behavior. `skip_specs: true` stays in `.openspec.yaml`. The existing `room-messages` command dispatch and `plugins` command registry requirements are kept.
 
 ### Modified Capabilities
 
-- Yok.
+- None.
 
 ## Impact
 
-- `apps/api`: `@nestjs/event-emitter` bağımlılığı; `AppModule` (veya eşdeğeri) `EventEmitterModule`; `MessagesService` / `PluginMessageCommandListener` wiring; `PluginEventDispatcher` kaldırılır; `MessagesModule` plugin host import’unu bırakır.
-- Testler: dispatcher spec silinir; listener Nest `TestingModule` + emit; `MessagesService` `EventEmitter2.emit` mock’u.
-- `@abinest/plugin-sdk-server`, `plugins/hello`, contracts, Prisma, panel, Bruno yok.
+- `apps/api`: the `@nestjs/event-emitter` dependency; `EventEmitterModule` in `AppModule` (or equivalent); `MessagesService` / `PluginMessageCommandListener` wiring; `PluginEventDispatcher` is removed; `MessagesModule` drops the plugin host import.
+- Tests: the dispatcher spec is deleted; the listener with a Nest `TestingModule` + emit; the `MessagesService` `EventEmitter2.emit` mock.
+- No `@abinest/plugin-sdk-server`, `plugins/hello`, contracts, Prisma, panel or Bruno.

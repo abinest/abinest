@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Giriş yapmış kullanıcının proje, workspace ve oda dizinini sol sütunda görmesini, sağdaki ortak içerik çerçevesinde mevcut sayfaları ve oda türüne göre mesaj ekranını açmasını tanımlar.
+Defines how a signed-in user sees the project, workspace and room directory in the left column, and opens the existing pages and the kind-specific message screen in the shared content frame on the right.
 
 ## ADDED Requirements
 

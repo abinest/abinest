@@ -2,42 +2,42 @@
 
 ## Why
 
-Ekip sohbeti ve konu odalarında ekran görüntüsü, PDF ve ofis dosyası paylaşmak günlük işin parçası; bugün composer yapıştırma/sürüklemeyi yutuyor ve `File` primitive'i yalnız yükleyene açık. Dosya API'si bu tüketici için kasıtlı olarak oda ACL'siz bırakıldı; mesaj sarmalayıcısı olmadan oda üyesi eki göremez.
+Sharing screenshots, PDFs and office files in team chat and thread rooms is part of the daily work; today the composer swallows paste/drag, and the `File` primitive is open only to the uploader. The file API was deliberately left without a room ACL for this consumer; without a message wrapper, a room member cannot see an attachment.
 
 ## What Changes
 
-- Prisma'ya `MessageAttachment` join modeli eklenir: `messageId`, `fileId`, `position`. `fileId` unique (bir dosya en fazla bir mesaja bağlanır). `File` üzerinde `roomId`, `visibility`, `purpose` veya status kolonu yoktur. Delta spec her kolon, ilişki, indeks, cascade, unique ve create-only migration kuralını sayar. Backfill yoktur; mevcut mesajların eki boş kalır.
-- Kullanıcı dosyayı composer'da seçer; `POST /files` gönderim anında çalışır, sonra `POST /rooms/:roomId/messages` gövdesinde `fileIds` ile claim eder. Claim aynı transaction'da mesaj + join satırlarını yazar. Yalnızca yükleyenin, henüz bağlanmamış dosyası kabul edilir. Seçilip gönderilmeden kaldırılan dosya yüklenmez.
-- **BREAKING** Mesaj create/list/get/patch ve realtime `message.created` / `message.updated` gövdeleri zorunlu `attachments[]` taşır (eki yoksa boş dizi). `storageKey` ve `uploadedById` dönülmez.
-- Sohbet, özel oda, grup ve thread yanıtı, gövde boşken en az bir dosya ile gönderilebilir. Thread kökünde başlık zorunlu kalır; gövde ve ek ikisi de boş olabilir (bugünkü kök).
-- Oda üyesi baytı `GET /messages/:messageId/files/:fileId/content` wrapper'ından okur. `GET /files/:id` ve content'i yükleyene özel kalır.
-- Bağlı dosya `DELETE /files/:id` ile silinemez (`409 FILE_IN_USE`). Mesaj satırı oda veya workspace silinince düştüğünde bağlı `File` satırları ve storage blob'ları da silinir. Mesajı tek başına silen bir uç eklenmez.
-- Panel composer'a ataç, yapıştır/sürükle ve chip şeridi eklenir. Markdown image ekleme kapalı kalır. `image/jpeg|png|gif|webp` akışta inline preview, diğer izinli mime'ler chip + indirme. Düzenleme `fileIds` değiştirmez.
-- Mesaj başına dosya adedi veya toplam boyut tavanı yoktur. Dosya başı 10 MiB ve mevcut mime listesi durur.
-- `design.md` zorunludur ve yükleme → claim → okuma ile oda silmede blob purge akışını Mermaid ile gösterir.
+- A `MessageAttachment` join model is added to Prisma: `messageId`, `fileId`, `position`. `fileId` is unique (a file is attached to at most one message). There is no `roomId`, `visibility`, `purpose` or status column on `File`. The delta spec lists each column, relation, index, cascade, unique and the create-only migration rule. There is no backfill; existing messages' attachments stay empty.
+- The user selects a file in the composer; `POST /files` runs at send time, then it is claimed with `fileIds` in the `POST /rooms/:roomId/messages` body. The claim writes the message + join rows in the same transaction. Only the uploader's own, not yet attached file is accepted. A file that was selected but removed before sending is not uploaded.
+- **BREAKING** The message create/list/get/patch and realtime `message.created` / `message.updated` bodies carry a required `attachments[]` (an empty array if there is no attachment). `storageKey` and `uploadedById` are not returned.
+- Chat, private room, group and a thread reply can be sent with at least one file when the body is empty. The title stays required on a thread root; the body and attachment can both be empty (today's root).
+- A room member reads the bytes from the `GET /messages/:messageId/files/:fileId/content` wrapper. `GET /files/:id` and its content stay uploader-only.
+- An attached file cannot be deleted with `DELETE /files/:id` (`409 FILE_IN_USE`). When a message row is dropped because the room or workspace is deleted, the attached `File` rows and the storage blobs are deleted too. No endpoint that deletes a message on its own is added.
+- The panel composer gets a paperclip, paste/drag and a chip strip. Markdown image insertion stays off. `image/jpeg|png|gif|webp` get an inline preview in the stream, the other allowed mimes a chip + download. Editing does not change `fileIds`.
+- There is no cap on the number of files or total size per message. 10 MiB per file and the existing mime list stand.
+- `design.md` is required and shows the upload → claim → read and the blob purge on room deletion flow with Mermaid.
 
-**Non-goals:** Spotlight/OCR ek araması; `image-process` varyantı; presigned URL; mesaj silme ucu; düzenlemede ek ekleyip çıkarma; markdown image; File primitive'ine `roomId`/`visibility`; oda başına tavan; lightbox.
+**Non-goals:** Spotlight/OCR attachment search; an `image-process` variant; presigned URL; a message deletion endpoint; adding and removing attachments on edit; markdown image; `roomId`/`visibility` on the File primitive; a per-room cap; a lightbox.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `message-attachments`: Mesaj–dosya join'i, create anında claim, boş gövde + dosya, wrapper content, payload `attachments[]`, bağlı dosyayı silme yasağı, mesaj (oda/workspace ile) silinince blob purge, panel ataç/chip/inline preview.
+- `message-attachments`: The message–file join, claim at create time, empty body + file, wrapper content, the `attachments[]` payload, the ban on deleting an attached file, blob purge when a message is deleted (with the room/workspace), the panel paperclip/chip/inline preview.
 
 ### Modified Capabilities
 
-- `files`: Bağlı dosyada `DELETE /files/:id` `409 FILE_IN_USE` döner; uploader-only metadata/content ve File şema yasağı (`roomId`/`visibility` yok) durur.
-- `room-messages`: Create `fileIds` kabul eder; sohbet/yanıt gövdesi dosya varken opsiyonel olur; list/get/create/patch `attachments` döner; patch ek değiştirmez.
-- `message-composer`: Ataç, yapıştır/sürükle, chip şeridi ve file-only gönderim; markdown image yasağı durur; görseller inline, diğerleri chip.
-- `message-outbox`: Kuyruk `fileIds` tutar (blob tutmaz); file-only girebilir; retry aynı id'leri gönderir; outgoing satır preview/chip basar.
-- `realtime-room-events`: `message.created` ve `message.updated` içindeki mesaj `attachments` içerir.
-- `workspace-rooms`: Workspace veya oda silinince o mesajlara bağlı File satırları ve blob'lar da silinir.
-- `panel-directory-shell`: Sohbet akışı, thread kartı ve thread detayı ekleri gövdenin altında gösterir.
+- `files`: On an attached file `DELETE /files/:id` returns `409 FILE_IN_USE`; uploader-only metadata/content and the File schema ban (no `roomId`/`visibility`) stand.
+- `room-messages`: Create accepts `fileIds`; the chat/reply body becomes optional when there is a file; list/get/create/patch return `attachments`; patch does not change attachments.
+- `message-composer`: The paperclip, paste/drag, the chip strip and file-only send; the markdown image ban stands; images inline, the others chips.
+- `message-outbox`: The queue holds `fileIds` (it does not hold blobs); it can enter file-only; retry sends the same ids; the outgoing row prints a preview/chip.
+- `realtime-room-events`: The message inside `message.created` and `message.updated` includes `attachments`.
+- `workspace-rooms`: When a workspace or room is deleted, the File rows and blobs attached to those messages are deleted too.
+- `panel-directory-shell`: The chat stream, the thread card and the thread detail show attachments under the body.
 
 ## Impact
 
-- `@abinest/contracts`: `fileIds` create envelope'da; `attachments` `messageSchema`'da; `FILE_IN_USE`; sohbet/yanıt şemasında boş gövde + dosya.
-- `apps/api`: `MessageAttachment` + create-only migration; `MessageFilesService`; create claim; content GET; `FilesService.delete` bağlı kontrolü; workspace/oda silmede purge; birim testleri; Bruno.
-- `apps/panel`: `files` API client; composer ataç/paste/drop; outbox `fileIds`; mesaj satırında inline preview ve chip; i18n; DESIGN.md Rich Message Field notu.
-- `STORAGE_ENABLED` kapalıyken `POST /files` yok; dolu `fileIds` create `422`; content 404; ataç gizli.
-- Veritabanı işi spec'lerde sayılır; şema gerçeği `design.md`'de tekrar edilmez.
+- `@abinest/contracts`: `fileIds` in the create envelope; `attachments` in `messageSchema`; `FILE_IN_USE`; an empty body + file in the chat/reply schema.
+- `apps/api`: `MessageAttachment` + create-only migration; `MessageFilesService`; create claim; content GET; the `FilesService.delete` attached check; purge on workspace/room deletion; unit tests; Bruno.
+- `apps/panel`: the `files` API client; composer paperclip/paste/drop; outbox `fileIds`; inline preview and chip on the message row; i18n; a DESIGN.md Rich Message Field note.
+- While `STORAGE_ENABLED` is off there is no `POST /files`; a create with filled `fileIds` is `422`; content 404; the paperclip is hidden.
+- The database work is counted in the specs; the schema truth is not repeated in `design.md`.

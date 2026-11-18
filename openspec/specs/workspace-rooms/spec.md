@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Giriş yapmış kullanıcının üye olduğu projelerdeki workspace ve odaları, ayrıca proje dışı 1-1 ve grup odalarını dizin olarak okumasını; proje üyelik admininin workspace ve oda yazmasını; özel ve grup oda katılımcılarını tanımlar.
+Defines how a signed-in user reads the workspaces and rooms in the projects they belong to, plus non-project 1-1 and group rooms, as a directory; how a project membership admin writes workspaces and rooms; and the participants of private and group rooms.
 
 ## Requirements
 

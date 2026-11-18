@@ -79,13 +79,13 @@ When the viewport is narrower than 1024px, the directory column MUST be hidden a
 
 ### Requirement: Directory footer pins icon menus
 
-**Reason**: Sayfalar ve yönetim ikon menüleri kalkar. Projeler ve kullanıcılar tek hesap menüsünün gruplarına iner.
-**Migration**: Projeleri hesap menüsünün çalışma grubundan aç. Kullanıcıları, platform rolü `ADMIN` olan hesapta yönetim grubundan aç. `USER` bu grubu görmez.
+**Reason**: The pages and admin icon menus are removed. Projects and Users move into the groups of a single account menu.
+**Migration**: Open Projects from the work group of the account menu. Open Users from the admin group on an account whose platform role is `ADMIN`. A `USER` does not see this group.
 
 ### Requirement: Account icon sits in the directory footer
 
-**Reason**: Yalnız baş harf gösteren yuvarlak hesap düğmesi, avatar ve görünen ad taşıyan geniş tetikleyici olur. E-posta, rol ve çıkış aynı menüde kalır; gezinme ve tercihler de bu menüye girer.
-**Migration**: Hesap menüsünü dizin alt şeridindeki geniş tetikleyiciden aç. Çıkış oturumu kapatıp giriş ekranına döner.
+**Reason**: The round account button that shows only initials becomes a wide trigger that carries an avatar and the visible name. The email, role and sign-out stay in the same menu; navigation and preferences also enter this menu.
+**Migration**: Open the account menu from the wide trigger in the directory footer. Sign-out ends the session and returns to the sign-in screen.
 
 ## ADDED Requirements
 

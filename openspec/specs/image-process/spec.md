@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Senkron, HTTP'siz image transform: çağıran bir buffer ve named profil listesi verir; sistem katalogdaki her profil için webp varyant baytları döner. Kalıcı depolama ve dosya API'si bu yeteneğin dışındadır.
+Synchronous, HTTP-free image transform: the caller provides a buffer and a list of named profiles; the system returns webp variant bytes for each profile in the catalog. Persistent storage and the file API are outside this capability.
 
 ## Requirements
 

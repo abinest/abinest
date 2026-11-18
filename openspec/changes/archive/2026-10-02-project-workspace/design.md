@@ -2,46 +2,46 @@
 
 ## Context
 
-`README.md` repoyu SaaS boilerplate ve GitHub template olarak anlatıyor. Büyük bölümü marka rename ve `apps/web` adımları. Repoda `apps/web` yok. Ürün kararı `proposal.md` içinde. Bu değişiklik yalnızca o metni değiştirir.
+`README.md` describes the repo as a SaaS boilerplate and GitHub template. Most of it is brand rename and `apps/web` steps. There is no `apps/web` in the repo. The product decision is in `proposal.md`. This change only changes that text.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- README, abinest'i proje çalışma alanı olarak anlatsın.
-- Lokal kurulum (env, migrate, `pnpm dev`) durur.
-- Şablon türetme anlatımı kalkar.
+- The README describes abinest as a project workspace.
+- Local setup (env, migrate, `pnpm dev`) stays.
+- The template derivation section is removed.
 
 **Non-Goals:**
 
-- API, panel, şema, contracts veya Bruno değişikliği.
-- Yeni davranış spec'i.
+- Changes to API, panel, schema, contracts or Bruno.
+- A new behavior spec.
 
 ## Decisions
 
-### README iskeleti
+### README skeleton
 
-1. Ürün: proje, üyeler, kanallar ve sohbet.
-2. Stack ve repo düzeni. `apps/web` satırı yok.
-3. Lokal çalıştırma ve script tablosu.
-4. Bugün çalışan yüzey: kayıt, giriş, oturum, panel kabuğu. Ürün davranışı henüz API'de yok; bunu bir cümle söyler.
-5. Ortam dosyaları, Docker/sürüm ve `@abinest/contracts` kısa notu.
+1. Product: projects, members, channels and chat.
+2. Stack and repo layout. No `apps/web` line.
+3. Local run and script table.
+4. Surface that works today: sign-up, sign-in, session, panel shell. The product behavior is not in the API yet; one sentence says so.
+5. Env files, Docker/release and a short note on `@abinest/contracts`.
 
-Alternatif: README'yi yalnızca ürün hikâyesi yapmak. Geliştirici kurulumu kaybolur; elendi.
+Alternative: make the README only a product story. Developer setup would be lost; rejected.
 
-### Dil
+### Language
 
-README Türkçe kalır. Kod yorumları İngilizce kuralı bu dosyaya uygulanmaz.
+The README stays in Turkish. The English-comments rule does not apply to this file.
 
 ## Risks / Trade-offs
 
-- [README, henüz sunulmayan davranışı ürün diye anlatır] → Aynı sayfada API'nin bu davranışı henüz sunmadığı yazar.
-- [Eski `ARCHITECTURE.md` hâlâ boilerplate planıdır] → README onu ürün kaynağı diye göstermez.
+- [The README describes behavior not yet exposed] → The same page says the API does not expose that behavior yet.
+- [The old `ARCHITECTURE.md` is still the boilerplate plan] → The README does not point to it as the product source.
 
 ## Migration Plan
 
-Tek dosya değişir. Geri alma, önceki README metnini geri koymaktır.
+Only one file changes. Rollback means putting the previous README text back.
 
 ## Open Questions
 
-Yok.
+None.

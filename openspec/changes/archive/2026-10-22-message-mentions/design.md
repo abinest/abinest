@@ -2,34 +2,34 @@
 
 ## Context
 
-See proposal.md — Why. Mesaj create `MessagesService` transaction’ında sequence + `Message` yazar; commit sonrası realtime ve unread yayınlanır. Bildirimler `NotificationService.notify` + `ProjectNotifier` kalıbıyla feature’dan çağrılır. Panel gövdesi TipTap markdown (`RichMessageField`) ve `renderMessageMarkdown`. CHAT/ANNOUNCEMENT dizininde participant listesi yoktur; PRIVATE/GROUP’ta vardır. Read cursor `RoomParticipant` satırlarıyla tutulur.
+See proposal.md — Why. Message create writes the sequence + `Message` in the `MessagesService` transaction; after commit, realtime and unread are published. Notifications are called from the feature with the `NotificationService.notify` + `ProjectNotifier` pattern. The panel body is TipTap markdown (`RichMessageField`) and `renderMessageMarkdown`. In the CHAT/ANNOUNCEMENT directory there is no participant list; PRIVATE/GROUP have one. The read cursor is held with `RoomParticipant` rows.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Create yolunda body parse → doğrula → `MessageMention` aynı transaction.
-- Commit sonrası yazar hariç dedupe’lu `message.mentioned` in-app fan-out.
-- Oda bazlı aday API + TipTap `@` popover + renderer’da mention basımı.
+- In the create path: parse body → validate → `MessageMention` in the same transaction.
+- After commit, a deduped `message.mentioned` in-app fan-out that excludes the author.
+- A per-room candidates API + a TipTap `@` popover + mention printing in the renderer.
 
 **Non-Goals:**
 
-- Mentions inbox / stream filtresi, email-SMS kanalı, `@here`, mesaj edit ile mention yeniden sync.
-- Proje membership’ini mention kümesi yapmak.
+- A mentions inbox / stream filter, an email-SMS channel, `@here`, re-syncing mentions on message edit.
+- Making project membership the mention set.
 
 ## Decisions
 
-### Schema: USER satırları + tek EVERYONE satırı
+### Schema: USER rows + a single EVERYONE row
 
-`MessageMentionKind` = `USER` | `EVERYONE`. `USER` için `userId` zorunlu; `@@unique([messageId, userId])`. `EVERYONE` için `userId` null; mesaj başına en fazla bir satır create sırasında dedupe ile garanti (PostgreSQL null unique çoklu null’a izin verir; partial unique Prisma create-only ile zorlanmaz).
+`MessageMentionKind` = `USER` | `EVERYONE`. `userId` is required for `USER`; `@@unique([messageId, userId])`. For `EVERYONE`, `userId` is null; at most one row per message is guaranteed with dedupe at create time (PostgreSQL null unique allows multiple nulls; a partial unique is not enforced with Prisma create-only).
 
-Alternatif: `@everyone`’ı N `USER` satırına expand etmek — “everyone var mı?” birinci sınıf kaybolur; reddedildi.
+Alternative: expanding `@everyone` into N `USER` rows — the first-class "is there an everyone?" is lost; rejected.
 
 ### Body token
 
-Kullanıcı: `@[Display](user:<cuid>)`. Global: literal `@everyone`. Shared parse (`@abinest/contracts` veya api-local saf fonksiyon) create ve panel renderer’da aynı şekli tanır. TipTap Mention extension markdown serialize/deserialize bu şekle bağlanır.
+User: `@[Display](user:<cuid>)`. Global: the literal `@everyone`. The shared parse (`@abinest/contracts` or an api-local pure function) recognizes the same shape in create and in the panel renderer. The TipTap Mention extension's markdown serialize/deserialize is tied to this shape.
 
-Alternatif: düz `@name` — rename ve çakışma kırılgan; reddedildi.
+Alternative: a plain `@name` — fragile under rename and collisions; rejected.
 
 ### Create pipeline
 
@@ -54,34 +54,34 @@ sequenceDiagram
   end
 ```
 
-Doğrulama: her `user:<id>` ∈ room participants ve `id !== authorId`. `@everyone` yalnız index satırı; expand notify’da. Announcement boş body → mention yok.
+Validation: each `user:<id>` ∈ room participants and `id !== authorId`. `@everyone` is only an index row; expansion happens in notify. An announcement with an empty body → no mention.
 
-Fan-out hedefleri = `USER.userId` ∪ (EVERYONE varsa participants) − author; Set ile dedupe. `mentionKind`: doğrudan USER varsa `USER`, değilse `EVERYONE`. `NOTIFICATION_ENABLED` false ise notify no-op; mention satırları durur.
+Fan-out targets = `USER.userId` ∪ (the participants if EVERYONE exists) − author; deduped with a Set. `mentionKind`: `USER` if there is a direct USER, otherwise `EVERYONE`. If `NOTIFICATION_ENABLED` is false, notify is a no-op; the mention rows stay.
 
-`MentionNotifier` `ProjectNotifier` gibi feature-local; queue fail bir alıcıda diğerlerini kesmez.
+`MentionNotifier` is feature-local like `ProjectNotifier`; a queue failure for one recipient does not cut off the others.
 
 ### Candidates endpoint
 
-`GET` rooms/:id/mention/search, query `q` optional. Görünürlük mevcut room get ile aynı. Response: `{ everyone: true, users: PublicUser[] }`. `q` yok → users en fazla 5, name asc + id. `q` var → name/email ILIKE, max 20, caller hariç. Panel TanStack Query ile `@` sonrası çağırır.
+`GET` rooms/:id/mention/search, query `q` optional. Visibility is the same as the existing room get. Response: `{ everyone: true, users: PublicUser[] }`. No `q` → users at most 5, name asc + id. With `q` → name/email ILIKE, max 20, excluding the caller. The panel calls it with TanStack Query after `@`.
 
 ### Panel
 
-`RichMessageField` TipTap Mention + Suggestion; popover Naive UI veya hafif liste. Open iken Enter submit’i engeller (mevcut keydown’a bağlanır). `renderMessageMarkdown`: mention token’ları sanitize edilmiş span/chip; `user:` link’i http gibi açılmaz.
+`RichMessageField` has a TipTap Mention + Suggestion; the popover is Naive UI or a light list. While open, it blocks Enter submit (hooked to the existing keydown). `renderMessageMarkdown`: mention tokens become a sanitized span/chip; the `user:` link is not opened like http.
 
 ## Risks / Trade-offs
 
-- [CHAT participant seyrek] → `@everyone` yalnız cursor açmışları kapsar; ürün kararı. Mitigation: spec’te participant kümesi net.
-- [Sahte Display text] → id doğrulanır, Display serbest; XSS renderer sanitize ile kesilir.
-- [Notify after commit fail] → mention satırı kalır, bildirim eksik; join notifier ile aynı trade-off. Mitigation: per-recipient try/log.
-- [MENTION_INVALID yeni kod] → contracts + panel i18n gerekir.
+- [CHAT participants are sparse] → `@everyone` covers only those who have opened a cursor; a product decision. Mitigation: the participant set is explicit in the spec.
+- [Fake Display text] → the id is validated, Display is free; XSS is cut off by renderer sanitization.
+- [Notify after commit fails] → the mention row stays, the notification is missing; the same trade-off as the join notifier. Mitigation: per-recipient try/log.
+- [MENTION_INVALID is a new code] → contracts + panel i18n are needed.
 
 ## Migration Plan
 
 1. Prisma schema + `pnpm --filter @abinest/api db:create-migration -- --name message-mentions`.
-2. Local/dev: hard reset (backfill yok).
-3. Deploy: migration apply ops sürecinde; kod mention’sız body’lerle uyumlu kalır.
-4. Rollback: feature flag yok; migration reverse ops kararı. Mention satırları cascade ile message’a bağlı.
+2. Local/dev: hard reset (no backfill).
+3. Deploy: the migration is applied in the ops process; the code stays compatible with bodies without mentions.
+4. Rollback: no feature flag; reversing the migration is an ops decision. Mention rows are tied to the message by cascade.
 
 ## Open Questions
 
-Yok — keşif kararları proposal/specs’e işlendi.
+None — the exploration decisions are folded into the proposal/specs.

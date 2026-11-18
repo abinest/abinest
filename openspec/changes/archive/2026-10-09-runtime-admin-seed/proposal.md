@@ -2,29 +2,29 @@
 
 ## Why
 
-İlk kurulumda veritabanı boşken panele girecek bir platform operatörü yok. Kayıt her zaman `USER` oluşturuyor; `ADMIN` rolünü elle vermenin yolu yok. Uygulama ayağa kalkarken, hiç kullanıcı yoksa sistem adminini kendisi oluşturmalı.
+On first setup there is no platform operator who can sign in to the panel while the database is empty. Registration always creates a `USER`; there is no way to grant `ADMIN` by hand. When the application starts and there are no users at all, the system should create the system admin itself.
 
 ## What Changes
 
-- API açılışında çalışan, sonradan adım eklenebilir bir runtime seed servisi eklenir.
-- İlk adım: `users` tablosu boşsa `ADMIN` rolünde bir kullanıcı oluşturur. Şifre argon2 ile hash'lenir ve loglanmaz.
-- Kimlik `ADMIN_EMAIL` ve `ADMIN_PASSWORD` env değişkenlerinden okunur. Veritabanı boşken bu değerler yoksa veya geçersizse açılış durur.
-- Tabloda en az bir kullanıcı varsa admin adımı hiçbir şey yazmaz. Mevcut kullanıcılar ve public register akışı değişmez.
-- Yeni HTTP endpoint yok.
+- A runtime seed service that runs at API startup and allows steps to be added later.
+- First step: if the `users` table is empty, it creates a user with the `ADMIN` role. The password is hashed with argon2 and is not logged.
+- The identity is read from the `ADMIN_EMAIL` and `ADMIN_PASSWORD` env variables. If the database is empty and these values are missing or invalid, startup stops.
+- If the table has at least one user, the admin step writes nothing. Existing users and the public register flow do not change.
+- No new HTTP endpoint.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `runtime-seed`: Açılışta çalışan sıralı seed adımları ve boş veritabanında sistem admininin oluşturulması.
+- `runtime-seed`: ordered seed steps that run at startup, and creation of the system admin on an empty database.
 
 ### Modified Capabilities
 
-- Yok. Ana spec envanteri boş.
+- None. The main spec inventory is empty.
 
 ## Impact
 
-- `apps/api`: yeni seed modülü, `AppModule` kaydı, `env.schema.ts`, `AppConfigService`, `.env.example`.
-- Prisma şeması ve migration gerekmez. `UserRole.ADMIN` zaten var.
-- `@abinest/contracts`, panel ve Bruno koleksiyonu değişmez.
-- `db:seed` script'i bu değişiklikle bağlanmaz; runtime seed Prisma CLI seed'inden ayrıdır.
+- `apps/api`: new seed module, `AppModule` registration, `env.schema.ts`, `AppConfigService`, `.env.example`.
+- No Prisma schema or migration needed. `UserRole.ADMIN` already exists.
+- `@abinest/contracts`, the panel and the Bruno collection do not change.
+- The `db:seed` script is not wired in this change; the runtime seed is separate from the Prisma CLI seed.

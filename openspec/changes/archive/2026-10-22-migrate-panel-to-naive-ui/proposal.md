@@ -2,30 +2,30 @@
 
 ## Why
 
-Panel arayüzü shadcn-vue kopyaları ve Tailwind utility sınıfları üzerine kurulu. Her ekran düzinelerce sınıf ve parçalı primitive istiyor; kabuk hâlâ küçükken bu katman yayılıyor. Bileşenler Naive UI'nin varsayılan açık/koyu temasıyla gelsin, stil ve form kütüphaneleri panelden çıksın.
+The panel UI is built on shadcn-vue copies and Tailwind utility classes. Every screen needs dozens of classes and fragmented primitives; this layer is spreading while the shell is still small. Components should come with Naive UI's default light/dark theme, and the style and form libraries should leave the panel.
 
 ## What Changes
 
-- Panel görsel sistemi Naive UI olur. Kabuk, auth ekranları, dashboard ve admin kullanıcı ekranları Naive bileşenleriyle yeniden kurulur.
-- **BREAKING:** Panelden shadcn-vue, Reka UI, Tailwind, vue-sonner ve vee-validate kalkar. Şablonlarda utility veya özel görsel sınıf kalmaz. Tema, Naive'in varsayılan açık/koyu temasıdır.
-- Açık/koyu seçim mevcut `theme.store` ile kalır (`localStorage` ve sistem tercihi). Koyu mod `.dark` sınıfı yerine provider temasına yazılır.
-- Login, register ve kullanıcı düzenleme formları paylaşılan Zod sözleşmesini çalıştırır. Alan hataları locale metnidir. API hataları mevcut `errors.<ErrorCode>` çevirisiyle mesaj olarak gösterilir.
-- Dar ekranda gezinme çekmece olur, geniş ekranda yan menü. Admin kullanıcı menüsü, liste/detay ve `USER_LAST_ADMIN` çevirisi aynı davranışı korur.
-- `ARCHITECTURE.md`, `README.md` ve panel kuralı panel UI satırını Naive olarak günceller. Landing uygulaması repoda yoktur; mimari, ileride gelecek landing'i de aynı Naive dili olarak yazar.
+- The panel visual system becomes Naive UI. The shell, auth screens, dashboard and admin user screens are rebuilt with Naive components.
+- **BREAKING:** shadcn-vue, Reka UI, Tailwind, vue-sonner and vee-validate are removed from the panel. No utility or custom visual classes remain in templates. The theme is Naive's default light/dark theme.
+- The light/dark choice stays with the existing `theme.store` (`localStorage` and the system preference). Dark mode is written to the provider theme instead of the `.dark` class.
+- The login, register and user edit forms run the shared Zod contract. Field errors are locale text. API errors are shown as a message with the existing `errors.<ErrorCode>` translation.
+- On a narrow screen navigation becomes a drawer, on a wide screen a side menu. The admin user menu, list/detail and the `USER_LAST_ADMIN` translation keep the same behavior.
+- `ARCHITECTURE.md`, `README.md` and the panel rule update the panel UI line to Naive. There is no landing app in the repo; the architecture writes the landing that will come later as the same Naive language.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `panel-shell`: Panel kabuğu, açık/koyu tema, auth ve düzenleme formlarının sözleşme doğrulaması, ve Naive UI dışında stil katmanı bırakılmaması.
+- `panel-shell`: The panel shell, light/dark theme, contract validation of auth and edit forms, and leaving no style layer other than Naive UI.
 
 ### Modified Capabilities
 
-- Yok. `admin-users` panelde admin'e özel liste, detay ve çevrilmiş `USER_LAST_ADMIN` mesajını tanımlar; bu gereksinimler değişmez. `runtime-seed` API açılışıdır.
+- None. `admin-users` defines the admin-only list, detail and translated `USER_LAST_ADMIN` message in the panel; these requirements do not change. `runtime-seed` is API startup.
 
 ## Impact
 
-- `apps/panel`: `src/components/ui`, `ComboboxSelect`, `components.json`, Tailwind token'lı `style.css`, `cn()` ve `.dark` sınıfı kalkar. Layout, view'lar, `theme.store` ve `useErrorToast` Naive'e bağlanır. `package.json` bağımlılıkları değişir.
-- `@abinest/contracts` şemaları form doğrulamasının kaynağı olarak kalır; yeni şema gerekmez.
-- API, Bruno ve Prisma değişmez.
-- Dokümantasyon ve `.cursor/rules/panel.mdc` panel UI kararını Naive olarak yazar.
+- `apps/panel`: `src/components/ui`, `ComboboxSelect`, `components.json`, the Tailwind-token `style.css`, `cn()` and the `.dark` class are removed. The layout, views, `theme.store` and `useErrorToast` are bound to Naive. The `package.json` dependencies change.
+- The `@abinest/contracts` schemas stay as the source of form validation; no new schema is needed.
+- The API, Bruno and Prisma do not change.
+- The documentation and `.cursor/rules/panel.mdc` write the panel UI decision as Naive.

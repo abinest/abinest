@@ -2,35 +2,35 @@
 
 ## Why
 
-Proje yöneticisi workspace ve oda oluşturabiliyor, adlarını API'den değiştirebiliyor ve odayı mesajlarıyla birlikte silebiliyor. Dizindeki sırayı değiştiremiyor, bir odayı mesajlarını koruyarak kullanımdan alamıyor ve adı panelden düzenleyemiyor. Üyeler de arşivlenmiş bir odayı bulamıyor.
+A project admin can create workspaces and rooms, change their names from the API, and delete a room together with its messages. They cannot change the order in the directory, take a room out of use while keeping its messages, or edit the name from the panel. Members also cannot find an archived room.
 
 ## What Changes
 
-- `Workspace` ve workspace odaları kalıcı bir sıra taşır. Yeni workspace ve yeni oda kendi listesinin sonuna eklenir. Mevcut satırlar bugünkü ada göre sırayla numaralanır.
-- Proje yöneticisi, bir proje için açtığı düzenleme modunda workspace'leri proje içinde, odaları da kendi workspace'leri içinde sürükleyerek sıralar. Oda başka workspace'e geçmez.
-- Proje yöneticisi aynı modda bir workspace odasını arşivler ve arşiv görünümünden geri açar. Arşiv odayı ve mesajlarını silmez. Arşiv odada yeni mesaj yazılmaz. Geri açılan oda listenin sonuna döner.
-- Herkese açık arşiv düğmesi arşiv odaları kendi workspace'lerinin altında gösterir. Üye odayı açar ve eski mesajları okur.
-- Ad değiştirme, düzenleme modundaki satırdan açılan bir diyalogda olur. Kayıt bugünkü ad uçlarını kullanır; slug yeniden üretilir, oda türü değişmez.
-- Özel ve grup odaları, workspace arşivi ve mevcut sert silme bu değişikliğin dışındadır. Sert silme API'de kalır.
+- `Workspace` and workspace rooms carry a persistent order. A new workspace and a new room are added to the end of their own list. Existing rows are numbered in today's name order.
+- In the edit mode they open for a project, the project admin sorts workspaces within the project and rooms within their own workspaces by dragging. A room does not move to another workspace.
+- In the same mode, the project admin archives a workspace room and restores it from the archive view. Archiving does not delete the room and its messages. No new message is written in an archived room. A restored room returns to the end of the list.
+- A button open to everyone shows archived rooms under their own workspaces. A member opens the room and reads the old messages.
+- Renaming happens in a dialog opened from the row in edit mode. Saving uses today's name endpoints; the slug is regenerated, the room kind does not change.
+- Private and group rooms, workspace archive and the existing hard delete are outside this change. Hard delete stays in the API.
 
-Veri tarafında delta spec'ler şunları tek tek yazar: `Workspace.position`, `Room.position`, `Room.archivedAt`, nullability, varsayılan yokluğu, index'ler, benzersizlik kısıtının olmaması, migration ve ada göre backfill. `design.md` düzenleme modu, arşiv ve sıra akışını bir Mermaid diyagramıyla gösterir.
+On the data side, the delta specs write out each of the following: `Workspace.position`, `Room.position`, `Room.archivedAt`, nullability, the absence of a default, indexes, the absence of a uniqueness constraint, the migration and the backfill by name. `design.md` shows the edit mode, archive and order flow with a Mermaid diagram.
 
 ## Capabilities
 
 ### New Capabilities
 
-- Yok.
+- None.
 
 ### Modified Capabilities
 
-- `workspace-rooms`: Dizin sıra ve arşiv alanlarını taşır. Yönetici sırayı yazar, odayı arşivler ve geri açar. Ad, sıra, arşiv ve geri açma proje üyelerine `directory.changed` yayınlar.
-- `room-messages`: Arşivlenmiş bir workspace odasına sohbet, thread kökü ve thread yanıtı yazılmaz.
-- `panel-directory-shell`: Dizinin üstündeki arşiv düğmesi, proje satırındaki düzenle düğmesi, sürükleyerek sıralama, arşiv ve geri açma, ad diyaloğu ve arşiv odada yazma yüzeyinin gizlenmesi.
+- `workspace-rooms`: The directory carries order and archive fields. The admin writes the order, archives and restores a room. Name, order, archive and restore publish `directory.changed` to project members.
+- `room-messages`: Chat, a thread root and a thread reply are not written to an archived workspace room.
+- `panel-directory-shell`: The archive button above the directory, the edit button on the project row, ordering by dragging, archive and restore, the name dialog, and hiding the write surface in an archived room.
 
 ## Impact
 
-- Prisma `Workspace` ve `Room`, bir migration ve mevcut satırlar için sıra backfill'i.
-- `@abinest/contracts` dizin şeması, sıra ve arşiv uçları. Mevcut ad güncelleme şemaları kalır.
-- `apps/api` workspace ve oda yazmaları, mesaj oluşturma reddi, `directory.changed` yayını.
-- `apps/panel` dizin araç çubuğu, proje satırı, sürükleme, ad diyaloğu, `en` / `tr` metinleri. Yeni bağımlılık: `sortablejs`.
-- Özel ve grup oda sırası, oda türü ve sert silme davranışı değişmez.
+- Prisma `Workspace` and `Room`, a migration and the order backfill for existing rows.
+- `@abinest/contracts` the directory schema, order and archive endpoints. The existing name-update schemas stay.
+- `apps/api` workspace and room writes, message creation rejection, `directory.changed` publishing.
+- `apps/panel` the directory toolbar, the project row, dragging, the name dialog, `en` / `tr` texts. New dependency: `sortablejs`.
+- The order of private and group rooms, the room kind and the hard delete behavior do not change.

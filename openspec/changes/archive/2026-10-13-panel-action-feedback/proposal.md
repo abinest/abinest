@@ -2,30 +2,30 @@
 
 ## Why
 
-Kullanıcı bir yazma işlemi bitirdiğinde sonucunu göremiyor. Proje kaydetme ve kullanıcı düzenleme sayfada kalıyor ve sessiz başarıyor; oluşturma, silme, giriş ve kayıt yalnızca rota değiştiriyor. Hata ise formun yanında durmak yerine yüzen bir mesaj olarak açılıyor. İşlem sürerken butonun yükleme hali zaten var. Eksik olan, başarının kısa bir onayı ve hatanın sayfa akışında kalmasıdır.
+When a user finishes a write, they cannot see the result. Saving a project and editing a user stay on the page and succeed silently; create, delete, sign-in and sign-up only change the route. Errors open as a floating message instead of staying next to the form. The button already has a loading state while an action is running. What is missing is a short confirmation for success, and an error that stays in the page flow.
 
 ## What Changes
 
-- Kullanıcının başlattığı başarılı API yazmaları `useMessage().success` ile aktif dilde, işlemi adlandıran bir metin gösterir. Yeni bir geri bildirim composable'ı eklenmez.
-- Aynı yazmalar hata verince çevrilmiş hata kodu, formun veya listenin akışında, sorgu hatalarının durduğu yerde görünür. Hata için mesaj veya bildirim kullanılmaz.
-- İşlem sürerken geri bildirim, gönderen butonun yükleme halidir.
-- Mevcut yazmalar bu kurala çekilir: giriş, kayıt, çıkış, proje oluşturma, proje güncelleme, proje silme, kullanıcı güncelleme.
-- Panel kuralı aynı ilkeyi yazar. Böylece sonraki ekranlar sessiz başarı veya yüzen hata ile çıkmaz.
-- Sayfa sorgusunun yüklenmesi ve hatası sayfada kalır. Alan doğrulaması alanda kalır. Tema ve dil değişimi başarı mesajı üretmez.
-- Çıkış isteği bugünkü gibi en iyi çabayla kalır: sunucu hatası yutulur, yerel oturum kapanınca başarı mesajı gösterilir.
+- Successful user-initiated API writes show a message in the active locale that names the action, using `useMessage().success`. No new feedback composable is added.
+- The same writes, when they fail, show the translated error code in the flow of the form or list, where query errors are already shown. No message or notification is used for errors.
+- While an action is running, the feedback is the loading state of the button that started it.
+- The existing writes are brought to this rule: sign-in, sign-up, sign-out, project create, project update, project delete, user update.
+- The panel rule writes the same principle down, so that future screens do not ship with a silent success or a floating error.
+- Loading and errors of a page query stay on the page. Field validation stays on the field. Theme and locale changes produce no success message.
+- The sign-out request stays best-effort as it is today: a server error is swallowed, and the success message is shown once the local session ends.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `panel-feedback`: Kullanıcının başlattığı API yazmalarında buton yüklemesi, sayfa akışındaki çevrilmiş hata ve `useMessage` başarı onayı.
+- `panel-feedback`: loading state on the button, translated error in the page flow, and a `useMessage` success confirmation for user-initiated API writes.
 
 ### Modified Capabilities
 
-- Yok. `admin-users` son admin hatasında çevrilmiş metin göstermeyi ister; kanalı söylemez. Sayfa akışındaki metin bu gereksinimi karşılar. `runtime-seed` panel geri bildirimini tanımlamaz.
+- None. `admin-users` asks for a translated text on the last-admin error; it does not name the channel. The text in the page flow satisfies that requirement. `runtime-seed` does not define panel feedback.
 
 ## Impact
 
-- `apps/panel`: giriş, kayıt, çıkış, proje oluşturma, proje detayı ve kullanıcı detayı. `en` / `tr` başarı metinleri. `useErrorToast` içindeki yüzen hata çağrısı yazma hatalarında kullanılmaz.
-- `.cursor/rules/panel.mdc`: yazma işlemi geri bildirimi ilkesi.
-- API, sözleşmeler ve sorgu listelerinin mevcut satır içi yükleme/hata düzeni değişmez.
+- `apps/panel`: sign-in, sign-up, sign-out, project create, project detail and user detail. `en` / `tr` success texts. The floating error call in `useErrorToast` is not used for write errors.
+- `.cursor/rules/panel.mdc`: write feedback principle.
+- The API, contracts and the existing inline loading/error layout of query lists do not change.

@@ -2,88 +2,88 @@
 
 ## Context
 
-`Project` ve `Membership` duruyor. Proje uçları slug ile üyeliği okur; satır yoksa `PROJECT_NOT_FOUND` (`404`). Platform `@Roles` bu kapıya karışmaz. Global JWT guard oturumsuz isteği `401` yapar. Sözleşmeler Zod ve `.strict()` gövde kullanır. Panel Naive UI, TanStack Query ve `errors.<ErrorCode>` i18n kullanır. Yazma başarısı `useMessage().success`, hata sayfa akışındaki `NText`. Takvim hesabı dayjs ile yapılır. Bkz. proposal.md ve `specs/weekly-time-entry/spec.md`.
+`Project` and `Membership` exist. Project endpoints read the membership by slug; if there is no row, it returns `PROJECT_NOT_FOUND` (`404`). The platform `@Roles` does not interfere with this gate. The global JWT guard returns `401` for unauthenticated requests. Contracts use Zod and `.strict()` bodies. The panel uses Naive UI, TanStack Query and `errors.<ErrorCode>` i18n. A successful write uses `useMessage().success`; errors stay in the page flow as `NText`. Calendar math is done with dayjs. See proposal.md and `specs/weekly-time-entry/spec.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Hafta, çağıranın satırları için tek transaction'da değişsin.
-- Takvim günü saat dilimiyle kaymasın.
-- Üye yanıtı başka üyenin satırını ve e-postasını taşımasın.
+- The week is replaced in a single transaction, for the caller's rows only.
+- The calendar day does not shift because of the time zone.
+- A member's response does not carry another member's rows or email.
 
 **Non-Goals:**
 
-- Yeni hata kodu, üye listesi, sayaç.
-- Kaydetmenin başkasının satırını birleştirmesi veya sürüm çakışması döndürmesi.
+- New error codes, member list, counter.
+- Saving merging someone else's rows or returning a version conflict.
 
 ## Decisions
 
-### Şema
+### Schema
 
-İki tablo. İş kalemi projenin ortak havuzundadır. Süre, kullanıcı + kalem + takvim günü olarak ayrı durur. Hafta bir kolon değildir; sorgudaki gün, o günü içeren Pazar–Cumartesi aralığını seçer. Süresi olmayan gün satır yazılmaz. Süresi silinen kalem havuzda kalır.
+Two tables. The work item lives in the project's shared pool. The duration is kept separately as user + item + calendar day. The week is not a column; the day in the query selects the Sunday–Saturday range that contains it. A day with no duration writes no row. An item whose duration is deleted stays in the pool.
 
-`TimesheetEntry`: `id` cuid, `projectId`, `title`, `description` nullable, `createdAt`, `updatedAt`. `@@unique([projectId, title])`. Tablo `timesheet_entries`. Proje silinince `onDelete: Cascade`. Aynı başlık, trim sonrası ve büyük-küçük harf duyarlı olarak bir kez durur. Yeni başlık kalemi oluşturur; var olan başlık seçilir.
+`TimesheetEntry`: `id` cuid, `projectId`, `title`, `description` nullable, `createdAt`, `updatedAt`. `@@unique([projectId, title])`. Table `timesheet_entries`. `onDelete: Cascade` when the project is deleted. The same title is stored once per project, case-sensitive after trimming. A new title creates an item; an existing title is selected.
 
-`Timesheet`: `id` cuid, `userId`, `timesheetEntryId`, `projectId`, `date` `@db.Date`, `seconds`, `createdAt`, `updatedAt`. `@@unique([userId, timesheetEntryId, date])`, `@@index([projectId, date])`. Tablo `timesheets`. Kullanıcı, kalem veya proje silinince `onDelete: Cascade`. `projectId`, kalemin projesiyle aynıdır.
+`Timesheet`: `id` cuid, `userId`, `timesheetEntryId`, `projectId`, `date` `@db.Date`, `seconds`, `createdAt`, `updatedAt`. `@@unique([userId, timesheetEntryId, date])`, `@@index([projectId, date])`. Table `timesheets`. `onDelete: Cascade` when the user, the item or the project is deleted. The `projectId` is the same as the item's project.
 
-`date` takvim günüdür. `YYYY-MM-DD` UTC öğle olarak yazılır ve UTC gün parçalarıyla okunur. Hafta Pazar–Cumartesi yedi gündür. Gün enum'u yoktur. Tarih kaydırmaları dayjs `startOf("week")` ile yapılır; hafta pazartesiye sabitlenmez.
+`date` is a calendar day. It is written as `YYYY-MM-DD` at UTC noon and read back using the UTC date parts. A week is seven days, Sunday–Saturday. There is no day enum. Date shifts are done with dayjs `startOf("week")`; the week is not pinned to Monday.
 
-Alternatif: başlığı haftaya bağlayan bir üst tablo. Boş satır saklanır, fakat kalem kullanıcıya ve haftaya kapanır; ortak havuz seçilemez.
+Alternative: a parent table tying the title to the week. Empty rows would be stored, and the item would be closed to one user and one week; the shared pool could not be selected.
 
-### Yetki ve değiştirme
+### Authorization and replacement
 
-`GET` ve `PUT /timesheet?week=YYYY-MM-DD`. Kalem araması `GET /timesheet/projects/:slug/entries`. Tek controller `TimesheetController`. `@Roles` yok. Hafta okuması proje sormaz: çağıranın üye olduğu her projedeki kendi süreleri gelir. Üyeliği olmayan çağıran boş satır alır, `404` almaz. Kayıt satırı proje slug'ı taşır. Slug yoksa veya çağıran o projeye üye değilse `PROJECT_NOT_FOUND` ve yazma olmaz.
+`GET` and `PUT /timesheet?week=YYYY-MM-DD`. Item search is `GET /timesheet/projects/:slug/entries`. A single controller, `TimesheetController`. No `@Roles`. The week read does not ask for a project: the caller gets their own durations in every project they are a member of. A caller with no memberships gets an empty week and not a `404`. Each row carries the project slug. If the slug is missing or the caller is not a member of that project, it returns `PROJECT_NOT_FOUND` and nothing is written.
 
-`PUT` gövdesi yalnızca çağıranın satırlarıdır. Transaction, çağıranın üyelik satırlarını `FOR UPDATE` kilitler, sonra o kullanıcının o haftanın Pazar–Cumartesi sürelerini, üye olduğu projelerde siler. Her başlık kendi projesinde `TimesheetEntry` üzerinde `upsert` edilir; açıklama gövdede yoksa durur, varsa yazılır. Dakikası olan günler `Timesheet` satırı olur. Başka kullanıcının süresine ve havuzdaki kalemin silinmesine dokunulmaz. Kilit, iki kaydın iç içe geçip her iki gövdenin de kalmasını engeller. İki sekme art arda kaydederse son biten gövde kalır.
+The `PUT` body contains only the caller's rows. The transaction locks the caller's membership rows with `FOR UPDATE`, then deletes that user's durations for the Sunday–Saturday of that week in the projects they belong to. Each title is `upsert`-ed as a `TimesheetEntry` in its own project; the description stays if it is not in the body, and is written if it is. Days with minutes become `Timesheet` rows. Another user's durations and the pool items are not touched. The lock prevents two saves from interleaving so that both bodies remain; if two tabs save one after another, the last one to finish stays.
 
-Okuma, çağıranın sürelerini proje adına, sonra başlığa göre döner. Süreler satırın üstünde `YYYY-MM-DD` anahtarıyla ve saniye olarak durur. Her satır projenin `slug` ve `name` alanını taşır. Kalem havuzu bu yanıtta yoktur; `GET /timesheet/projects/:slug/entries` ilk listeyi, en az üç karakterlik `q` ile aramayı döner. Başka üyenin süreleri bu görünümde yoktur.
+The read returns the caller's durations grouped by project name, then by title. Durations are on the row keyed `YYYY-MM-DD`, in seconds. Each row carries the project's `slug` and `name`. The item pool is not in this response; `GET /timesheet/projects/:slug/entries` returns the initial list, or a search with a `q` of at least three characters. Other members' durations are not part of this view.
 
-### Sözleşme
+### Contract
 
-`packages/contracts/src/timesheet/`. Yanıt:
+`packages/contracts/src/timesheet/`. Response:
 
-- `week`: `YYYY-MM-DD` pazar
-- `rows[]`: `id`, `title`, `description` (`string | null`), `project` (`slug`, `name`), opsiyonel `YYYY-MM-DD` anahtarları (saniye)
+- `week`: `YYYY-MM-DD` Sunday
+- `rows[]`: `id`, `title`, `description` (`string | null`), `project` (`slug`, `name`), optional `YYYY-MM-DD` keys (seconds)
 
-Kaydetme gövdesi `.strict()`: `rows[]` içinde `project` (slug), `title` (trim, 1–120), opsiyonel `description` (trim, en fazla 500, boşsa `null`) ve o haftanın günleri için saniye. Kullanıcı id, gün adı veya haftanın dışındaki tarih `422` / `VALIDATION_FAILED`. Saniye, pozitif, 900'ün katı ve en fazla 86400. Aynı projede trim sonrası tekrarlayan başlık `422`. Farklı projelerde aynı başlık geçerlidir. Hafta sorgusu gerçek bir `YYYY-MM-DD` değilse `422`. Sorgu haftanın herhangi bir günü olabilir; yanıt o haftanın pazarıdır. Veritabanı saniyeyi tutar. Panel hücreyi saat gösterir, kaydı saniye olarak yollar.
+The save body is `.strict()`: in `rows[]`, `project` (slug), `title` (trimmed, 1–120), optional `description` (trimmed, at most 500, `null` if empty), and seconds for the days of that week. A user id, a day name, or a date outside the week returns `422` / `VALIDATION_FAILED`. Seconds must be positive, a multiple of 900, and at most 86400. A title repeated in the same project after trimming returns `422`. The same title in different projects is valid. If the week query is not a real `YYYY-MM-DD`, it returns `422`. The query may be any day of the week; the response is the Sunday of that week. The database stores seconds. The panel shows the cell as hours and sends seconds on save.
 
-Yeni `ErrorCode` yok.
+No new `ErrorCode`.
 
-`PUT` başarısı, aynı çağıran için okumanın döneceği görünümü döner.
+On `PUT` success, it returns the view that the same caller's read would return.
 
 ### Panel
 
-Rota `/time`, adı `time`, kabukta `requiresAuth`. Kenar menüde her giriş yapmış kullanıcıya zaman maddesi vardır. Izgara proje süzmez. Proje, kayıt ekleme alanındadır ve etiketlidir. `projects/:slug/time` bu adrese yönlenir; slug yalnız ekleme alanını doldurur. Proje seçmek taslağı atmaz.
+Route `/time`, name `time`, `requiresAuth` in the shell. The side menu has a time item for every signed-in user. The grid is not filtered by project. The project is chosen in the add-row field, and it is labeled. `projects/:slug/time` redirects to this address; the slug only pre-fills the add field. Choosing a project does not create a draft.
 
-Hafta, rota sorgusunda `week` olarak durur. Sorgu yoksa izleyicinin yerel takvimindeki pazar `replace` edilir. Önceki hafta, `type="week"` tarih seçici ve sonraki hafta bu sıradadır. Seçilen hafta, seçicinin verdiği pazardır. Tarih hesabı dayjs ile yapılır. Kolon, gün adının yanında ay ve günü gösterir. Izgara Pazar–Cumartesi yedi gündür.
+The week is stored in the route query as `week`. If there is no query, the Sunday of the viewer's local calendar is `replace`d in. The previous week, a `type="week"` date picker, and the next week are in that order. The selected week is the Sunday the picker returns. Date math is done with dayjs. The column shows the month and day next to the day name. The grid is seven days, Sunday–Saturday.
 
-Sunucu hali TanStack Query'dedir (`week`). Taslak bileşen durumudur ve saniyeyi tutar. Satırın altında proje adı durur. Yeni kayıt, seçilen projenin havuzundan seçilir veya yazılır. Seçici açılınca ilk kalem listesi gelmiş olur. Arama en az üç karakterde `time/entries` ucuna gider. Yazılan metin boş değilken ekleme açıktır. Açıklama ızgarada düzenlenmez. Başlık, seçildikten sonra ızgarada yeniden adlandırılmaz. Hücre saat gösterir: adım `0.25`, üst sınır `24`, adım düğmesi yok. Boş hücre `-` olur ve gövdeye gün yazılmaz. `7200` saniye `2`, `5400` saniye `1.5` saat görünür. Kaydetme gövdesi tarih anahtarı ve saniye yollar. Kirli olma, normalize taslak ile son yüklenen görünümün karşılaştırmasıdır. Kaydedilmemiş uyarı `NAlert` ile durur.
+The server state is in TanStack Query (`week`). The draft is component state and holds seconds. Below the row is the project name. A new row is chosen from the selected project's pool or typed. When the picker opens, the first item list has already loaded. Search goes to the `time/entries` endpoint at three characters. Adding is enabled while the typed text is not empty. The description is not edited in the grid. After selection, the title is not renamed in the grid. The cell shows hours: step `0.25`, maximum `24`, no step button. An empty cell shows `-` and no day is written to the body. `7200` seconds show as `2`, `5400` seconds as `1.5` hours. The save body sends the date key and seconds. Dirty state is the comparison between the normalized draft and the last loaded view. The unsaved-changes warning is shown with `NAlert`.
 
-Kaydet, tek `PUT` atar. Buton yalnız kirliyken açıktır ve istek bitene kadar meşguldür. Başarıda `useMessage().success` bir kez çalışır, uyarı kalkar, yanıt yeni görünümdür. Hata taslağı ve uyarıyı bırakır; çevrilmiş kod sayfada durur.
+Save makes one `PUT`. The button is enabled only when dirty and is busy until the request finishes. On success, `useMessage().success` runs once, the warning goes away, and the response is the new view. On error the draft and the warning remain; the translated code stays on the page.
 
-Hafta değiştirmek aynı rotadır, ayrılma guard'ı çalışmaz. Kirliyse Naive `useDialog` onaylar; vazgeçince sorgu değişmez. Rota terkinde `onBeforeRouteLeave` aynı onayı kullanır. Yenileme ve sekme kapatma `beforeunload` ile sorar; bu metin tarayıcınındır, çeviri uygulama diyaloğundadır.
+Changing the week is on the same route, so the leave guard does not run. If the draft is dirty, Naive `useDialog` asks for confirmation; if the user cancels, the query does not change. When leaving the route, `onBeforeRouteLeave` uses the same confirmation. Reload and tab close ask through `beforeunload`; that text belongs to the browser, and the translated text is in the app dialog.
 
-`en` ve `tr`: ızgara, gün adları, kaydet, kaydedilmemiş uyarı, onay, başarı. `VALIDATION_FAILED` ve `PROJECT_NOT_FOUND` mevcut hata metinleridir.
+`en` and `tr`: the grid, day names, save, unsaved warning, confirmation, success. `VALIDATION_FAILED` and `PROJECT_NOT_FOUND` are the existing error texts.
 
-### API modülü ve Bruno
+### API module and Bruno
 
-Controller iş kuralı taşımaz. Servis Prisma kullanır. Migration yalnız `pnpm --filter @abinest/api db:create-migration -- --name add-timesheet` ile üretilir ve uygulanmaz.
+The controller holds no business rules. The service uses Prisma. Migrations are generated only with `pnpm --filter @abinest/api db:create-migration -- --name add-timesheet` and are not applied.
 
-Bruno: `bruno/projects/time-get.bru` ve `bruno/projects/time-save.bru`. `{{baseUrl}}`, `{{accessToken}}`, `{{projectSlug}}`.
+Bruno: `bruno/projects/time-get.bru` and `bruno/projects/time-save.bru`. `{{baseUrl}}`, `{{accessToken}}`, `{{projectSlug}}`.
 
-Servis testleri `projects.service.spec.ts` kalıbındadır: Prisma mock, şema sınırları, bütün projelerden satır, üyeliği olmayan çağıranda boş hafta, yabancı projede yazmanın olmaması, reddedilen kaydın yazmayı çağırmaması. `MEMBER` satırı test verisidir; HTTP ile üretilmez.
+Service tests follow the `projects.service.spec.ts` pattern: Prisma mock, schema bounds, rows from all projects, an empty week for a caller with no memberships, no write to a foreign project, and a rejected save does not call the write. The `MEMBER` row is test data; it is not created over HTTP.
 
 ## Risks / Trade-offs
 
-- [İki kaydetme iç içe geçer] → Üyelik satırı `FOR UPDATE`. Son tamamlanan kayıt kalır; sürüm hatası yoktur.
-- [Başka üyenin satırı karışır] → Hafta görünümü yalnız çağıranın sürelerini okur.
-- [Saat kayan nokta saniye üretir] → Taslak saniye tutar. Hücre çeyrek saat adımıyla saat gösterir.
-- [`beforeunload` metni çevrilmez] → Uygulama içi onay çevrilidir. Tarayıcı kapatma metni tarayıcıya aittir.
-- [`MEMBER` HTTP ile üretilemez] → Admin ve üye senaryoları testte üyelik satırıyla kurulur.
+- [Two saves interleave] → The membership row is locked with `FOR UPDATE`. The last save to complete stays; there is no version error.
+- [Another member's rows get mixed in] → The week view reads only the caller's durations.
+- [Floating-point hours produce seconds] → The draft keeps seconds. The cell shows hours in quarter-hour steps.
+- [The `beforeunload` text is not translated] → The in-app confirmation is translated. The browser close text belongs to the browser.
+- [`MEMBER` cannot be created over HTTP] → Admin and member scenarios are set up in tests with membership rows.
 
 ## Migration Plan
 
-1. Şemayı ekle ve create-only migration üret. Migration'ı uygulama.
-2. Sözleşme, API ve paneli birlikte yayınla. Eski istemci bu uçları çağırmaz.
-3. Geri almak yeni tabloları düşürür. Proje ve üyelik verisi bu tablolara bağlı değildir.
+1. Add the schema and generate a create-only migration. Do not apply the migration.
+2. Ship the contract, API and panel together. Old clients do not call these endpoints.
+3. Rolling back drops the new tables. Project and membership data are not linked to these tables.

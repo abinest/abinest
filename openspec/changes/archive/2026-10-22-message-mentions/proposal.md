@@ -2,33 +2,33 @@
 
 ## Why
 
-Mesaj gövdesinde `@` ile oda katılımcısını veya `@everyone` etiketlemek yok. Mention gerçeği kalıcı değil; etiketlenen kullanıcıya in-app bildirim de gitmiyor. Composer zaten TipTap markdown alanı; mention atom’u ve sunucu index’i şimdi eklenmeli.
+There is no way to tag a room participant or `@everyone` with `@` in the message body. The mention fact is not persistent; the tagged user also gets no in-app notification. The composer is already a TipTap markdown field; the mention atom and the server index should be added now.
 
 ## What Changes
 
-- Prisma’ya `MessageMention` tablosu ve `MessageMentionKind` enum’u eklenir (`USER` | `EVERYONE`). Mesaj create transaction’ında body’deki mention token’larından satırlar yazılır. Migration create-only script ile üretilir; backfill yoktur.
-- Body’de stabil token kullanılır: kullanıcı için `@[Display](user:<id>)`, global için `@everyone`. V1’de başka global mention yoktur.
-- Create anında her `user:<id>` o odanın `RoomParticipant` satırı olmalı ve yazarın kendi id’si olmamalı; aksi halde mesaj oluşmaz (`422`). `@everyone` en fazla bir kez indexlenir ve o odanın participant’larını kapsar.
-- Create commit’inden sonra mention hedeflerine `message.mentioned` in-app bildirimi yazılır. Yazar hariçtir. Aynı kullanıcı hem `USER` hem `@everyone` ile geçse bile tek bildirim alır.
-- Görülebilir bir oda için mention aday listesi endpoint’i gelir: `@everyone` + o odanın participant’ları (yazar hariç). İlk açılışta en fazla 5 kullanıcı; sorgu ile filtre.
-- `RichMessageField` `@` ile mention popover açar (aday listesi + filtre). Akış renderer’ı mention token’larını görsel mention olarak basar.
-- Mesaj düzenleme/silme, `@here`, proje üyeliği üzerinden mention, email/SMS mention kanalı ve ayrı “mentions” inbox bu değişikliğin dışındadır.
+- A `MessageMention` table and a `MessageMentionKind` enum (`USER` | `EVERYONE`) are added to Prisma. In the message create transaction, rows are written from the mention tokens in the body. The migration is produced with the create-only script; there is no backfill.
+- A stable token is used in the body: `@[Display](user:<id>)` for a user, `@everyone` for global. There is no other global mention in v1.
+- At create time, every `user:<id>` must be a `RoomParticipant` row of that room and must not be the author's own id; otherwise the message is not created (`422`). `@everyone` is indexed at most once and covers the participants of that room.
+- After the create commit, a `message.mentioned` in-app notification is written to the mention targets. The author is excluded. Even if the same user appears with both `USER` and `@everyone`, they get a single notification.
+- A mention candidate list endpoint arrives for a visible room: `@everyone` + the participants of that room (excluding the author). On first open, at most 5 users; filtered by query.
+- `RichMessageField` opens a mention popover with `@` (candidate list + filter). The stream renderer prints the mention tokens as visual mentions.
+- Message editing/deletion, `@here`, mentions through project membership, an email/SMS mention channel and a separate "mentions" inbox are outside this change.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `message-mentions`: Mention token’ları, `MessageMention` kalıcılığı, create doğrulaması, aday listesi, composer popover, akışta basım ve `message.mentioned` in-app fan-out.
+- `message-mentions`: Mention tokens, `MessageMention` persistence, create validation, the candidate list, the composer popover, printing in the stream and the `message.mentioned` in-app fan-out.
 
 ### Modified Capabilities
 
-- `message-composer`: Yazarlık kümesine mention eklenir; `@` popover’ı ve gönderilen body’deki stabil token şekli tanımlanır.
-- `room-messages`: Mesaj create, mention doğrulamasını ve aynı transaction’da `MessageMention` yazımını kapsar.
+- `message-composer`: Mention is added to the authoring set; the `@` popover and the stable token shape in the submitted body are defined.
+- `room-messages`: Message create covers mention validation and writing `MessageMention` in the same transaction.
 
 ## Impact
 
-- `apps/api` Prisma: `MessageMention`, `MessageMentionKind`, `Message` / `User` ilişkileri, indexler, cascade. Create-only migration. `messages` create yolu, rooms aday listesi, notification fan-out (`ProjectNotifier` kalıbı). Bruno istekleri. Yeni `ErrorCode` gerekirse contracts’ta.
-- `@abinest/contracts`: mention token / aday listesi / bildirim `data` şekilleri.
-- `apps/panel`: `RichMessageField` TipTap mention, popover, `renderMessageMarkdown` / `MessageBody`, i18n, oda aday query’si.
-- Mevcut `Notification` tablosu teslimat için kullanılır; yeni notification tablosu yoktur. `NOTIFICATION_ENABLED` kapalıysa satırlar yine yazılır, bildirim atlanır.
-- `design.md` create → mention satırları → fan-out diyagramını içermelidir.
+- `apps/api` Prisma: `MessageMention`, `MessageMentionKind`, `Message` / `User` relations, indexes, cascade. Create-only migration. The `messages` create path, the rooms candidate list, notification fan-out (`ProjectNotifier` pattern). Bruno requests. A new `ErrorCode` in contracts if needed.
+- `@abinest/contracts`: mention token / candidate list / notification `data` shapes.
+- `apps/panel`: `RichMessageField` TipTap mention, popover, `renderMessageMarkdown` / `MessageBody`, i18n, the room candidate query.
+- The existing `Notification` table is used for delivery; there is no new notification table. If `NOTIFICATION_ENABLED` is off, rows are still written and the notification is skipped.
+- `design.md` must contain the create → mention rows → fan-out diagram.

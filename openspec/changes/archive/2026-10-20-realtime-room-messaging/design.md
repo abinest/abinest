@@ -2,28 +2,28 @@
 
 ## Context
 
-Mesajlar bugün HTTP ile oluşturulup listeleniyor; panel TanStack Query cache'ini yalnız kendi create cevabıyla güncelliyor. `RoomParticipant` yalnız `PRIVATE` ve `GROUP` odalarında var; workspace odalarında participant satırı yok ve mevcut mark-read bu odaları reddediyor. Oda görünürlüğü `loadVisibleRoom` üzerinden proje üyeliği veya doğrudan katılımcılık ile belirleniyor. Mesajlar değiştirilemiyor.
+Messages are created and listed over HTTP today; the panel updates its TanStack Query cache only with its own create response. `RoomParticipant` exists only on `PRIVATE` and `GROUP` rooms; workspace rooms have no participant row, and the existing mark-read rejects those rooms. Room visibility is decided by `loadVisibleRoom`, through project membership or direct participation. Messages cannot be changed.
 
-API ve panelde Socket.IO bağımlılığı yoktur. Redis yalnız bildirim özelliği açıldığında kullanılıyor; üretim Swarm tanımı API'yi bugün tek replica çalıştırıyor. Aynı origin `/api/v1` HTTP trafiği nginx ve Vite proxy'lerinden geçiyor. Kalıcı şema alanları ve migration kuralları delta spec'lerde tanımlıdır (`room-messages`, `workspace-rooms`). Bkz. proposal.md.
+There is no Socket.IO dependency in the API or the panel. Redis is used only when the notification feature is enabled; the production Swarm definition runs the API as a single replica today. Same-origin `/api/v1` HTTP traffic goes through the nginx and Vite proxies. The persistent schema fields and migration rules are defined in the delta specs (`room-messages`, `workspace-rooms`). See proposal.md.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- WebSocket'i veri kaynağı değil, kalıcı PostgreSQL durumunun düşük gecikmeli taşıyıcısı yapmak.
-- Mesaj sırasını ve okuma imlecini saat hassasiyetinden bağımsız, deterministik tutmak.
-- Aktif oda mesaj payload'ı ile arka plan oda badge güncellemelerini ayırmak.
-- Okuma cursor'unu tüm oda türlerinde `RoomParticipant` üzerinde tutmak.
-- Yazmayı HTTP üzerinde tutup, başarılı commit sonrasında canlı event yayınlamak.
+- Make the WebSocket a low-latency carrier of persistent PostgreSQL state, not a data source.
+- Keep message order and the read cursor deterministic, independent of clock precision.
+- Separate the active room's message payload from background room badge updates.
+- Keep the read cursor on `RoomParticipant` for all room kinds.
+- Keep writes on HTTP and publish the live event after a successful commit.
 
 **Non-Goals:**
 
-- Mesaj düzenleme, silme, typing indicator, presence veya delivery/read receipt kullanıcı listesi.
-- Workspace veya room-level ACL, erişim yönetim modeli, canlı `access.revoked` eventleri.
-- Push notification veya işletim sistemi bildirimi göndermek.
-- Thread bazında ayrı unread cursor tutmak; badge oda düzeyinde mesaj sayısıdır.
-- Transactional outbox tablosu veya arka plan dispatcher.
-- Mevcut veriyi backfill etmek; geliştirme/lokal ortamda DB hard reset yeterlidir.
+- Message editing, deletion, typing indicator, presence, or a delivery/read-receipt user list.
+- Workspace or room-level ACLs, an access management model, live `access.revoked` events.
+- Sending push notifications or operating system notifications.
+- Keeping a separate unread cursor per thread; the badge is a message count at room level.
+- A transactional outbox table or a background dispatcher.
+- Backfilling existing data; a hard DB reset is enough in development/local environments.
 
 ## Decisions
 
@@ -80,62 +80,62 @@ flowchart LR
 
 ### Why write over HTTP, fan-out over WebSocket
 
-Mesaj oluşturma `POST /rooms/:id/messages` ile kalır. HTTP yazma yolu Zod DTO, problem+json hataları, Bruno, oturum/guard ve Prisma transaction ile aynı sözleşmeyi kullanır. WebSocket yalnız fan-out taşır: bağlı istemcilere `message.created` / unread / read. Yazmayı WS'e taşımak ikinci bir validation/auth yüzeyi açar; HTTP cevabı olmadan istemci optimistic/error akışı da zayıflar. Kaçan canlı event reconnect + directory ile toparlanır.
+Message creation stays on `POST /rooms/:id/messages`. The HTTP write path uses the same contract as the Zod DTO, problem+json errors, Bruno, session/guard and the Prisma transaction. The WebSocket carries only fan-out: `message.created` / unread / read to connected clients. Moving the write to WS would open a second validation/auth surface; without an HTTP response, the client's optimistic/error flow would also be weaker. A missed live event is recovered with reconnect + directory.
 
 ### Commit-then-emit (no outbox)
 
-Mesaj create tek transaction'da sequence + message yazar. Commit başarılıysa gateway emit edilir; rollback veya exception'ta emit yok. Ayrı `RealtimeOutbox` tablosu yoktur. Commit ile emit arasında process ölürse canlı event kaçabilir; panel reconnect/directory ile authoritative state'e döner. Client `message.id` ile HTTP cevabı ve WS event'ini dedupe eder.
+Message create writes the sequence + message in a single transaction. If the commit succeeds, the gateway emits; on rollback or exception there is no emit. There is no separate `RealtimeOutbox` table. If the process dies between commit and emit, a live event can be missed; the panel returns to authoritative state through reconnect/directory. The client dedupes the HTTP response and the WS event by `message.id`.
 
-### Oda sırası ve okuma durumu
+### Room order and read state
 
-Şema alanları, unique/indeks ve cascade kuralları `room-messages` ve `workspace-rooms` delta spec'lerindedir. Ayrı `RoomReadState` tablosu yoktur; cursor `RoomParticipant.lastReadSequence`'tir.
+Schema fields, unique/indexes and cascade rules are in the `room-messages` and `workspace-rooms` delta specs. There is no separate `RoomReadState` table; the cursor is `RoomParticipant.lastReadSequence`.
 
-Workspace `ANNOUNCEMENT`/`CHAT` için her proje üyesine cursor-only participant satırı yazılır (`MEMBER`, hide yok). Directory workspace odalarında participant listesini expose etmez. Görünürlük proje üyeliği ile kalır.
+For workspace `ANNOUNCEMENT`/`CHAT` rooms, a cursor-only participant row is written for every project member (`MEMBER`, no hide). The directory does not expose the participant list on workspace rooms. Visibility stays with project membership.
 
-Unread, `sequence > lastReadSequence AND authorId != userId` toplu sorguyla türetilir; ikinci sayaç saklanmaz.
+Unread is derived with a bulk query on `sequence > lastReadSequence AND authorId != userId`; no second counter is stored.
 
-### Participant satırı ne zaman oluşur
+### When a participant row is created
 
-- Proje üyeliği kabulünde mevcut workspace odaları: `lastReadSequence = room.lastMessageSequence`.
-- Yeni workspace odası: mevcut üyelere `lastReadSequence = 0`.
-- Private/group create/add: güncel oda sequence'i.
-- Üyelik/participant silinince cascade; canlı revocation event'i yok.
+- On project membership acceptance, for existing workspace rooms: `lastReadSequence = room.lastMessageSequence`.
+- New workspace room: `lastReadSequence = 0` for existing members.
+- Private/group create/add: the room's current sequence.
+- It cascades when the membership/participant is deleted; there is no live revocation event.
 
-### Mesaj, emit ve socket
+### Message, emit and socket
 
-Announcement root listesi `(lastActivityAt desc, id desc)`. Reply yalnız kökün `lastActivityAt` değerini günceller.
+The announcement root list is ordered `(lastActivityAt desc, id desc)`. A reply updates only the root's `lastActivityAt`.
 
-Alıcılar: workspace → proje üyeleri; private/group → katılımcılar. Emit sonrası absolute unread/read eventleri `user:{id}` kanalına gider.
+Recipients: workspace → project members; private/group → participants. After the emit, absolute unread/read events go to the `user:{id}` channel.
 
-Gateway `/rooms` + `/socket.io`. Handshake `auth.token`. Socket yalnız `user:{userId}` kanalına girer; aktif oda `room.subscribe` ile `loadVisibleRoom` sonrası `room:{roomId}` alır.
+The gateway is `/rooms` + `/socket.io`. The handshake uses `auth.token`. The socket joins only the `user:{userId}` channel; the active room joins `room:{roomId}` through `room.subscribe` after `loadVisibleRoom`.
 
-`PATCH /rooms/:id/read` isteğe bağlı `throughSequence`; monotonic max upsert. Panel yalnız aktif route + görünür belge iken debounce mark-read gönderir.
+`PATCH /rooms/:id/read` takes an optional `throughSequence`; it is a monotonic max upsert. The panel sends a debounced mark-read only while the route is active and the document is visible.
 
-### Panel cache ve reconnect
+### Panel cache and reconnect
 
-- `message.created` → infinite-query (id dedupe); reply + thread reorder.
-- `room.unread.updated` / `room.read.updated` → directory oda satırı.
-- reconnect → directory refetch + aktif oda yeniden subscribe + mesaj invalidate.
+- `message.created` → infinite query (id dedupe); reply + thread reorder.
+- `room.unread.updated` / `room.read.updated` → directory room row.
+- reconnect → directory refetch + re-subscribe the active room + message invalidate.
 
-### Proxy ve çoklu instance
+### Proxy and multiple instances
 
-`WS_BASE_URL` isteğe bağlı (same-origin). Vite/nginx `/socket.io` upgrade. Çoklu replica: `REALTIME_REDIS_ENABLED` + `REDIS_URL` (emit'in tüm instance socket'lerine ulaşması için).
+`WS_BASE_URL` is optional (same-origin). Vite/nginx `/socket.io` upgrade. Multiple replicas: `REALTIME_REDIS_ENABLED` + `REDIS_URL` (so that an emit reaches the sockets of all instances).
 
 ## Risks / Trade-offs
 
-- [Commit sonrası emit kaçabilir] → Reconnect + directory authoritative; badge/mesaj HTTP ile toparlanır.
-- [Büyük projede çok sayıda kişisel unread eventi] → Toplu count; yalnız room id + sayı.
-- [Workspace participant satır sayısı] → Cursor için kabul; directory expose etmez.
-- [Sequence oda satırında hotspot] → Kısa tx + unique `(roomId, sequence)`.
-- [Socket token bayat] → `exp` kapatır; refresh + reconnect.
+- [Emit after commit can be missed] → Reconnect + directory are authoritative; badge/messages recover over HTTP.
+- [Many personal unread events in a large project] → Bulk count; only the room id + a number.
+- [Number of workspace participant rows] → Accepted for the cursor; the directory does not expose them.
+- [Sequence is a hotspot on the room row] → Short tx + unique `(roomId, sequence)`.
+- [Stale socket token] → `exp` closes it; refresh + reconnect.
 
 ## Migration Plan
 
-Şema tanımı delta spec'lerdedir. Uygulama sırası:
+The schema definition is in the delta specs. Order of implementation:
 
-1. Create-only migration üret (`db:create-migration`); hand-edit yok, migrate apply yok. Outbox/RoomReadState yoksa eklenmez; varsa kaldırılır.
-2. Lokal/dev: DB hard reset (backfill yok).
-3. API/contracts/panel aynı sürümde.
-4. Replica > 1 öncesi Redis adapter.
+1. Generate a create-only migration (`db:create-migration`); no hand-editing, no migrate apply. If the Outbox/RoomReadState does not exist, it is not added; if it does, it is removed.
+2. Local/dev: DB hard reset (no backfill).
+3. API/contracts/panel in the same release.
+4. Redis adapter before replicas > 1.
 
-Rollback: panel HTTP'ye dönebilir; migration geri uygulanmaz.
+Rollback: the panel can return to HTTP; the migration is not reverted.
