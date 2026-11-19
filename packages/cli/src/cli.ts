@@ -8,11 +8,14 @@ import {
   watchPlugin,
   type PrismaCliRunner,
 } from "./build.js";
+import { createRealIo } from "./create-io.js";
+import { runCreate, type CreateIo } from "./create.js";
 import { createBundlerLogger, type BundlerLogger } from "./log.js";
 import { packPlugin } from "./pack.js";
 
 export const ABINEST_USAGE =
-  "usage: abinest build|watch|pack [--out <dir>]|migrate --create-only --name <name>\n";
+  "usage: abinest build|watch|pack [--out <dir>]|migrate --create-only --name <name>\n" +
+  "       abinest create <id|.> [--dir <path>] [--ref <ref>]\n";
 
 export async function runAbinest(
   command: string | undefined,
@@ -21,7 +24,11 @@ export async function runAbinest(
   log?: BundlerLogger,
   args: string[] = [],
   run: PrismaCliRunner = runPrismaCli,
+  createIo?: CreateIo,
 ): Promise<number> {
+  if (command === "create") {
+    return runCreate(args, cwd, createIo ?? createRealIo(stderr));
+  }
   if (command !== "build" && command !== "watch" && command !== "pack" && command !== "migrate") {
     stderr.write(ABINEST_USAGE);
     return 1;

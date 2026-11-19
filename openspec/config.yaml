@@ -51,6 +51,7 @@ rules:
     - Tasks that read or write the database MUST use the Prisma Client query API. Do not prescribe `$queryRaw` or `$executeRaw` unless the design already shows that Prisma cannot express the query.
     - Do not add tasks that verify UI in a browser, at specific viewports, in light/dark, via Computer Use, or via screenshots. Browser verification is manual and happens after implementation.
     - If the change alters behaviour that self-hosters or plugin developers rely on (env vars, images, Compose/Swarm files, `plugin.json`, plugin SDKs, the `abinest` CLI, plugin admin API), add a final task that names the `abinest/docs` pages to update. See `.claude/rules/docs.md`.
+    - When propose finishes generating all artifacts, ask the user whether to create a git branch for this change (default name `feat/<change-name>`; accept a custom name). Do not create the branch during propose. If the user says yes, make the first task in tasks.md "Create git branch `<name>` from the current HEAD". If the user says no, add no branch task.
     - Agent verification tasks are lint, typecheck, unit/integration tests, and package builds for the touched packages. Do not add a checkbox the implementer must tick for rendered UI.
 
 # Per-operation guidance (optional)
@@ -67,6 +68,10 @@ rules:
 operations:
   apply:
     guidance:
+      - If tasks.md starts with a "Create git branch" task, run it before any investigation or code edit: create the branch with `git switch -c <name>` and tick the checkbox. The user approved this during propose, so it is the only git state change you may make. If tasks.md has no such task, stay on the current branch and do not create one.
+      - Work one task at a time. Before editing, investigate read-only. Read the code, spec and design sections the task touches, then report a short summary (files to change, patterns to follow, any mismatch with the spec). If the task is wrong or too large, stop and suggest updating the change instead of working around it.
+      - After implementing a task, run lint, typecheck and tests through Turbo filtered to the touched packages, then tick the checkbox in tasks.md.
+      - After each task, STOP, list the changed files. Continue to the next task only when the user says so.
       - If implementation changes the database, those schema, migration, and backfill changes MUST already be requirements in the delta specs. If they are missing, stop and add them to the specs before continuing.
       - Read and write the database through the Prisma Client query API. Do not add `$queryRaw` or `$executeRaw` when `findMany`, `create`, `update`, `upsert`, `delete`, `groupBy`, `aggregate`, relations, or an interactive transaction can express the query. Use a parameterized tagged template only when Prisma cannot express it, and leave a short comment saying why.
       - For tasks that edit apps/panel UI, use the Impeccable workflow for Operate-mode craft. Run Impeccable context once per session against a concrete target file, read apps/panel/PRODUCT.md and apps/panel/DESIGN.md, and load the Impeccable craft-floor guidance immediately before editing UI. Do not run Impeccable live/generate, screenshot inspection, finish-reviewer capture, or Computer Use during apply.
