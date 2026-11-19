@@ -120,7 +120,7 @@ function createCtx(): PluginAppCtx {
     commands: {
       register: (command: PluginCommand) => {
         const handlerId = register(command.handle);
-        commands.push({ name: command.name, handlerId });
+        commands.push({ name: command.name, description: command.description, handlerId });
       },
     },
     messages: {

@@ -1,4 +1,4 @@
-import { EVERYONE_MENTION_TOKEN, serializeUserMention } from "@abinest/contracts";
+import { EVERYONE_MENTION_ID as EVERYONE_TOKEN_ID, serializeInlineToken } from "@abinest/contracts";
 import Mention from "@tiptap/extension-mention";
 import { PluginKey } from "@tiptap/pm/state";
 import { type SuggestionProps } from "@tiptap/suggestion";
@@ -8,6 +8,9 @@ import { type Component } from "vue";
 import MentionSuggestionList from "@/components/rooms/MentionSuggestionList.vue";
 
 export const EVERYONE_MENTION_ID = "everyone";
+
+const MENTION_TOKEN = /^<mention:([A-Za-z0-9_-]{1,128})>/;
+const MENTION_TOKEN_START = /<mention:/;
 
 export type MentionSuggestionItem =
   | { kind: "everyone"; id: typeof EVERYONE_MENTION_ID; label: string }
@@ -29,11 +32,11 @@ interface SuggestionApi {
   onOpenChange?: (open: boolean) => void;
   /** When false, `@` stays plain text and no candidate search runs. */
   isEnabled?: () => boolean;
-  /** Resolve display label when parsing `@<user:id>` from stored markdown. */
+  /** Resolve display label when parsing `<mention:id>` from stored markdown. */
   resolveLabel?: (userId: string) => string | undefined;
 }
 
-/** TipTap mention atom that serializes to `@<user:id>` / `@everyone`. */
+/** TipTap mention atom that serializes to `<mention:id>` / `<mention:everyone>`. */
 export function createMessageMention(suggestion: SuggestionApi) {
   return Mention.extend({
     addAttributes() {
@@ -59,17 +62,18 @@ export function createMessageMention(suggestion: SuggestionApi) {
         name: "mention",
         level: "inline",
         start(src: string) {
-          const userIdx = src.search(/@<user:[^>\s]+>/);
-          const everyoneIdx = src.search(/@everyone\b/);
-          const indices = [userIdx, everyoneIdx].filter((index) => index >= 0);
-          return indices.length > 0 ? Math.min(...indices) : -1;
+          return src.search(MENTION_TOKEN_START);
         },
         tokenize(src: string) {
-          const everyone = /^@everyone\b/.exec(src);
-          if (everyone) {
+          const match = MENTION_TOKEN.exec(src);
+          if (!match) {
+            return undefined;
+          }
+          const id = match[1] ?? "";
+          if (id === EVERYONE_TOKEN_ID) {
             return {
               type: "mention",
-              raw: everyone[0],
+              raw: match[0],
               attributes: {
                 id: EVERYONE_MENTION_ID,
                 label: "everyone",
@@ -77,18 +81,12 @@ export function createMessageMention(suggestion: SuggestionApi) {
               },
             };
           }
-          const user = /^@<user:([^>\s]+)>/.exec(src);
-          if (!user) {
-            return undefined;
-          }
-          const id = user[1] ?? "";
-          const label = suggestion.resolveLabel?.(id) ?? id;
           return {
             type: "mention",
-            raw: user[0],
+            raw: match[0],
             attributes: {
               id,
-              label,
+              label: suggestion.resolveLabel?.(id) ?? id,
               mentionKind: "USER",
             },
           };
@@ -109,9 +107,9 @@ export function createMessageMention(suggestion: SuggestionApi) {
       renderMarkdown: (node: { attrs?: Record<string, string | null> }) => {
         const attrs = node.attrs ?? {};
         if (attrs.mentionKind === "EVERYONE" || attrs.id === EVERYONE_MENTION_ID) {
-          return EVERYONE_MENTION_TOKEN;
+          return serializeInlineToken("mention", EVERYONE_TOKEN_ID);
         }
-        return serializeUserMention(attrs.id ?? "");
+        return serializeInlineToken("mention", attrs.id ?? "");
       },
     } as Record<string, unknown>),
   }).configure({
@@ -120,7 +118,7 @@ export function createMessageMention(suggestion: SuggestionApi) {
     },
     renderText({ node }) {
       if (node.attrs.mentionKind === "EVERYONE" || node.attrs.id === EVERYONE_MENTION_ID) {
-        return EVERYONE_MENTION_TOKEN;
+        return "@everyone";
       }
       return `@${node.attrs.label ?? node.attrs.id ?? ""}`;
     },
@@ -212,10 +210,7 @@ function listProps(props: SuggestionProps<MentionSuggestionItem>): {
 const MENTION_GAP_PX = 4;
 const MENTION_VIEWPORT_PAD_PX = 8;
 
-function mountSuggestion(
-  component: VueRenderer | null,
-  props: SuggestionProps<MentionSuggestionItem>,
-): void {
+export function mountSuggestion<T>(component: VueRenderer | null, props: SuggestionProps<T>): void {
   if (!component?.element || !props.clientRect) {
     return;
   }
@@ -273,7 +268,7 @@ function placeSuggestion(
   el.style.top = `${top}px`;
 }
 
-function teardownSuggestion(component: VueRenderer | null): void {
+export function teardownSuggestion(component: VueRenderer | null): void {
   component?.element?.remove();
   component?.destroy();
 }

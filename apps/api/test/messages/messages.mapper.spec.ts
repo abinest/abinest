@@ -137,3 +137,41 @@ describe("toMessage attachments", () => {
     expect(message.attachments.map((item) => item.id)).toEqual(["file-1", "file-2"]);
   });
 });
+
+describe("toMessage replyTo preview", () => {
+  const row = (parentBody: string, mentions: unknown[] = []) =>
+    ({
+      id: "m2",
+      roomId: "r1",
+      parentId: "m1",
+      title: "",
+      body: "re",
+      sequence: 2,
+      lastActivityAt: new Date("2026-01-02T00:00:00.000Z"),
+      createdAt: new Date("2026-01-02T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+      editedAt: null,
+      author: { id: "a", email: "a@example.com", name: "A", avatarUpdatedAt: null },
+      parent: {
+        id: "m1",
+        body: parentBody,
+        author: { id: "b", email: "b@example.com", name: "B", avatarUpdatedAt: null },
+        mentions,
+      },
+      mentions: [],
+      attachments: [],
+    }) as never;
+
+  it("shows the parsed text with mention labels instead of raw markdown", () => {
+    const bob = { id: "bob", email: "bob@example.com", name: "Bob", avatarUpdatedAt: null };
+    const message = toMessage(
+      row("**bak** <mention:bob> `x`", [{ kind: "USER", userId: "bob", user: bob }]),
+      "CHAT",
+    );
+    expect(message.replyTo?.bodyPreview).toBe("bak @Bob x");
+  });
+
+  it("falls back to the id when the parent has no mention rows", () => {
+    expect(toMessage(row("hi <mention:bob>"), "CHAT").replyTo?.bodyPreview).toBe("hi @bob");
+  });
+});

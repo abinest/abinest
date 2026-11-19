@@ -40,6 +40,10 @@ export const queryKeys = {
   plugins: {
     list: ["plugins", "list"] as const,
   },
+  commands: {
+    all: ["commands"] as const,
+    room: (roomId: string) => ["commands", roomId] as const,
+  },
   directory: ["directory"] as const,
   search: {
     grouped: (q: string) => ["search", "grouped", q] as const,

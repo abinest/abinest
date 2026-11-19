@@ -7,18 +7,13 @@ import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 
 import { registryIndexSchema, type RegistryIndex } from "./dto/registry-index.schema";
+import { type FetchFn, type GetIndexOptions } from "./plugins.types";
 
-export type FetchFn = typeof fetch;
 export const PLUGIN_REGISTRY_FETCH = Symbol("PLUGIN_REGISTRY_FETCH");
 
 const GITHUB_API_ORIGIN = "https://api.github.com";
 const GITHUB_API_VERSION = "2022-11-28";
 const MAX_REDIRECTS = 3;
-
-export interface GetIndexOptions {
-  /** Skips the TTL but still falls back to the last good index when GitHub fails. */
-  fresh?: boolean;
-}
 
 /**
  * Reads the registry index and downloads release assets from GitHub. The only place that knows

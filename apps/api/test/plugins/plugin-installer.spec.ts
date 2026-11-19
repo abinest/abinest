@@ -8,9 +8,10 @@ import { Logger } from "@nestjs/common";
 import { t as listArchive } from "tar";
 
 import { type AppException } from "../../src/common/errors/app.exception";
-import { type InstallableRelease, PluginInstaller } from "../../src/plugins/plugin-installer";
+import { PluginInstaller } from "../../src/plugins/plugin-installer";
 import { type PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
 import { pluginStagingRoot } from "../../src/plugins/plugins-directory";
+import { type InstallableRelease } from "../../src/plugins/plugins.types";
 
 import { checksumLine, invalidPluginArchives, validPluginArchive } from "./fixtures/plugin-archive";
 

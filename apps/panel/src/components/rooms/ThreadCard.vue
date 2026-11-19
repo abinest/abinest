@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Message, type MessageMentionView } from "@abinest/contracts";
+import { type Message, type MessageMentionView, messagePreview } from "@abinest/contracts";
 import { ChevronRightIcon, PencilIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NCard, NDivider, NFlex, NText } from "naive-ui";
@@ -21,7 +21,6 @@ import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated } from "@/composables/useRealtimeRooms";
-import { firstLineMessagePreview } from "@/lib/message-preview";
 import { type OutboxFileRef, toOutboxFileRef } from "@/lib/outbox-files";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOutboxStore } from "@/stores/outbox.store";
@@ -251,7 +250,7 @@ function startRootEdit(): void {
   editTitle.value = props.thread.title ?? "";
   editMentionLabels.value = mentionLabelMap(props.thread.mentions);
   editBody.value = props.thread.body;
-  editPreview.value = firstLineMessagePreview(
+  editPreview.value = messagePreview(
     props.thread.title ?? props.thread.body,
     editMentionLabels.value,
   );
@@ -270,7 +269,7 @@ function startReplyEdit(reply: Message): void {
   editTitle.value = "";
   editMentionLabels.value = mentionLabelMap(reply.mentions);
   editBody.value = reply.body;
-  editPreview.value = firstLineMessagePreview(reply.body, editMentionLabels.value);
+  editPreview.value = messagePreview(reply.body, editMentionLabels.value);
   editError.value = null;
   replyOpen.value = true;
 }

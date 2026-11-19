@@ -33,6 +33,8 @@ export interface PluginCommandCtx {
 
 export interface PluginCommand {
   name: string;
+  /** Shown next to the command in the composer popover. */
+  description?: string;
   handle: (cmd: PluginCommandCtx) => unknown;
 }
 

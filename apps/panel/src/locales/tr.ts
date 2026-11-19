@@ -389,6 +389,8 @@ const tr: MessageSchema = {
     mentionEveryone: "\\@everyone",
     mentionEmpty: "Eşleşme yok.",
     mentionHint: "Birini etiketle",
+    commandEmpty: "Komut yok.",
+    commandHint: "Komut çalıştır",
   },
   validation: {
     required: "Bu alan zorunludur.",
@@ -495,6 +497,7 @@ const tr: MessageSchema = {
     ROOM_ARCHIVED: "Bu oda arşivlenmiş.",
     ROOM_NOT_ARCHIVED: "Bu oda arşivlenmemiş.",
     MENTION_INVALID: "Bu etiket bu odada kullanılamaz.",
+    COMMAND_INVALID: "Bu komut burada kullanılamıyor.",
     WORKSPACE_NOT_FOUND: "Çalışma alanı bulunamadı.",
     PLUGIN_NOT_FOUND: "Eklenti bulunamadı.",
     PLUGIN_TIMEOUT: "Eklenti zamanında yanıt vermedi.",

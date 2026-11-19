@@ -84,6 +84,7 @@ function settle(pluginId: string): void {
 function succeed(pluginId: string): void {
   errors.value = { ...errors.value, [pluginId]: undefined };
   void queryClient.invalidateQueries({ queryKey: queryKeys.plugins.list });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.commands.all });
 }
 
 function fail(pluginId: string, error: unknown): void {

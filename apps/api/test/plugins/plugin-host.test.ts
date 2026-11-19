@@ -8,11 +8,11 @@ import {
   type AppConfigService,
   type PluginWorkerConfig,
 } from "../../src/config/app-config.service";
-import { type PluginHostVersions } from "../../src/plugins/host-versions";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
+import { type PluginHostVersions } from "../../src/plugins/plugins.types";
 
 const TEST_DB = {
   url: "postgresql://abinest:abinest@127.0.0.1:5432/abinest?schema=p_hello",
@@ -319,6 +319,32 @@ describe("PluginHost (worker threads)", () => {
         assert.equal(await launchPlugin(host, "hello", root), false);
         assert.equal(host.isRunning("hello"), false);
         assert.equal(commands.lookup("hello"), undefined);
+      },
+    );
+  });
+
+  it("keeps a command description and fails start on a blank one", async () => {
+    await withPlugin(
+      plugin(
+        `app.commands.register({ name: "hello", description: "Say hello", handle: () => undefined });`,
+      ),
+      {},
+      async ({ host, commands, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.equal(commands.lookup("hello")?.description, "Say hello");
+      },
+    );
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/ok", handle: () => 1 });
+         app.commands.register({ name: "hello", description: "  ", handle: () => undefined });`,
+      ),
+      {},
+      async ({ host, routes, commands, root }) => {
+        assert.equal(await launchPlugin(host, "hello", root), false);
+        assert.equal(host.isRunning("hello"), false);
+        assert.equal(commands.lookup("hello"), undefined);
+        assert.equal(routes.lookup("hello", "GET", "/ok"), undefined);
       },
     );
   });

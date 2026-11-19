@@ -446,6 +446,9 @@ importers:
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
+      markdown-it:
+        specifier: ^15.0.3
+        version: 15.0.3
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -459,6 +462,9 @@ importers:
       '@abinest/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@types/markdown-it':
+        specifier: ^14.2.0
+        version: 14.2.0
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.1

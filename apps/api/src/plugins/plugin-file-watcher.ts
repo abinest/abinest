@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { PLUGIN_ENTRY } from "@abinest/contracts";
 import { Logger } from "@nestjs/common";
 
-import { type DiscoveredPlugin } from "./plugin-host";
+import { type DiscoveredPlugin } from "./plugins.types";
 
 export const RELOAD_DEBOUNCE_MS = 300;
 

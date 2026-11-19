@@ -27,6 +27,7 @@ const props = withDefaults(
     quoteAuthorLabel?: string | null;
     quotePreview?: string | null;
     mentionsEnabled?: boolean;
+    commandsEnabled?: boolean;
     mentionLabels?: Readonly<Record<string, string>>;
   }>(),
   {
@@ -38,6 +39,7 @@ const props = withDefaults(
     quoteAuthorLabel: null,
     quotePreview: null,
     mentionsEnabled: true,
+    commandsEnabled: false,
     mentionLabels: () => ({}),
   },
 );
@@ -210,6 +212,7 @@ function onEscape(): void {
         :disabled="disabled || busy"
         :attachments-enabled="attachmentsEnabled && !uploading"
         :mentions-enabled="mentionsEnabled"
+        :commands-enabled="commandsEnabled && !isEditing"
         :mention-labels="mentionLabels"
         @files="onFiles"
         @submit="onSubmit"

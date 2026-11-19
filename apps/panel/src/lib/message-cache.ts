@@ -1,4 +1,4 @@
-import { type Message, type MessageListPage } from "@abinest/contracts";
+import { type Message, type MessageListPage, messagePreview } from "@abinest/contracts";
 import { type InfiniteData } from "@tanstack/vue-query";
 
 /** Inserts a confirmed message at the front of the newest page, once. */
@@ -60,7 +60,11 @@ export function patchReplyToForParent(
   if (!current) {
     return current;
   }
-  const preview = bodyPreviewFromMessage(parent.body);
+  const labels: Record<string, string> = {};
+  for (const mention of parent.mentions) {
+    labels[mention.userId] = mention.label;
+  }
+  const preview = messagePreview(parent.body, labels);
   const pages = current.pages.map((page) => {
     const data = page.data.map((row) => {
       if (row.parentId !== parent.id || row.replyTo == null) {
@@ -81,9 +85,4 @@ export function patchReplyToForParent(
     return current;
   }
   return { ...current, pages };
-}
-
-function bodyPreviewFromMessage(value: string): string {
-  const line = value.trim().split(/\r?\n/, 1)[0] ?? "";
-  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
 }

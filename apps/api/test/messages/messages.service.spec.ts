@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  serializeUserMention,
   createAnnouncementReplySchema,
   createAnnouncementRootSchema,
   createChatMessageSchema,
@@ -11,6 +10,7 @@ import {
   ErrorCode,
   messageSchema,
   type MessageListQuery,
+  serializeInlineToken,
   updateAnnouncementRootSchema,
   updateChatMessageSchema,
   updateMessageSchema,
@@ -20,10 +20,13 @@ import { type EventEmitter2 } from "@nestjs/event-emitter";
 
 import { IS_PUBLIC_KEY } from "../../src/auth/decorators/public.decorator";
 import { SessionGuard } from "../../src/auth/guards/session.guard";
+import { AppException } from "../../src/common/errors/app.exception";
+import { MessageCreateGuards } from "../../src/messages/message-create-guards";
+import { MESSAGE_CREATED_EVENT } from "../../src/messages/message-events";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesController } from "../../src/messages/messages.controller";
 import { MessagesService } from "../../src/messages/messages.service";
-import { MESSAGE_COMMAND_EVENT } from "../../src/plugins/plugin-events";
+import { type MessageCreateAuthor } from "../../src/messages/messages.types";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
@@ -36,6 +39,10 @@ jest.mock("../../src/messages/mention-notifier", () => ({
 
 const createdAt = new Date("2026-01-02T00:00:00.000Z");
 const updatedAt = new Date("2026-01-03T00:00:00.000Z");
+
+function asUser(id: string): MessageCreateAuthor {
+  return { userId: id, role: "USER" };
+}
 
 function author(id = "user-a", avatarUpdatedAt: Date | string | null = null) {
   return { id, email: `${id}@example.com`, name: id, avatarUpdatedAt };
@@ -246,12 +253,16 @@ describe("MessagesService", () => {
   const pluginEvents = {
     emit: jest.fn(),
   };
+  const createGuards = new MessageCreateGuards();
+  const guard = { assertCanCreate: jest.fn() };
+  createGuards.register(guard);
   const service = new MessagesService(
     prisma as unknown as PrismaService,
     realtime as never,
     mentionNotifier as never,
     messageFiles,
     pluginEvents as unknown as EventEmitter2,
+    createGuards,
   );
   const serviceWithoutStorage = new MessagesService(
     prisma as unknown as PrismaService,
@@ -259,6 +270,7 @@ describe("MessagesService", () => {
     mentionNotifier as never,
     new MessageFilesService(prisma as unknown as PrismaService, undefined),
     pluginEvents as unknown as EventEmitter2,
+    createGuards,
   );
 
   beforeEach(() => {
@@ -365,7 +377,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
-    const message = await service.create("user-a", "room-chat", { body: "merhaba" });
+    const message = await service.create(asUser("user-a"), "room-chat", { body: "merhaba" });
 
     expect(message.body).toBe("merhaba");
     expect(message.title).toBe("");
@@ -440,10 +452,10 @@ describe("MessagesService", () => {
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
 
-  it("returns the member /hello and later persists the hello persona reply", async () => {
+  it("returns the member command and later persists the hello persona reply", async () => {
     stubWorkspaceRoom();
     prisma.pluginInstall.findUnique.mockResolvedValue({ personaUserId: "bot-1" });
-    const memberRow = messageRow({ body: "/hello" });
+    const memberRow = messageRow({ body: "<command:hello>" });
     const botRow = messageRow({
       id: "msg-bot",
       authorId: "bot-1",
@@ -460,14 +472,14 @@ describe("MessagesService", () => {
     let reply: Promise<unknown> = Promise.resolve();
     pluginEvents.emit.mockImplementation(
       (event: string, payload: { room: { id: string }; message: { body: string } }) => {
-        if (event === MESSAGE_COMMAND_EVENT && payload.message.body.trim() === "/hello") {
+        if (event === MESSAGE_CREATED_EVENT && payload.message.body.trim() === "<command:hello>") {
           reply = service.createForPlugin("hello", payload.room.id, "Hello");
         }
       },
     );
 
-    const member = await service.create("user-a", "room-chat", { body: "/hello" });
-    expect(member.body).toBe("/hello");
+    const member = await service.create(asUser("user-a"), "room-chat", { body: "<command:hello>" });
+    expect(member.body).toBe("<command:hello>");
     expect(member.author.id).toBe("user-a");
     await reply;
 
@@ -475,28 +487,79 @@ describe("MessagesService", () => {
     expect(realtime.emitMessageCreated).toHaveBeenCalledTimes(2);
   });
 
-  it("emits message.command after a chat create", async () => {
+  it("emits message.created after a chat create", async () => {
     stubWorkspaceRoom();
-    const row = messageRow({ body: "/hello" });
+    const row = messageRow({ body: "<command:hello>" });
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
-    const created = await service.create("user-a", "room-chat", { body: "/hello" });
-    expect(created.body).toBe("/hello");
+    const created = await service.create(asUser("user-a"), "room-chat", {
+      body: "<command:hello>",
+    });
+    expect(created.body).toBe("<command:hello>");
     expect(pluginEvents.emit).toHaveBeenCalledTimes(1);
     const emitArg: unknown = (pluginEvents.emit.mock.calls as unknown[][])[0];
     expect(emitArg).toMatchObject([
-      MESSAGE_COMMAND_EVENT,
+      MESSAGE_CREATED_EVENT,
       {
         room: { id: "room-chat", kind: "CHAT" },
-        message: { body: "/hello", author: { id: "user-a" } },
+        message: { body: "<command:hello>", author: { id: "user-a" } },
+        author: { userId: "user-a", role: "USER" },
       },
     ]);
   });
 
+  it("emits the BOT persona as the author of a plugin message", async () => {
+    stubWorkspaceRoom();
+    prisma.pluginInstall.findUnique.mockResolvedValue({ personaUserId: "bot-1" });
+    const row = messageRow({ id: "msg-bot", authorId: "bot-1", author: author("bot-1") });
+    prisma.message.create.mockResolvedValue(row);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+
+    await service.createForPlugin("hello", "room-chat", "Hello");
+
+    expect(pluginEvents.emit).toHaveBeenCalledWith(
+      MESSAGE_CREATED_EVENT,
+      expect.objectContaining({ author: { userId: "bot-1", role: "BOT" } }),
+    );
+  });
+
+  it("runs the create guards before persisting and blocks a rejected create", async () => {
+    stubWorkspaceRoom();
+    guard.assertCanCreate.mockRejectedValueOnce(
+      new AppException(ErrorCode.COMMAND_INVALID, { detail: "no" }),
+    );
+
+    await expect(
+      service.create(asUser("user-a"), "room-chat", { body: "x" }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.COMMAND_INVALID,
+    });
+    expect(guard.assertCanCreate).toHaveBeenCalledWith({
+      author: { userId: "user-a", role: "USER" },
+      room: expect.objectContaining({ id: "room-chat", kind: "CHAT" }) as unknown,
+      body: "x",
+    });
+    expect(prisma.message.create).not.toHaveBeenCalled();
+    expect(pluginEvents.emit).not.toHaveBeenCalled();
+  });
+
+  it("does not run create guards on patch", async () => {
+    stubWorkspaceRoom();
+    const existing = messageRow({ body: "a" });
+    const updated = messageRow({ body: "b", editedAt: new Date("2026-01-04T00:00:00.000Z") });
+    prisma.message.findUnique.mockResolvedValueOnce(existing);
+    prisma.message.update.mockResolvedValue(updated);
+    prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
+
+    await service.update("user-a", "msg-1", { body: "b" });
+    expect(guard.assertCanCreate).not.toHaveBeenCalled();
+    expect(pluginEvents.emit).not.toHaveBeenCalled();
+  });
+
   it("sets mentioned from in-transaction mention rows and skips the author", async () => {
     stubWorkspaceRoom();
-    const row = messageRow({ body: `hi ${serializeUserMention("user-b")}` });
+    const row = messageRow({ body: `hi ${serializeInlineToken("mention", "user-b")}` });
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
     prisma.roomParticipant.findMany.mockResolvedValue([
@@ -504,7 +567,9 @@ describe("MessagesService", () => {
       { userId: "user-b", lastReadSequence: 4 },
     ]);
 
-    await service.create("user-a", "room-chat", { body: `hi ${serializeUserMention("user-b")}` });
+    await service.create(asUser("user-a"), "room-chat", {
+      body: `hi ${serializeInlineToken("mention", "user-b")}`,
+    });
 
     expect(realtime.emitToUser).toHaveBeenCalledTimes(1);
     expect(realtime.emitToUser).toHaveBeenCalledWith("user-b", {
@@ -521,17 +586,17 @@ describe("MessagesService", () => {
     const plain = messageRow({ body: "merhaba" });
     prisma.message.create.mockResolvedValue(plain);
     prisma.message.findUniqueOrThrow.mockResolvedValue(plain);
-    await service.create("user-a", "room-chat", { body: "merhaba" });
+    await service.create(asUser("user-a"), "room-chat", { body: "merhaba" });
     expect(realtime.emitToUser).toHaveBeenCalledWith(
       "user-b",
       expect.objectContaining({ mentioned: false }),
     );
 
     realtime.emitToUser.mockClear();
-    const everyone = messageRow({ body: "hey @everyone" });
+    const everyone = messageRow({ body: "hey <mention:everyone>" });
     prisma.message.create.mockResolvedValue(everyone);
     prisma.message.findUniqueOrThrow.mockResolvedValue(everyone);
-    await service.create("user-a", "room-chat", { body: "hey @everyone" });
+    await service.create(asUser("user-a"), "room-chat", { body: "hey <mention:everyone>" });
     expect(realtime.emitToUser).toHaveBeenCalledWith(
       "user-b",
       expect.objectContaining({ mentioned: true }),
@@ -542,7 +607,7 @@ describe("MessagesService", () => {
     stubWorkspaceRoom();
 
     await expect(
-      service.create("user-a", "room-chat", { title: "Ogle yemegi", body: "gel" }),
+      service.create(asUser("user-a"), "room-chat", { title: "Ogle yemegi", body: "gel" }),
     ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
@@ -560,7 +625,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(quoted);
     prisma.message.findUniqueOrThrow.mockResolvedValue(quoted);
 
-    const message = await service.create("user-a", "room-chat", {
+    const message = await service.create(asUser("user-a"), "room-chat", {
       parentId: "parent-1",
       body: "hangi dosya?",
     });
@@ -597,7 +662,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(nested);
     prisma.message.findUniqueOrThrow.mockResolvedValue(nested);
 
-    const message = await service.create("user-a", "room-chat", {
+    const message = await service.create(asUser("user-a"), "room-chat", {
       parentId: "quote-1",
       body: "login.ts",
     });
@@ -620,7 +685,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(quoted);
     prisma.message.findUniqueOrThrow.mockResolvedValue(quoted);
 
-    const message = await service.create("user-a", "room-chat", {
+    const message = await service.create(asUser("user-a"), "room-chat", {
       parentId: "own-1",
       body: "tekrar",
     });
@@ -634,7 +699,7 @@ describe("MessagesService", () => {
     prisma.message.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.create("user-a", "room-chat", { parentId: "missing", body: "yanit" }),
+      service.create(asUser("user-a"), "room-chat", { parentId: "missing", body: "yanit" }),
     ).rejects.toMatchObject({ code: ErrorCode.MESSAGE_NOT_FOUND });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
@@ -644,7 +709,7 @@ describe("MessagesService", () => {
     prisma.message.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.create("user-a", "room-chat", { parentId: "other-room-msg", body: "yanit" }),
+      service.create(asUser("user-a"), "room-chat", { parentId: "other-room-msg", body: "yanit" }),
     ).rejects.toMatchObject({ code: ErrorCode.MESSAGE_NOT_FOUND });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
@@ -663,7 +728,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(quoted);
     prisma.message.findUniqueOrThrow.mockResolvedValue(quoted);
 
-    const message = await service.create("user-a", "room-chat", {
+    const message = await service.create(asUser("user-a"), "room-chat", {
       parentId: "parent-long",
       body: "ok",
     });
@@ -674,7 +739,9 @@ describe("MessagesService", () => {
   it("rejects a chat post in an archived room", async () => {
     stubWorkspaceRoom(chatRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }));
 
-    await expect(service.create("user-a", "room-chat", { body: "merhaba" })).rejects.toMatchObject({
+    await expect(
+      service.create(asUser("user-a"), "room-chat", { body: "merhaba" }),
+    ).rejects.toMatchObject({
       code: ErrorCode.ROOM_ARCHIVED,
     });
     expect(prisma.message.create).not.toHaveBeenCalled();
@@ -684,7 +751,7 @@ describe("MessagesService", () => {
     stubWorkspaceRoom(announcementRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }));
 
     await expect(
-      service.create("user-a", "room-announce", { title: "Ogle yemegi" }),
+      service.create(asUser("user-a"), "room-announce", { title: "Ogle yemegi" }),
     ).rejects.toMatchObject({ code: ErrorCode.ROOM_ARCHIVED });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
@@ -693,7 +760,7 @@ describe("MessagesService", () => {
     stubWorkspaceRoom(announcementRoom({ archivedAt: new Date("2026-01-04T00:00:00.000Z") }));
 
     await expect(
-      service.create("user-a", "room-announce", { parentId: "root-1", body: "yanit" }),
+      service.create(asUser("user-a"), "room-announce", { parentId: "root-1", body: "yanit" }),
     ).rejects.toMatchObject({ code: ErrorCode.ROOM_ARCHIVED });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
@@ -709,7 +776,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
-    const message = await service.create("user-a", "room-announce", {
+    const message = await service.create(asUser("user-a"), "room-announce", {
       title: "Ogle yemegi",
       body: "saat 12",
     });
@@ -733,7 +800,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
-    await service.create("user-a", "room-announce", { title: "Ogle yemegi" });
+    await service.create(asUser("user-a"), "room-announce", { title: "Ogle yemegi" });
 
     expect(prisma.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -770,7 +837,7 @@ describe("MessagesService", () => {
       }),
     );
 
-    const message = await service.create("user-a", "room-announce", {
+    const message = await service.create(asUser("user-a"), "room-announce", {
       parentId: "root-1",
       body: "ben de gelirim",
     });
@@ -791,7 +858,7 @@ describe("MessagesService", () => {
     prisma.message.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.create("user-a", "room-announce", { parentId: "reply-1", body: "nested" }),
+      service.create(asUser("user-a"), "room-announce", { parentId: "reply-1", body: "nested" }),
     ).rejects.toMatchObject({ code: ErrorCode.MESSAGE_NOT_FOUND });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
@@ -804,7 +871,7 @@ describe("MessagesService", () => {
     prisma.roomParticipant.findMany.mockResolvedValue([{ userId: "user-a" }, { userId: "user-b" }]);
     prisma.roomParticipant.updateMany.mockResolvedValue({ count: 2 });
 
-    const message = await service.create("user-a", "priv-1", { body: "selam" });
+    const message = await service.create(asUser("user-a"), "priv-1", { body: "selam" });
 
     expect(message.body).toBe("selam");
     expect(prisma.message.create).toHaveBeenCalledWith(
@@ -831,7 +898,9 @@ describe("MessagesService", () => {
   it("rejects a non-participant posting to a private room", async () => {
     stubPrivate(null);
 
-    await expect(service.create("user-c", "priv-1", { body: "selam" })).rejects.toMatchObject({
+    await expect(
+      service.create(asUser("user-c"), "priv-1", { body: "selam" }),
+    ).rejects.toMatchObject({
       code: ErrorCode.ROOM_NOT_FOUND,
     });
     expect(prisma.message.create).not.toHaveBeenCalled();
@@ -856,7 +925,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
-    await service.create("user-a", "group-1", { body: "selam" });
+    await service.create(asUser("user-a"), "group-1", { body: "selam" });
 
     expect(prisma.roomParticipant.updateMany).not.toHaveBeenCalled();
     expect(realtime.emitDirectoryChanged).not.toHaveBeenCalled();
@@ -866,7 +935,7 @@ describe("MessagesService", () => {
     stubPrivate({ id: "part-a", role: "MEMBER" });
     prisma.message.create.mockRejectedValue(new Error("write failed"));
 
-    await expect(service.create("user-a", "priv-1", { body: "selam" })).rejects.toThrow(
+    await expect(service.create(asUser("user-a"), "priv-1", { body: "selam" })).rejects.toThrow(
       "write failed",
     );
     expect(prisma.roomParticipant.updateMany).not.toHaveBeenCalled();
@@ -1105,11 +1174,11 @@ describe("MessagesService", () => {
   it("notifies only newly added mention targets on patch", async () => {
     stubWorkspaceRoom();
     const existing = messageRow({
-      body: "@<user:bob>",
+      body: "<mention:bob>",
       mentions: [{ kind: "USER", userId: "bob" }],
     });
     const updated = messageRow({
-      body: "@<user:bob> @<user:carol>",
+      body: "<mention:bob> <mention:carol>",
       editedAt: new Date("2026-01-04T00:00:00.000Z"),
     });
     prisma.message.findUnique.mockResolvedValueOnce(existing);
@@ -1122,7 +1191,7 @@ describe("MessagesService", () => {
     prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
 
     await service.update("user-a", "msg-1", {
-      body: "@<user:bob> @<user:carol>",
+      body: "<mention:bob> <mention:carol>",
     });
 
     expect(mentionNotifier.messageMentioned).toHaveBeenCalledWith(
@@ -1142,7 +1211,7 @@ describe("MessagesService", () => {
       id: "root-1",
       roomId: "room-announce",
       title: "Baslik",
-      body: "@<user:bob>",
+      body: "<mention:bob>",
       mentions: [{ kind: "USER", userId: "bob" }],
     });
     const updated = messageRow({
@@ -1205,7 +1274,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
 
-    const message = await service.create("user-a", "room-chat", {
+    const message = await service.create(asUser("user-a"), "room-chat", {
       body: "bak",
       fileIds: ["file-1", "file-2"],
     });
@@ -1224,7 +1293,7 @@ describe("MessagesService", () => {
     stubWorkspaceRoom();
 
     await expect(
-      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1", "file-1"] }),
+      service.create(asUser("user-a"), "room-chat", { body: "bak", fileIds: ["file-1", "file-1"] }),
     ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.message.create).not.toHaveBeenCalled();
@@ -1234,21 +1303,21 @@ describe("MessagesService", () => {
     stubWorkspaceRoom();
     prisma.file.findMany.mockResolvedValueOnce([]);
     await expect(
-      service.create("user-a", "room-chat", { body: "bak", fileIds: ["missing"] }),
+      service.create(asUser("user-a"), "room-chat", { body: "bak", fileIds: ["missing"] }),
     ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
 
     prisma.file.findMany.mockResolvedValueOnce([
       { id: "file-1", uploadedById: "user-b", attachments: [] },
     ]);
     await expect(
-      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+      service.create(asUser("user-a"), "room-chat", { body: "bak", fileIds: ["file-1"] }),
     ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
 
     prisma.file.findMany.mockResolvedValueOnce([
       { id: "file-1", uploadedById: "user-a", attachments: [{ id: "att-1" }] },
     ]);
     await expect(
-      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+      service.create(asUser("user-a"), "room-chat", { body: "bak", fileIds: ["file-1"] }),
     ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
 
     expect(prisma.message.create).not.toHaveBeenCalled();
@@ -1262,7 +1331,7 @@ describe("MessagesService", () => {
     prisma.messageAttachment.createMany.mockRejectedValue({ code: "P2002" });
 
     await expect(
-      service.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+      service.create(asUser("user-a"), "room-chat", { body: "bak", fileIds: ["file-1"] }),
     ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
     expect(realtime.emitMessageCreated).not.toHaveBeenCalled();
   });
@@ -1271,7 +1340,10 @@ describe("MessagesService", () => {
     stubWorkspaceRoom();
 
     await expect(
-      serviceWithoutStorage.create("user-a", "room-chat", { body: "bak", fileIds: ["file-1"] }),
+      serviceWithoutStorage.create(asUser("user-a"), "room-chat", {
+        body: "bak",
+        fileIds: ["file-1"],
+      }),
     ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
@@ -1285,7 +1357,7 @@ describe("MessagesService", () => {
     prisma.message.findUniqueOrThrow.mockResolvedValue(chat);
     prisma.message.findFirst.mockResolvedValue(messageRow({ id: "parent-1" }));
 
-    const quoted = await service.create("user-a", "room-chat", {
+    const quoted = await service.create(asUser("user-a"), "room-chat", {
       body: "",
       fileIds: ["file-1"],
       parentId: "parent-1",
@@ -1303,7 +1375,7 @@ describe("MessagesService", () => {
     prisma.message.create.mockResolvedValue(replyRow);
     prisma.message.findUniqueOrThrow.mockResolvedValue(replyRow);
 
-    const reply = await service.create("user-a", "room-announce", {
+    const reply = await service.create(asUser("user-a"), "room-announce", {
       parentId: "root-1",
       body: "",
       fileIds: ["file-1"],
@@ -1315,9 +1387,11 @@ describe("MessagesService", () => {
   it("rejects an empty chat that has no files", async () => {
     stubWorkspaceRoom();
 
-    await expect(service.create("user-a", "room-chat", { body: "" })).rejects.toMatchObject({
-      code: ErrorCode.VALIDATION_FAILED,
-    });
+    await expect(service.create(asUser("user-a"), "room-chat", { body: "" })).rejects.toMatchObject(
+      {
+        code: ErrorCode.VALIDATION_FAILED,
+      },
+    );
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
 
@@ -1331,7 +1405,7 @@ describe("MessagesService", () => {
     prisma.roomParticipant.findMany.mockResolvedValue([{ userId: "user-a" }, { userId: "user-b" }]);
     prisma.roomParticipant.updateMany.mockResolvedValue({ count: 2 });
 
-    await service.create("user-a", "priv-1", { body: "", fileIds: ["file-1"] });
+    await service.create(asUser("user-a"), "priv-1", { body: "", fileIds: ["file-1"] });
 
     expect(prisma.roomParticipant.updateMany).toHaveBeenCalledWith({
       where: { roomId: "priv-1" },

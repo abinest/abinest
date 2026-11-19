@@ -10,32 +10,17 @@ import { checkPluginEngines, isUnversioned } from "@abinest/contracts/plugin-eng
 import { AppException } from "../common/errors/app.exception";
 
 import { type RegistryIndex, type RegistryRelease } from "./dto/registry-index.schema";
-import { type PluginHostVersions } from "./host-versions";
-
-export interface CatalogRelease {
-  version: string;
-  prerelease: boolean;
-  publishedAt: string;
-  /** False also for a manifest this host cannot parse or that disagrees with the index. */
-  compatible: boolean;
-  /** Set only when the manifest is valid for this host and matches the index. */
-  manifest: PluginManifest | null;
-  source: RegistryRelease;
-}
-
-export interface CatalogEntry {
-  pluginId: string;
-  repository: string;
-  latestVersion: string | null;
-  releases: CatalogRelease[];
-}
+import {
+  type Catalog,
+  type CatalogEntry,
+  type CatalogRelease,
+  type PluginHostVersions,
+  type ReleaseSelection,
+} from "./plugins.types";
 
 /** Turns the raw index into per-plugin entries judged against this host's versions. */
-export function buildCatalog(
-  index: RegistryIndex,
-  versions: PluginHostVersions,
-): Map<string, CatalogEntry> {
-  const catalog = new Map<string, CatalogEntry>();
+export function buildCatalog(index: RegistryIndex, versions: PluginHostVersions): Catalog {
+  const catalog: Catalog = new Map();
   for (const [pluginId, plugin] of Object.entries(index.plugins)) {
     const releases = plugin.releases
       .map((release) => toCatalogRelease(pluginId, release, versions))
@@ -63,10 +48,6 @@ export function toRegistryEntry(entry: CatalogEntry): PluginRegistryEntry {
     })),
   };
 }
-
-export type ReleaseSelection =
-  | { kind: "selected"; release: CatalogRelease & { manifest: PluginManifest } }
-  | { kind: "not-found" };
 
 /**
  * Without `version` picks `latestVersion`; an explicit version may be a prerelease. Not-found is

@@ -1,4 +1,5 @@
 import {
+  messagePreview,
   SEARCH_MIN_QUERY_LENGTH,
   type GlobalSearchQuery,
   type GlobalSearchResponse,
@@ -11,7 +12,7 @@ import { Injectable } from "@nestjs/common";
 
 import { AppConfigService } from "../config/app-config.service";
 import { type RoomKind } from "../generated/prisma/client";
-import { bodyPreview } from "../messages/messages.mapper";
+import { mentionLabel } from "../messages/messages.mapper";
 import { PrismaService } from "../prisma/prisma.service";
 
 import {
@@ -487,12 +488,13 @@ export class SearchService {
           })
         : null;
 
+    const labels = await this.mentionLabelsByMessage(page.map((row) => row.id));
     const items: SearchMessageItem[] = page.map((row) => ({
       id: row.id,
       roomId: row.roomId,
       parentId: row.parentId,
       title: row.title,
-      bodyPreview: bodyPreview(row.body),
+      bodyPreview: messagePreview(row.body, labels.get(row.id)),
       createdAt: row.createdAt.toISOString(),
       room: {
         id: row.roomId,
@@ -638,11 +640,12 @@ export class SearchService {
           })
         : null;
 
+    const labels = await this.mentionLabelsByMessage(page.map((row) => row.messageId));
     const items: SearchFileItem[] = page.map((row) => ({
       id: row.id,
       originalName: row.originalName,
       messageId: row.messageId,
-      preview: filePreview(row),
+      preview: filePreview(row, labels.get(row.messageId)),
       room: {
         id: row.roomId,
         name: row.roomName,
@@ -706,6 +709,29 @@ export class SearchService {
     }
     return ids;
   }
+
+  /** Display names for the user mentions of each message, so previews read `@Ada`, not an id. */
+  private async mentionLabelsByMessage(
+    messageIds: string[],
+  ): Promise<Map<string, Record<string, string>>> {
+    const byMessage = new Map<string, Record<string, string>>();
+    if (messageIds.length === 0) {
+      return byMessage;
+    }
+    const rows = await this.prisma.messageMention.findMany({
+      where: { messageId: { in: messageIds }, kind: "USER", userId: { not: null } },
+      select: { messageId: true, user: { select: { id: true, email: true, name: true } } },
+    });
+    for (const row of rows) {
+      if (!row.user) {
+        continue;
+      }
+      const labels = byMessage.get(row.messageId) ?? {};
+      labels[row.user.id] = mentionLabel(row.user);
+      byMessage.set(row.messageId, labels);
+    }
+    return byMessage;
+  }
 }
 
 function emptyResponse(): GlobalSearchResponse {
@@ -717,12 +743,12 @@ function emptyResponse(): GlobalSearchResponse {
   };
 }
 
-function filePreview(row: FileRow): string {
+function filePreview(row: FileRow, labels: Record<string, string> | undefined): string {
   if (row.roomKind === "ANNOUNCEMENT") {
     if (row.parentId) {
       return row.parentTitle ?? "";
     }
     return row.title ?? "";
   }
-  return bodyPreview(row.body);
+  return messagePreview(row.body, labels);
 }

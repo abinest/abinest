@@ -9,16 +9,13 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { type MessagesService } from "../../src/messages/messages.service";
 import { type RegistryIndex } from "../../src/plugins/dto/registry-index.schema";
-import {
-  type DiscoveredPlugin,
-  type LaunchOptions,
-  type PluginHost,
-} from "../../src/plugins/plugin-host";
+import { type PluginHost } from "../../src/plugins/plugin-host";
 import { type PluginInstaller } from "../../src/plugins/plugin-installer";
 import { type PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { type PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
 import { pluginStagingRoot } from "../../src/plugins/plugins-directory";
 import { PluginsService } from "../../src/plugins/plugins.service";
+import { type DiscoveredPlugin, type LaunchOptions } from "../../src/plugins/plugins.types";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 
 jest.mock("../../src/prisma/prisma.service", () => ({

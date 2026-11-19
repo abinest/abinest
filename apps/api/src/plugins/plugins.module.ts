@@ -4,24 +4,29 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { MessagesModule } from "../messages/messages.module";
 
+import { PluginCommandSearchController } from "./plugin-command-search.controller";
+import { PluginCommandGuard } from "./plugin-command.guard";
 import { PluginGatewayController } from "./plugin-gateway.controller";
 import { PluginHostModule } from "./plugin-host.module";
 import { PluginInstaller } from "./plugin-installer";
-import {
-  type FetchFn,
-  PLUGIN_REGISTRY_FETCH,
-  PluginRegistryClient,
-} from "./plugin-registry.client";
+import { PLUGIN_REGISTRY_FETCH, PluginRegistryClient } from "./plugin-registry.client";
 import { PluginUiController } from "./plugin-ui.controller";
 import { PluginWatcher } from "./plugin-watcher";
 import { PluginsController } from "./plugins.controller";
 import { PluginsService } from "./plugins.service";
+import { type FetchFn } from "./plugins.types";
 
 @Module({
   // In-memory store; entries set their own TTL, so no module default is configured.
   imports: [AuthModule, MessagesModule, PluginHostModule, CacheModule.register()],
-  controllers: [PluginsController, PluginUiController, PluginGatewayController],
+  controllers: [
+    PluginsController,
+    PluginUiController,
+    PluginGatewayController,
+    PluginCommandSearchController,
+  ],
   providers: [
+    PluginCommandGuard,
     PluginsService,
     PluginWatcher,
     PluginRegistryClient,

@@ -4,6 +4,7 @@ import {
   type MessageAuthor,
   type MessageMentionView,
   type MessageReplyTo,
+  messagePreview,
   type RoomKind,
 } from "@abinest/contracts";
 
@@ -31,6 +32,7 @@ interface ParentRow {
   id: string;
   body: string;
   author: ParentAuthorRow;
+  mentions?: MentionRow[];
 }
 
 interface AttachmentFileRow {
@@ -78,11 +80,6 @@ export function toMessageMentions(rows: MentionRow[] | undefined): MessageMentio
 }
 
 /** First line of a stored body for quote previews; max 80 chars with ellipsis. */
-export function bodyPreview(value: string): string {
-  const line = value.trim().split(/\r?\n/, 1)[0] ?? "";
-  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
-}
-
 function toAuthor(author: MessageAuthor | ParentAuthorRow): MessageAuthor {
   return {
     id: author.id,
@@ -106,6 +103,16 @@ function toAttachments(rows: AttachmentRow[] | undefined): FileMetadata[] {
   }));
 }
 
+function mentionLabels(rows: MentionRow[] | undefined): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const row of rows ?? []) {
+    if (row.kind === "USER" && row.user) {
+      labels[row.user.id] = mentionLabel(row.user);
+    }
+  }
+  return labels;
+}
+
 function toReplyTo(
   parent: ParentRow | null | undefined,
   roomKind: RoomKind,
@@ -116,7 +123,7 @@ function toReplyTo(
   return {
     id: parent.id,
     author: toAuthor(parent.author),
-    bodyPreview: bodyPreview(parent.body),
+    bodyPreview: messagePreview(parent.body, mentionLabels(parent.mentions)),
   };
 }
 

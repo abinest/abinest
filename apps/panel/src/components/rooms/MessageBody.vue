@@ -77,8 +77,8 @@ async function mountMentionTags(): Promise<void> {
   }
 
   const mentions = rendered.value.mentions;
-  container.querySelectorAll<HTMLElement>("[data-message-mention]").forEach((el) => {
-    const index = Number(el.dataset.messageMention);
+  container.querySelectorAll<HTMLElement>("[data-message-token]").forEach((el) => {
+    const index = Number(el.dataset.messageToken);
     if (!Number.isFinite(index)) {
       return;
     }
@@ -92,12 +92,14 @@ async function mountMentionTags(): Promise<void> {
 }
 
 function createMentionTag(mention: MessageMentionMeta) {
-  const label =
-    mention.kind === "EVERYONE"
-      ? mention.label
-      : mention.label.startsWith("@")
-        ? mention.label
-        : `@${mention.label}`;
+  if (mention.kind === "COMMAND") {
+    return h(
+      NTag,
+      { size: "small", round: true, bordered: false, type: "info" },
+      { default: () => mention.label },
+    );
+  }
+  const label = mention.label.startsWith("@") ? mention.label : `@${mention.label}`;
   const tag = h(
     NTag,
     {

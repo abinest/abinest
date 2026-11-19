@@ -7,6 +7,7 @@ import { AppException } from "../common/errors/app.exception";
 export interface RegisteredPluginCommand {
   pluginId: string;
   name: string;
+  description: string | null;
   handle: PluginCommand["handle"];
 }
 
@@ -26,6 +27,12 @@ export class PluginCommandRegistry {
         detail: "command name must match a plugin id",
       });
     }
+    const description = command.description?.trim() ?? null;
+    if (command.description !== undefined && (!description || description.length > 200)) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "command description must be 1 to 200 characters",
+      });
+    }
     if (this.commands.has(name)) {
       throw new AppException(ErrorCode.CONFLICT, {
         detail: `Duplicate plugin command ${name}`,
@@ -34,12 +41,19 @@ export class PluginCommandRegistry {
     this.commands.set(name, {
       pluginId,
       name,
+      description,
       handle: command.handle,
     });
   }
 
   lookup(name: string): RegisteredPluginCommand | undefined {
     return this.commands.get(name);
+  }
+
+  list(): { name: string; description: string | null }[] {
+    return [...this.commands.values()]
+      .map(({ name, description }) => ({ name, description }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   removeAll(pluginId: string): void {

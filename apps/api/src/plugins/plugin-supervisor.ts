@@ -162,6 +162,7 @@ export class PluginSupervisor {
       for (const command of registrations.commands) {
         commands.register(pluginId, {
           name: command.name,
+          description: command.description,
           handle: (cmd) => this.invoke(command.handlerId, cmd),
         });
       }

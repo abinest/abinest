@@ -34,7 +34,7 @@ export class MessagesController {
 
   @Post("rooms/:id/messages")
   create(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() dto: CreateMessageDto) {
-    return this.messages.create(user.userId, id, dto);
+    return this.messages.create({ userId: user.userId, role: user.role }, id, dto);
   }
 
   @Get("messages/:id/replies")

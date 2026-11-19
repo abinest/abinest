@@ -1,21 +1,13 @@
 import { ErrorCode } from "@abinest/contracts";
-import {
-  type PluginHttpMethod,
-  type PluginRoute,
-  type PluginRouteAuth,
-} from "@abinest/plugin-sdk-server";
+import { type PluginRoute } from "@abinest/plugin-sdk-server";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 
 const FORBIDDEN_PREFIX_SEGMENTS = new Set(["api", "v1", "ext"]);
 
-export interface RegisteredPluginRoute {
+export interface RegisteredPluginRoute extends Required<PluginRoute> {
   pluginId: string;
-  method: PluginHttpMethod;
-  path: string;
-  auth: PluginRouteAuth;
-  handle: PluginRoute["handle"];
 }
 
 export function assertPluginPath(path: string, pluginId: string): void {

@@ -20,9 +20,11 @@ type QueryCall = [readonly string[], ...unknown[]];
 describe("SearchService", () => {
   const $queryRaw = jest.fn<Promise<unknown>, QueryCall>();
   const findMany = jest.fn();
+  const mentionFindMany = jest.fn();
   const prisma = {
     $queryRaw,
     roomParticipant: { findMany },
+    messageMention: { findMany: mentionFindMany },
   } as unknown as PrismaService;
   const config = { jwtAccessSecret: "unit-test-secret" } as unknown as AppConfigService;
   const service = new SearchService(prisma, config);
@@ -30,6 +32,7 @@ describe("SearchService", () => {
   beforeEach(() => {
     jest.resetAllMocks();
     findMany.mockResolvedValue([]);
+    mentionFindMany.mockResolvedValue([]);
   });
 
   it("validates query bounds and response shape", () => {
@@ -203,6 +206,40 @@ describe("SearchService", () => {
       },
     ]);
     expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows mention names in a message preview instead of user ids", async () => {
+    $queryRaw.mockResolvedValueOnce([
+      {
+        id: "m-1",
+        roomId: "room-1",
+        parentId: null,
+        title: null,
+        body: "ping <mention:u-9> **now**",
+        createdAt: new Date("2026-03-01T00:00:00.000Z"),
+        score: 0.7,
+        roomName: "general",
+        roomKind: "CHAT",
+        authorId: "u-2",
+        authorEmail: "bob@example.com",
+        authorName: "Bob",
+        authorAvatarUpdatedAt: null,
+      },
+    ]);
+    mentionFindMany.mockResolvedValue([
+      { messageId: "m-1", user: { id: "u-9", email: "ada@example.com", name: "Ada" } },
+    ]);
+
+    const result = await service.search("caller", {
+      q: "ping",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 8,
+      filesLimit: 0,
+    });
+
+    expect(result.messages.items[0]?.bodyPreview).toBe("ping @Ada now");
+    expect(mentionFindMany).toHaveBeenCalledTimes(1);
   });
 
   it("maps room and message rows and excludes a bad cursor page", async () => {

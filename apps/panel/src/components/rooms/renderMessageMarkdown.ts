@@ -1,4 +1,4 @@
-import { EVERYONE_MENTION_TOKEN } from "@abinest/contracts";
+import { EVERYONE_MENTION_ID, inlineTokens } from "@abinest/contracts";
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
 
@@ -20,11 +20,11 @@ const ALLOWED_TAGS = [
   "ol",
   "li",
 ];
-const ALLOWED_ATTR = ["href", "rel", "target", "class", "data-message-mention"];
+const ALLOWED_ATTR = ["href", "rel", "target", "class", "data-message-token"];
 const LANGUAGE_NAME = /^[\w+-]+$/;
 
 export interface MessageMentionMeta {
-  kind: "USER" | "EVERYONE";
+  kind: "USER" | "EVERYONE" | "COMMAND";
   label: string;
   userId?: string;
 }
@@ -74,72 +74,47 @@ markdown.renderer.rules.code_block = (tokens, idx) =>
 
 markdown.validateLink = (url) => isAllowedMessageLink(url);
 
-// Mention tokens must win over earlier inline rules.
-markdown.inline.ruler.before("link", "message_mention", (state, silent) => {
-  if (state.src.charCodeAt(state.pos) !== 0x40) {
-    return false;
-  }
-  const slice = state.src.slice(state.pos);
-  const everyone = /^@everyone\b/.exec(slice);
-  if (everyone) {
-    if (!silent) {
-      const token = state.push("message_mention", "span", 0);
-      token.meta = { kind: "EVERYONE", label: EVERYONE_MENTION_TOKEN } satisfies MessageMentionMeta;
-    }
-    state.pos += everyone[0].length;
-    return true;
-  }
-  const user = /^@<user:([^>\s]+)>/.exec(slice);
-  if (!user) {
-    return false;
-  }
-  if (!silent) {
-    const userId = user[1] ?? "";
-    const token = state.push("message_mention", "span", 0);
-    token.meta = {
-      kind: "USER",
-      userId,
-      label: userId,
-    } satisfies MessageMentionMeta;
-  }
-  state.pos += user[0].length;
-  return true;
-});
+// Contracts owns the `<kind:id>` grammar so the API index and this renderer agree.
+markdown.use(inlineTokens);
 
-markdown.renderer.rules.message_mention = (tokens, idx, _options, env) => {
+markdown.renderer.rules.inline_token = (tokens, idx, _options, env) => {
   const token = tokens[idx];
   if (!token) {
     return "";
   }
-  const meta = token.meta as unknown as MessageMentionMeta | undefined;
-  if (!meta) {
-    return "";
-  }
+  const meta = token.meta as { kind: string; id: string };
   const mentionEnv = env as MentionRenderEnv | undefined;
-  if (!mentionEnv?.mentions) {
-    return "";
+  const resolved = resolveTokenMeta(meta, mentionEnv?.labels);
+  if (!resolved || !mentionEnv?.mentions) {
+    return markdown.utils.escapeHtml(token.content);
   }
-  const resolved: MessageMentionMeta =
-    meta.kind === "USER" && meta.userId
-      ? {
-          ...meta,
-          label: mentionEnv.labels.get(meta.userId) ?? meta.userId,
-        }
-      : meta;
   const index = mentionEnv.mentions.length;
   mentionEnv.mentions.push(resolved);
   // Non-empty so DOMPurify keeps the slot; Vue replaces contents with NTag.
-  return `<span class="message-mention-slot" data-message-mention="${index}">\u200b</span>`;
+  return `<span class="message-mention-slot" data-message-token="${index}">\u200b</span>`;
 };
+
+function resolveTokenMeta(
+  meta: { kind: string; id: string },
+  labels: MentionLabelByUserId | undefined,
+): MessageMentionMeta | undefined {
+  if (meta.kind === "mention") {
+    if (meta.id === EVERYONE_MENTION_ID) {
+      return { kind: "EVERYONE", label: "@everyone" };
+    }
+    return { kind: "USER", userId: meta.id, label: labels?.get(meta.id) ?? meta.id };
+  }
+  if (meta.kind === "command") {
+    return { kind: "COMMAND", label: `/${meta.id}` };
+  }
+  return undefined;
+}
 
 const renderLinkOpen = markdown.renderer.rules.link_open;
 markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const token = tokens[idx];
   const rawHref = token?.attrGet("href");
   const href = typeof rawHref === "string" ? rawHref : "";
-  if (href.startsWith("user:")) {
-    token?.attrSet("href", "");
-  }
   if (isHttpLink(href)) {
     token?.attrSet("target", "_blank");
     token?.attrSet("rel", "noopener noreferrer");

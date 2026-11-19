@@ -1,9 +1,28 @@
+import {
+  type PluginAppCtx,
+  type PluginCommand,
+  type PluginDb,
+  type PluginLogger,
+  type PluginRoute,
+} from "@abinest/plugin-sdk-server";
 import { z } from "zod";
 
 /**
  * Wire contract between the API main thread (host) and a plugin worker.
  * Imported by both sides, so it must stay free of Nest, Prisma and config.
+ *
+ * Shapes come from `@abinest/plugin-sdk-server`. The zod schemas only add runtime validation at
+ * the worker boundary; the `Assert<Equal<...>>` aliases fail typecheck if a schema drifts from
+ * the SDK type it validates.
  */
+
+// `Required` makes a dropped optional key count; plain mutual assignability would ignore it.
+type Equal<A, B> = [Required<A>] extends [Required<B>]
+  ? [Required<B>] extends [Required<A>]
+    ? true
+    : false
+  : false;
+type Assert<T extends true> = T;
 
 export const pluginWorkerDataSchema = z.object({
   pluginId: z.string().min(1),
@@ -17,7 +36,17 @@ export const pluginWorkerDataSchema = z.object({
   }),
 });
 
-export type PluginWorkerData = z.infer<typeof pluginWorkerDataSchema>;
+export interface PluginWorkerData {
+  pluginId: string;
+  version: string;
+  root: string;
+  entry: string;
+  db: PluginDb;
+}
+
+type WorkerDataWire = z.infer<typeof pluginWorkerDataSchema>;
+type _WorkerDataMatchesSdk = Assert<Equal<WorkerDataWire, PluginWorkerData>>;
+type _WorkerDbMatchesSdk = Assert<Equal<WorkerDataWire["db"], PluginDb>>;
 
 export const pluginRegistrationsSchema = z.object({
   routes: z.array(
@@ -31,20 +60,35 @@ export const pluginRegistrationsSchema = z.object({
   commands: z.array(
     z.object({
       name: z.string(),
+      description: z.string().optional(),
       handlerId: z.number().int().nonnegative(),
     }),
   ),
 });
 
-export type PluginRegistrations = z.infer<typeof pluginRegistrationsSchema>;
+interface HandlerRef {
+  handlerId: number;
+}
 
-export type PluginLogLevel = "info" | "warn" | "error";
+type RouteRegistration = Pick<PluginRoute, "method" | "path" | "auth"> & HandlerRef;
+type CommandRegistration = Pick<PluginCommand, "name" | "description"> & HandlerRef;
+
+export interface PluginRegistrations {
+  routes: RouteRegistration[];
+  commands: CommandRegistration[];
+}
+
+type RegistrationsWire = z.infer<typeof pluginRegistrationsSchema>;
+type _RoutesMatchSdk = Assert<Equal<RegistrationsWire["routes"][number], RouteRegistration>>;
+type _CommandsMatchSdk = Assert<Equal<RegistrationsWire["commands"][number], CommandRegistration>>;
+
+export type PluginLogLevel = keyof PluginLogger;
 
 /** Functions the host exposes to a worker. */
 export interface HostFns {
   /** Fire-and-forget: registered as an event so the worker never waits. */
   log(level: PluginLogLevel, message: string): void;
-  sendMessage(input: { roomId: string; body: string }): Promise<unknown>;
+  sendMessage(input: Parameters<PluginAppCtx["messages"]["send"]>[0]): Promise<unknown>;
 }
 
 /** Functions a worker exposes to the host. */

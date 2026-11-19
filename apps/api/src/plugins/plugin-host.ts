@@ -1,40 +1,28 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { PLUGIN_ENTRY, pluginManifestSchema, type PluginManifest } from "@abinest/contracts";
+import { PLUGIN_ENTRY, pluginManifestSchema } from "@abinest/contracts";
 import { checkPluginEngines, isUnversioned } from "@abinest/contracts/plugin-engines";
 import { type PluginDb } from "@abinest/plugin-sdk-server";
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
 import { AppConfigService } from "../config/app-config.service";
 
-import { PLUGIN_HOST_VERSIONS, type PluginHostVersions } from "./host-versions";
+import { PLUGIN_HOST_VERSIONS } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
 import { PluginSupervisor } from "./plugin-supervisor";
+import {
+  type DiscoveredPlugin,
+  type LaunchOptions,
+  type PluginDdl,
+  type PluginHostVersions,
+} from "./plugins.types";
 import { type HostFns, type PluginLogLevel } from "./worker/plugin-worker.protocol";
 
-/** Executes a DDL statement. Bound to Prisma in `PluginHostModule`; the host itself stays Prisma-free. */
-export type PluginDdl = (statement: string) => Promise<unknown>;
 export const PLUGIN_DDL = Symbol("PLUGIN_DDL");
-
-export interface LaunchOptions {
-  /** Defaults to true for plugins with `storage`. Reload passes false to skip plugin migrations. */
-  migrate?: boolean;
-  /**
-   * Runs after the engines check and before any other side effect; `false` aborts the launch.
-   * Persona setup goes here so an incompatible plugin never creates or renames its user.
-   */
-  beforeStart?: () => Promise<boolean>;
-}
-
-export interface DiscoveredPlugin {
-  pluginId: string;
-  root: string;
-  manifest: PluginManifest;
-}
 
 @Injectable()
 export class PluginHost implements OnModuleDestroy {

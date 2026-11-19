@@ -50,6 +50,26 @@ describe("PluginCommandRegistry", () => {
     );
   });
 
+  it("stores a trimmed description and lists commands sorted by name", () => {
+    const registry = new PluginCommandRegistry();
+    registry.register("p", { name: "roll", description: "  Roll a die ", handle });
+    registry.register("p", { name: "hello", handle });
+    expect(registry.list()).toEqual([
+      { name: "hello", description: null },
+      { name: "roll", description: "Roll a die" },
+    ]);
+  });
+
+  it("rejects blank and over-long descriptions", () => {
+    const registry = new PluginCommandRegistry();
+    for (const description of ["  ", "", "x".repeat(201)]) {
+      expectAppException(
+        () => registry.register("p", { name: "hello", description, handle }),
+        ErrorCode.VALIDATION_FAILED,
+      );
+    }
+  });
+
   it("removeAll drops only that plugin", () => {
     const registry = new PluginCommandRegistry();
     registry.register("hello", { name: "hello", handle });

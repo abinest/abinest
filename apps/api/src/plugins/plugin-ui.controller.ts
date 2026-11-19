@@ -13,7 +13,8 @@ import { type Response } from "express";
 
 import { AppException } from "../common/errors/app.exception";
 
-import { PluginHost, type DiscoveredPlugin } from "./plugin-host";
+import { PluginHost } from "./plugin-host";
+import { type DiscoveredPlugin } from "./plugins.types";
 
 /**
  * Panel entries for any signed-in user. There is no class-level role: `PluginsController` is

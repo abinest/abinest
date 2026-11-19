@@ -1,9 +1,7 @@
+import { type PluginAppCtx } from "@abinest/plugin-sdk-server";
 import { Injectable } from "@nestjs/common";
 
-export interface PluginMessageSendInput {
-  roomId: string;
-  body: string;
-}
+export type PluginMessageSendInput = Parameters<PluginAppCtx["messages"]["send"]>[0];
 
 type PluginMessageSend = (pluginId: string, input: PluginMessageSendInput) => unknown;
 

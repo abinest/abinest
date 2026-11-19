@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { EVERYONE_MENTION_ID, extractInlineTokens } from "./inline-token";
+
 /**
- * Stable mention tokens stored in message bodies and shared parse helpers.
- * User form: `@<user:<id>>`. Global V1 token: literal `@everyone`.
+ * Mention facts derived from the stable inline tokens in a message body.
+ * User form: `<mention:<id>>`. Global V1 token: `<mention:everyone>`.
  * Display labels are not stored in the body; API fills them on read.
  */
 
@@ -12,20 +14,6 @@ export type MessageMentionKind = z.infer<typeof messageMentionKindSchema>;
 
 export const MessageMentionKind = messageMentionKindSchema.enum;
 
-const USER_MENTION_RE = /@<user:([^>\s]+)>/g;
-const EVERYONE_MENTION_RE = /@everyone\b/g;
-
-export interface ParsedUserMention {
-  kind: "USER";
-  userId: string;
-}
-
-export interface ParsedEveryoneMention {
-  kind: "EVERYONE";
-}
-
-export type ParsedMention = ParsedUserMention | ParsedEveryoneMention;
-
 /** Unique mention index facts derived from a markdown body. */
 export interface ParsedMessageMentions {
   /** Distinct user ids in appearance order. */
@@ -33,70 +21,27 @@ export interface ParsedMessageMentions {
   hasEveryone: boolean;
 }
 
-/** Serialize a user mention atom for the stored markdown body. */
-export function serializeUserMention(userId: string): string {
-  if (userId.trim().length === 0) {
-    throw new Error("Mention userId must be non-empty");
-  }
-  return `@<user:${userId}>`;
-}
-
-export const EVERYONE_MENTION_TOKEN = "@everyone";
-
-/** Collect distinct USER ids and whether `@everyone` appears. */
+/** Collect distinct USER ids and whether `<mention:everyone>` appears (code is ignored). */
 export function parseMessageMentions(body: string): ParsedMessageMentions {
   const userIds: string[] = [];
   const seen = new Set<string>();
+  let hasEveryone = false;
 
-  USER_MENTION_RE.lastIndex = 0;
-  for (const match of body.matchAll(USER_MENTION_RE)) {
-    const userId = match[1]?.trim() ?? "";
-    if (userId.length === 0) {
+  for (const token of extractInlineTokens(body)) {
+    if (token.kind !== "mention") {
       continue;
     }
-    if (seen.has(userId)) {
+    if (token.id === EVERYONE_MENTION_ID) {
+      hasEveryone = true;
       continue;
     }
-    seen.add(userId);
-    userIds.push(userId);
+    if (!seen.has(token.id)) {
+      seen.add(token.id);
+      userIds.push(token.id);
+    }
   }
-
-  EVERYONE_MENTION_RE.lastIndex = 0;
-  const hasEveryone = EVERYONE_MENTION_RE.test(body);
 
   return { userIds, hasEveryone };
-}
-
-/** Every mention occurrence (duplicates kept) for rich rendering. */
-export function findMentionMatches(
-  body: string,
-): { index: number; length: number; mention: ParsedMention }[] {
-  const matches: { index: number; length: number; mention: ParsedMention }[] = [];
-
-  USER_MENTION_RE.lastIndex = 0;
-  for (const match of body.matchAll(USER_MENTION_RE)) {
-    const userId = match[1]?.trim() ?? "";
-    if (userId.length === 0) {
-      continue;
-    }
-    matches.push({
-      index: match.index,
-      length: match[0].length,
-      mention: { kind: "USER", userId },
-    });
-  }
-
-  EVERYONE_MENTION_RE.lastIndex = 0;
-  for (const match of body.matchAll(EVERYONE_MENTION_RE)) {
-    matches.push({
-      index: match.index,
-      length: match[0].length,
-      mention: { kind: "EVERYONE" },
-    });
-  }
-
-  matches.sort((a, b) => a.index - b.index);
-  return matches;
 }
 
 /** Resolved USER mention for message list/create responses. */
@@ -151,3 +96,26 @@ export type MessageMentionedNotificationData = z.infer<
 >;
 
 export const MESSAGE_MENTIONED_NOTIFICATION_TYPE = "message.mentioned" as const;
+
+export const commandCandidatesQuerySchema = z
+  .object({
+    q: z.string().trim().max(64).optional(),
+  })
+  .strict();
+
+export type CommandCandidatesQuery = z.infer<typeof commandCandidatesQuerySchema>;
+
+export const commandCandidatesSchema = z
+  .object({
+    commands: z.array(
+      z
+        .object({
+          name: z.string(),
+          description: z.string().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type CommandCandidates = z.infer<typeof commandCandidatesSchema>;

@@ -4,10 +4,10 @@ import { type AppException } from "../../src/common/errors/app.exception";
 import { type RegistryIndex } from "../../src/plugins/dto/registry-index.schema";
 import {
   buildCatalog,
-  type CatalogEntry,
   selectRelease,
   toRegistryEntry,
 } from "../../src/plugins/plugin-registry.catalog";
+import { type CatalogEntry } from "../../src/plugins/plugins.types";
 
 const host = { core: "0.1.0", sdk: "0.1.0" };
 const okEngines = { core: "^0.1.0", sdk: "^0.1.0" };

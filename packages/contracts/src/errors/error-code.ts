@@ -53,6 +53,7 @@ export const errorCodeSchema = z.enum([
   "ROOM_ARCHIVED",
   "ROOM_NOT_ARCHIVED",
   "MENTION_INVALID",
+  "COMMAND_INVALID",
 
   // File domain
   "FILE_NOT_FOUND",
@@ -140,6 +141,7 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   ROOM_ARCHIVED: 409,
   ROOM_NOT_ARCHIVED: 409,
   MENTION_INVALID: 422,
+  COMMAND_INVALID: 422,
 
   FILE_NOT_FOUND: 404,
   FILE_IN_USE: 409,

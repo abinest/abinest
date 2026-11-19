@@ -310,7 +310,7 @@ Database schema changes for room/message sequence fields MUST be produced only t
 - **THEN** the database is hard-reset to the new schema and no message-sequence backfill job runs
 
 ### Requirement: Message create validates mentions and persists MessageMention rows
-Every successful message create path (chat, private, group, announcement root with a non-empty body, and announcement reply) MUST parse mention tokens from the stored `body`, reject invalid targets with `422` and `MENTION_INVALID` without persisting the message, and on success MUST persist the corresponding `MessageMention` rows in the same transaction as the message. An announcement root whose body is empty MUST NOT create mention rows. A chat, private, group, or announcement-reply message whose stored body is empty because it is file-only MUST NOT create mention rows. Mention token shape, participant and self rules, `@everyone` indexing, and notification fan-out MUST follow the `message-mentions` capability. Create responses and list items MUST continue to expose `body` as the stored markdown string including mention tokens; they MUST NOT be required to embed a separate mentions array.
+Every successful message create path (chat, private, group, announcement root with a non-empty body, and announcement reply) MUST parse mention tokens from the stored `body`, reject invalid targets with `422` and `MENTION_INVALID` without persisting the message, and on success MUST persist the corresponding `MessageMention` rows in the same transaction as the message. An announcement root whose body is empty MUST NOT create mention rows. A chat, private, group, or announcement-reply message whose stored body is empty because it is file-only MUST NOT create mention rows. Mention token shape, participant and self rules, everyone-mention indexing, and notification fan-out MUST follow the `message-mentions` capability. Create responses and list items MUST continue to expose `body` as the stored markdown string including mention tokens; they MUST NOT be required to embed a separate mentions array.
 
 #### Scenario: Chat post with a valid mention indexes the user
 - **WHEN** a project member posts to a `CHAT` room a body that mentions another room participant
@@ -321,7 +321,7 @@ Every successful message create path (chat, private, group, announcement root wi
 - **THEN** the system responds with `422` and `MENTION_INVALID` and no message is persisted
 
 #### Scenario: Private post with everyone indexes once
-- **WHEN** a private-room participant posts a body containing `@everyone`
+- **WHEN** a private-room participant posts a body containing `<mention:everyone>`
 - **THEN** the message is persisted and exactly one `EVERYONE` `MessageMention` row exists for that message
 
 #### Scenario: Empty announcement body has no mentions
@@ -438,44 +438,3 @@ The system MUST NOT expose an operation that deletes a message except by deletin
 #### Scenario: No message delete
 - **WHEN** a client looks for an operation that deletes a message without deleting its room
 - **THEN** no such operation exists and the stored row is unchanged
-
-### Requirement: Chat and group posts dispatch a matching slash command after commit
-After a successful `CHAT` or `GROUP` message create commits, if the author's role is not `BOT` and the trimmed body matches `/` plus a registered command name (optional args after whitespace), the system MUST invoke only that command's plugin handle. The create HTTP response MUST be the caller's message and MUST NOT wait for the handle or a plugin send. `PRIVATE` and `ANNOUNCEMENT` creates MUST NOT dispatch. An unknown `/token` MUST persist as a normal message and MUST NOT dispatch.
-
-#### Scenario: Hello command after chat post
-- **WHEN** a project member posts body `/hello` to a `CHAT` room and hello owns `hello` and is running
-- **THEN** the response is that member's message and hello's handle runs after commit
-
-#### Scenario: Args are passed
-- **WHEN** a project member posts `/hello Kutay` to a `CHAT` room and hello owns `hello`
-- **THEN** hello's handle receives args `Kutay` and the stored message body is `/hello Kutay`
-
-#### Scenario: Unknown slash stays a message
-- **WHEN** a project member posts `/shrug` and no plugin registered `shrug`
-- **THEN** the message is persisted and no plugin handle runs
-
-#### Scenario: Private room does not dispatch
-- **WHEN** a private-room participant posts `/hello`
-- **THEN** the message is persisted and hello's handle does not run
-
-#### Scenario: Announcement does not dispatch
-- **WHEN** a project member posts `/hello` as an announcement reply
-- **THEN** the message is persisted and hello's handle does not run
-
-### Requirement: Bot-authored messages do not dispatch commands
-A persisted message whose author's role is `BOT` MUST NOT invoke a plugin command handle, even when its body matches a registered slash command.
-
-#### Scenario: Plugin reply is not a command
-- **WHEN** the hello persona sends body `/hello` to a `CHAT` room
-- **THEN** no plugin command handle runs for that message
-
-### Requirement: Command handle failure does not roll back the caller message
-If a plugin command handle throws, or a plugin send from that handle fails, the system MUST leave the caller's committed message unchanged, MUST NOT fail the create HTTP response, and MUST NOT take down the API.
-
-#### Scenario: Handle throws
-- **WHEN** a member posts `/hello` and hello's handle throws
-- **THEN** the create response is that member's message and the API stays up
-
-#### Scenario: Send fails after handle
-- **WHEN** a member posts `/hello` and hello's send is rejected
-- **THEN** the caller's `/hello` message remains and no plugin message is persisted

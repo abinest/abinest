@@ -1,4 +1,6 @@
 import {
+  type CommandCandidates,
+  commandCandidatesSchema,
   type Directory,
   type HideRoomInput,
   type MentionCandidates,
@@ -52,6 +54,13 @@ export const roomsApi = {
       params: q && q.trim().length > 0 ? { q: q.trim() } : undefined,
     });
     return mentionCandidatesSchema.parse(data);
+  },
+
+  async commandSearch(id: string, q?: string): Promise<CommandCandidates> {
+    const { data } = await http.get<unknown>(`/rooms/${encodeURIComponent(id)}/command/search`, {
+      params: q && q.trim().length > 0 ? { q: q.trim() } : undefined,
+    });
+    return commandCandidatesSchema.parse(data);
   },
 
   async markRead(id: string, throughSequence?: number): Promise<Room> {

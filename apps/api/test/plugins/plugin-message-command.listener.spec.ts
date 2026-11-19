@@ -4,14 +4,9 @@ import { EventEmitter2, EventEmitterModule } from "@nestjs/event-emitter";
 import { Test, type TestingModule } from "@nestjs/testing";
 
 import { AppException } from "../../src/common/errors/app.exception";
+import { MESSAGE_CREATED_EVENT } from "../../src/messages/message-events";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
-import { MESSAGE_COMMAND_EVENT } from "../../src/plugins/plugin-events";
 import { PluginMessageCommandListener } from "../../src/plugins/plugin-message-command.listener";
-import { PrismaService } from "../../src/prisma/prisma.service";
-
-jest.mock("../../src/prisma/prisma.service", () => ({
-  PrismaService: class PrismaService {},
-}));
 
 function chatMessage(overrides: Partial<Message> = {}): Message {
   return {
@@ -19,7 +14,7 @@ function chatMessage(overrides: Partial<Message> = {}): Message {
     roomId: "room-chat",
     parentId: null,
     title: "",
-    body: "/hello",
+    body: "<command:hello>",
     sequence: 1,
     lastActivityAt: "2026-01-02T00:00:00.000Z",
     author: {
@@ -38,6 +33,9 @@ function chatMessage(overrides: Partial<Message> = {}): Message {
   };
 }
 
+const user = { userId: "user-a", role: "USER" } as const;
+const bot = { userId: "bot-1", role: "BOT" } as const;
+
 async function flushAsync(): Promise<void> {
   await new Promise<void>((resolve) => {
     setImmediate(resolve);
@@ -45,9 +43,6 @@ async function flushAsync(): Promise<void> {
 }
 
 describe("PluginMessageCommandListener", () => {
-  const prisma = {
-    user: { findUnique: jest.fn() },
-  };
   const commands = new PluginCommandRegistry();
   const handle = jest.fn();
   let moduleRef: TestingModule;
@@ -58,7 +53,6 @@ describe("PluginMessageCommandListener", () => {
       imports: [EventEmitterModule.forRoot({ wildcard: false })],
       providers: [
         PluginMessageCommandListener,
-        { provide: PrismaService, useValue: prisma },
         { provide: PluginCommandRegistry, useValue: commands },
       ],
     }).compile();
@@ -77,11 +71,11 @@ describe("PluginMessageCommandListener", () => {
     handle.mockResolvedValue(undefined);
   });
 
-  it("dispatches a member /hello in chat", async () => {
-    prisma.user.findUnique.mockResolvedValue({ role: "USER" });
-    events.emit(MESSAGE_COMMAND_EVENT, {
+  it("dispatches a member command token in chat", async () => {
+    events.emit(MESSAGE_CREATED_EVENT, {
       room: { id: "room-chat", kind: "CHAT" },
       message: chatMessage(),
+      author: user,
     });
     await flushAsync();
     expect(handle).toHaveBeenCalledWith({
@@ -94,29 +88,26 @@ describe("PluginMessageCommandListener", () => {
   });
 
   it("does not dispatch private rooms, BOT authors, or wait on a thrown handle", async () => {
-    prisma.user.findUnique.mockResolvedValue({ role: "USER" });
-    events.emit(MESSAGE_COMMAND_EVENT, {
+    events.emit(MESSAGE_CREATED_EVENT, {
       room: { id: "priv-1", kind: "PRIVATE" },
       message: chatMessage({ roomId: "priv-1" }),
+      author: user,
     });
     await flushAsync();
     expect(handle).not.toHaveBeenCalled();
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
-
-    prisma.user.findUnique.mockResolvedValue({ role: "BOT" });
-    events.emit(MESSAGE_COMMAND_EVENT, {
+    events.emit(MESSAGE_CREATED_EVENT, {
       room: { id: "room-chat", kind: "CHAT" },
-      message: chatMessage({ body: "/hello" }),
+      message: chatMessage(),
+      author: bot,
     });
     await flushAsync();
     expect(handle).not.toHaveBeenCalled();
-
-    prisma.user.findUnique.mockResolvedValue({ role: "USER" });
     handle.mockRejectedValue(new Error("handle boom"));
     expect(() =>
-      events.emit(MESSAGE_COMMAND_EVENT, {
+      events.emit(MESSAGE_CREATED_EVENT, {
         room: { id: "room-chat", kind: "CHAT" },
         message: chatMessage(),
+        author: user,
       }),
     ).not.toThrow();
     await flushAsync();
@@ -129,13 +120,13 @@ describe("PluginMessageCommandListener", () => {
     ["has a dead worker", () => handle.mockRejectedValue(new Error("plugin is not running"))],
   ])("logs and contains a command handler that %s", async (_name, arrange) => {
     const error = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
-    prisma.user.findUnique.mockResolvedValue({ role: "USER" });
     arrange();
     const listener = moduleRef.get(PluginMessageCommandListener);
     await expect(
       listener.handle({
         room: { id: "room-chat", kind: "CHAT" },
         message: chatMessage(),
+        author: user,
       }),
     ).resolves.toBeUndefined();
     expect(handle).toHaveBeenCalledTimes(1);
@@ -143,11 +134,33 @@ describe("PluginMessageCommandListener", () => {
     error.mockRestore();
   });
 
-  it("skips unknown slash names", async () => {
-    prisma.user.findUnique.mockResolvedValue({ role: "USER" });
-    events.emit(MESSAGE_COMMAND_EVENT, {
+  it("dispatches nothing for a plain body, a mid-body token or typed slash text", async () => {
+    for (const body of ["merhaba", "try <command:hello>", "/hello"]) {
+      events.emit(MESSAGE_CREATED_EVENT, {
+        room: { id: "room-chat", kind: "CHAT" },
+        message: chatMessage({ body }),
+        author: user,
+      });
+    }
+    await flushAsync();
+    expect(handle).not.toHaveBeenCalled();
+  });
+
+  it("passes args after the leading token", async () => {
+    events.emit(MESSAGE_CREATED_EVENT, {
       room: { id: "room-chat", kind: "CHAT" },
-      message: chatMessage({ body: "/shrug" }),
+      message: chatMessage({ body: "<command:hello> there <mention:u2>" }),
+      author: user,
+    });
+    await flushAsync();
+    expect(handle).toHaveBeenCalledWith(expect.objectContaining({ args: "there <mention:u2>" }));
+  });
+
+  it("skips unregistered command names", async () => {
+    events.emit(MESSAGE_CREATED_EVENT, {
+      room: { id: "room-chat", kind: "CHAT" },
+      message: chatMessage({ body: "<command:shrug>" }),
+      author: user,
     });
     await flushAsync();
     expect(handle).not.toHaveBeenCalled();

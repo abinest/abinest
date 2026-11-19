@@ -19,22 +19,20 @@ import { PluginInstallSource, UserRole } from "../generated/prisma/enums";
 import { MessagesService } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
 
-import { PLUGIN_HOST_VERSIONS, type PluginHostVersions } from "./host-versions";
+import { PLUGIN_HOST_VERSIONS } from "./host-versions";
 import { PluginHost } from "./plugin-host";
 import { PluginInstaller } from "./plugin-installer";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import {
   buildCatalog,
-  type CatalogEntry,
   compareVersions,
   selectRelease,
   toRegistryEntry,
 } from "./plugin-registry.catalog";
-import { PluginRegistryClient, type GetIndexOptions } from "./plugin-registry.client";
+import { PluginRegistryClient } from "./plugin-registry.client";
 import { pluginPostgresSchema } from "./plugin-schema";
 import { pluginBackupPath, pluginStagingRoot, preparePluginsDir } from "./plugins-directory";
-
-type Catalog = Map<string, CatalogEntry>;
+import { type Catalog, type GetIndexOptions, type PluginHostVersions } from "./plugins.types";
 
 /**
  * Plugin install rows, persona users, registry installs and the admin list. Loading and running

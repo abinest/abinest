@@ -12,6 +12,7 @@ import {
   SquareCodeIcon,
   UploadIcon,
 } from "@lucide/vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -22,9 +23,14 @@ import { NButton, NFlex, NIcon, NInput, NPopover, NText } from "naive-ui";
 import { computed, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
 import CodeBlockView from "@/components/rooms/CodeBlockView.vue";
 import { messageLowlight } from "@/components/rooms/codeHighlight";
+import {
+  type CommandSuggestionItem,
+  createMessageCommand,
+} from "@/components/rooms/messageCommand";
 import {
   createMessageMention,
   EVERYONE_MENTION_ID,
@@ -40,7 +46,9 @@ const props = withDefaults(
     disabled?: boolean;
     /** When false, `@` stays ordinary text (private-room composers). */
     mentionsEnabled?: boolean;
-    /** userId → label map used when parsing stored `@<user:id>` tokens into the editor. */
+    /** When false, `/` stays ordinary text (private rooms, edit mode, thread forms). */
+    commandsEnabled?: boolean;
+    /** userId → label map used when parsing stored `<mention:id>` tokens into the editor. */
     mentionLabels?: Readonly<Record<string, string>>;
     /** When false, file paste and drop stay swallowed and no attach control is shown. */
     attachmentsEnabled?: boolean;
@@ -48,6 +56,7 @@ const props = withDefaults(
   {
     disabled: false,
     mentionsEnabled: true,
+    commandsEnabled: false,
     mentionLabels: () => ({}),
     attachmentsEnabled: false,
   },
@@ -62,6 +71,8 @@ defineSlots<{
   actions(props: { expanded: boolean }): unknown;
 }>();
 
+const COMMAND_LIST_STALE_MS = 60_000;
+
 const model = defineModel<string>({ required: true });
 
 const messageCodeBlock = CodeBlockLowlight.extend({
@@ -73,10 +84,12 @@ const messageCodeBlock = CodeBlockLowlight.extend({
 });
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 const revision = ref(0);
 const linkDraft = ref("");
 const linkMenuOpen = ref(false);
 const mentionMenuOpen = ref(false);
+const commandMenuOpen = ref(false);
 const dockFocused = ref(false);
 const expanded = ref(false);
 const savedSelection = ref<{ from: number; to: number } | null>(null);
@@ -97,6 +110,14 @@ const messageMention = createMessageMention({
   isEnabled: () => props.mentionsEnabled,
   items: async ({ query }) => loadMentionItems(query),
   resolveLabel: (userId) => props.mentionLabels[userId],
+});
+
+const messageCommand = createMessageCommand({
+  onOpenChange: (open) => {
+    commandMenuOpen.value = open;
+  },
+  isEnabled: () => props.commandsEnabled,
+  items: async ({ query }) => loadCommandItems(query),
 });
 
 const editor = useEditor({
@@ -123,6 +144,7 @@ const editor = useEditor({
       isAllowedUri: (url) => isAllowedMessageLink(url),
     }),
     messageMention,
+    messageCommand,
     Placeholder.configure({
       placeholder: () => t("rooms.body"),
     }),
@@ -273,9 +295,7 @@ watch(
         needsRelabel = true;
       }
     });
-    if (needsRelabel) {
-      applyMarkdown(model.value);
-    }
+    applyMarkdown(model.value);
   },
 );
 
@@ -321,7 +341,7 @@ async function loadMentionItems(query: string): Promise<MentionSuggestionItem[]>
   try {
     const page = await roomsApi.mentionSearch(props.roomId, query);
     const users: MentionSuggestionItem[] = page.users.map((user) => {
-      const name = user.name?.trim() || null;
+      const name = user.name?.trim() ?? null;
       return {
         kind: "user" as const,
         id: user.id,
@@ -337,8 +357,28 @@ async function loadMentionItems(query: string): Promise<MentionSuggestionItem[]>
   }
 }
 
+async function loadCommandItems(query: string): Promise<CommandSuggestionItem[]> {
+  if (!props.commandsEnabled || !props.roomId) {
+    return [];
+  }
+  const roomId = props.roomId;
+  try {
+    // The list is tiny and rarely changes: fetch it onc`e per room and filter here, so opening
+    // the popover or typing after `/` does not hit the API again within the stale window.
+    const page = await queryClient.query({
+      queryKey: queryKeys.commands.room(roomId),
+      queryFn: () => roomsApi.commandSearch(roomId),
+      staleTime: COMMAND_LIST_STALE_MS,
+    });
+    const prefix = query.trim().toLowerCase();
+    return page.commands.filter((command) => command.name.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
 function onEditorKeyDown(event: KeyboardEvent): boolean {
-  if (props.mentionsEnabled && mentionMenuOpen.value) {
+  if (mentionMenuOpen.value || commandMenuOpen.value) {
     return false;
   }
   if (event.key === "Escape") {

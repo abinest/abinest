@@ -387,6 +387,8 @@ export default {
     mentionEveryone: "\\@everyone",
     mentionEmpty: "No matches.",
     mentionHint: "Mention someone",
+    commandEmpty: "No commands.",
+    commandHint: "Run a command",
   },
   validation: {
     required: "This field is required.",
@@ -496,6 +498,7 @@ export default {
     ROOM_ARCHIVED: "This room is archived.",
     ROOM_NOT_ARCHIVED: "This room is not archived.",
     MENTION_INVALID: "That mention is not allowed in this room.",
+    COMMAND_INVALID: "That command is not available here.",
     WORKSPACE_NOT_FOUND: "Workspace not found.",
     PLUGIN_NOT_FOUND: "Plugin not found.",
     PLUGIN_TIMEOUT: "The plugin took too long to respond.",

@@ -78,6 +78,11 @@ const isStream = computed(() => {
 
 const mentionsEnabled = computed(() => roomQuery.data.value?.kind !== "PRIVATE");
 
+const commandsEnabled = computed(() => {
+  const kind = roomQuery.data.value?.kind;
+  return kind === "CHAT" || kind === "GROUP";
+});
+
 const isThreadRoom = computed(() => roomQuery.data.value?.kind === "ANNOUNCEMENT");
 
 const isArchived = computed(() => roomQuery.data.value?.archivedAt != null);
@@ -200,6 +205,7 @@ function personLabel(person: MessageAuthor | null): string {
       :read-only="isArchived"
       :focus-message-id="focusMessageId"
       :mentions-enabled="mentionsEnabled"
+      :commands-enabled="commandsEnabled"
     />
     <ThreadDetail
       v-else-if="showRoom && isThreadRoom && !focusError && focusedQuery.data.value"

@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { type Message, type MessageMentionView, type MessageReplyTo } from "@abinest/contracts";
+import {
+  type Message,
+  type MessageMentionView,
+  messagePreview,
+  type MessageReplyTo,
+} from "@abinest/contracts";
 import { PencilIcon, ReplyIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NText } from "naive-ui";
@@ -22,7 +27,6 @@ import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
-import { firstLineMessagePreview } from "@/lib/message-preview";
 import { type OutboxFileRef, toOutboxFileRef } from "@/lib/outbox-files";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOutboxStore } from "@/stores/outbox.store";
@@ -33,11 +37,13 @@ const props = withDefaults(
     readOnly?: boolean;
     focusMessageId?: string | null;
     mentionsEnabled?: boolean;
+    commandsEnabled?: boolean;
   }>(),
   {
     readOnly: false,
     focusMessageId: null,
     mentionsEnabled: true,
+    commandsEnabled: false,
   },
 );
 
@@ -532,7 +538,7 @@ function startEdit(message: Message): void {
   }
   editingId.value = message.id;
   editMentionLabels.value = mentionLabelMap(message.mentions);
-  editingPreview.value = firstLineMessagePreview(message.body, editMentionLabels.value);
+  editingPreview.value = messagePreview(message.body, editMentionLabels.value);
   editingHasAttachments.value = message.attachments.length > 0;
   editBody.value = message.body;
   editError.value = null;
@@ -548,7 +554,7 @@ function startQuote(message: Message): void {
   quoteTarget.value = {
     id: message.id,
     authorLabel: authorLabel(message.author),
-    bodyPreview: firstLineMessagePreview(message.body, mentionLabelMap(message.mentions)),
+    bodyPreview: messagePreview(message.body, mentionLabelMap(message.mentions)),
   };
 }
 
@@ -900,6 +906,7 @@ function openQuotePermalink(parentId: string): void {
           :quote-author-label="quoteAuthorLabel"
           :quote-preview="quotePreview"
           :mentions-enabled="mentionsEnabled"
+          :commands-enabled="commandsEnabled"
           :mention-labels="editMentionLabels"
           :submit-label="editingId ? t('rooms.saveEdit') : t('rooms.send')"
           @submit="onSubmit"

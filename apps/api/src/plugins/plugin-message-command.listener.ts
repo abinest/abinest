@@ -1,36 +1,29 @@
+import { parseLeadingCommand } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
 
-import { PrismaService } from "../prisma/prisma.service";
+import { MESSAGE_CREATED_EVENT } from "../messages/message-events";
+import { type MessageCreatedEvent } from "../messages/messages.types";
 
 import { PluginCommandRegistry } from "./plugin-command-registry";
-import { MESSAGE_COMMAND_EVENT, type MessageCommandEvent } from "./plugin-events";
-import { parseSlashCommand } from "./plugin-slash-command";
 
 @Injectable()
 export class PluginMessageCommandListener {
   private readonly logger = new Logger(PluginMessageCommandListener.name);
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly commands: PluginCommandRegistry,
-  ) {}
+  constructor(private readonly commands: PluginCommandRegistry) {}
 
-  @OnEvent(MESSAGE_COMMAND_EVENT, { async: true })
-  async handle(payload: MessageCommandEvent): Promise<void> {
-    const { room, message } = payload;
+  @OnEvent(MESSAGE_CREATED_EVENT, { async: true })
+  async handle(payload: MessageCreatedEvent): Promise<void> {
+    const { room, message, author } = payload;
+    const parsed = parseLeadingCommand(message.body);
+    if (!parsed) {
+      return;
+    }
     if (room.kind !== "CHAT" && room.kind !== "GROUP") {
       return;
     }
-    const author = await this.prisma.user.findUnique({
-      where: { id: message.author.id },
-      select: { role: true },
-    });
-    if (!author || author.role === "BOT") {
-      return;
-    }
-    const parsed = parseSlashCommand(message.body);
-    if (!parsed) {
+    if (author.role === "BOT") {
       return;
     }
     const command = this.commands.lookup(parsed.name);
@@ -43,7 +36,7 @@ export class PluginMessageCommandListener {
         args: parsed.args,
         roomId: room.id,
         messageId: message.id,
-        userId: message.author.id,
+        userId: author.userId,
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

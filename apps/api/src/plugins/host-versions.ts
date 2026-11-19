@@ -1,10 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-export interface PluginHostVersions {
-  core: string;
-  sdk: string;
-}
+import { type PluginHostVersions } from "./plugins.types";
 
 export const PLUGIN_HOST_VERSIONS = Symbol("PLUGIN_HOST_VERSIONS");
 

@@ -12,7 +12,6 @@ import { EventEmitter2 } from "@nestjs/event-emitter";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
-import { MESSAGE_COMMAND_EVENT } from "../plugins/plugin-events";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { loadVisibleRoom, type VisibleRoom } from "../rooms/room-access";
@@ -20,6 +19,8 @@ import { countUnreadByRoom } from "../rooms/room-unread";
 import { messageAuthorSelect } from "../rooms/rooms.mapper";
 
 import { MentionNotifier } from "./mention-notifier";
+import { MessageCreateGuards } from "./message-create-guards";
+import { MESSAGE_CREATED_EVENT } from "./message-events";
 import { MessageFilesService } from "./message-files.service";
 import {
   buildMentionRows,
@@ -27,10 +28,16 @@ import {
   type MentionRowInput,
 } from "./message-mentions";
 import { toMessage } from "./messages.mapper";
+import { type MessageCreateAuthor, type MessageCreatedEvent } from "./messages.types";
 
 const messageWithAuthor = {
   author: { select: messageAuthorSelect },
-  parent: { include: { author: { select: messageAuthorSelect } } },
+  parent: {
+    include: {
+      author: { select: messageAuthorSelect },
+      mentions: { include: { user: { select: messageAuthorSelect } } },
+    },
+  },
   mentions: {
     include: { user: { select: messageAuthorSelect } },
     orderBy: { createdAt: "asc" },
@@ -48,7 +55,8 @@ export class MessagesService {
     private readonly realtime: RealtimePublisher,
     private readonly mentionNotifier: MentionNotifier,
     private readonly messageFiles: MessageFilesService,
-    private readonly pluginEvents: EventEmitter2,
+    private readonly events: EventEmitter2,
+    private readonly createGuards: MessageCreateGuards,
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
@@ -72,17 +80,22 @@ export class MessagesService {
     };
   }
 
-  async create(userId: string, roomId: string, input: CreateMessageInput): Promise<Message> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+  async create(
+    author: MessageCreateAuthor,
+    roomId: string,
+    input: CreateMessageInput,
+  ): Promise<Message> {
+    const room = await loadVisibleRoom(this.prisma, author.userId, roomId);
     if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, {
         detail: "Archived rooms do not accept new messages.",
       });
     }
+    await this.createGuards.assertCanCreate({ author, room, body: input.body ?? "" });
     if (room.kind === "ANNOUNCEMENT") {
-      return this.createAnnouncement(userId, room, input);
+      return this.createAnnouncement(author, room, input);
     }
-    return this.createChat(userId, room, input);
+    return this.createChat(author, room, input);
   }
 
   async createForPlugin(pluginId: string, roomId: string, body: string): Promise<Message> {
@@ -121,7 +134,8 @@ export class MessagesService {
       });
     }
 
-    const authorId = install.personaUserId;
+    const author: MessageCreateAuthor = { userId: install.personaUserId, role: "BOT" };
+    const authorId = author.userId;
     const committed = await this.prisma.$transaction(async (tx) => {
       const mentionRows = await this.mentionRowsForBody(tx, room.id, authorId, trimmed);
       const sequence = await this.allocateSequence(tx, room.id);
@@ -146,7 +160,7 @@ export class MessagesService {
     });
 
     const message = toMessage(committed.row, room.kind);
-    await this.emitAfterCommit(room, message, null, null, committed.mentionRows);
+    await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
   }
@@ -272,10 +286,11 @@ export class MessagesService {
   }
 
   private async createChat(
-    userId: string,
+    author: MessageCreateAuthor,
     room: VisibleRoom,
     input: CreateMessageInput,
   ): Promise<Message> {
+    const { userId } = author;
     if (input.title !== undefined) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "Chat messages cannot include a title.",
@@ -343,16 +358,17 @@ export class MessagesService {
     if (committed.privateParticipantUserIds) {
       this.realtime.emitDirectoryChanged(committed.privateParticipantUserIds, room.id);
     }
-    await this.emitAfterCommit(room, message, null, null, committed.mentionRows);
+    await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
   }
 
   private async createAnnouncement(
-    userId: string,
+    author: MessageCreateAuthor,
     room: VisibleRoom,
     input: CreateMessageInput,
   ): Promise<Message> {
+    const { userId } = author;
     if (input.parentId !== undefined) {
       if (input.title !== undefined) {
         throw new AppException(ErrorCode.VALIDATION_FAILED, {
@@ -410,6 +426,7 @@ export class MessagesService {
 
       const message = toMessage(committed.row, room.kind);
       await this.emitAfterCommit(
+        author,
         room,
         message,
         committed.threadId,
@@ -454,7 +471,7 @@ export class MessagesService {
     });
 
     const message = toMessage(committed.row, room.kind);
-    await this.emitAfterCommit(room, message, null, null, committed.mentionRows);
+    await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
   }
@@ -555,6 +572,7 @@ export class MessagesService {
   }
 
   private async emitAfterCommit(
+    author: MessageCreateAuthor,
     room: Pick<VisibleRoom, "id" | "kind">,
     message: Message,
     threadId: string | null,
@@ -569,8 +587,11 @@ export class MessagesService {
       threadLastActivityAt,
     });
 
-    // fixme @kutay-celebi this is not command event, it should be message.created event.
-    this.pluginEvents.emit(MESSAGE_COMMAND_EVENT, { room, message });
+    this.events.emit(MESSAGE_CREATED_EVENT, {
+      room,
+      message,
+      author,
+    } satisfies MessageCreatedEvent);
 
     const recipients = await this.recipientCursors(room);
     const others = recipients.filter((row) => row.userId !== message.author.id);

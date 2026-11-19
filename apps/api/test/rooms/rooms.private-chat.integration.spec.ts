@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { config as loadEnv } from "dotenv";
 
 import { type AppConfigService } from "../../src/config/app-config.service";
+import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
@@ -55,6 +56,7 @@ describeDb("private chat PostgreSQL flows", () => {
       } as never,
       new MessageFilesService(prisma),
       { emit() {} } as never,
+      new MessageCreateGuards(),
     );
 
     [userA, userB, userC] = await Promise.all([
@@ -166,7 +168,9 @@ describeDb("private chat PostgreSQL flows", () => {
     realtime.emitDirectoryChanged.mockClear();
     realtime.emitMessageCreated.mockClear();
 
-    const message = await messages.create(userA.id, opened.id, { body: "selam cara" });
+    const message = await messages.create({ userId: userA.id, role: "USER" }, opened.id, {
+      body: "selam cara",
+    });
     expect(message.body).toBe("selam cara");
 
     const participantsAfterMessage = await prisma.roomParticipant.findMany({
@@ -190,7 +194,9 @@ describeDb("private chat PostgreSQL flows", () => {
       directoryCAfter.privateRooms.some((room) => room.id === opened.id && room.hiddenAt === null),
     ).toBe(true);
 
-    const reply = await messages.create(userC.id, opened.id, { body: "selam ada" });
+    const reply = await messages.create({ userId: userC.id, role: "USER" }, opened.id, {
+      body: "selam ada",
+    });
     expect(reply.body).toBe("selam ada");
     expect(reply.sequence).toBeGreaterThan(message.sequence);
   });

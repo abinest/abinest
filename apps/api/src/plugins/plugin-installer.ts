@@ -9,9 +9,9 @@ import { Parser, type ReadEntry, x as extract } from "tar";
 
 import { AppException } from "../common/errors/app.exception";
 
-import { type RegistryRelease } from "./dto/registry-index.schema";
 import { PluginRegistryClient } from "./plugin-registry.client";
 import { pluginStagingRoot } from "./plugins-directory";
+import { type InstallableRelease } from "./plugins.types";
 
 /** Plugin archives are small; this cap keeps a download bounded in the 512 MB container. */
 export const MAX_PLUGIN_ARCHIVE_BYTES = 100 * 1024 * 1024;
@@ -19,11 +19,6 @@ const MAX_CHECKSUM_BYTES = 4 * 1024;
 
 /** `OldFile` is the pre-POSIX regular-file flag; both mean a plain file. */
 const FILE_TYPES = new Set<string>(["File", "OldFile"]);
-
-export interface InstallableRelease {
-  version: string;
-  source: RegistryRelease;
-}
 
 class ArchiveInvalidError extends Error {}
 
