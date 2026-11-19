@@ -23,10 +23,12 @@
   "dependencies": {
     "@abinest/contracts": "workspace:*",
     "@abinest/logger": "workspace:*",
+    "@clack/prompts": "^1.9.0",
     "@vitejs/plugin-vue": "^6.0.9",
     "esbuild": "^0.28.2",
     "tar": "^7.5.23",
-    "vite": "^8.3.3"
+    "vite": "^8.3.3",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@abinest/eslint-config": "workspace:*",
