@@ -418,6 +418,33 @@ describe("PluginHost (worker threads)", () => {
     );
   });
 
+  it("registers a scoped route with its scope and room kinds", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "POST", path: "/votes", scope: "embed", roomKinds: ["CHAT", "GROUP"], handle: () => ({ ok: true }) });`,
+      ),
+      {},
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.deepEqual(routes.lookup("hello", "POST", "/votes")?.roomKinds, ["CHAT", "GROUP"]);
+        assert.equal(routes.lookup("hello", "POST", "/votes")?.scope, "embed");
+      },
+    );
+  });
+
+  it("fails start when a route declares roomKinds without a scope", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "POST", path: "/votes", roomKinds: ["CHAT"], handle: () => ({}) });`,
+      ),
+      {},
+      async ({ host, routes, root }) => {
+        assert.equal(await launchPlugin(host, "hello", root), false);
+        assert.equal(routes.lookup("hello", "POST", "/votes"), undefined);
+      },
+    );
+  });
+
   it("forwards pluginId on embeds.create and embeds.publish", async () => {
     const calls: unknown[] = [];
     await withPlugin(

@@ -124,7 +124,14 @@ function createCtx(): PluginAppCtx {
     routes: {
       register: (route: PluginRoute) => {
         const handlerId = register(route.handle);
-        routes.push({ method: route.method, path: route.path, auth: route.auth, handlerId });
+        routes.push({
+          method: route.method,
+          path: route.path,
+          auth: route.auth,
+          scope: route.scope,
+          roomKinds: route.roomKinds,
+          handlerId,
+        });
       },
     },
     embeds: {

@@ -1,14 +1,52 @@
-import { ErrorCode } from "@abinest/contracts";
-import { type PluginRoute } from "@abinest/plugin-sdk-server";
+import { ErrorCode, roomKindSchema, type RoomKind } from "@abinest/contracts";
+import { type PluginRoute, type PluginRouteScope } from "@abinest/plugin-sdk-server";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 
 const FORBIDDEN_PREFIX_SEGMENTS = new Set(["api", "v1", "ext"]);
 
-// Scope and room kinds join this type when the registry validates them.
 export interface RegisteredPluginRoute extends Required<Omit<PluginRoute, "scope" | "roomKinds">> {
   pluginId: string;
+  scope?: PluginRouteScope;
+  roomKinds?: readonly RoomKind[];
+}
+
+const ROUTE_SCOPES: readonly string[] = ["room", "embed"];
+
+function assertRouteScope(route: PluginRoute, auth: string): void {
+  const { scope, roomKinds } = route;
+  if (scope === undefined) {
+    if (roomKinds !== undefined) {
+      throw new AppException(ErrorCode.VALIDATION_FAILED, {
+        detail: "roomKinds requires a scope",
+      });
+    }
+    return;
+  }
+  if (!ROUTE_SCOPES.includes(scope)) {
+    throw new AppException(ErrorCode.VALIDATION_FAILED, {
+      detail: `unknown route scope "${String(scope)}"`,
+    });
+  }
+  if (auth !== "session") {
+    throw new AppException(ErrorCode.VALIDATION_FAILED, {
+      detail: "a scoped route requires session auth",
+    });
+  }
+  if (roomKinds === undefined) {
+    return;
+  }
+  const valid =
+    Array.isArray(roomKinds) &&
+    roomKinds.length > 0 &&
+    new Set(roomKinds).size === roomKinds.length &&
+    roomKinds.every((kind) => roomKindSchema.safeParse(kind).success);
+  if (!valid) {
+    throw new AppException(ErrorCode.VALIDATION_FAILED, {
+      detail: "roomKinds must be a non-empty list of distinct room kinds",
+    });
+  }
 }
 
 export function assertPluginPath(path: string, pluginId: string): void {
@@ -61,6 +99,7 @@ export class PluginRouteRegistry {
     }
 
     assertPluginPath(path, pluginId);
+    assertRouteScope(route, auth);
 
     const key = routeKey(pluginId, method, path);
     if (this.routes.has(key)) {
@@ -74,6 +113,8 @@ export class PluginRouteRegistry {
       method,
       path,
       auth,
+      scope: route.scope,
+      roomKinds: route.roomKinds,
       handle: route.handle,
     });
   }

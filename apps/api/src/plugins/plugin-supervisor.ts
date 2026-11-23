@@ -156,6 +156,8 @@ export class PluginSupervisor {
           method: route.method,
           path: route.path,
           auth: route.auth,
+          scope: route.scope,
+          roomKinds: route.roomKinds,
           handle: (req) => this.invoke(route.handlerId, req),
         });
       }

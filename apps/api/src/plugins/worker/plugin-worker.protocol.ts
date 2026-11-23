@@ -54,6 +54,12 @@ export const pluginRegistrationsSchema = z.object({
       method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
       path: z.string(),
       auth: z.enum(["session", "public"]).optional(),
+      scope: z.enum(["room", "embed"]).optional(),
+      // Inlined so the worker bundle does not load contracts at runtime; the Assert below catches drift.
+      roomKinds: z
+        .array(z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP"]))
+        .readonly()
+        .optional(),
       handlerId: z.number().int().nonnegative(),
     }),
   ),
@@ -70,7 +76,8 @@ interface HandlerRef {
   handlerId: number;
 }
 
-type RouteRegistration = Pick<PluginRoute, "method" | "path" | "auth"> & HandlerRef;
+type RouteRegistration = Pick<PluginRoute, "method" | "path" | "auth" | "scope" | "roomKinds"> &
+  HandlerRef;
 type CommandRegistration = Pick<PluginCommand, "name" | "description"> & HandlerRef;
 
 export interface PluginRegistrations {
