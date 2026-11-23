@@ -24,6 +24,7 @@ import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginInstaller } from "../../src/plugins/plugin-installer";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
+import { PluginRouteAccess } from "../../src/plugins/plugin-route-access";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginsController } from "../../src/plugins/plugins.controller";
 import { PluginsService } from "../../src/plugins/plugins.service";
@@ -117,6 +118,10 @@ describe("plugins HTTP", () => {
         { provide: SessionService, useValue: sessions },
         { provide: PrismaService, useValue: prisma },
         { provide: PluginHost, useValue: host },
+        {
+          provide: PluginRouteAccess,
+          useValue: { resolve: jest.fn().mockResolvedValue({ room: null, embed: null }) },
+        },
         { provide: PluginRouteRegistry, useValue: routes },
         { provide: PluginCommandRegistry, useValue: commands },
         { provide: PluginMessageGateway, useValue: messageGateway },

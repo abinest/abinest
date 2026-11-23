@@ -7,6 +7,7 @@ import { Public } from "../auth/decorators/public.decorator";
 import { SessionService } from "../auth/session.service";
 import { AppException } from "../common/errors/app.exception";
 
+import { PluginRouteAccess, type PluginRouteTarget } from "./plugin-route-access";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
 @Public()
@@ -15,6 +16,7 @@ export class PluginGatewayController {
   constructor(
     private readonly routes: PluginRouteRegistry,
     private readonly sessions: SessionService,
+    private readonly access: PluginRouteAccess,
   ) {}
 
   @All(":pluginId/*path")
@@ -36,12 +38,16 @@ export class PluginGatewayController {
       user = { userId: session.userId, email: session.email, role: session.role };
     }
 
+    const target: PluginRouteTarget = user
+      ? await this.access.resolve(route, user, req)
+      : { room: null, embed: null };
+
     const result: unknown = await route.handle({
       auth: { user },
       query: req.query,
       body: req.body,
-      room: null,
-      embed: null,
+      room: target.room,
+      embed: target.embed,
     });
     return result ?? {};
   }

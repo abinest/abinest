@@ -97,6 +97,18 @@ export class PluginEmbedsService {
     }
   }
 
+  /** One of the plugin's own embeds by host id; another plugin's embed counts as missing. */
+  async getForPlugin(
+    pluginId: string,
+    embedId: string,
+  ): Promise<{ id: string; kind: string; ref: string; roomId: string }> {
+    const embed = await this.prisma.pluginEmbed.findUnique({ where: { id: embedId } });
+    if (embed?.pluginId !== pluginId) {
+      throw new AppException(ErrorCode.EMBED_NOT_FOUND, { detail: "Embed not found." });
+    }
+    return { id: embed.id, kind: embed.kind, ref: embed.ref, roomId: embed.roomId };
+  }
+
   /**
    * Sends live data for one of the plugin's embeds to everyone subscribed to its room.
    * The host keeps no copy: the plugin stores its own state and republishes on change.

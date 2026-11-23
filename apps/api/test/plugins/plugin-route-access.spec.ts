@@ -1,0 +1,149 @@
+import { ErrorCode, type AuthUser } from "@abinest/contracts";
+
+import { AppException } from "../../src/common/errors/app.exception";
+import { type PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
+import { PluginRouteAccess } from "../../src/plugins/plugin-route-access";
+import { type RegisteredPluginRoute } from "../../src/plugins/plugin-route-registry";
+import { type PrismaService } from "../../src/prisma/prisma.service";
+import { loadVisibleRoom } from "../../src/rooms/room-access";
+
+jest.mock("../../src/rooms/room-access", () => ({ loadVisibleRoom: jest.fn() }));
+
+describe("PluginRouteAccess", () => {
+  const prisma = {};
+  const embeds = { getForPlugin: jest.fn() };
+  const access = new PluginRouteAccess(
+    prisma as PrismaService,
+    embeds as unknown as PluginEmbedsService,
+  );
+  const loadRoom = jest.mocked(loadVisibleRoom);
+  const user: AuthUser = { userId: "u1", email: "a@example.com", role: "USER" };
+
+  function route(overrides: Partial<RegisteredPluginRoute>): RegisteredPluginRoute {
+    return {
+      pluginId: "hello",
+      method: "POST",
+      path: "/x",
+      auth: "session",
+      handle: () => ({}),
+      ...overrides,
+    };
+  }
+
+  const post = (body: unknown) => ({ method: "POST", query: {}, body });
+  const get = (query: unknown) => ({ method: "GET", query, body: undefined });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    loadRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: null } as never);
+  });
+
+  it("returns nulls for an unscoped route without touching the database", async () => {
+    await expect(access.resolve(route({}), user, post({}))).resolves.toEqual({
+      room: null,
+      embed: null,
+    });
+    expect(loadRoom).not.toHaveBeenCalled();
+  });
+
+  describe("room scope", () => {
+    const scoped = route({ scope: "room", roomKinds: ["CHAT", "GROUP"] });
+
+    it("returns the room and a null embed for an allowed room", async () => {
+      await expect(access.resolve(scoped, user, post({ roomId: "r1" }))).resolves.toEqual({
+        room: { id: "r1", kind: "CHAT", archived: false },
+        embed: null,
+      });
+      expect(loadRoom).toHaveBeenCalledWith(prisma, "u1", "r1");
+    });
+
+    it("rejects a missing, empty or non-string roomId before loading the room", async () => {
+      for (const body of [{}, { roomId: "" }, { roomId: 7 }, undefined]) {
+        await expect(access.resolve(scoped, user, post(body))).rejects.toMatchObject({
+          code: ErrorCode.VALIDATION_FAILED,
+        });
+      }
+      expect(loadRoom).not.toHaveBeenCalled();
+    });
+
+    it("surfaces a hidden room as ROOM_NOT_FOUND", async () => {
+      loadRoom.mockRejectedValue(new AppException(ErrorCode.ROOM_NOT_FOUND));
+      await expect(access.resolve(scoped, user, post({ roomId: "r9" }))).rejects.toMatchObject({
+        code: ErrorCode.ROOM_NOT_FOUND,
+      });
+    });
+
+    it("rejects a room kind outside roomKinds", async () => {
+      loadRoom.mockResolvedValue({ id: "r3", kind: "PRIVATE", archivedAt: null } as never);
+      await expect(access.resolve(scoped, user, post({ roomId: "r3" }))).rejects.toMatchObject({
+        code: ErrorCode.ROOM_KIND_INVALID,
+      });
+    });
+
+    it("rejects a write in an archived room but allows a GET", async () => {
+      loadRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: new Date() } as never);
+      await expect(access.resolve(scoped, user, post({ roomId: "r1" }))).rejects.toMatchObject({
+        code: ErrorCode.ROOM_ARCHIVED,
+      });
+      await expect(
+        access.resolve({ ...scoped, method: "GET" }, user, get({ roomId: "r1" })),
+      ).resolves.toMatchObject({ room: { id: "r1", archived: true } });
+    });
+
+    it("reads roomId from the query for GET and DELETE", async () => {
+      await access.resolve({ ...scoped, method: "DELETE" }, user, {
+        method: "DELETE",
+        query: { roomId: "r1" },
+        body: undefined,
+      });
+      expect(loadRoom).toHaveBeenCalledWith(prisma, "u1", "r1");
+    });
+  });
+
+  describe("embed scope", () => {
+    const scoped = route({ scope: "embed" });
+    const embed = { id: "e1", kind: "poll", ref: "p1", roomId: "r1" };
+
+    beforeEach(() => {
+      embeds.getForPlugin.mockResolvedValue(embed);
+    });
+
+    it("returns the room and embed of the plugin's own embed", async () => {
+      await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).resolves.toEqual({
+        room: { id: "r1", kind: "CHAT", archived: false },
+        embed: { id: "e1", kind: "poll", ref: "p1" },
+      });
+      expect(embeds.getForPlugin).toHaveBeenCalledWith("hello", "e1");
+      expect(loadRoom).toHaveBeenCalledWith(prisma, "u1", "r1");
+    });
+
+    it("rejects a missing embedId with 422", async () => {
+      await expect(access.resolve(scoped, user, post({}))).rejects.toMatchObject({
+        code: ErrorCode.VALIDATION_FAILED,
+      });
+      expect(embeds.getForPlugin).not.toHaveBeenCalled();
+    });
+
+    it("passes through EMBED_NOT_FOUND for an unknown or foreign embed", async () => {
+      embeds.getForPlugin.mockRejectedValue(new AppException(ErrorCode.EMBED_NOT_FOUND));
+      await expect(access.resolve(scoped, user, post({ embedId: "nope" }))).rejects.toMatchObject({
+        code: ErrorCode.EMBED_NOT_FOUND,
+      });
+      expect(loadRoom).not.toHaveBeenCalled();
+    });
+
+    it("hides an embed whose room the caller cannot see", async () => {
+      loadRoom.mockRejectedValue(new AppException(ErrorCode.ROOM_NOT_FOUND));
+      await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).rejects.toMatchObject({
+        code: ErrorCode.ROOM_NOT_FOUND,
+      });
+    });
+
+    it("rejects a write when the embed's room is archived", async () => {
+      loadRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: new Date() } as never);
+      await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).rejects.toMatchObject({
+        code: ErrorCode.ROOM_ARCHIVED,
+      });
+    });
+  });
+});

@@ -286,3 +286,35 @@ describe("PluginEmbedsService.publish", () => {
     expect(other.emitToUser).not.toHaveBeenCalled();
   });
 });
+
+describe("PluginEmbedsService.getForPlugin", () => {
+  const prisma = { pluginEmbed: { findUnique: jest.fn() } };
+  const service = new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never);
+  const row = { id: "cm3x", pluginId: "poll-plugin", kind: "poll", ref: "p1", roomId: "r1" };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it("returns the plugin's own embed", async () => {
+    prisma.pluginEmbed.findUnique.mockResolvedValue(row);
+    await expect(service.getForPlugin("poll-plugin", "cm3x")).resolves.toEqual({
+      id: "cm3x",
+      kind: "poll",
+      ref: "p1",
+      roomId: "r1",
+    });
+    expect(prisma.pluginEmbed.findUnique).toHaveBeenCalledWith({ where: { id: "cm3x" } });
+  });
+
+  it("reports an unknown embed and another plugin's embed as EMBED_NOT_FOUND", async () => {
+    prisma.pluginEmbed.findUnique.mockResolvedValueOnce(null);
+    await expect(service.getForPlugin("poll-plugin", "nope")).rejects.toMatchObject({
+      code: ErrorCode.EMBED_NOT_FOUND,
+    });
+    prisma.pluginEmbed.findUnique.mockResolvedValueOnce({ ...row, pluginId: "other" });
+    await expect(service.getForPlugin("poll-plugin", "cm3x")).rejects.toMatchObject({
+      code: ErrorCode.EMBED_NOT_FOUND,
+    });
+  });
+});
