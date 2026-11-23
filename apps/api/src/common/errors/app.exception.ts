@@ -8,6 +8,8 @@ export interface AppExceptionOptions {
   detail?: string;
   /** Field-level validation errors, surfaced as `problem.errors`. */
   errors?: FieldError[];
+  /** The plugin's own error code, surfaced as `problem.pluginCode` with `PLUGIN_REJECTED`. */
+  pluginCode?: string;
   /** Original error, kept for server-side logging (never sent to the client). */
   cause?: unknown;
 }
@@ -25,6 +27,7 @@ export class AppException extends HttpException {
   readonly code: ErrorCode;
   readonly detailMessage?: string;
   readonly fieldErrors?: FieldError[];
+  readonly pluginCode?: string;
 
   constructor(code: ErrorCode, options: AppExceptionOptions = {}) {
     const status = options.status ?? defaultStatusForCode(code);
@@ -33,5 +36,6 @@ export class AppException extends HttpException {
     this.code = code;
     this.detailMessage = options.detail;
     this.fieldErrors = options.errors;
+    this.pluginCode = options.pluginCode;
   }
 }

@@ -86,6 +86,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         traceId,
         instance,
         ...(exception.fieldErrors ? { errors: exception.fieldErrors } : {}),
+        ...(exception.pluginCode ? { pluginCode: exception.pluginCode } : {}),
       };
     }
 

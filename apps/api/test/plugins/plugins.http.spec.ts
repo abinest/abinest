@@ -347,6 +347,22 @@ describe("plugins HTTP", () => {
     expect(JSON.stringify(res.body)).not.toContain("secret-token-xyz");
   });
 
+  it("maps a tagged plugin rejection to PLUGIN_REJECTED with the plugin code", async () => {
+    routes.register("hello", {
+      method: "GET",
+      path: "/closed",
+      auth: "public",
+      handle: () => ({
+        pluginHttpError: { status: 409, code: "POLL_CLOSED", message: "secret-token-xyz" },
+      }),
+    });
+    const res = await http().get("/api/v1/ext/hello/closed");
+    expect(res.status).toBe(409);
+    expect(body(res).code).toBe(ErrorCode.PLUGIN_REJECTED);
+    expect(res.body).toMatchObject({ pluginCode: "POLL_CLOSED" });
+    expect(JSON.stringify(res.body)).not.toContain("secret-token-xyz");
+  });
+
   it("lists running hello for an admin", async () => {
     jest.spyOn(host, "isRunning").mockReturnValue(true);
     prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "hello", enabled: true }]);

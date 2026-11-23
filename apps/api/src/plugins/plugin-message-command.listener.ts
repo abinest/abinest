@@ -6,6 +6,7 @@ import { MESSAGE_CREATED_EVENT } from "../messages/message-events";
 import { type MessageCreatedEvent } from "../messages/messages.types";
 
 import { PluginCommandRegistry } from "./plugin-command-registry";
+import { readPluginHttpError } from "./worker/plugin-worker.protocol";
 
 @Injectable()
 export class PluginMessageCommandListener {
@@ -31,13 +32,19 @@ export class PluginMessageCommandListener {
       return;
     }
     try {
-      await command.handle({
+      const result = await command.handle({
         name: parsed.name,
         args: parsed.args,
         roomId: room.id,
         messageId: message.id,
         userId: author.userId,
       });
+      const rejection = readPluginHttpError(result);
+      if (rejection) {
+        this.logger.error(
+          `plugin ${command.pluginId} command ${parsed.name} failed: ${rejection.code} ${rejection.message}`,
+        );
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.error(`plugin ${command.pluginId} command ${parsed.name} failed: ${reason}`);

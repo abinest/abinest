@@ -135,6 +135,21 @@ describe("PluginMessageCommandListener", () => {
     error.mockRestore();
   });
 
+  it("logs a tagged plugin rejection from a command handler", async () => {
+    const error = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    handle.mockResolvedValue({
+      pluginHttpError: { status: 409, code: "POLL_CLOSED", message: "closed" },
+    });
+    const listener = moduleRef.get(PluginMessageCommandListener);
+    await listener.handle({
+      room: { id: "room-chat", kind: "CHAT" },
+      message: chatMessage(),
+      author: user,
+    });
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("POLL_CLOSED"));
+    error.mockRestore();
+  });
+
   it("dispatches nothing for a plain body, a mid-body token or typed slash text", async () => {
     for (const body of ["merhaba", "try <command:hello>", "/hello"]) {
       events.emit(MESSAGE_CREATED_EVENT, {

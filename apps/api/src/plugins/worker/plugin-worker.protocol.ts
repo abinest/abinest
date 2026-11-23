@@ -109,6 +109,29 @@ export interface PluginHttpErrorResult {
   pluginHttpError: { status: number; code: string; message: string };
 }
 
+const pluginHttpErrorResultSchema = z.object({
+  pluginHttpError: z.object({
+    // Same limits as `PluginHttpError`, so a plugin cannot reach 401 or 5xx through the result.
+    status: z.union([
+      z.literal(400),
+      z.literal(403),
+      z.literal(404),
+      z.literal(409),
+      z.literal(422),
+    ]),
+    code: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
+    message: z.string(),
+  }),
+});
+
+/** The rejection a handler result carries, or `undefined` for any other result. */
+export function readPluginHttpError(
+  result: unknown,
+): PluginHttpErrorResult["pluginHttpError"] | undefined {
+  const parsed = pluginHttpErrorResultSchema.safeParse(result);
+  return parsed.success ? parsed.data.pluginHttpError : undefined;
+}
+
 /** Functions a worker exposes to the host. */
 export interface WorkerFns {
   start(): Promise<PluginRegistrations>;

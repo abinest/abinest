@@ -1,5 +1,5 @@
 import { ErrorCode, type AuthUser } from "@abinest/contracts";
-import { All, Controller, Param, Req } from "@nestjs/common";
+import { All, Controller, Logger, Param, Req } from "@nestjs/common";
 import { type Request } from "express";
 
 import { SID_COOKIE } from "../auth/auth-cookies";
@@ -9,10 +9,13 @@ import { AppException } from "../common/errors/app.exception";
 
 import { PluginRouteAccess, type PluginRouteTarget } from "./plugin-route-access";
 import { PluginRouteRegistry } from "./plugin-route-registry";
+import { readPluginHttpError } from "./worker/plugin-worker.protocol";
 
 @Public()
 @Controller("ext")
 export class PluginGatewayController {
+  private readonly logger = new Logger(PluginGatewayController.name);
+
   constructor(
     private readonly routes: PluginRouteRegistry,
     private readonly sessions: SessionService,
@@ -49,6 +52,16 @@ export class PluginGatewayController {
       room: target.room,
       embed: target.embed,
     });
+    const rejection = readPluginHttpError(result);
+    if (rejection) {
+      // The plugin's message stays in the server log; only its code reaches the client.
+      this.logger.debug(`plugin ${pluginId} rejected ${req.method} ${path}: ${rejection.message}`);
+      throw new AppException(ErrorCode.PLUGIN_REJECTED, {
+        status: rejection.status,
+        detail: "The plugin rejected the request.",
+        pluginCode: rejection.code,
+      });
+    }
     return result ?? {};
   }
 }
