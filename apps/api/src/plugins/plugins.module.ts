@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 
 import { AuthModule } from "../auth/auth.module";
 import { MessagesModule } from "../messages/messages.module";
+import { PluginEmbedsModule } from "../plugin-embeds/plugin-embeds.module";
 
 import { PluginCommandSearchController } from "./plugin-command-search.controller";
 import { PluginCommandGuard } from "./plugin-command.guard";
@@ -18,7 +19,13 @@ import { type FetchFn } from "./plugins.types";
 
 @Module({
   // In-memory store; entries set their own TTL, so no module default is configured.
-  imports: [AuthModule, MessagesModule, PluginHostModule, CacheModule.register()],
+  imports: [
+    AuthModule,
+    MessagesModule,
+    PluginEmbedsModule,
+    PluginHostModule,
+    CacheModule.register(),
+  ],
   controllers: [
     PluginsController,
     PluginUiController,

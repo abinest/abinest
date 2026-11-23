@@ -4,6 +4,7 @@ import {
   ErrorCode,
   type Message,
   type MessageListPage,
+  type MessageEmbed,
   type MessageListQuery,
   type UpdateMessageInput,
 } from "@abinest/contracts";
@@ -12,6 +13,7 @@ import { EventEmitter2 } from "@nestjs/event-emitter";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
+import { PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { loadVisibleRoom, type VisibleRoom } from "../rooms/room-access";
@@ -57,6 +59,7 @@ export class MessagesService {
     private readonly messageFiles: MessageFilesService,
     private readonly events: EventEmitter2,
     private readonly createGuards: MessageCreateGuards,
+    private readonly embeds: PluginEmbedsService,
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
@@ -73,8 +76,9 @@ export class MessagesService {
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     });
     const page = buildCursorPage(rows, query.limit, (row) => row.id);
+    const embeds = await this.embedsFor(page.data);
     return {
-      data: page.data.map((row) => toMessage(row, room.kind)),
+      data: page.data.map((row) => toMessage(row, room.kind, embeds)),
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
     };
@@ -137,6 +141,7 @@ export class MessagesService {
     const author: MessageCreateAuthor = { userId: install.personaUserId, role: "BOT" };
     const authorId = author.userId;
     const committed = await this.prisma.$transaction(async (tx) => {
+      await this.embeds.assertBodyEmbeds(tx, room.id, trimmed);
       const mentionRows = await this.mentionRowsForBody(tx, room.id, authorId, trimmed);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
@@ -159,7 +164,7 @@ export class MessagesService {
       return { row, mentionRows };
     });
 
-    const message = toMessage(committed.row, room.kind);
+    const message = toMessage(committed.row, room.kind, await this.embedsFor([committed.row]));
     await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
@@ -174,7 +179,7 @@ export class MessagesService {
       throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
     }
     const room = await loadVisibleRoom(this.prisma, userId, row.roomId);
-    return toMessage(row, room.kind);
+    return toMessage(row, room.kind, await this.embedsFor([row]));
   }
 
   async update(userId: string, messageId: string, input: UpdateMessageInput): Promise<Message> {
@@ -212,7 +217,7 @@ export class MessagesService {
         where: { id: existing.id },
         include: messageWithAuthor,
       });
-      return toMessage(row, room.kind);
+      return toMessage(row, room.kind, await this.embedsFor([row]));
     }
 
     const previousMentionRows: MentionRowInput[] = existing.mentions.map((row) => ({
@@ -221,6 +226,7 @@ export class MessagesService {
     }));
 
     const committed = await this.prisma.$transaction(async (tx) => {
+      await this.embeds.assertBodyEmbeds(tx, room.id, next.body);
       const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, next.body);
       const now = new Date();
       await tx.message.update({
@@ -240,7 +246,7 @@ export class MessagesService {
       return { row, mentionRows };
     });
 
-    const message = toMessage(committed.row, room.kind);
+    const message = toMessage(committed.row, room.kind, await this.embedsFor([committed.row]));
     this.realtime.emitMessageUpdated({
       type: "message.updated",
       roomId: room.id,
@@ -278,8 +284,9 @@ export class MessagesService {
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     });
     const page = buildCursorPage(rows, query.limit, (row) => row.id);
+    const embeds = await this.embedsFor(page.data);
     return {
-      data: page.data.map((row) => toMessage(row, room.kind)),
+      data: page.data.map((row) => toMessage(row, room.kind, embeds)),
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
     };
@@ -317,6 +324,7 @@ export class MessagesService {
       }
 
       await this.messageFiles.assertUnattached(tx, userId, fileIds);
+      await this.embeds.assertBodyEmbeds(tx, room.id, body);
       const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, body);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
@@ -354,7 +362,7 @@ export class MessagesService {
       return { row, mentionRows, privateParticipantUserIds };
     });
 
-    const message = toMessage(committed.row, room.kind);
+    const message = toMessage(committed.row, room.kind, await this.embedsFor([committed.row]));
     if (committed.privateParticipantUserIds) {
       this.realtime.emitDirectoryChanged(committed.privateParticipantUserIds, room.id);
     }
@@ -392,6 +400,7 @@ export class MessagesService {
         }
 
         await this.messageFiles.assertUnattached(tx, userId, fileIds);
+        await this.embeds.assertBodyEmbeds(tx, room.id, body);
         const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, body);
         const sequence = await this.allocateSequence(tx, room.id);
         const now = new Date();
@@ -424,7 +433,7 @@ export class MessagesService {
         };
       });
 
-      const message = toMessage(committed.row, room.kind);
+      const message = toMessage(committed.row, room.kind, await this.embedsFor([committed.row]));
       await this.emitAfterCommit(
         author,
         room,
@@ -447,6 +456,7 @@ export class MessagesService {
     const body = input.body ?? "";
     const committed = await this.prisma.$transaction(async (tx) => {
       await this.messageFiles.assertUnattached(tx, userId, fileIds);
+      await this.embeds.assertBodyEmbeds(tx, room.id, body);
       const mentionRows = await this.mentionRowsForBody(tx, room.id, userId, body);
       const sequence = await this.allocateSequence(tx, room.id);
       const now = new Date();
@@ -470,10 +480,27 @@ export class MessagesService {
       return { row, mentionRows };
     });
 
-    const message = toMessage(committed.row, room.kind);
+    const message = toMessage(committed.row, room.kind, await this.embedsFor([committed.row]));
     await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
+  }
+
+  /** Cards for these messages and for the parents their quote banners preview, in one query. */
+  private embedsFor(
+    rows: readonly {
+      id: string;
+      roomId: string;
+      body: string;
+      parent?: { id: string; body: string } | null;
+    }[],
+  ): Promise<Map<string, MessageEmbed[]>> {
+    return this.embeds.loadForMessages(
+      rows.flatMap((row) => [
+        { id: row.id, roomId: row.roomId, body: row.body },
+        ...(row.parent ? [{ id: row.parent.id, roomId: row.roomId, body: row.parent.body }] : []),
+      ]),
+    );
   }
 
   private async mentionRowsForBody(

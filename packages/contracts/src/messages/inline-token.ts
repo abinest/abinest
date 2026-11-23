@@ -6,7 +6,7 @@ import MarkdownIt from "markdown-it";
  * editor agree on which sequences are tokens (code spans and blocks never hold one).
  */
 
-export const INLINE_TOKEN_KINDS = ["mention", "command"] as const;
+export const INLINE_TOKEN_KINDS = ["mention", "command", "plugin"] as const;
 
 export type InlineTokenKind = (typeof INLINE_TOKEN_KINDS)[number];
 

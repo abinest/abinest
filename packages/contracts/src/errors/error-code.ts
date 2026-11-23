@@ -54,6 +54,8 @@ export const errorCodeSchema = z.enum([
   "ROOM_NOT_ARCHIVED",
   "MENTION_INVALID",
   "COMMAND_INVALID",
+  "EMBED_INVALID",
+  "EMBED_NOT_FOUND",
 
   // File domain
   "FILE_NOT_FOUND",
@@ -91,6 +93,7 @@ export const errorCodeSchema = z.enum([
   "PLUGIN_BUSY",
   "PLUGIN_UP_TO_DATE",
   "PLUGIN_UPDATE_FAILED",
+  "PLUGIN_REJECTED",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
@@ -142,6 +145,8 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   ROOM_NOT_ARCHIVED: 409,
   MENTION_INVALID: 422,
   COMMAND_INVALID: 422,
+  EMBED_INVALID: 422,
+  EMBED_NOT_FOUND: 404,
 
   FILE_NOT_FOUND: 404,
   FILE_IN_USE: 409,
@@ -172,6 +177,7 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   PLUGIN_BUSY: 409,
   PLUGIN_UP_TO_DATE: 409,
   PLUGIN_UPDATE_FAILED: 500,
+  PLUGIN_REJECTED: 400,
 };
 
 /** Resolves the conventional HTTP status for a given error code. */

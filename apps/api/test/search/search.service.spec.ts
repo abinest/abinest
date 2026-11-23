@@ -7,6 +7,7 @@ import {
 } from "@abinest/contracts";
 
 import { type AppConfigService } from "../../src/config/app-config.service";
+import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { encodeSearchCursor } from "../../src/search/search-cursor";
 import { SearchService } from "../../src/search/search.service";
@@ -21,18 +22,21 @@ describe("SearchService", () => {
   const $queryRaw = jest.fn<Promise<unknown>, QueryCall>();
   const findMany = jest.fn();
   const mentionFindMany = jest.fn();
+  const embedFindMany = jest.fn();
   const prisma = {
     $queryRaw,
     roomParticipant: { findMany },
     messageMention: { findMany: mentionFindMany },
+    pluginEmbed: { findMany: embedFindMany },
   } as unknown as PrismaService;
   const config = { jwtAccessSecret: "unit-test-secret" } as unknown as AppConfigService;
-  const service = new SearchService(prisma, config);
+  const service = new SearchService(prisma, config, new PluginEmbedsService(prisma, {} as never));
 
   beforeEach(() => {
     jest.resetAllMocks();
     findMany.mockResolvedValue([]);
     mentionFindMany.mockResolvedValue([]);
+    embedFindMany.mockResolvedValue([]);
   });
 
   it("validates query bounds and response shape", () => {
@@ -240,6 +244,40 @@ describe("SearchService", () => {
 
     expect(result.messages.items[0]?.bodyPreview).toBe("ping @Ada now");
     expect(mentionFindMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a plugin card in a message preview as its kind", async () => {
+    $queryRaw.mockResolvedValueOnce([
+      {
+        id: "m-1",
+        roomId: "room-1",
+        parentId: null,
+        title: null,
+        body: "Lunch? <plugin:cm3x> and <plugin:gone>",
+        createdAt: new Date("2026-03-01T00:00:00.000Z"),
+        score: 0.7,
+        roomName: "general",
+        roomKind: "CHAT",
+        authorId: "u-2",
+        authorEmail: "bob@example.com",
+        authorName: "Bob",
+        authorAvatarUpdatedAt: null,
+      },
+    ]);
+    embedFindMany.mockResolvedValue([
+      { id: "cm3x", pluginId: "poll-plugin", kind: "poll", ref: "p_81", roomId: "room-1" },
+    ]);
+
+    const result = await service.search("caller", {
+      q: "lunch",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: 8,
+      filesLimit: 0,
+    });
+
+    expect(result.messages.items[0]?.bodyPreview).toBe("Lunch? [poll] and [plugin]");
+    expect(embedFindMany).toHaveBeenCalledTimes(1);
   });
 
   it("maps room and message rows and excludes a bad cursor page", async () => {

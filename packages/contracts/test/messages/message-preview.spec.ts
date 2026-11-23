@@ -26,6 +26,13 @@ describe("messagePreview", () => {
     assert.equal(messagePreview("<command:hello> there"), "/hello there");
   });
 
+  it("shows a plugin token as its embed kind", () => {
+    const kinds = { cm3x: "poll" };
+    assert.equal(messagePreview("Lunch? <plugin:cm3x>", {}, undefined, kinds), "Lunch? [poll]");
+    assert.equal(messagePreview("Lunch? <plugin:cm3x>"), "Lunch? [plugin]");
+    assert.equal(messagePreview("<plugin:zzz> hi", {}, undefined, kinds), "[plugin] hi");
+  });
+
   it("keeps unknown kinds and malformed text as written", () => {
     assert.equal(messagePreview("see <issue:12>"), "see <issue:12>");
     assert.equal(messagePreview("<mention: u1>"), "<mention: u1>");

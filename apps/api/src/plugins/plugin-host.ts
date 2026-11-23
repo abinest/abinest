@@ -10,6 +10,7 @@ import { AppConfigService } from "../config/app-config.service";
 
 import { PLUGIN_HOST_VERSIONS } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
+import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
@@ -34,6 +35,7 @@ export class PluginHost implements OnModuleDestroy {
     private readonly routes: PluginRouteRegistry,
     private readonly commands: PluginCommandRegistry,
     private readonly messages: PluginMessageGateway,
+    private readonly embeds: PluginEmbedGateway,
     private readonly config: AppConfigService,
     @Inject(PLUGIN_DDL) private readonly ddl: PluginDdl,
     @Inject(PLUGIN_HOST_VERSIONS) private readonly versions: PluginHostVersions,
@@ -220,15 +222,20 @@ export class PluginHost implements OnModuleDestroy {
           this.logger.log(prefix + message);
         }
       },
-      sendMessage: async (input) => {
-        try {
-          return await this.messages.sendMessage(pluginId, input);
-        } catch (error) {
-          // Only a plain message crosses the boundary; rich exceptions may not be cloneable.
-          throw new Error(error instanceof Error ? error.message : String(error), { cause: error });
-        }
-      },
+      sendMessage: (input) => plainRejection(() => this.messages.sendMessage(pluginId, input)),
+      createEmbed: (input) => plainRejection(() => this.embeds.create(pluginId, input)),
+      publishEmbed: (kind, ref, data) =>
+        plainRejection(() => this.embeds.publish(pluginId, kind, ref, data)),
     };
+  }
+}
+
+// Only a plain message crosses the boundary; rich exceptions may not be cloneable.
+async function plainRejection<T>(run: () => T | Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw new Error(errorMessage(error), { cause: error });
   }
 }
 

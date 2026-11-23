@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
 
 import {
+  isPluginHttpError,
   parsePluginDefinition,
   type PluginAppCtx,
   type PluginCommand,
@@ -59,7 +60,16 @@ const host = createBirpc<HostFns, WorkerFns>(
       if (!handler) {
         throw new Error(`unknown handler ${handlerId}`);
       }
-      return await handler(payload as never);
+      try {
+        return await handler(payload as never);
+      } catch (error) {
+        // Class identity is lost across the worker boundary, so a deliberate rejection travels as data.
+        if (isPluginHttpError(error)) {
+          const { status, code, message } = error;
+          return { pluginHttpError: { status, code, message } };
+        }
+        throw error;
+      }
     },
     ping: () => "pong",
   },
@@ -116,6 +126,10 @@ function createCtx(): PluginAppCtx {
         const handlerId = register(route.handle);
         routes.push({ method: route.method, path: route.path, auth: route.auth, handlerId });
       },
+    },
+    embeds: {
+      create: (input) => host.createEmbed(input),
+      publish: (kind, ref, data) => host.publishEmbed(kind, ref, data),
     },
     commands: {
       register: (command: PluginCommand) => {

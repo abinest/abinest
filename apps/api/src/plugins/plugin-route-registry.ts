@@ -6,7 +6,8 @@ import { AppException } from "../common/errors/app.exception";
 
 const FORBIDDEN_PREFIX_SEGMENTS = new Set(["api", "v1", "ext"]);
 
-export interface RegisteredPluginRoute extends Required<PluginRoute> {
+// Scope and room kinds join this type when the registry validates them.
+export interface RegisteredPluginRoute extends Required<Omit<PluginRoute, "scope" | "roomKinds">> {
   pluginId: string;
 }
 

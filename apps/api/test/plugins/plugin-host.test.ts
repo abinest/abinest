@@ -9,6 +9,7 @@ import {
   type PluginWorkerConfig,
 } from "../../src/config/app-config.service";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
+import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
@@ -20,7 +21,7 @@ const TEST_DB = {
   migrate: false,
 };
 
-const REQ = { auth: { user: null }, query: {}, body: {} };
+const REQ = { auth: { user: null }, query: {}, body: {}, room: null, embed: null };
 
 const BASE_CONFIG: PluginWorkerConfig = {
   startTimeoutMs: 10_000,
@@ -39,6 +40,7 @@ interface HostOptions {
   send?: (pluginId: string, input: { roomId: string; body: string }) => unknown;
   config?: Partial<PluginWorkerConfig>;
   versions?: PluginHostVersions;
+  embeds?: Parameters<PluginEmbedGateway["configure"]>[0];
 }
 
 function createHost(options: HostOptions = {}) {
@@ -47,6 +49,10 @@ function createHost(options: HostOptions = {}) {
   const messages = new PluginMessageGateway();
   if (options.send) {
     messages.configure(options.send);
+  }
+  const embeds = new PluginEmbedGateway();
+  if (options.embeds) {
+    embeds.configure(options.embeds);
   }
   const config = {
     pluginWorker: { ...BASE_CONFIG, ...options.config },
@@ -64,6 +70,7 @@ function createHost(options: HostOptions = {}) {
     routes,
     commands,
     messages,
+    embeds,
     config,
     ddl,
     options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
@@ -407,6 +414,78 @@ describe("PluginHost (worker threads)", () => {
         await launchPlugin(host, "hello", root);
         assert.deepEqual(sent, [{ pluginId: "hello", roomId: "room-1", body: "selam" }]);
         assert.deepEqual(await call(routes, "/sent"), { id: "m1" });
+      },
+    );
+  });
+
+  it("forwards pluginId on embeds.create and embeds.publish", async () => {
+    const calls: unknown[] = [];
+    await withPlugin(
+      plugin(
+        `const made = await app.embeds.create({ roomId: "r1", kind: "poll", ref: "p1" });
+         await app.embeds.publish("poll", "p1", { revision: 2 });
+         app.routes.register({ method: "GET", path: "/e", handle: () => made });`,
+      ),
+      {
+        embeds: {
+          create: (pluginId, input) => {
+            calls.push(["create", pluginId, input]);
+            return Promise.resolve({ id: "cm3x" });
+          },
+          publish: (pluginId, kind, ref, data) => {
+            calls.push(["publish", pluginId, kind, ref, data]);
+            return Promise.resolve();
+          },
+        },
+      },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.deepEqual(calls, [
+          ["create", "hello", { roomId: "r1", kind: "poll", ref: "p1" }],
+          ["publish", "hello", "poll", "p1", { revision: 2 }],
+        ]);
+        assert.deepEqual(await call(routes, "/e"), { id: "cm3x" });
+      },
+    );
+  });
+
+  it("rejects embeds.create in the worker when the host refuses", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/e", handle: () => app.embeds.create({ roomId: "r", kind: "poll", ref: "p" }) });`,
+      ),
+      {
+        embeds: {
+          create: () => Promise.reject(new Error("room archived")),
+          publish: () => Promise.resolve(),
+        },
+      },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/e"), /room archived/);
+        assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("returns a tagged result for a branded PluginHttpError and rejects other throws", async () => {
+    await withPlugin(
+      plugin(
+        `const brand = Symbol.for("abinest.plugin-http-error");
+         app.routes.register({ method: "GET", path: "/closed", handle: () => {
+           const error = new Error("Poll is closed");
+           error[brand] = true; error.status = 409; error.code = "POLL_CLOSED";
+           throw error;
+         } });
+         app.routes.register({ method: "GET", path: "/boom", handle: () => { throw new Error("boom"); } });`,
+      ),
+      {},
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.deepEqual(await call(routes, "/closed"), {
+          pluginHttpError: { status: 409, code: "POLL_CLOSED", message: "Poll is closed" },
+        });
+        await assert.rejects(() => call(routes, "/boom"), /boom/);
       },
     );
   });

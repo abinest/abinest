@@ -17,9 +17,11 @@ import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 import { PluginInstallSource, UserRole } from "../generated/prisma/enums";
 import { MessagesService } from "../messages/messages.service";
+import { PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 import { PLUGIN_HOST_VERSIONS } from "./host-versions";
+import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginHost } from "./plugin-host";
 import { PluginInstaller } from "./plugin-installer";
 import { PluginMessageGateway } from "./plugin-message-gateway";
@@ -49,6 +51,8 @@ export class PluginsService implements OnModuleInit {
     readonly host: PluginHost,
     private readonly messages: MessagesService,
     messageGateway: PluginMessageGateway,
+    embeds: PluginEmbedsService,
+    embedGateway: PluginEmbedGateway,
     private readonly config: AppConfigService,
     private readonly registry: PluginRegistryClient,
     private readonly installer: PluginInstaller,
@@ -57,6 +61,10 @@ export class PluginsService implements OnModuleInit {
     messageGateway.configure((pluginId, input) =>
       this.messages.createForPlugin(pluginId, input.roomId, input.body),
     );
+    embedGateway.configure({
+      create: (pluginId, input) => embeds.create(pluginId, input),
+      publish: (pluginId, kind, ref, data) => embeds.publish(pluginId, kind, ref, data),
+    });
   }
 
   async onModuleInit(): Promise<void> {

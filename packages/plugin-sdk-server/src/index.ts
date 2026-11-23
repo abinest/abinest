@@ -1,4 +1,7 @@
 export { definePlugin, parsePluginDefinition } from "./define-plugin.js";
+export { escapeMessageText } from "./escape-message-text.js";
+export { isPluginHttpError, PluginHttpError } from "./plugin-http-error.js";
+export type { PluginHttpErrorStatus } from "./plugin-http-error.js";
 export { runPrismaMigration } from "./run-prisma-migration.js";
 export type {
   PluginAppCtx,
@@ -9,6 +12,9 @@ export type {
   PluginHttpMethod,
   PluginLogger,
   PluginReqCtx,
+  PluginReqEmbed,
+  PluginReqRoom,
   PluginRoute,
   PluginRouteAuth,
+  PluginRouteScope,
 } from "./types.js";

@@ -13,6 +13,7 @@ import { Injectable } from "@nestjs/common";
 import { AppConfigService } from "../config/app-config.service";
 import { type RoomKind } from "../generated/prisma/client";
 import { mentionLabel } from "../messages/messages.mapper";
+import { embedKindMap, PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 import {
@@ -86,6 +87,7 @@ export class SearchService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
+    private readonly embeds: PluginEmbedsService,
   ) {}
 
   async search(callerId: string, query: GlobalSearchQuery): Promise<GlobalSearchResponse> {
@@ -489,12 +491,13 @@ export class SearchService {
         : null;
 
     const labels = await this.mentionLabelsByMessage(page.map((row) => row.id));
+    const embedKinds = await this.embedKindsByMessage(page);
     const items: SearchMessageItem[] = page.map((row) => ({
       id: row.id,
       roomId: row.roomId,
       parentId: row.parentId,
       title: row.title,
-      bodyPreview: messagePreview(row.body, labels.get(row.id)),
+      bodyPreview: messagePreview(row.body, labels.get(row.id), undefined, embedKinds.get(row.id)),
       createdAt: row.createdAt.toISOString(),
       room: {
         id: row.roomId,
@@ -641,11 +644,14 @@ export class SearchService {
         : null;
 
     const labels = await this.mentionLabelsByMessage(page.map((row) => row.messageId));
+    const embedKinds = await this.embedKindsByMessage(
+      page.map((row) => ({ id: row.messageId, roomId: row.roomId, body: row.body })),
+    );
     const items: SearchFileItem[] = page.map((row) => ({
       id: row.id,
       originalName: row.originalName,
       messageId: row.messageId,
-      preview: filePreview(row, labels.get(row.messageId)),
+      preview: filePreview(row, labels.get(row.messageId), embedKinds.get(row.messageId)),
       room: {
         id: row.roomId,
         name: row.roomName,
@@ -710,6 +716,14 @@ export class SearchService {
     return ids;
   }
 
+  /** Kinds of the cards each message references, so previews read `[poll]`, not a token. */
+  private async embedKindsByMessage(
+    rows: readonly { id: string; roomId: string; body: string }[],
+  ): Promise<Map<string, Record<string, string>>> {
+    const embeds = await this.embeds.loadForMessages(rows);
+    return new Map([...embeds].map(([messageId, list]) => [messageId, embedKindMap(list)]));
+  }
+
   /** Display names for the user mentions of each message, so previews read `@Ada`, not an id. */
   private async mentionLabelsByMessage(
     messageIds: string[],
@@ -743,12 +757,16 @@ function emptyResponse(): GlobalSearchResponse {
   };
 }
 
-function filePreview(row: FileRow, labels: Record<string, string> | undefined): string {
+function filePreview(
+  row: FileRow,
+  labels: Record<string, string> | undefined,
+  embedKinds: Record<string, string> | undefined,
+): string {
   if (row.roomKind === "ANNOUNCEMENT") {
     if (row.parentId) {
       return row.parentTitle ?? "";
     }
     return row.title ?? "";
   }
-  return messagePreview(row.body, labels);
+  return messagePreview(row.body, labels, undefined, embedKinds);
 }

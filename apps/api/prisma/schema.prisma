@@ -276,6 +276,7 @@ model Room {
   workspace    Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   messages     Message[]
   participants RoomParticipant[]
+  pluginEmbeds PluginEmbed[]
 
   @@unique([workspaceId, slug])
   @@index([workspaceId])
@@ -391,6 +392,23 @@ model PluginInstall {
   personaUser User? @relation(fields: [personaUserId], references: [id], onDelete: Restrict)
 
   @@map("plugin_installs")
+}
+
+/// Link between a `<plugin:id>` token and the plugin card it means. Card state lives in the plugin;
+/// no relation to PluginInstall or Message, so uninstalling never cascades here.
+model PluginEmbed {
+  id        String   @id @default(cuid())
+  pluginId  String   @db.VarChar(64)
+  kind      String   @db.VarChar(32)
+  ref       String   @db.VarChar(128)
+  roomId    String
+  createdAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([pluginId, kind, ref])
+  @@index([roomId])
+  @@map("plugin_embeds")
 }
 
 model MessageAttachment {

@@ -89,6 +89,17 @@ export interface HostFns {
   /** Fire-and-forget: registered as an event so the worker never waits. */
   log(level: PluginLogLevel, message: string): void;
   sendMessage(input: Parameters<PluginAppCtx["messages"]["send"]>[0]): Promise<unknown>;
+  createEmbed(input: Parameters<PluginAppCtx["embeds"]["create"]>[0]): Promise<{ id: string }>;
+  publishEmbed(
+    kind: string,
+    ref: string,
+    data: Parameters<PluginAppCtx["embeds"]["publish"]>[2],
+  ): Promise<void>;
+}
+
+/** Result a worker returns instead of rejecting when a handler throws a branded `PluginHttpError`. */
+export interface PluginHttpErrorResult {
+  pluginHttpError: { status: number; code: string; message: string };
 }
 
 /** Functions a worker exposes to the host. */

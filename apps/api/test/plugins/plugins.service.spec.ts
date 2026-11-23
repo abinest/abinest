@@ -8,7 +8,9 @@ import { ErrorCode, pluginListItemSchema, updatePluginInstallSchema } from "@abi
 import { AppException } from "../../src/common/errors/app.exception";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { type MessagesService } from "../../src/messages/messages.service";
+import { type PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { type RegistryIndex } from "../../src/plugins/dto/registry-index.schema";
+import { type PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { type PluginHost } from "../../src/plugins/plugin-host";
 import { type PluginInstaller } from "../../src/plugins/plugin-installer";
 import { type PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
@@ -75,6 +77,13 @@ describe("PluginsService", () => {
   const messageGateway = {
     configure: jest.fn(),
   };
+  const embeds = {
+    create: jest.fn(),
+    publish: jest.fn(),
+  };
+  const embedGateway = {
+    configure: jest.fn(),
+  };
   const registry = {
     getIndex: jest.fn(),
   };
@@ -92,6 +101,8 @@ describe("PluginsService", () => {
       host as unknown as PluginHost,
       messages as unknown as MessagesService,
       messageGateway as unknown as PluginMessageGateway,
+      embeds as unknown as PluginEmbedsService,
+      embedGateway as unknown as PluginEmbedGateway,
       { pluginsDir } as unknown as AppConfigService,
       registry as unknown as PluginRegistryClient,
       installer as unknown as PluginInstaller,
@@ -1196,5 +1207,26 @@ describe("PluginsService", () => {
 
   it("hooks send on construct", () => {
     expect(messageGateway.configure).toHaveBeenCalled();
+  });
+
+  describe("embed bridge", () => {
+    function handlers() {
+      const [configured] = embedGateway.configure.mock.calls[0] as [
+        Parameters<PluginEmbedGateway["configure"]>[0],
+      ];
+      return configured;
+    }
+
+    it("creates embeds on behalf of the calling plugin", async () => {
+      embeds.create.mockResolvedValue({ id: "cm3x" });
+      const input = { roomId: "r1", kind: "poll", ref: "p1" };
+      await expect(handlers().create("poll-plugin", input)).resolves.toEqual({ id: "cm3x" });
+      expect(embeds.create).toHaveBeenCalledWith("poll-plugin", input);
+    });
+
+    it("publishes only under the calling plugin id, never one the plugin supplies", async () => {
+      await handlers().publish("poll-plugin", "poll", "p1", { revision: 2 });
+      expect(embeds.publish).toHaveBeenCalledWith("poll-plugin", "poll", "p1", { revision: 2 });
+    });
   });
 });

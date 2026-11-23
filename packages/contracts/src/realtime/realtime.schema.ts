@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { messageSchema } from "../messages/message.schema";
+import { embedDataSchema, messageSchema } from "../messages/message.schema";
 import {
   presenceSelfUpdatedEventSchema,
   presenceUpdatedEventSchema,
@@ -61,6 +61,17 @@ export const messageUpdatedEventSchema = z.object({
 
 export type MessageUpdatedEvent = z.infer<typeof messageUpdatedEventSchema>;
 
+export const pluginEmbedUpdatedEventSchema = z.object({
+  type: z.literal("plugin.embed.updated"),
+  roomId: z.string(),
+  embedId: z.string(),
+  pluginId: z.string(),
+  kind: z.string(),
+  data: embedDataSchema,
+});
+
+export type PluginEmbedUpdatedEvent = z.infer<typeof pluginEmbedUpdatedEventSchema>;
+
 export const roomUnreadUpdatedEventSchema = z.object({
   type: z.literal("room.unread.updated"),
   roomId: z.string(),
@@ -99,6 +110,7 @@ export type DirectoryChangedEvent = z.infer<typeof directoryChangedEventSchema>;
 export const realtimeEventSchema = z.discriminatedUnion("type", [
   messageCreatedEventSchema,
   messageUpdatedEventSchema,
+  pluginEmbedUpdatedEventSchema,
   roomUnreadUpdatedEventSchema,
   roomReadUpdatedEventSchema,
   roomMuteUpdatedEventSchema,

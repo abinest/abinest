@@ -6,6 +6,7 @@ import { type AppConfigService } from "../../src/config/app-config.service";
 import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesService } from "../../src/messages/messages.service";
+import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
@@ -57,6 +58,7 @@ describeDb("private chat PostgreSQL flows", () => {
       new MessageFilesService(prisma),
       { emit() {} } as never,
       new MessageCreateGuards(),
+      new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
     );
 
     [userA, userB, userC] = await Promise.all([

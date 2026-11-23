@@ -15,6 +15,19 @@ describe("extractInlineTokens", () => {
     ]);
   });
 
+  it("recognizes a plugin token inside text", () => {
+    assert.deepEqual(extractInlineTokens("Lunch? <plugin:cm3x>"), [
+      { kind: "plugin", id: "cm3x", raw: "<plugin:cm3x>" },
+    ]);
+  });
+
+  it("does not find plugin tokens in code or escaped text", () => {
+    assert.deepEqual(extractInlineTokens("`<plugin:cm3x>`"), []);
+    assert.deepEqual(extractInlineTokens("```\n<plugin:cm3x>\n```"), []);
+    assert.deepEqual(extractInlineTokens("\\<plugin:cm3x>"), []);
+    assert.deepEqual(extractInlineTokens("&lt;plugin:cm3x&gt;"), []);
+  });
+
   it("ignores malformed text", () => {
     for (const body of ["<mention: u1>", "<Mention:u1>", "<mention:>", "<mention:u1"]) {
       assert.deepEqual(extractInlineTokens(body), [], body);
@@ -106,6 +119,7 @@ describe("parseLeadingCommand", () => {
 describe("serializeInlineToken", () => {
   it("builds a token and rejects invalid ids", () => {
     assert.equal(serializeInlineToken("mention", "u1"), "<mention:u1>");
+    assert.equal(serializeInlineToken("plugin", "cm3x"), "<plugin:cm3x>");
     assert.throws(() => serializeInlineToken("mention", "a b"));
     assert.throws(() => serializeInlineToken("mention", ""));
   });

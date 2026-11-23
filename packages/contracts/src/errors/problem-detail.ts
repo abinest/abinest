@@ -40,6 +40,11 @@ export const problemDetailSchema = z.object({
   instance: z.string().optional(),
   /** Present for validation failures. */
   errors: z.array(fieldErrorSchema).optional(),
+  /**
+   * The plugin's own code, present only with `PLUGIN_REJECTED`. Plugin codes stay out of
+   * `code` so the shared enum remains closed.
+   */
+  pluginCode: z.string().optional(),
 });
 
 export type ProblemDetail = z.infer<typeof problemDetailSchema>;

@@ -48,3 +48,5 @@ apps/api/data/
 out/
 *.tgz
 *.tgz.sha256
+
+**/hook.cache.json

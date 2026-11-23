@@ -2,11 +2,14 @@ import {
   type File as FileMetadata,
   type Message,
   type MessageAuthor,
+  type MessageEmbed,
   type MessageMentionView,
   type MessageReplyTo,
   messagePreview,
   type RoomKind,
 } from "@abinest/contracts";
+
+import { embedKindMap } from "../plugin-embeds/plugin-embeds.service";
 
 interface MentionUserRow {
   id: string;
@@ -116,6 +119,7 @@ function mentionLabels(rows: MentionRow[] | undefined): Record<string, string> {
 function toReplyTo(
   parent: ParentRow | null | undefined,
   roomKind: RoomKind,
+  embeds: readonly MessageEmbed[],
 ): MessageReplyTo | null {
   if (roomKind === "ANNOUNCEMENT" || !parent) {
     return null;
@@ -123,7 +127,12 @@ function toReplyTo(
   return {
     id: parent.id,
     author: toAuthor(parent.author),
-    bodyPreview: messagePreview(parent.body, mentionLabels(parent.mentions)),
+    bodyPreview: messagePreview(
+      parent.body,
+      mentionLabels(parent.mentions),
+      undefined,
+      embedKindMap(embeds),
+    ),
   };
 }
 
@@ -145,6 +154,7 @@ export function toMessage(
     attachments?: AttachmentRow[];
   },
   roomKind: RoomKind,
+  embeds: ReadonlyMap<string, MessageEmbed[]> = new Map(),
 ): Message {
   return {
     id: row.id,
@@ -156,10 +166,11 @@ export function toMessage(
     lastActivityAt: row.lastActivityAt.toISOString(),
     author: toAuthor(row.author),
     mentions: toMessageMentions(row.mentions),
-    replyTo: toReplyTo(row.parent, roomKind),
+    replyTo: toReplyTo(row.parent, roomKind, row.parent ? (embeds.get(row.parent.id) ?? []) : []),
     attachments: toAttachments(row.attachments),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+    embeds: embeds.get(row.id) ?? [],
   };
 }

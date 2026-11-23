@@ -20,8 +20,17 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_UPDATE_FAILED), 500);
   });
 
+  it("maps a plugin rejection to 400 by default", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_REJECTED), 400);
+  });
+
   it("maps message token codes to 422", () => {
     assert.equal(defaultStatusForCode(ErrorCode.MENTION_INVALID), 422);
     assert.equal(defaultStatusForCode(ErrorCode.COMMAND_INVALID), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.EMBED_INVALID), 422);
+  });
+
+  it("maps a missing plugin embed to 404", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.EMBED_NOT_FOUND), 404);
   });
 });

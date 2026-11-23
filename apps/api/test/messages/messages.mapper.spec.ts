@@ -175,3 +175,60 @@ describe("toMessage replyTo preview", () => {
     expect(toMessage(row("hi <mention:bob>"), "CHAT").replyTo?.bodyPreview).toBe("hi @bob");
   });
 });
+
+describe("toMessage embeds", () => {
+  const at = new Date("2026-01-02T00:00:00.000Z");
+  const poll = { id: "cm3x", pluginId: "poll-plugin", kind: "poll", ref: "p_81" };
+
+  const row = (body: string, parentBody: string | null = null) =>
+    ({
+      id: "m2",
+      roomId: "r1",
+      parentId: parentBody === null ? null : "m1",
+      title: "",
+      body,
+      sequence: 2,
+      lastActivityAt: at,
+      createdAt: at,
+      updatedAt: at,
+      editedAt: null,
+      author: { id: "a", email: "a@example.com", name: "A", avatarUpdatedAt: null },
+      parent:
+        parentBody === null
+          ? null
+          : {
+              id: "m1",
+              body: parentBody,
+              author: { id: "b", email: "b@example.com", name: "B", avatarUpdatedAt: null },
+              mentions: [],
+            },
+      mentions: [],
+      attachments: [],
+    }) as never;
+
+  it("gives a member message with no card an empty list", () => {
+    const message = toMessage(row("hello"), "CHAT");
+    expect(message.embeds).toEqual([]);
+    expect(messageSchema.safeParse(message).success).toBe(true);
+  });
+
+  it("maps the embeds loaded for the message", () => {
+    const message = toMessage(row("Lunch? <plugin:cm3x>"), "CHAT", new Map([["m2", [poll]]]));
+    expect(message.embeds).toEqual([poll]);
+    expect(messageSchema.safeParse(message).success).toBe(true);
+  });
+
+  it("does not leak another message's embeds", () => {
+    const message = toMessage(row("hello"), "CHAT", new Map([["m9", [poll]]]));
+    expect(message.embeds).toEqual([]);
+  });
+
+  it("shows a quoted card as its kind in the reply preview", () => {
+    const embeds = new Map([["m1", [poll]]]);
+    const message = toMessage(row("re", "Lunch? <plugin:cm3x>"), "CHAT", embeds);
+    expect(message.replyTo?.bodyPreview).toBe("Lunch? [poll]");
+    expect(toMessage(row("re", "Lunch? <plugin:cm3x>"), "CHAT").replyTo?.bodyPreview).toBe(
+      "Lunch? [plugin]",
+    );
+  });
+});

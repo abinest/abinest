@@ -40,6 +40,8 @@ export class PluginGatewayController {
       auth: { user },
       query: req.query,
       body: req.body,
+      room: null,
+      embed: null,
     });
     return result ?? {};
   }

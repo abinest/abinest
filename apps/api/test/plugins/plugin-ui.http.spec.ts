@@ -17,6 +17,7 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
+import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
@@ -76,6 +77,7 @@ describe("plugin panel entries HTTP", () => {
       new PluginRouteRegistry(),
       new PluginCommandRegistry(),
       new PluginMessageGateway(),
+      new PluginEmbedGateway(),
       config,
       async () => undefined,
       { core: "0.1.0", sdk: "0.1.0" },

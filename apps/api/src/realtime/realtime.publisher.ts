@@ -2,6 +2,7 @@ import {
   type DirectoryChangedEvent,
   type MessageCreatedEvent,
   type MessageUpdatedEvent,
+  type PluginEmbedUpdatedEvent,
   type PresenceSelfUpdatedEvent,
   type PresenceUpdatedEvent,
   type RoomMuteUpdatedEvent,
@@ -32,6 +33,10 @@ export class RealtimePublisher {
   }
 
   emitMessageUpdated(event: MessageUpdatedEvent): void {
+    this.server?.to(this.roomChannel(event.roomId)).emit("event", event);
+  }
+
+  emitPluginEmbedUpdated(event: PluginEmbedUpdatedEvent): void {
     this.server?.to(this.roomChannel(event.roomId)).emit("event", event);
   }
 

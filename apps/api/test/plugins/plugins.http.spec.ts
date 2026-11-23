@@ -15,8 +15,10 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
 import { MessagesService } from "../../src/messages/messages.service";
+import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { PLUGIN_HOST_VERSIONS } from "../../src/plugins/host-versions";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
+import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginGatewayController } from "../../src/plugins/plugin-gateway.controller";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginInstaller } from "../../src/plugins/plugin-installer";
@@ -87,10 +89,12 @@ describe("plugins HTTP", () => {
     routes = new PluginRouteRegistry();
     const commands = new PluginCommandRegistry();
     const messageGateway = new PluginMessageGateway();
+    const embedGateway = new PluginEmbedGateway();
     host = new PluginHost(
       routes,
       commands,
       messageGateway,
+      embedGateway,
       { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,
       async () => undefined,
       { core: "0.1.0", sdk: "0.1.0" },
@@ -116,6 +120,8 @@ describe("plugins HTTP", () => {
         { provide: PluginRouteRegistry, useValue: routes },
         { provide: PluginCommandRegistry, useValue: commands },
         { provide: PluginMessageGateway, useValue: messageGateway },
+        { provide: PluginEmbedGateway, useValue: embedGateway },
+        { provide: PluginEmbedsService, useValue: { create: jest.fn(), publish: jest.fn() } },
         { provide: PluginRegistryClient, useValue: registry },
         { provide: PluginInstaller, useValue: installer },
         { provide: PLUGIN_HOST_VERSIONS, useValue: { core: "0.1.0", sdk: "0.1.0" } },

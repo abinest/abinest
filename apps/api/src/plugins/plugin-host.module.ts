@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 
 import { PLUGIN_HOST_VERSIONS, readHostVersions } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
+import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PLUGIN_DDL, PluginHost } from "./plugin-host";
 import { PluginMessageCommandListener } from "./plugin-message-command.listener";
 import { PluginMessageGateway } from "./plugin-message-gateway";
@@ -21,12 +22,14 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
       inject: [PrismaService],
     },
     { provide: PLUGIN_HOST_VERSIONS, useFactory: readHostVersions },
+    PluginEmbedGateway,
     PluginMessageCommandListener,
     PluginMessageGateway,
     PluginRouteRegistry,
   ],
   exports: [
     PluginCommandRegistry,
+    PluginEmbedGateway,
     PluginHost,
     PluginMessageGateway,
     PluginRouteRegistry,

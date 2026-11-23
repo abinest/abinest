@@ -27,6 +27,7 @@ import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesController } from "../../src/messages/messages.controller";
 import { MessagesService } from "../../src/messages/messages.service";
 import { type MessageCreateAuthor } from "../../src/messages/messages.types";
+import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
@@ -190,6 +191,7 @@ describe("message body schemas", () => {
       createdAt: "2026-01-02T00:00:00.000Z",
       updatedAt: "2026-01-02T00:00:00.000Z",
       editedAt: null,
+      embeds: [],
     });
     expect(parsed.success).toBe(true);
   });
@@ -212,6 +214,7 @@ describe("MessagesService", () => {
     room: { findUnique: jest.fn(), update: jest.fn() },
     membership: { findUnique: jest.fn() },
     pluginInstall: { findUnique: jest.fn() },
+    pluginEmbed: { findMany: jest.fn() },
     user: { findUnique: jest.fn() },
     roomParticipant: {
       findUnique: jest.fn(),
@@ -263,6 +266,7 @@ describe("MessagesService", () => {
     messageFiles,
     pluginEvents as unknown as EventEmitter2,
     createGuards,
+    new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never),
   );
   const serviceWithoutStorage = new MessagesService(
     prisma as unknown as PrismaService,
@@ -271,6 +275,7 @@ describe("MessagesService", () => {
     new MessageFilesService(prisma as unknown as PrismaService, undefined),
     pluginEvents as unknown as EventEmitter2,
     createGuards,
+    new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never),
   );
 
   beforeEach(() => {
@@ -427,6 +432,98 @@ describe("MessagesService", () => {
     expect(realtime.emitMessageCreated).toHaveBeenCalledWith(
       expect.objectContaining({ type: "message.created", roomId: "room-chat" }),
     );
+  });
+
+  describe("plugin embed tokens", () => {
+    const token = "Lunch? <plugin:cm3x>";
+
+    beforeEach(() => {
+      prisma.pluginEmbed.findMany.mockResolvedValue([
+        { id: "cm3x", pluginId: "poll-plugin", kind: "poll", ref: "p_81", roomId: "room-chat" },
+      ]);
+    });
+
+    it("lets a member post a token whose embed belongs to the room", async () => {
+      stubWorkspaceRoom();
+      const row = messageRow({ body: token });
+      prisma.message.create.mockResolvedValue(row);
+      prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+
+      const message = await service.create(asUser("user-a"), "room-chat", { body: token });
+
+      expect(message.body).toBe(token);
+      // One query validates the token in the transaction, one loads the card for the response.
+      expect(prisma.pluginEmbed.findMany).toHaveBeenCalledTimes(2);
+      expect(prisma.message.create).toHaveBeenCalled();
+    });
+
+    it("rejects a token from another room and stores nothing", async () => {
+      stubWorkspaceRoom();
+      prisma.pluginEmbed.findMany.mockResolvedValue([{ id: "cm3x", roomId: "other-room" }]);
+
+      await expect(
+        service.create(asUser("user-a"), "room-chat", { body: token }),
+      ).rejects.toMatchObject({ code: ErrorCode.EMBED_INVALID });
+      expect(prisma.message.create).not.toHaveBeenCalled();
+      expect(realtime.emitMessageCreated).not.toHaveBeenCalled();
+    });
+
+    it("rejects an unknown embed id", async () => {
+      stubWorkspaceRoom();
+      prisma.pluginEmbed.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.create(asUser("user-a"), "room-chat", { body: "<plugin:nope>" }),
+      ).rejects.toMatchObject({ code: ErrorCode.EMBED_INVALID });
+      expect(prisma.message.create).not.toHaveBeenCalled();
+    });
+
+    it("does not query embeds for a body without plugin tokens or with one in code", async () => {
+      stubWorkspaceRoom();
+      const row = messageRow();
+      prisma.message.create.mockResolvedValue(row);
+      prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+
+      await service.create(asUser("user-a"), "room-chat", { body: "merhaba" });
+      await service.create(asUser("user-a"), "room-chat", { body: "`<plugin:nope>`" });
+
+      expect(prisma.pluginEmbed.findMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects a patch that adds a foreign-room token and keeps the body", async () => {
+      stubWorkspaceRoom();
+      prisma.message.findUnique.mockResolvedValueOnce(messageRow());
+      prisma.pluginEmbed.findMany.mockResolvedValue([{ id: "cm3x", roomId: "other-room" }]);
+
+      await expect(service.update("user-a", "msg-1", { body: token })).rejects.toMatchObject({
+        code: ErrorCode.EMBED_INVALID,
+      });
+      expect(prisma.message.update).not.toHaveBeenCalled();
+    });
+
+    it("accepts a patch that adds a token from the same room", async () => {
+      stubWorkspaceRoom();
+      const updated = messageRow({ body: token, editedAt: new Date("2026-01-04T00:00:00.000Z") });
+      prisma.message.findUnique.mockResolvedValueOnce(messageRow());
+      prisma.message.update.mockResolvedValue(updated);
+      prisma.message.findUniqueOrThrow.mockResolvedValue(updated);
+
+      const message = await service.update("user-a", "msg-1", { body: token });
+
+      expect(message.body).toBe(token);
+      expect(prisma.message.update).toHaveBeenCalled();
+    });
+
+    it("validates plugin sends the same way", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ personaUserId: "bot-1" });
+      prisma.room.findUnique.mockResolvedValue(chatRoom());
+      prisma.pluginEmbed.findMany.mockResolvedValue([{ id: "cm3x", roomId: "other-room" }]);
+
+      await expect(service.createForPlugin("hello", "room-chat", token)).rejects.toMatchObject({
+        code: ErrorCode.EMBED_INVALID,
+      });
+      expect(prisma.message.create).not.toHaveBeenCalled();
+    });
   });
 
   it("does not persist a plugin send without persona, in private, or in archived chat", async () => {
