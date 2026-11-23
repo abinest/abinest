@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { ref } from "vue";
+
 import {
   createSetupRegistrations,
   createSlotRegistry,
 } from "../../src/lib/panel-plugin-registry.ts";
 
-const ctx = (pluginId: string) => ({ pluginId, version: "1.0.0", api: {} as never });
+const ctx = (pluginId: string) => ({
+  pluginId,
+  version: "1.0.0",
+  api: {} as never,
+  t: (key: string) => key,
+  locale: ref("en"),
+});
 const comp = (name: string) => ({ name });
 
 describe("createSetupRegistrations", () => {

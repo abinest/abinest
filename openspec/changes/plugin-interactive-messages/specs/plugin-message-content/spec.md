@@ -138,11 +138,11 @@ During `setup` a panel plugin MAY register an embed renderer with a `kind` and a
 - **THEN** none of that plugin's registrations are kept
 
 ### Requirement: Message stream renders cards at the token position
-For a plugin token whose embed is in the message's `embeds` and matches a committed renderer, the message stream MUST render that renderer as a block at the token's position, and the text around the token MUST render as it would without the token. The component MUST receive props `embedId`, `roomId`, `kind` and `ref`, and a reactive `data` that is null until the first `plugin.embed.updated` for that embed arrives while the room is open. Every rendered copy of the same embed in the open room MUST receive each new `data`, and a new `data` MUST NOT remount the component. Author, time, quote banner and attachments MUST render as for any message.
+For a plugin token whose embed is in the message's `embeds` and matches a committed renderer, the message stream MUST render that renderer as a block at the token's position, and the text around the token MUST render as it would without the token. The component MUST receive props `embedId`, `roomId`, `kind` and `embedRef` (named so because `ref` is reserved by Vue), and a reactive `data` that is null until the first `plugin.embed.updated` for that embed arrives while the room is open. Every rendered copy of the same embed in the open room MUST receive each new `data`, and a new `data` MUST NOT remount the component. Author, time, quote banner and attachments MUST render as for any message.
 
 #### Scenario: Card inside member text
 - **WHEN** the stream shows a message `Where should we eat? <plugin:cm3x>` and `poll-plugin` has a renderer for kind `poll`
-- **THEN** the row shows the text `Where should we eat?` followed by the plugin component with `embedId` `cm3x` and `ref` `p_81`
+- **THEN** the row shows the text `Where should we eat?` followed by the plugin component with `embedId` `cm3x` and `embedRef` `p_81`
 
 #### Scenario: Live data reaches every copy
 - **WHEN** two messages in the open room both hold `<plugin:cm3x>` and a `plugin.embed.updated` for `cm3x` arrives
