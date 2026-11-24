@@ -6,6 +6,7 @@ import { createPluginApi } from "@/lib/panel-plugin-api";
 import { loadPanelPlugins } from "@/lib/panel-plugin-loader";
 import { createSetupRegistrations, panelSlots } from "@/lib/panel-plugin-registry";
 import { normalizeError } from "@/lib/problem-detail";
+import { i18n, SUPPORTED_LOCALES } from "@/plugins/i18n";
 
 async function prepareHost(): Promise<void> {
   // Loaded lazily: users without any plugin UI never download the full Naive UI namespace.
@@ -27,6 +28,13 @@ function attachStyle(url: string): Promise<void> {
     document.head.append(link);
   });
 }
+
+panelSlots.bindCatalogTarget({
+  locales: SUPPORTED_LOCALES,
+  mergeLocaleMessage: (locale, messages) => {
+    i18n.global.mergeLocaleMessage(locale, messages);
+  },
+});
 
 let loading: Promise<void> | undefined;
 

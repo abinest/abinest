@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { ref } from "vue";
+import { createI18n } from "vue-i18n";
 
 import {
   createSetupRegistrations,
   createSlotRegistry,
+  type SetupBundle,
+  type SlotRegistration,
 } from "../../src/lib/panel-plugin-registry.ts";
 
 const ctx = (pluginId: string) => ({
@@ -16,6 +19,13 @@ const ctx = (pluginId: string) => ({
   locale: ref("en"),
 });
 const comp = (name: string) => ({ name });
+const bundle = (slots: SlotRegistration[] = [], extra: Partial<SetupBundle> = {}): SetupBundle => ({
+  slots,
+  actions: [],
+  renderers: [],
+  catalogs: null,
+  ...extra,
+});
 
 describe("createSetupRegistrations", () => {
   it("returns buffered registrations on finish", () => {
@@ -137,15 +147,23 @@ describe("createSetupRegistrations composer, embeds and i18n", () => {
 describe("createSlotRegistry", () => {
   it("orders entries by pluginId and replaces a plugin's earlier entries", () => {
     const registry = createSlotRegistry();
-    registry.commit("zeta", [{ slot: "room.header.actions", component: comp("Z") }], ctx("zeta"));
-    registry.commit("alpha", [{ slot: "room.header.actions", component: comp("A") }], ctx("alpha"));
+    registry.commit(
+      "zeta",
+      bundle([{ slot: "room.header.actions", component: comp("Z") }]),
+      ctx("zeta"),
+    );
+    registry.commit(
+      "alpha",
+      bundle([{ slot: "room.header.actions", component: comp("A") }]),
+      ctx("alpha"),
+    );
     assert.deepEqual(
       registry.entriesFor("room.header.actions").map((e) => e.pluginId),
       ["alpha", "zeta"],
     );
     registry.commit(
       "alpha",
-      [{ slot: "room.header.actions", component: comp("A2") }],
+      bundle([{ slot: "room.header.actions", component: comp("A2") }]),
       ctx("alpha"),
     );
     assert.equal(registry.entriesFor("room.header.actions").length, 2);
@@ -153,5 +171,93 @@ describe("createSlotRegistry", () => {
 
   it("is empty for a slot nothing registered into", () => {
     assert.deepEqual(createSlotRegistry().entriesFor("room.header.actions"), []);
+  });
+});
+
+describe("createSlotRegistry composer actions and renderers", () => {
+  const act = (id: string) => ({ id }) as never;
+  const rend = (kind: string) => ({ kind, component: comp(kind) }) as never;
+
+  it("orders actions by pluginId, then registration order, and replaces on recommit", () => {
+    const registry = createSlotRegistry();
+    registry.commit("zeta", bundle([], { actions: [act("z1")] }), ctx("zeta"));
+    registry.commit("alpha", bundle([], { actions: [act("a1"), act("a2")] }), ctx("alpha"));
+    const ids = () => registry.composerActions().map((e) => `${e.pluginId}/${e.action.id}`);
+    assert.deepEqual(ids(), ["alpha/a1", "alpha/a2", "zeta/z1"]);
+    registry.commit("alpha", bundle([], { actions: [act("a3")] }), ctx("alpha"));
+    assert.deepEqual(ids(), ["alpha/a3", "zeta/z1"]);
+  });
+
+  it("keys renderers by plugin and kind", () => {
+    const registry = createSlotRegistry();
+    registry.commit("one", bundle([], { renderers: [rend("poll")] }), ctx("one"));
+    registry.commit("two", bundle([], { renderers: [rend("poll")] }), ctx("two"));
+    assert.equal(registry.rendererFor("one", "poll")?.pluginId, "one");
+    assert.equal(registry.rendererFor("two", "poll")?.pluginId, "two");
+    assert.equal(registry.rendererFor("one", "other"), undefined);
+    assert.equal(registry.rendererFor("three", "poll"), undefined);
+  });
+});
+
+describe("createSlotRegistry catalogs", () => {
+  function target() {
+    const i18n = createI18n({
+      legacy: false,
+      locale: "en",
+      messages: {
+        en: { errors: { NOT_FOUND: "Not found" } },
+        tr: { errors: { NOT_FOUND: "Yok" } },
+      },
+    });
+    return {
+      i18n,
+      target: {
+        locales: ["en", "tr"],
+        mergeLocaleMessage: (locale: string, messages: Record<string, unknown>) =>
+          i18n.global.mergeLocaleMessage(locale, messages),
+      },
+    };
+  }
+
+  it("merges catalogs under plugins.<pluginId> without touching host keys", () => {
+    const { i18n, target: t } = target();
+    const registry = createSlotRegistry(t);
+    registry.commit(
+      "poll",
+      bundle([], {
+        catalogs: {
+          en: { errors: { NOT_FOUND: "Plugin text" }, title: "Poll" },
+          tr: { title: "Anket" },
+        },
+      }),
+      ctx("poll"),
+    );
+    const { t: tr } = i18n.global;
+    assert.equal(tr("errors.NOT_FOUND"), "Not found");
+    assert.equal(tr("plugins.poll.errors.NOT_FOUND"), "Plugin text");
+    assert.equal(tr("plugins.poll.title"), "Poll");
+    assert.equal(i18n.global.getLocaleMessage("tr").errors.NOT_FOUND, "Yok");
+    const trMessages: { plugins?: { poll?: { title?: string } } } =
+      i18n.global.getLocaleMessage("tr");
+    assert.equal(trMessages.plugins?.poll?.title, "Anket");
+  });
+
+  it("ignores locales the panel does not support", () => {
+    const { i18n, target: t } = target();
+    const registry = createSlotRegistry(t);
+    registry.commit(
+      "poll",
+      bundle([], { catalogs: { en: { a: "A" }, de: { a: "D" } } }),
+      ctx("poll"),
+    );
+    assert.deepEqual(Object.keys(i18n.global.messages.value).sort(), ["en", "tr"]);
+  });
+
+  it("works with a target bound after construction", () => {
+    const { i18n, target: t } = target();
+    const registry = createSlotRegistry();
+    registry.bindCatalogTarget(t);
+    registry.commit("poll", bundle([], { catalogs: { en: { a: "A" } } }), ctx("poll"));
+    assert.equal(i18n.global.t("plugins.poll.a"), "A");
   });
 });
