@@ -180,14 +180,6 @@ Alternative: each plugin bundles its own `vue-i18n` and the host passes only the
 
 `escapeMessageText(text)` backslash-escapes every ASCII punctuation character. markdown-it treats a backslash before ASCII punctuation as a literal, and the inline token grammar treats `\<` as text (`message-inline-tokens`). The result renders as the input text and holds no token, so `createForPlugin` stores no mention rows and triggers no embed check.
 
-### Host user chip and room people lookup
-
-Plugins only know user ids, and the host has no non-admin user-by-id read; person surfaces are filled from identities already on payloads. The chip therefore needs a room-scoped lookup: `GET /api/v1/rooms/:id/people?ids=` returns the same public fields as `messageAuthorSchema` for ids that can see the room. Visibility per id reuses the room rules (project membership for `ANNOUNCEMENT` / `CHAT`, participant row for `PRIVATE` / `GROUP`) in one `findMany` per rule, not per id.
-
-The SDK exports a `UserChip` component that reads a host-provided component from the injected plugin context and renders it, the same `Symbol.for` pattern as the context itself. The host component collects ids requested in the same tick per room into one TanStack Query keyed by room and sorted ids, then renders `PersonHotspot` with the resolved identity, or a neutral "Unknown user" label.
-
-Alternatives: a server RPC `app.users.describe(ids)` (puts names and emails inside plugin workers and leaves styling to each plugin); deferring the voter list (drops a poll setting the user asked for).
-
 ### Panel registry and boundary changes
 
 `createSetupRegistrations` grows `composer`, `embeds` and `i18n` buffers alongside `slots` and returns one bundle from `finish()`, or null when anything was invalid. The registry keeps actions ordered by `pluginId` then registration order, and embed renderers in a map keyed by `pluginId + kind`. `PluginBoundary` gains a `fallback` render function (used by `MessageBody` to render the `[kind]` chip) and emits `failed` (used by `MessageBody` to switch an embed card to its fallback).

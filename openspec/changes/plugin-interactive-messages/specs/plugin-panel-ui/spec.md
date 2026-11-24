@@ -56,7 +56,7 @@ A component the host mounts for a plugin (a slot component or an embed renderer)
 - **THEN** the call rejects and no request is sent
 
 ### Requirement: Panel SDK package
-`@abinest/plugin-sdk-panel` MUST export `definePanelPlugin`, the plugin context accessor for components, the plugin translation accessor, the user chip component, and types for the slot ids, slot props, composer actions and their `onActivate` argument, embed renderers and their props, locale catalogs, plugin context and `api` client. It MUST declare `vue` and `naive-ui` as peer dependencies with the ranges the panel uses, and it MUST NOT bundle either. It MUST NOT depend on or bundle `vue-i18n`.
+`@abinest/plugin-sdk-panel` MUST export `definePanelPlugin`, the plugin context accessor for components, the plugin translation accessor, and types for the slot ids, slot props, composer actions and their `onActivate` argument, embed renderers and their props, locale catalogs, plugin context and `api` client. It MUST declare `vue` and `naive-ui` as peer dependencies with the ranges the panel uses, and it MUST NOT bundle either. It MUST NOT depend on or bundle `vue-i18n`.
 
 #### Scenario: Plugin author typechecks slot props
 - **WHEN** a plugin registers a component for `room.header.actions` whose props do not accept `roomId: string`
@@ -65,23 +65,3 @@ A component the host mounts for a plugin (a slot component or an embed renderer)
 #### Scenario: Plugin author typechecks renderer props
 - **WHEN** a plugin registers an embed renderer whose props do not accept `embedId: string`
 - **THEN** typechecking the plugin fails
-
-## ADDED Requirements
-
-### Requirement: Plugin components show room people through a host user chip
-The panel SDK user chip MUST take `roomId` and `userId` and render the host's person presentation for that user: avatar or initials and display name, opening the shared person preview and dialog like a message author. The host MUST resolve identities through the room people lookup, batching ids requested together. The plugin MUST NOT receive the resolved identity.
-
-#### Scenario: Chip shows a member
-- **WHEN** a plugin component renders the user chip for room `r1` and user `u1` whose name is Ada
-- **THEN** the chip shows Ada's face and the name Ada, and activating it opens the person dialog
-
-#### Scenario: Chips batch their lookup
-- **WHEN** a plugin component renders chips for ten users of the same room at once
-- **THEN** the panel resolves them with one people request for that room
-
-### Requirement: User chip handles people it cannot resolve
-When the people lookup omits the user, or the lookup fails, the chip MUST show a neutral translated "Unknown user" label with initials fallback and no person preview or dialog.
-
-#### Scenario: Former member
-- **WHEN** a plugin component renders the user chip for a user who can no longer see the room
-- **THEN** the chip shows "Unknown user" and does not open a person dialog
