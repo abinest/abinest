@@ -70,10 +70,10 @@
 
 ## 8. Panel embed rendering and live data
 
-- [ ] 8.1 Add a per-room embed data store that applies `plugin.embed.updated` events for the open room by `embedId`, exposes reactive `data` (null until the first event), and clears on room change; verify with unit tests for apply, other-room events ignored, and reset
-- [ ] 8.2 Render plugin tokens in `MessageBody` as a block at the token position: a matching committed renderer in a `PluginBoundary` with `embedId`, `roomId`, `kind`, `embedRef` and the store's `data`, otherwise (or on failure) the inert `[kind]` chip, with the surrounding text rendered as before; keep author, time, quote banner and attachments unchanged; verify with component tests for a match, text before and after the card, no renderer, renderer throw (chip, console log, other cards unaffected), and a token missing from `embeds`
-- [ ] 8.3 Keep renderer instances mounted across `message.updated` cache replacement and event `data` changes; verify with a component test that two messages holding the same token both receive new `data` on one event without remounting
-- [ ] 8.4 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
+- [x] 8.1 Add a per-room embed data store that applies `plugin.embed.updated` events for the open room by `embedId`, exposes reactive `data` (null until the first event), and clears on room change; verify with unit tests for apply, other-room events ignored, and reset
+- [x] 8.2 Render plugin tokens in `MessageBody` as a block at the token position: a matching committed renderer in a `PluginBoundary` with `embedId`, `roomId`, `kind`, `embedRef` and the store's `data`, otherwise (or on failure) the inert `[kind]` chip, with the surrounding text rendered as before; keep author, time, quote banner and attachments unchanged; verify with component tests for a match, text before and after the card, no renderer, renderer throw (chip, console log, other cards unaffected), and a token missing from `embeds`
+- [x] 8.3 Keep renderer instances mounted across `message.updated` cache replacement and event `data` changes; verify with a component test that two messages holding the same token both receive new `data` on one event without remounting
+- [x] 8.4 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
 
 ## 9. Room people lookup and host user chip
 

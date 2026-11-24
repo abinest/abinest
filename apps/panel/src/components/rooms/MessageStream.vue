@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   type Message,
+  type MessageEmbed,
   type MessageMentionView,
   messagePreview,
   type MessageReplyTo,
@@ -336,6 +337,7 @@ interface StreamRow {
   };
   body: string;
   mentions: MessageMentionView[];
+  embeds: MessageEmbed[];
   attachments: OutboxFileRef[];
   quote: StreamQuote | null;
   time: string;
@@ -370,6 +372,7 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
     author: item.author,
     body: item.body,
     mentions: item.mentions,
+    embeds: item.embeds,
     attachments: item.attachments.map(toOutboxFileRef),
     quote: quoteFromReplyTo(item.replyTo),
     time: formatMessageTime(item.createdAt, locale.value),
@@ -408,6 +411,7 @@ const tailRows = computed(() => {
       author: item.author,
       body: item.body,
       mentions: [] as MessageMentionView[],
+      embeds: [] as MessageEmbed[],
       attachments: item.files,
       quote:
         item.parentId && item.quoteAuthorLabel && item.quoteBodyPreview != null
@@ -742,6 +746,8 @@ function openQuotePermalink(parentId: string): void {
                       v-if="row.body.trim().length > 0"
                       :body="row.body"
                       :mentions="row.mentions"
+                      :embeds="row.embeds"
+                      :room-id="roomId"
                     />
                     <NText v-if="row.edited" class="message-edited" depth="3">
                       {{ t("rooms.edited") }}
@@ -862,6 +868,8 @@ function openQuotePermalink(parentId: string): void {
                       v-if="row.body.trim().length > 0"
                       :body="row.body"
                       :mentions="row.mentions"
+                      :embeds="row.embeds"
+                      :room-id="roomId"
                     />
                     <NText v-if="row.edited" class="message-edited" depth="3">
                       {{ t("rooms.edited") }}

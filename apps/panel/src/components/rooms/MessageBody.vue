@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type MessageMentionView } from "@abinest/contracts";
+import { type MessageEmbed, type MessageMentionView } from "@abinest/contracts";
 import { NTag } from "naive-ui";
 import {
   computed,
@@ -16,6 +16,7 @@ import {
 } from "vue";
 
 import PersonHotspot from "@/components/person/PersonHotspot.vue";
+import EmbedContent from "@/components/rooms/EmbedContent.vue";
 import {
   renderMessageBody,
   type MessageMentionMeta,
@@ -25,9 +26,15 @@ const props = withDefaults(
   defineProps<{
     body: string;
     mentions?: MessageMentionView[];
+    /** Cards the body's plugin tokens point at. */
+    embeds?: MessageEmbed[];
+    /** Needed to draw cards; without it plugin tokens show as chips. */
+    roomId?: string | null;
   }>(),
   {
     mentions: () => [],
+    embeds: () => [],
+    roomId: null,
   },
 );
 
@@ -47,9 +54,14 @@ const labelByUserId = computed(() => {
   }
   return map;
 });
-const rendered = computed(() => renderMessageBody(props.body, labelByUserId.value));
+const embedById = computed(() => new Map(props.embeds.map((embed) => [embed.id, embed])));
+const rendered = computed(() =>
+  renderMessageBody(props.body, labelByUserId.value, embedById.value),
+);
 const html = computed(() => rendered.value.html);
-const mountedHosts: HTMLElement[] = [];
+const mountedHosts = new Set<HTMLElement>();
+// The slot elements only change when the html does, so cards survive a cache replacement.
+let mountedHtml = "";
 
 function hostProvides(instance: ComponentInternalInstance): AppContext["provides"] {
   return (instance as ComponentInternalInstance & { provides: AppContext["provides"] }).provides;
@@ -64,11 +76,18 @@ function renderInto(el: Element, vnode: VNode | null): void {
   render(vnode, el);
 }
 
-async function mountMentionTags(): Promise<void> {
+function unmountAll(): void {
   for (const el of mountedHosts) {
     renderInto(el, null);
   }
-  mountedHosts.length = 0;
+  mountedHosts.clear();
+}
+
+async function mountMentionTags(): Promise<void> {
+  if (html.value !== mountedHtml) {
+    unmountAll();
+    mountedHtml = html.value;
+  }
 
   await nextTick();
   const container = root.value;
@@ -86,12 +105,23 @@ async function mountMentionTags(): Promise<void> {
     if (!mention) {
       return;
     }
+    // Same slot, same vnode type: Vue patches the mounted tag or card instead of remounting it.
     renderInto(el, createMentionTag(mention));
-    mountedHosts.push(el);
+    mountedHosts.add(el);
   });
 }
 
 function createMentionTag(mention: MessageMentionMeta) {
+  if (mention.kind === "EMBED") {
+    if (mention.embed && props.roomId) {
+      return h(EmbedContent, { embed: mention.embed, roomId: props.roomId });
+    }
+    return h(
+      NTag,
+      { size: "small", round: true, bordered: false },
+      { default: () => mention.label },
+    );
+  }
   if (mention.kind === "COMMAND") {
     return h(
       NTag,
@@ -132,19 +162,14 @@ function createMentionTag(mention: MessageMentionMeta) {
 }
 
 watch(
-  [html, () => rendered.value.mentions, mentionByUserId],
+  [html, () => rendered.value.mentions, mentionByUserId, () => props.roomId],
   () => {
     void mountMentionTags();
   },
   { flush: "post", immediate: true },
 );
 
-onBeforeUnmount(() => {
-  for (const el of mountedHosts) {
-    renderInto(el, null);
-  }
-  mountedHosts.length = 0;
-});
+onBeforeUnmount(unmountAll);
 </script>
 
 <template>
@@ -170,6 +195,11 @@ onBeforeUnmount(() => {
 
 .message-markdown :deep(a) {
   color: inherit;
+}
+
+.message-markdown :deep(.message-embed-slot) {
+  display: block;
+  margin: 4px 0;
 }
 
 .message-markdown :deep(.message-mention-slot) {

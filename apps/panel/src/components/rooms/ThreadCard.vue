@@ -416,7 +416,12 @@ function onRootEditSubmit(value: {
             </NText>
           </NFlex>
           <NFlex v-if="thread.body" align="baseline" :size="6" :wrap="false">
-            <MessageBody :body="thread.body" :mentions="thread.mentions" />
+            <MessageBody
+              :body="thread.body"
+              :mentions="thread.mentions"
+              :embeds="thread.embeds"
+              :room-id="roomId"
+            />
             <NText v-if="thread.editedAt" class="message-edited" depth="3">
               {{ t("rooms.edited") }}
             </NText>
@@ -497,7 +502,13 @@ function onRootEditSubmit(value: {
                   </NFlex>
                 </NFlex>
                 <NFlex v-if="reply.body || reply.editedAt" align="baseline" :size="6" :wrap="false">
-                  <MessageBody v-if="reply.body" :body="reply.body" :mentions="reply.mentions" />
+                  <MessageBody
+                    v-if="reply.body"
+                    :body="reply.body"
+                    :mentions="reply.mentions"
+                    :embeds="reply.embeds"
+                    :room-id="roomId"
+                  />
                   <NText v-if="reply.editedAt" class="message-edited" depth="3">
                     {{ t("rooms.edited") }}
                   </NText>

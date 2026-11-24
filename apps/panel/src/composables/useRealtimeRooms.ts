@@ -17,6 +17,7 @@ import {
   unsubscribeRoom,
   useRealtimeSocket,
 } from "@/composables/useRealtimeSocket";
+import { embedData } from "@/lib/embed-data-store";
 import {
   patchReplyToForParent,
   prependConfirmedMessage,
@@ -161,7 +162,13 @@ export function useRealtimeRooms(): void {
   let stopEvents: (() => void) | null = null;
 
   onMounted(() => {
+    embedData.open(routeActiveRoomId(route));
     stopEvents = onRealtimeEvent((event) => {
+      if (event.type === "plugin.embed.updated") {
+        embedData.apply(event);
+        return;
+      }
+
       if (event.type === "directory.changed") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.directory });
         return;
@@ -259,6 +266,7 @@ export function useRealtimeRooms(): void {
   watch(
     () => routeActiveRoomId(route),
     async (roomId, previous) => {
+      embedData.open(roomId);
       if (previous) {
         await unsubscribeRoom(previous);
       }

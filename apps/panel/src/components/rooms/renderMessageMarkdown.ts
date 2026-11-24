@@ -1,4 +1,4 @@
-import { EVERYONE_MENTION_ID, inlineTokens } from "@abinest/contracts";
+import { EVERYONE_MENTION_ID, inlineTokens, type MessageEmbed } from "@abinest/contracts";
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
 
@@ -24,9 +24,11 @@ const ALLOWED_ATTR = ["href", "rel", "target", "class", "data-message-token"];
 const LANGUAGE_NAME = /^[\w+-]+$/;
 
 export interface MessageMentionMeta {
-  kind: "USER" | "EVERYONE" | "COMMAND";
+  kind: "USER" | "EVERYONE" | "COMMAND" | "EMBED";
   label: string;
   userId?: string;
+  /** For `EMBED`: the card the token points at, when the message's `embeds` lists it. */
+  embed?: MessageEmbed;
 }
 
 export interface RenderedMessageBody {
@@ -35,10 +37,12 @@ export interface RenderedMessageBody {
 }
 
 export type MentionLabelByUserId = ReadonlyMap<string, string>;
+export type EmbedById = ReadonlyMap<string, MessageEmbed>;
 
 interface MentionRenderEnv {
   mentions: MessageMentionMeta[];
   labels: MentionLabelByUserId;
+  embeds: EmbedById;
 }
 
 const markdown = new MarkdownIt({
@@ -84,19 +88,21 @@ markdown.renderer.rules.inline_token = (tokens, idx, _options, env) => {
   }
   const meta = token.meta as { kind: string; id: string };
   const mentionEnv = env as MentionRenderEnv | undefined;
-  const resolved = resolveTokenMeta(meta, mentionEnv?.labels);
+  const resolved = resolveTokenMeta(meta, mentionEnv?.labels, mentionEnv?.embeds);
   if (!resolved || !mentionEnv?.mentions) {
     return markdown.utils.escapeHtml(token.content);
   }
   const index = mentionEnv.mentions.length;
   mentionEnv.mentions.push(resolved);
-  // Non-empty so DOMPurify keeps the slot; Vue replaces contents with NTag.
-  return `<span class="message-mention-slot" data-message-token="${index}">\u200b</span>`;
+  const slotClass = resolved.kind === "EMBED" ? "message-embed-slot" : "message-mention-slot";
+  // Non-empty so DOMPurify keeps the slot; Vue replaces contents with NTag or the card.
+  return `<span class="${slotClass}" data-message-token="${index}">\u200b</span>`;
 };
 
 function resolveTokenMeta(
   meta: { kind: string; id: string },
   labels: MentionLabelByUserId | undefined,
+  embeds: EmbedById | undefined,
 ): MessageMentionMeta | undefined {
   if (meta.kind === "mention") {
     if (meta.id === EVERYONE_MENTION_ID) {
@@ -106,6 +112,14 @@ function resolveTokenMeta(
   }
   if (meta.kind === "command") {
     return { kind: "COMMAND", label: `/${meta.id}` };
+  }
+  if (meta.kind === "plugin") {
+    const embed = embeds?.get(meta.id);
+    return {
+      kind: "EMBED",
+      label: embed ? `[${embed.kind}]` : "[plugin]",
+      ...(embed ? { embed } : {}),
+    };
   }
   return undefined;
 }
@@ -139,11 +153,12 @@ export function isAllowedMessageLink(value: string): boolean {
 export function renderMessageBody(
   source: string,
   labels: MentionLabelByUserId = new Map(),
+  embeds: EmbedById = new Map(),
 ): RenderedMessageBody {
   if (source.trim().length === 0) {
     return { html: "", mentions: [] };
   }
-  const env: MentionRenderEnv = { mentions: [], labels };
+  const env: MentionRenderEnv = { mentions: [], labels, embeds };
   const html = markdown.render(source, env as unknown as Record<string, unknown>);
   const clean = DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
