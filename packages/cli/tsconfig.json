@@ -5,7 +5,7 @@
     "moduleResolution": "NodeNext",
     "verbatimModuleSyntax": false,
     "outDir": "dist-test",
-    "rootDir": "."
+    "rootDir": ".",
   },
   "include": ["src", "test"],
   "exclude": ["node_modules", "dist", "dist-test"]

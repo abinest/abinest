@@ -1,0 +1,23 @@
+{
+  "mode": "pre",
+  "tag": "next",
+  "initialVersions": {
+    "@abinest/api": "0.1.0",
+    "@abinest/panel": "0.1.0",
+    "@abinest/cli": "0.1.0",
+    "@abinest/contracts": "0.1.0",
+    "@abinest/eslint-config": "0.1.0",
+    "@abinest/logger": "0.1.0",
+    "@abinest/plugin-sdk-panel": "0.1.0",
+    "@abinest/plugin-sdk-server": "0.1.0",
+    "@abinest/tsconfig": "0.1.0"
+  },
+  "changesets": [
+    "generic-inline-tokens",
+    "plugin-create-command",
+    "plugin-embeds-panel-sdk",
+    "plugin-embeds-server-sdk",
+    "plugin-lifecycle",
+    "plugin-registry-install"
+  ]
+}

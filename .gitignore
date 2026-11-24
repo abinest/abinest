@@ -50,3 +50,5 @@ out/
 *.tgz.sha256
 
 **/hook.cache.json
+
+.vscode/launch.json
