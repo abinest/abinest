@@ -15,6 +15,8 @@ export interface PluginHttpClient {
 export interface NormalizedPluginError {
   code: string;
   status?: number;
+  /** The parsed problem body; `pluginCode` is the machine code a plugin's own handler rejected with. */
+  problem?: { pluginCode?: string };
 }
 
 function assertPluginPath(path: string): void {
@@ -49,6 +51,7 @@ export function createPluginApi(
         `plugin ${pluginId} request failed (${normalized.code})`,
         normalized.status ?? 0,
         normalized.code,
+        normalized.problem?.pluginCode,
       );
     }
   }

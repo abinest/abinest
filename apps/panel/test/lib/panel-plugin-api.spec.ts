@@ -16,7 +16,8 @@ function client(respond: (config: PluginHttpRequest) => unknown) {
   };
 }
 
-const normalize = (error: unknown) => error as { code: string; status?: number };
+const normalize = (error: unknown) =>
+  error as { code: string; status?: number; problem?: { pluginCode?: string } };
 
 describe("createPluginApi", () => {
   it("sends get with query under /ext/<pluginId> and resolves the body", async () => {
@@ -57,6 +58,33 @@ describe("createPluginApi", () => {
       () => api.get("/slow"),
       (error: unknown) =>
         error instanceof PluginApiError && error.status === 504 && error.code === "PLUGIN_TIMEOUT",
+    );
+  });
+
+  it("carries the plugin's own code from a rejected request", async () => {
+    const http = client(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw { code: "PLUGIN_REJECTED", status: 409, problem: { pluginCode: "POLL_CLOSED" } };
+    });
+    const api = createPluginApi("poll", http, normalize);
+    await assert.rejects(
+      () => api.post("/vote", {}),
+      (error: unknown) =>
+        error instanceof PluginApiError &&
+        error.status === 409 &&
+        error.code === "PLUGIN_REJECTED" &&
+        error.pluginCode === "POLL_CLOSED",
+    );
+  });
+
+  it("leaves pluginCode undefined for other failures", async () => {
+    const http = client(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw { code: "PLUGIN_TIMEOUT", status: 504 };
+    });
+    await assert.rejects(
+      () => createPluginApi("poll", http, normalize).get("/x"),
+      (error: unknown) => error instanceof PluginApiError && error.pluginCode === undefined,
     );
   });
 
