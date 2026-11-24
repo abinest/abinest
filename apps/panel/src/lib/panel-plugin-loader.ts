@@ -28,19 +28,6 @@ function withTimeout(work: Promise<void>, ms: number, label: string): Promise<vo
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
-// Placeholders until the registry buffers these registrations (tasks 6.1 to 6.3).
-function notAvailable(what: string): () => never {
-  return () => {
-    throw new Error(`${what} is not available yet`);
-  };
-}
-
-const PLACEHOLDER_REGISTRATIONS = {
-  composer: { registerAction: notAvailable("composer.registerAction") },
-  embeds: { registerRenderer: notAvailable("embeds.registerRenderer") },
-  i18n: { register: notAvailable("i18n.register") },
-};
-
 async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Promise<void> {
   if (entry.style) {
     await deps.attachStyle(entry.style);
@@ -55,7 +42,9 @@ async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Pro
     version: entry.version,
     api,
     slots: registrations.slots,
-    ...PLACEHOLDER_REGISTRATIONS,
+    composer: registrations.composer,
+    embeds: registrations.embeds,
+    i18n: registrations.i18n,
   };
 
   let settled = false;

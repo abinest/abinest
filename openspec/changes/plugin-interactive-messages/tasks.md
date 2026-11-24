@@ -44,12 +44,12 @@
 ## 5. Panel SDK
 
 - [x] 5.1 Add panel SDK types and context members: `ctx.composer.registerAction`, `ctx.embeds.registerRenderer`, `ctx.i18n.register`, composer dialog props (`roomId`, `roomKind`) and emits (`close`, `insert: [embedId: string]`), embed renderer props (`embedId`, `roomId`, `kind`, `embedRef`, `data` nullable), catalog type, and runtime `t` / `locale`; verify with `pnpm --filter @abinest/plugin-sdk-panel typecheck`
-- [ ] 5.2 Add `usePluginI18n<Catalog>()` returning `{ t, locale }` from the injected plugin context without importing `vue-i18n`, and `pluginCode` on `PluginApiError`; verify with SDK unit tests and a type test that `t` rejects an unknown key for a typed catalog and that a renderer whose props omit `embedId` fails typechecking
-- [ ] 5.3 Add a `minor` changeset for `@abinest/plugin-sdk-panel` and run `pnpm exec turbo run lint typecheck test build --filter=@abinest/plugin-sdk-panel`
+- [x] 5.2 Add `usePluginI18n<Catalog>()` returning `{ t, locale }` from the injected plugin context without importing `vue-i18n`, and `pluginCode` on `PluginApiError`; verify with SDK unit tests and a type test that `t` rejects an unknown key for a typed catalog and that a renderer whose props omit `embedId` fails typechecking
+- [x] 5.3 Add a `minor` changeset for `@abinest/plugin-sdk-panel` and run `pnpm exec turbo run lint typecheck test build --filter=@abinest/plugin-sdk-panel`
 
 ## 6. Panel registry, i18n and boundary
 
-- [ ] 6.1 Extend `createSetupRegistrations` with composer, embed renderer and i18n buffers that validate action ids, room kinds, label / title presence, renderer kind grammar and duplicates, catalog shape and a required `en`, and return one bundle or null from `finish()`; verify with `panel-plugin-registry.spec.ts` cases for each invalid input discarding all registrations and for late registration throwing
+- [x] 6.1 Extend `createSetupRegistrations` with composer, embed renderer and i18n buffers that validate action ids, room kinds, label / title presence, renderer kind grammar and duplicates, catalog shape and a required `en`, and return one bundle or null from `finish()`; verify with `panel-plugin-registry.spec.ts` cases for each invalid input discarding all registrations and for late registration throwing
 - [ ] 6.2 Commit actions (ordered by `pluginId`, then registration order), embed renderers (keyed by `pluginId` + `kind`) and catalogs (merged with `mergeLocaleMessage` under `plugins.<pluginId>` for supported locales only) in the registry; verify with registry tests that host keys are unchanged after merging a catalog containing `errors.NOT_FOUND` and that unsupported locales are ignored
 - [ ] 6.3 Provide `t` (prefixing `plugins.<pluginId>.`, `en` fallback, key as last resort) and the reactive `locale` in each plugin's runtime context in `panel-plugin-loader.ts`; verify with `panel-plugin-loader.spec.ts` that two plugins resolve the same relative key to their own text and that a locale switch updates `t` output
 - [ ] 6.4 Pass `pluginCode` from problem responses into `PluginApiError` in `panel-plugin-api.ts`; verify with `panel-plugin-api.spec.ts` for a `409 PLUGIN_REJECTED` response
