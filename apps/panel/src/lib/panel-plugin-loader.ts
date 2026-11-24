@@ -1,11 +1,18 @@
 import { parsePanelPluginDefinition } from "@abinest/plugin-sdk-panel";
-import { ref } from "vue";
+import { computed, type Ref } from "vue";
 
 import type { SetupRegistrations, SlotRegistry } from "./panel-plugin-registry";
 import type { PluginUiEntry } from "@abinest/contracts";
-import type { PanelPluginCtx, PluginApi } from "@abinest/plugin-sdk-panel";
+import type { PanelPluginCtx, PluginApi, PluginTranslate } from "@abinest/plugin-sdk-panel";
 
 export const SETUP_TIMEOUT_MS = 10_000;
+
+/** The slice of vue-i18n a plugin's `t` needs; injected so the loader stays free of app singletons. */
+export interface PluginI18nSource {
+  locale: Readonly<Ref<string>>;
+  has(key: string, locale: string): boolean;
+  translate(key: string, values: Readonly<Record<string, string | number>>, locale: string): string;
+}
 
 export interface PanelPluginLoaderDeps {
   list(): Promise<PluginUiEntry[]>;
@@ -15,6 +22,7 @@ export interface PanelPluginLoaderDeps {
   importScript(url: string): Promise<unknown>;
   createApi(pluginId: string): PluginApi;
   registry: SlotRegistry;
+  i18n: PluginI18nSource;
   createRegistrations(pluginId: string): SetupRegistrations;
   log(message: string, error?: unknown): void;
   setupTimeoutMs?: number;
@@ -26,6 +34,21 @@ function withTimeout(work: Promise<void>, ms: number, label: string): Promise<vo
     timer = setTimeout(() => reject(new Error(`${label} did not settle within ${ms} ms`)), ms);
   });
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+const FALLBACK_LOCALE = "en";
+
+/** Resolves keys under `plugins.<pluginId>.`: current locale, then `en`, then the key itself. */
+export function createPluginTranslate(pluginId: string, source: PluginI18nSource): PluginTranslate {
+  return (key, values = {}) => {
+    const full = `plugins.${pluginId}.${key}`;
+    for (const locale of [source.locale.value, FALLBACK_LOCALE]) {
+      if (source.has(full, locale)) {
+        return source.translate(full, values, locale);
+      }
+    }
+    return key;
+  };
 }
 
 async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Promise<void> {
@@ -63,8 +86,8 @@ async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Pro
         pluginId: ctx.pluginId,
         version: ctx.version,
         api: ctx.api,
-        t: (key) => key,
-        locale: ref("en"),
+        t: createPluginTranslate(entry.pluginId, deps.i18n),
+        locale: computed(() => deps.i18n.locale.value),
       });
     }
   }

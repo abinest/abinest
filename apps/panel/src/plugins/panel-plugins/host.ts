@@ -6,7 +6,7 @@ import { createPluginApi } from "@/lib/panel-plugin-api";
 import { loadPanelPlugins } from "@/lib/panel-plugin-loader";
 import { createSetupRegistrations, panelSlots } from "@/lib/panel-plugin-registry";
 import { normalizeError } from "@/lib/problem-detail";
-import { i18n, SUPPORTED_LOCALES } from "@/plugins/i18n";
+import { i18n, SUPPORTED_LOCALES, type AppLocale } from "@/plugins/i18n";
 
 async function prepareHost(): Promise<void> {
   // Loaded lazily: users without any plugin UI never download the full Naive UI namespace.
@@ -29,10 +29,14 @@ function attachStyle(url: string): Promise<void> {
   });
 }
 
+// Plugins only see supported locales; anything else resolves like the default.
+const asLocale = (locale: string): AppLocale =>
+  SUPPORTED_LOCALES.find((supported) => supported === locale) ?? "en";
+
 panelSlots.bindCatalogTarget({
   locales: SUPPORTED_LOCALES,
   mergeLocaleMessage: (locale, messages) => {
-    i18n.global.mergeLocaleMessage(locale, messages);
+    i18n.global.mergeLocaleMessage(asLocale(locale), messages);
   },
 });
 
@@ -49,6 +53,11 @@ export function loadPanelPluginsOnce(): Promise<void> {
       createPluginApi(pluginId, { request: (config) => http.request(config) }, normalizeError),
     createRegistrations: createSetupRegistrations,
     registry: panelSlots,
+    i18n: {
+      locale: i18n.global.locale,
+      has: (key, locale) => i18n.global.te(key, asLocale(locale)),
+      translate: (key, values, locale) => i18n.global.t(key, values, { locale: asLocale(locale) }),
+    },
     log: (message, error) => console.error(message, error),
   });
   return loading;
