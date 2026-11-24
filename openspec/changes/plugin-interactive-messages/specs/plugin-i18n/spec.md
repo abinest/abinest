@@ -29,7 +29,7 @@ The host MUST make each plugin's catalog keys available only under `plugins.<plu
 - **THEN** the host translation of `errors.NOT_FOUND` is unchanged
 
 ### Requirement: Declarative strings are plugin keys
-Every string a plugin gives the host to draw, such as a composer action `label` and a dialog `title`, MUST be a key relative to that plugin's namespace. The host MUST translate it with the active locale, fall back to the plugin's `en` text when the active locale has no entry, and show the key itself when `en` has no entry either.
+Every string a plugin gives the host to draw, such as a composer action `label`, MUST be a key relative to that plugin's namespace. The host MUST translate it with the active locale, fall back to the plugin's `en` text when the active locale has no entry, and show the key itself when `en` has no entry either.
 
 #### Scenario: Label follows the locale
 - **WHEN** the panel locale is `tr` and plugin `poll` registers action label `action.create` with `tr` text `Anket oluştur`

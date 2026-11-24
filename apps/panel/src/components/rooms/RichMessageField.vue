@@ -17,6 +17,7 @@ import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
+import { TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorContent, useEditor, VueNodeViewRenderer } from "@tiptap/vue-3";
 import { NButton, NFlex, NIcon, NInput, NPopover, NText } from "naive-ui";
@@ -36,8 +37,21 @@ import {
   EVERYONE_MENTION_ID,
   type MentionSuggestionItem,
 } from "@/components/rooms/messageMention";
+import {
+  createMessagePluginEmbed,
+  isEmbedTokenId,
+  PLUGIN_EMBED_NODE,
+} from "@/components/rooms/messagePluginEmbed";
 import { isAllowedMessageLink } from "@/components/rooms/renderMessageMarkdown";
 import { attachmentAccept } from "@/lib/message-file";
+
+/** One host-drawn control for a plugin composer action. */
+export interface ComposerActionControl {
+  key: string;
+  /** Already translated; used as tooltip and accessible name. */
+  label: string;
+  icon: Component;
+}
 
 const props = withDefaults(
   defineProps<{
@@ -52,6 +66,10 @@ const props = withDefaults(
     mentionLabels?: Readonly<Record<string, string>>;
     /** When false, file paste and drop stay swallowed and no attach control is shown. */
     attachmentsEnabled?: boolean;
+    /** Plugin action controls, shown after the attach control. Empty renders nothing extra. */
+    actions?: readonly ComposerActionControl[];
+    /** embedId → kind map used when parsing stored `<plugin:id>` tokens into the editor. */
+    embedKinds?: Readonly<Record<string, string>>;
   }>(),
   {
     disabled: false,
@@ -59,10 +77,17 @@ const props = withDefaults(
     commandsEnabled: false,
     mentionLabels: () => ({}),
     attachmentsEnabled: false,
+    actions: () => [],
+    embedKinds: () => ({}),
   },
 );
 
-const emit = defineEmits<{ submit: []; escape: []; files: [files: File[]] }>();
+const emit = defineEmits<{
+  submit: [];
+  escape: [];
+  files: [files: File[]];
+  action: [key: string];
+}>();
 
 defineSlots<{
   context(): unknown;
@@ -102,6 +127,8 @@ const activeDensity = computed<"compact" | "thread">(() =>
 );
 
 let syncing = false;
+// False until the member has put a caret in the editor; before that, inserts go to the end.
+let caretKnown = false;
 
 const messageMention = createMessageMention({
   onOpenChange: (open) => {
@@ -110,6 +137,10 @@ const messageMention = createMessageMention({
   isEnabled: () => props.mentionsEnabled,
   items: async ({ query }) => loadMentionItems(query),
   resolveLabel: (userId) => props.mentionLabels[userId],
+});
+
+const messagePluginEmbed = createMessagePluginEmbed({
+  resolveKind: (embedId) => props.embedKinds[embedId],
 });
 
 const messageCommand = createMessageCommand({
@@ -145,6 +176,7 @@ const editor = useEditor({
     }),
     messageMention,
     messageCommand,
+    messagePluginEmbed,
     Placeholder.configure({
       placeholder: () => t("rooms.body"),
     }),
@@ -169,6 +201,9 @@ const editor = useEditor({
   },
   onSelectionUpdate: () => {
     revision.value += 1;
+  },
+  onFocus: () => {
+    caretKnown = true;
   },
   onUpdate: ({ editor: instance }) => {
     if (syncing) {
@@ -300,11 +335,73 @@ watch(
 );
 
 watch(
+  () => props.embedKinds,
+  (kinds) => {
+    const instance = editor.value;
+    if (!instance || model.value.trim().length === 0) {
+      return;
+    }
+    const stale = { relabel: false };
+    instance.state.doc.descendants((node) => {
+      if (stale.relabel || node.type.name !== PLUGIN_EMBED_NODE) {
+        return;
+      }
+      const id = typeof node.attrs.id === "string" ? node.attrs.id : "";
+      const expected = kinds[id];
+      if (expected && node.attrs.kind !== expected) {
+        stale.relabel = true;
+      }
+    });
+    if (stale.relabel) {
+      applyMarkdown(model.value);
+    }
+  },
+);
+
+watch(
   () => props.disabled,
   (disabled) => {
     editor.value?.setEditable(!disabled);
   },
 );
+
+/**
+ * Puts a plugin card chip at the caret, or at the end of the draft while the member has not
+ * focused the editor. Returns false when nothing was inserted.
+ */
+function insertPluginEmbed(embedId: string): boolean {
+  const instance = editor.value;
+  if (!instance || props.disabled || !isEmbedTokenId(embedId)) {
+    return false;
+  }
+  const chain = instance.chain();
+  if (caretKnown) {
+    chain.focus();
+  } else {
+    chain.focus("end");
+  }
+  const kind = props.embedKinds[embedId] ?? null;
+  return chain
+    .command(({ tr, state }) => {
+      const chip = state.schema.nodes[PLUGIN_EMBED_NODE]?.create({ id: embedId, kind });
+      if (!chip) {
+        return false;
+      }
+      // Built as nodes rather than JSON content: `insertContent` drops a lone-space text node.
+      const space = state.schema.text(" ");
+      const { from: start, to } = tr.selection;
+      const before = start > 1 ? tr.doc.textBetween(start - 1, start, "\n", "\uFFFC") : "";
+      const needsSpace = before.length > 0 && !/\s/.test(before);
+      const nodes = [...(needsSpace ? [space] : []), chip, space];
+      tr.replaceWith(start, to, nodes);
+      const end = start + nodes.reduce((size, node) => size + node.nodeSize, 0);
+      tr.setSelection(TextSelection.near(tr.doc.resolve(end)));
+      return true;
+    })
+    .run();
+}
+
+defineExpose({ insertPluginEmbed });
 
 watch(
   () => props.density,
@@ -537,6 +634,12 @@ function onDockDrop(event: DragEvent): void {
   emitChosenFiles([...files]);
 }
 
+function onAction(key: string): void {
+  if (!props.disabled) {
+    emit("action", key);
+  }
+}
+
 function openFilePicker(): void {
   if (props.disabled || !props.attachmentsEnabled) {
     return;
@@ -724,6 +827,21 @@ function toggleExpanded(): void {
           tabindex="-1"
           @change="onPicked"
         />
+        <NButton
+          v-for="action in actions"
+          :key="action.key"
+          class="rich-message-plugin-action"
+          quaternary
+          circle
+          size="tiny"
+          :disabled="disabled"
+          :aria-label="action.label"
+          :title="action.label"
+          @mousedown.prevent
+          @click="onAction(action.key)"
+        >
+          <component :is="action.icon" :size="14" />
+        </NButton>
       </div>
       <div class="rich-message-actions">
         <NButton
@@ -938,6 +1056,7 @@ function toggleExpanded(): void {
   white-space: nowrap;
 }
 
+.rich-message-editor :deep(.message-plugin-embed),
 .rich-message-editor :deep(.message-mention) {
   padding: 0 0.2em;
   border-radius: 4px;

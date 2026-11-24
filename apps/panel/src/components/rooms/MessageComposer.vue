@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { createChatMessageSchema } from "@abinest/contracts";
+import { createChatMessageSchema, type RoomKind } from "@abinest/contracts";
+import { type PanelComposerActivation } from "@abinest/plugin-sdk-panel";
 import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { ensureFilesAvailable } from "@/api/files.api";
 import AttachmentRail from "@/components/rooms/AttachmentRail.vue";
 import MessageEditBanner from "@/components/rooms/MessageEditBanner.vue";
+import { isEmbedTokenId } from "@/components/rooms/messagePluginEmbed";
 import MessageQuoteBanner from "@/components/rooms/MessageQuoteBanner.vue";
-import RichMessageField from "@/components/rooms/RichMessageField.vue";
+import RichMessageField, {
+  type ComposerActionControl,
+} from "@/components/rooms/RichMessageField.vue";
 import { usePendingFiles } from "@/composables/usePendingFiles";
 import { useZodFieldRule } from "@/composables/useZodForm";
 import { type OutboxFileRef } from "@/lib/outbox-files";
+import { type ActionEntry, panelSlots } from "@/lib/panel-plugin-registry";
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +34,10 @@ const props = withDefaults(
     mentionsEnabled?: boolean;
     commandsEnabled?: boolean;
     mentionLabels?: Readonly<Record<string, string>>;
+    /** embedId → kind for chips of the message being edited. */
+    embedKinds?: Readonly<Record<string, string>>;
+    /** Plugin composer actions show only when the room kind is given; thread replies omit it. */
+    roomKind?: RoomKind | null;
   }>(),
   {
     disabled: false,
@@ -41,6 +50,8 @@ const props = withDefaults(
     mentionsEnabled: true,
     commandsEnabled: false,
     mentionLabels: () => ({}),
+    embedKinds: () => ({}),
+    roomKind: null,
   },
 );
 
@@ -60,10 +71,32 @@ const rules = {
   body: useZodFieldRule(createChatMessageSchema.shape.body, "message"),
 };
 
+const field = ref<{ insertPluginEmbed(embedId: string): boolean } | null>(null);
+// One controller per handler call, so a room switch or unmount can end every plugin UI it started.
+const activations = new Set<AbortController>();
+
 const isEditing = computed(() => props.editingPreview != null);
 const isQuoting = computed(
   () => !isEditing.value && props.quoteAuthorLabel != null && props.quotePreview != null,
 );
+const actionEntries = computed<readonly ActionEntry[]>(() => {
+  const kind = props.roomKind;
+  if (kind == null || isEditing.value) {
+    return [];
+  }
+  return panelSlots
+    .composerActions()
+    .filter((entry) => (entry.action.roomKinds as readonly string[]).includes(kind));
+});
+
+const actionControls = computed<ComposerActionControl[]>(() =>
+  actionEntries.value.map((entry) => ({
+    key: actionKey(entry),
+    label: entry.ctx.t(entry.action.label),
+    icon: entry.action.icon,
+  })),
+);
+
 const attachmentsEnabled = computed(() => filesAvailable.value && !isEditing.value);
 const uploading = computed(() => pending.files.value.some((file) => file.uploading));
 const hasPendingFiles = computed(() => pending.files.value.length > 0);
@@ -104,6 +137,7 @@ onMounted(() => {
 watch(
   () => props.roomId,
   () => {
+    abortActivations();
     pending.clear();
     showValidation.value = false;
   },
@@ -121,6 +155,61 @@ watch(
     }
   },
 );
+
+function actionKey(entry: ActionEntry): string {
+  return `${entry.pluginId}/${entry.action.id}`;
+}
+
+function logPluginError(pluginId: string, message: string, error: unknown): void {
+  console.error(`[plugin:${pluginId}] ${message}`, error);
+}
+
+function abortActivations(): void {
+  for (const controller of activations) {
+    controller.abort();
+  }
+  activations.clear();
+}
+
+function insertEmbed(pluginId: string, embedId: string, signal: AbortSignal): boolean {
+  if (signal.aborted) {
+    return false;
+  }
+  if (!isEmbedTokenId(embedId)) {
+    logPluginError(pluginId, "ignored insert with an invalid embed id", embedId);
+    return false;
+  }
+  return field.value?.insertPluginEmbed(embedId) ?? false;
+}
+
+function onAction(key: string): void {
+  const kind = props.roomKind;
+  if (props.disabled || props.busy || (kind !== "CHAT" && kind !== "GROUP")) {
+    return;
+  }
+  const entry = actionEntries.value.find((candidate) => actionKey(candidate) === key);
+  if (!entry) {
+    return;
+  }
+  const controller = new AbortController();
+  activations.add(controller);
+  const activation: PanelComposerActivation = {
+    ...entry.ctx,
+    roomId: props.roomId,
+    roomKind: kind,
+    insert: (embedId) => insertEmbed(entry.pluginId, embedId, controller.signal),
+    signal: controller.signal,
+  };
+  try {
+    Promise.resolve(entry.action.onActivate(activation)).catch((error: unknown) => {
+      logPluginError(entry.pluginId, "action failed", error);
+    });
+  } catch (error) {
+    logPluginError(entry.pluginId, "action failed", error);
+  }
+}
+
+onBeforeUnmount(abortActivations);
 
 function onFiles(files: File[]): void {
   if (!attachmentsEnabled.value || props.busy || props.disabled || uploading.value) {
@@ -206,6 +295,7 @@ function onEscape(): void {
       :show-feedback="false"
     >
       <RichMessageField
+        ref="field"
         v-model="body"
         density="compact"
         :room-id="roomId"
@@ -214,6 +304,9 @@ function onEscape(): void {
         :mentions-enabled="mentionsEnabled"
         :commands-enabled="commandsEnabled && !isEditing"
         :mention-labels="mentionLabels"
+        :embed-kinds="embedKinds"
+        :actions="actionControls"
+        @action="onAction"
         @files="onFiles"
         @submit="onSubmit"
         @escape="onEscape"

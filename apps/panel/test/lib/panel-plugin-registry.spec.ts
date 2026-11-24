@@ -54,7 +54,7 @@ const action = (over: Record<string, unknown> = {}) =>
     label: "composer.label",
     icon: comp("Icon"),
     roomKinds: ["CHAT", "GROUP"],
-    dialog: { title: "composer.title", component: comp("Dialog") },
+    onActivate: () => undefined,
     ...over,
   }) as never;
 
@@ -77,13 +77,16 @@ describe("createSetupRegistrations composer, embeds and i18n", () => {
   const invalidActions: [string, Record<string, unknown>][] = [
     ["an uppercase id", { id: "Create" }],
     ["an empty id", { id: "" }],
+    ["an id starting with a digit", { id: "1poll" }],
     ["an id over 64 characters", { id: "a".repeat(65) }],
     ["a double hyphen id", { id: "a--b" }],
     ["no room kinds", { roomKinds: [] }],
     ["a room kind that cannot host embeds", { roomKinds: ["PRIVATE"] }],
     ["duplicate room kinds", { roomKinds: ["CHAT", "CHAT"] }],
     ["a blank label", { label: " " }],
-    ["a missing dialog title", { dialog: { component: comp("D") } }],
+    ["a missing handler", { onActivate: undefined }],
+    ["a handler that is not a function", { onActivate: "open" }],
+    ["a missing icon", { icon: undefined }],
   ];
   for (const [name, over] of invalidActions) {
     it(`discards everything for ${name}`, () => {

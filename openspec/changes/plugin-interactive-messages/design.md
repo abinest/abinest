@@ -42,9 +42,9 @@ See proposal.md for motivation. Current state that shapes the approach:
 flowchart LR
   subgraph Panel
     MC[MessageComposer] -->|actions for room kind| RMF[RichMessageField action row]
-    MC --> DLG[Host NModal]
-    DLG --> PB1[PluginBoundary: dialog component]
-    PB1 -->|emit insert embedId| RMF
+    MC -->|onActivate room, ctx, insert, signal| PH[Plugin handler]
+    PH -->|mounts own modal| PM[Plugin modal]
+    PM -->|insert embedId| RMF
     MB[MessageBody] -->|plugin token + renderer| PB2[PluginBoundary: embed renderer]
     MB -->|no renderer / failure| CHIP["[kind] chip"]
     LIVE[Embed data store by embedId] -->|data prop| PB2
@@ -72,16 +72,17 @@ flowchart LR
   RT -->|plugin.embed.updated| LIVE
 ```
 
-### Entry point: declarative composer action, host-owned dialog
+### Entry point: declarative composer action, plugin-owned UI
 
-The plugin declares `{ id, label, icon, roomKinds, dialog: { title, component } }`. `MessageComposer` reads the committed actions for the room kind, passes them to `RichMessageField` as a prop that renders buttons after the attach control, and hosts one `NModal` (`preset="card"`, `mask-closable` false) whose body is a `PluginBoundary` around the plugin component. The composer watches `roomId` and closes the dialog on change. `ThreadComposer` and edit mode pass no actions.
+The plugin declares `{ id, label, icon, roomKinds, onActivate }`. `MessageComposer` reads the committed actions for the room kind and passes them to `RichMessageField` as a prop that renders buttons after the attach control. Activating one calls `onActivate` with the plugin runtime context (`pluginId`, `version`, `api`, `t`, `locale`) plus `roomId`, `roomKind`, `insert(embedId)` and an `AbortSignal`. The host draws no dialog: the plugin mounts its own modal on the shared Vue and Naive UI and owns its focus, Escape handling and unmounting. The composer aborts the signal when `roomId` changes or the composer unmounts, so a plugin modal can close instead of holding a stale room. A throwing or rejecting handler is logged and the composer stays usable. `ThreadComposer` and edit mode pass no actions.
 
-On `insert(embedId)` the composer closes the dialog and calls an exposed `RichMessageField` method that inserts a `pluginEmbed` atom node at the caret. The node serializes to `<plugin:{embedId}>` the same way mention nodes serialize to `<mention:id>`, and parses back from a stored body using the message's `embeds` for the `[kind]` label. Nothing is sent until the member sends.
+`insert(embedId)` validates the id against the token grammar and calls an exposed `RichMessageField` method that inserts a `pluginEmbed` atom node at the caret. The node serializes to `<plugin:{embedId}>` the same way mention nodes serialize to `<mention:id>`, and parses back from a stored body using the message's `embeds` for the `[kind]` label. Nothing is sent until the member sends.
 
 Alternatives considered:
 - *Panel command hook* (picking `/poll` runs panel code instead of posting): needs composer interception and changes the `message-commands` contract.
 - *Server-declared modal schema* (Slack/Discord style): portable to non-web clients, but needs a form DSL and a reply channel to one socket after an async command dispatch.
-- *Free-form toolbar slot component*: every plugin would have to re-create the button style, disabled state and dialog chrome.
+- *Host-owned dialog mounting a plugin component* (built first, then replaced): consistent chrome and room-switch handling for free, but plugins cannot open anything the host did not anticipate. Plugins already run unsandboxed in the page, so a host dialog could not stop a plugin from mounting its own modal anyway; the signal restores the one guarantee that mattered, closing on room change.
+- *Free-form toolbar slot component*: every plugin would have to re-create the button style and the disabled state, which the declarative action avoids.
 
 ### Embeds: a host link table, state stays in the plugin
 
@@ -189,7 +190,7 @@ Alternatives: a server RPC `app.users.describe(ids)` (puts names and emails insi
 
 ### Panel registry and boundary changes
 
-`createSetupRegistrations` grows `composer`, `embeds` and `i18n` buffers alongside `slots` and returns one bundle from `finish()`, or null when anything was invalid. The registry keeps actions ordered by `pluginId` then registration order, and embed renderers in a map keyed by `pluginId + kind`. `PluginBoundary` gains a `fallback` render function (used by `MessageBody` to render the `[kind]` chip) and emits `failed` (used by the dialog host to close).
+`createSetupRegistrations` grows `composer`, `embeds` and `i18n` buffers alongside `slots` and returns one bundle from `finish()`, or null when anything was invalid. The registry keeps actions ordered by `pluginId` then registration order, and embed renderers in a map keyed by `pluginId + kind`. `PluginBoundary` gains a `fallback` render function (used by `MessageBody` to render the `[kind]` chip) and emits `failed` (used by `MessageBody` to switch an embed card to its fallback).
 
 ## Risks / Trade-offs
 
@@ -198,6 +199,7 @@ Alternatives: a server RPC `app.users.describe(ids)` (puts names and emails insi
 - [Plugins may put private values in published `data`] → Spec and docs state that `data` reaches every room subscriber; the poll plugin keeps hidden counts out of it.
 - [Members may paste a token into another room] → Message writes reject it with `EMBED_INVALID`; typed token text is escaped by the composer anyway.
 - [Plugin catalogs inflate the global i18n instance] → Catalogs are namespaced and loaded only for listed plugins; a disabled plugin's keys disappear on the next page load like its components.
+- [Plugin-owned modals get no host help] → The host no longer closes, traps focus in, or contains errors from a plugin modal. The abort signal covers room changes; a modal that throws is the plugin's to contain. The SDK docs say so.
 - [Brand symbol spoofing by a plugin] → A plugin can only spoof its own error responses; status and code are still validated by the host.
 - [SDK version bump breaks existing plugins] → The launch check compares `engines.sdk` with semver, and `^0.1.0` excludes `0.2.0`. The pending `generic-inline-tokens` changeset already marks the SDK `minor` in the fixed `@abinest/*` group, so the next release is `0.2.0` whatever this change adds and a patch bump is not possible. Both SDKs get `minor` changesets; `hello`, the template and `poll-plugin` move `engines.sdk` to `^0.2.0` when that release ships, and the release notes say so.
 
@@ -210,9 +212,9 @@ Alternatives: a server RPC `app.users.describe(ids)` (puts names and emails insi
 ## Manual verification
 
 - In a `CHAT` room with a test plugin loaded, the action button sits after the paperclip on the same row, in light and dark themes.
-- The dialog opens with the translated title, closes with X, Escape and the component's `close`, and does not close on mask click.
-- Switching rooms with the dialog open closes it.
-- After the dialog inserts a card, the draft shows a `[kind]` chip at the caret, and sending shows the card inside the message text.
+- Activating the action calls the test plugin's handler, which opens its own modal.
+- Switching rooms with that modal open aborts the signal and the plugin closes it.
+- After the plugin inserts a card, the draft shows a `[kind]` chip at the caret, and sending shows the card inside the message text.
 - Two browser sessions in the same room see a card's published data change at the same time.
 - Disabling the plugin and reloading shows `[kind]` in place of the card.
 - Switching the panel locale updates the action tooltip and the plugin component text without a reload.

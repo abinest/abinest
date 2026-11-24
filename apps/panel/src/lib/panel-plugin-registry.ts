@@ -36,14 +36,14 @@ export interface SetupBundle {
 export interface SetupRegistrations {
   /** Passed to the plugin as `ctx.slots`. */
   slots: { register(slot: string, component: Component): void };
-  composer: { registerAction<C extends Component>(action: PanelComposerAction<C>): void };
+  composer: { registerAction(action: PanelComposerAction): void };
   embeds: { registerRenderer<C extends Component>(renderer: PanelEmbedRenderer<C>): void };
   i18n: { register(catalogs: PluginCatalogs): void };
   /** Seals the buffers and returns them, or null when any registration was invalid. */
   finish(): SetupBundle | null;
 }
 
-const ACTION_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ACTION_ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const ACTION_ID_MAX = 64;
 const COMPOSER_ROOM_KINDS: readonly string[] = ["CHAT", "GROUP"];
 
@@ -122,15 +122,14 @@ export function createSetupRegistrations(pluginId: string): SetupRegistrations {
         if (!isNonEmptyString(action.label)) {
           fail(`composer action "${String(id)}" needs a label`);
         }
-        const dialog: unknown = action.dialog;
-        if (!isRecord(dialog) || !isNonEmptyString(dialog.title)) {
-          fail(`composer action "${String(id)}" needs a dialog title`);
+        if (!action.icon) {
+          fail(`composer action "${String(id)}" needs an icon`);
         }
-        if (!action.icon || !isRecord(dialog) || !dialog.component) {
-          fail(`composer action "${String(id)}" needs an icon and a dialog component`);
+        if (typeof action.onActivate !== "function") {
+          fail(`composer action "${String(id)}" needs an onActivate function`);
         }
-        // Safe: the conditional prop check on `C` only constrains the plugin's call site; the stored shape is read as plain components.
-        actions.push(input as unknown as PanelComposerAction);
+        // Safe: every field the host reads was checked above.
+        actions.push(input);
       },
     },
     embeds: {

@@ -21,6 +21,7 @@ const props = withDefaults(
     error?: string | null;
     editingPreview?: string | null;
     mentionLabels?: Readonly<Record<string, string>>;
+    embedKinds?: Readonly<Record<string, string>>;
     dismissible?: boolean;
   }>(),
   {
@@ -28,6 +29,7 @@ const props = withDefaults(
     error: null,
     editingPreview: null,
     mentionLabels: () => ({}),
+    embedKinds: () => ({}),
     dismissible: false,
   },
 );
@@ -216,6 +218,7 @@ function onEscape(): void {
       :disabled="busy"
       :attachments-enabled="attachmentsEnabled && !uploading"
       :mention-labels="mentionLabels"
+      :embed-kinds="embedKinds"
       @files="onFiles"
       @escape="onEscape"
     >

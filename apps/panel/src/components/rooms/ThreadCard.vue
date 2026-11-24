@@ -62,6 +62,7 @@ const editTitle = ref("");
 const editBody = ref("");
 const editPreview = ref<string | null>(null);
 const editMentionLabels = ref<Record<string, string>>({});
+const editEmbedKinds = ref<Record<string, string>>({});
 const editError = ref<string | null>(null);
 const stashReplyBody = ref("");
 const stashReplyOpen = ref(false);
@@ -209,6 +210,10 @@ function authorLabel(author: { name: string | null; email: string }): string {
   return author.email;
 }
 
+function embedKindMap(embeds: readonly { id: string; kind: string }[]): Record<string, string> {
+  return Object.fromEntries(embeds.map((embed) => [embed.id, embed.kind]));
+}
+
 function mentionLabelMap(mentions: MessageMentionView[]): Record<string, string> {
   const map: Record<string, string> = {};
   for (const mention of mentions) {
@@ -227,6 +232,7 @@ function leaveEdit(restoreStash: boolean): void {
   editBody.value = "";
   editPreview.value = null;
   editMentionLabels.value = {};
+  editEmbedKinds.value = {};
   editError.value = null;
   if (restoreStash) {
     body.value = stashReplyBody.value;
@@ -249,6 +255,7 @@ function startRootEdit(): void {
   editTarget.value = { kind: "root", id: props.thread.id };
   editTitle.value = props.thread.title ?? "";
   editMentionLabels.value = mentionLabelMap(props.thread.mentions);
+  editEmbedKinds.value = embedKindMap(props.thread.embeds);
   editBody.value = props.thread.body;
   editPreview.value = messagePreview(
     props.thread.title ?? props.thread.body,
@@ -268,6 +275,7 @@ function startReplyEdit(reply: Message): void {
   editTarget.value = { kind: "reply", id: reply.id };
   editTitle.value = "";
   editMentionLabels.value = mentionLabelMap(reply.mentions);
+  editEmbedKinds.value = embedKindMap(reply.embeds);
   editBody.value = reply.body;
   editPreview.value = messagePreview(reply.body, editMentionLabels.value);
   editError.value = null;
@@ -379,6 +387,7 @@ function onRootEditSubmit(value: {
           :error="editError"
           :editing-preview="editPreview"
           :mention-labels="editMentionLabels"
+          :embed-kinds="editEmbedKinds"
           @submit="onRootEditSubmit"
           @cancel="leaveEdit(true)"
         />
@@ -545,6 +554,7 @@ function onRootEditSubmit(value: {
             :editing-preview="editingReplyId ? editPreview : null"
             :editing-has-attachments="editingReplyHasAttachments"
             :mention-labels="editMentionLabels"
+            :embed-kinds="editEmbedKinds"
             :submit-label="editingReplyId ? t('rooms.saveEdit') : t('rooms.reply')"
             @submit="onSubmit"
             @cancel="leaveEdit(true)"

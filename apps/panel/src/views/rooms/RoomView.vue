@@ -206,6 +206,7 @@ function personLabel(person: MessageAuthor | null): string {
       :focus-message-id="focusMessageId"
       :mentions-enabled="mentionsEnabled"
       :commands-enabled="commandsEnabled"
+      :room-kind="room?.kind ?? null"
     />
     <ThreadDetail
       v-else-if="showRoom && isThreadRoom && !focusError && focusedQuery.data.value"

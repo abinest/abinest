@@ -4,6 +4,7 @@ import {
   type MessageMentionView,
   messagePreview,
   type MessageReplyTo,
+  type RoomKind,
 } from "@abinest/contracts";
 import { PencilIcon, ReplyIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
@@ -38,12 +39,14 @@ const props = withDefaults(
     focusMessageId?: string | null;
     mentionsEnabled?: boolean;
     commandsEnabled?: boolean;
+    roomKind?: RoomKind | null;
   }>(),
   {
     readOnly: false,
     focusMessageId: null,
     mentionsEnabled: true,
     commandsEnabled: false,
+    roomKind: null,
   },
 );
 
@@ -63,6 +66,7 @@ const editingPreview = ref<string | null>(null);
 const editingHasAttachments = ref(false);
 const editBody = ref("");
 const editMentionLabels = ref<Record<string, string>>({});
+const editEmbedKinds = ref<Record<string, string>>({});
 const stashBody = ref("");
 const editError = ref<string | null>(null);
 const quoteTarget = ref<{
@@ -503,6 +507,10 @@ async function loadNewer(): Promise<void> {
   await newerQuery.fetchNextPage();
 }
 
+function embedKindMap(embeds: readonly { id: string; kind: string }[]): Record<string, string> {
+  return Object.fromEntries(embeds.map((embed) => [embed.id, embed.kind]));
+}
+
 function mentionLabelMap(mentions: MessageMentionView[]): Record<string, string> {
   const map: Record<string, string> = {};
   for (const mention of mentions) {
@@ -521,6 +529,7 @@ function leaveEdit(restoreStash: boolean): void {
   editingHasAttachments.value = false;
   editBody.value = "";
   editMentionLabels.value = {};
+  editEmbedKinds.value = {};
   editError.value = null;
   if (restoreStash) {
     body.value = stashBody.value;
@@ -538,6 +547,7 @@ function startEdit(message: Message): void {
   }
   editingId.value = message.id;
   editMentionLabels.value = mentionLabelMap(message.mentions);
+  editEmbedKinds.value = embedKindMap(message.embeds);
   editingPreview.value = messagePreview(message.body, editMentionLabels.value);
   editingHasAttachments.value = message.attachments.length > 0;
   editBody.value = message.body;
@@ -908,6 +918,8 @@ function openQuotePermalink(parentId: string): void {
           :mentions-enabled="mentionsEnabled"
           :commands-enabled="commandsEnabled"
           :mention-labels="editMentionLabels"
+          :embed-kinds="editEmbedKinds"
+          :room-kind="roomKind"
           :submit-label="editingId ? t('rooms.saveEdit') : t('rooms.send')"
           @submit="onSubmit"
           @cancel="onCancelComposer"

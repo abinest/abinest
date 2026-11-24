@@ -20,7 +20,7 @@ A reference stored in a message body MUST be written as `<kind:id>`. `kind` MUST
 ## ADDED Requirements
 
 ### Requirement: Plugin tokens are inserted only by the host
-The composer MUST store a `plugin` token only for an embed that a composer action dialog inserted into the draft. Typed `<plugin:id>` text MUST be stored in an escaped form like other typed token text. In the editor, an inserted or loaded plugin token MUST show as one atomic chip labelled with the embed kind in brackets, and MUST serialize back to the same `<plugin:id>` token.
+The composer MUST store a `plugin` token only for an embed that a composer action handler inserted into the draft. Typed `<plugin:id>` text MUST be stored in an escaped form like other typed token text. In the editor, an inserted or loaded plugin token MUST show as one atomic chip labelled with the embed kind in brackets, and MUST serialize back to the same `<plugin:id>` token.
 
 #### Scenario: Typed plugin text stays text
 - **WHEN** a member types the characters `<plugin:cm3x>` into a chat composer outside code and sends

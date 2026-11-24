@@ -41,21 +41,6 @@ export interface PluginApi {
 /** Room kinds that can host a composer action; the other kinds have no embeds. */
 export type PanelComposerRoomKind = Extract<PanelRoomKind, "CHAT" | "GROUP">;
 
-/** Props the host passes to a composer action's dialog component. */
-export interface PanelComposerDialogProps {
-  roomId: string;
-  roomKind: PanelComposerRoomKind;
-}
-
-/**
- * Events a dialog component can emit. `insert` hands the host an embed id (from `embeds.create`);
- * the host closes the dialog and puts the card into the member's draft.
- */
-export interface PanelComposerDialogEmits {
-  close: [];
-  insert: [embedId: string];
-}
-
 /** Props the host passes to an embed renderer. */
 export interface PanelEmbedRendererProps {
   embedId: string;
@@ -67,24 +52,36 @@ export interface PanelEmbedRendererProps {
   data: Readonly<Record<string, unknown>> | null;
 }
 
-export type PanelComposerDialogComponent<C extends Component = Component> =
-  PanelComposerDialogProps extends ComponentPropsOf<C> ? C : never;
-
 export type PanelEmbedRendererComponent<C extends Component = Component> =
   PanelEmbedRendererProps extends ComponentPropsOf<C> ? C : never;
 
-export interface PanelComposerAction<C extends Component = Component> {
-  /** Lowercase letters, digits and single hyphens, 1 to 64 characters; unique within the plugin. */
+/**
+ * What the host passes when a member activates a composer action: the plugin's runtime context
+ * (`api`, `t`, `locale`, ...) plus the room. The plugin mounts its own UI, such as a modal, and
+ * owns its focus, Escape handling and unmounting.
+ */
+export type PanelComposerActivation = PanelPluginRuntimeCtx & {
+  readonly roomId: string;
+  readonly roomKind: PanelComposerRoomKind;
+  /**
+   * Puts a card chip for an embed id (from `embeds.create`) into the member's draft, at the
+   * caret or at the end. Returns false, and changes nothing, for an id that cannot sit in a
+   * token or after `signal` aborted. It never sends the message.
+   */
+  insert(embedId: string): boolean;
+  /** Aborted when the member switches rooms or the composer goes away; close your UI then. */
+  readonly signal: AbortSignal;
+};
+
+export interface PanelComposerAction {
+  /** Lowercase letters, digits and single hyphens, starting with a letter; 1 to 64 characters; unique within the plugin. */
   id: string;
   /** Key in the plugin's catalog, used as the control's tooltip and accessible name. */
   label: string;
   icon: Component;
   roomKinds: readonly PanelComposerRoomKind[];
-  dialog: {
-    /** Key in the plugin's catalog. */
-    title: string;
-    component: PanelComposerDialogComponent<C>;
-  };
+  /** Called once per activation. A throw or rejection is logged by the host. */
+  onActivate(activation: PanelComposerActivation): void | Promise<void>;
 }
 
 export interface PanelEmbedRenderer<C extends Component = Component> {
@@ -110,7 +107,7 @@ export type PluginTranslate = (
 
 export interface PanelPluginComposer {
   /** Available only while `setup` runs. */
-  registerAction<C extends Component>(action: PanelComposerAction<C>): void;
+  registerAction(action: PanelComposerAction): void;
 }
 
 export interface PanelPluginEmbeds {

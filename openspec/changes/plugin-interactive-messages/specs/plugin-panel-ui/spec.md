@@ -26,7 +26,7 @@
 - **THEN** the call throws and no catalog is merged
 
 ### Requirement: Slot components can read their plugin context
-A component the host mounts for a plugin (a slot component, a composer action dialog component or an embed renderer) and its descendants MUST be able to read the context of the plugin that registered it (`pluginId`, `version`, `api`, and the translate function and active locale) through the panel SDK. Two plugins' components MUST each see their own context.
+A component the host mounts for a plugin (a slot component or an embed renderer) and its descendants MUST be able to read the context of the plugin that registered it (`pluginId`, `version`, `api`, and the translate function and active locale) through the panel SDK. Two plugins' components MUST each see their own context.
 
 #### Scenario: Component reads its own plugin id
 - **WHEN** hello's header component reads the plugin context
@@ -56,7 +56,7 @@ A component the host mounts for a plugin (a slot component, a composer action di
 - **THEN** the call rejects and no request is sent
 
 ### Requirement: Panel SDK package
-`@abinest/plugin-sdk-panel` MUST export `definePanelPlugin`, the plugin context accessor for components, the plugin translation accessor, the user chip component, and types for the slot ids, slot props, composer actions and their dialog props and `insert` emit, embed renderers and their props, locale catalogs, plugin context and `api` client. It MUST declare `vue` and `naive-ui` as peer dependencies with the ranges the panel uses, and it MUST NOT bundle either. It MUST NOT depend on or bundle `vue-i18n`.
+`@abinest/plugin-sdk-panel` MUST export `definePanelPlugin`, the plugin context accessor for components, the plugin translation accessor, the user chip component, and types for the slot ids, slot props, composer actions and their `onActivate` argument, embed renderers and their props, locale catalogs, plugin context and `api` client. It MUST declare `vue` and `naive-ui` as peer dependencies with the ranges the panel uses, and it MUST NOT bundle either. It MUST NOT depend on or bundle `vue-i18n`.
 
 #### Scenario: Plugin author typechecks slot props
 - **WHEN** a plugin registers a component for `room.header.actions` whose props do not accept `roomId: string`

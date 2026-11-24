@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Lets a panel plugin add a declarative action to the message composer toolbar that opens a host-owned dialog with the plugin's own form component, so plugins can collect structured input without slash commands and place the resulting card into the member's draft.
+Lets a panel plugin add a declarative action to the message composer toolbar. The host draws the control and calls the plugin's handler when a member activates it; the plugin mounts whatever UI it needs, such as its own modal, and hands the resulting card back to be placed in the member's draft.
 
 ## ADDED Requirements
 
 ### Requirement: Panel plugins register composer actions
-During `setup` a panel plugin MAY register composer actions. Each action MUST have an `id` matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` of 1 to 64 characters, a `label` translation key, an `icon` component, a non-empty `roomKinds` list whose items are `CHAT` or `GROUP`, and a `dialog` with a `title` translation key and a `component`. An `id` MUST be unique within the plugin. An invalid or duplicate action MUST discard all of that plugin's registrations.
+During `setup` a panel plugin MAY register composer actions. Each action MUST have an `id` matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` of 1 to 64 characters, a `label` translation key, an `icon` component, a non-empty `roomKinds` list whose items are `CHAT` or `GROUP`, and an `onActivate` function. An `id` MUST be unique within the plugin. An invalid or duplicate action MUST discard all of that plugin's registrations.
 
 #### Scenario: Valid action is committed
-- **WHEN** plugin `poll` registers action `create-poll` for room kinds `CHAT` and `GROUP` with a label key, an icon and a dialog
+- **WHEN** plugin `poll` registers action `create-poll` for room kinds `CHAT` and `GROUP` with a label key, an icon and an `onActivate` function
 - **THEN** after `setup` settles the action is available to composers
 
 #### Scenario: Unsupported room kind fails setup
@@ -19,6 +19,10 @@ During `setup` a panel plugin MAY register composer actions. Each action MUST ha
 
 #### Scenario: Duplicate id fails setup
 - **WHEN** a plugin registers two actions with id `create-poll`
+- **THEN** none of that plugin's registrations are kept
+
+#### Scenario: Missing handler fails setup
+- **WHEN** a plugin registers an action without an `onActivate` function
 - **THEN** none of that plugin's registrations are kept
 
 ### Requirement: Compact composer shows actions for its room kind
@@ -41,52 +45,52 @@ The compact composer of a room MUST show, in the format icon row after the attac
 - **THEN** the composer renders exactly as it did before this change
 
 ### Requirement: Action controls follow the composer disabled state
-An action control MUST be disabled whenever the composer is disabled, including for an archived room. A disabled control MUST NOT open its dialog.
+An action control MUST be disabled whenever the composer is disabled, including for an archived room. A disabled control MUST NOT call the action handler.
 
 #### Scenario: Archived room disables the action
 - **WHEN** a member views the composer of an archived `CHAT` room
-- **THEN** the plugin action control is disabled and activating it opens nothing
+- **THEN** the plugin action control is disabled and activating it does not call the handler
 
-### Requirement: Activating an action opens a host dialog
-Activating an action control MUST open one host-owned modal dialog titled with the translated `dialog.title` and mount the plugin `dialog.component` inside it with the plugin context. The component MUST receive props `roomId` and `roomKind` for the composer's room. The dialog MUST close when the member uses its close control, presses Escape, or the component emits `close`. Clicking outside the dialog MUST NOT close it. Closing MUST unmount the component. Closing without an `insert` MUST NOT change the composer draft.
+### Requirement: Activating an action calls the plugin handler
+Activating an action control MUST call the action's `onActivate` once with one argument holding the plugin context (`pluginId`, `version`, `api`, the translate function and the active locale), the composer's `roomId` and `roomKind`, an `insert` function, and an `AbortSignal`. The host MUST NOT open a dialog or mount any plugin UI itself; the plugin mounts, focuses and unmounts whatever UI it needs. A disabled control MUST NOT call the handler. Calling the handler MUST NOT change the composer draft.
 
-#### Scenario: Dialog mounts the plugin form
+#### Scenario: Handler receives the room
 - **WHEN** a member activates the poll control in `CHAT` room `r1`
-- **THEN** a dialog opens with the translated title and the plugin component receives `roomId` `r1` and `roomKind` `CHAT`
+- **THEN** `onActivate` is called once with `roomId` `r1`, `roomKind` `CHAT`, the plugin's context, `insert` and a signal that is not aborted
 
-#### Scenario: Component closes the dialog
-- **WHEN** the plugin component emits `close`
-- **THEN** the dialog closes and the component is unmounted
+#### Scenario: Draft survives activation
+- **WHEN** a member has typed a draft and activates the control
+- **THEN** the composer still holds the same draft until `insert` is called
 
-#### Scenario: Draft survives the dialog
-- **WHEN** a member has typed a draft, opens the dialog and closes it
-- **THEN** the composer still holds the same draft
-
-### Requirement: Dialog inserts an embed into the draft
-The dialog component MAY emit `insert` with an embed id. The host MUST then close the dialog, insert one plugin token chip for that id at the composer caret (or at the end of the draft when the editor has no caret), keep the rest of the draft, and move focus back to the composer. The host MUST NOT send the message. The plugin token is validated when the member sends, under the message write rules. An `insert` with a value that does not follow the inline token id grammar MUST be ignored and logged, and MUST close the dialog without changing the draft.
+### Requirement: Handler inserts an embed into the draft
+The `insert` function MUST take an embed id. When the id follows the inline token id grammar the host MUST insert one plugin token chip for it at the composer caret (or at the end of the draft when the editor has no caret), keep the rest of the draft, move focus back to the composer, and return `true`. The host MUST NOT send the message. The plugin token is validated when the member sends, under the message write rules. A value that does not follow the grammar MUST be ignored and logged, MUST NOT change the draft, and `insert` MUST return `false`. After the signal is aborted, `insert` MUST do nothing and return `false`.
 
 #### Scenario: Created poll lands in the draft
-- **WHEN** a member has typed `Where should we eat?`, opens the poll dialog and the component emits `insert` with `cm3x`
-- **THEN** the dialog closes, the draft holds `Where should we eat?` followed by a `[poll]` chip, and no message is sent
+- **WHEN** a member has typed `Where should we eat?` and the plugin calls `insert("cm3x")`
+- **THEN** the draft holds `Where should we eat?` followed by a `[poll]` chip, `insert` returns `true` and no message is sent
 
 #### Scenario: Member sends the draft
 - **WHEN** the member then sends that draft in the room that embed `cm3x` belongs to
 - **THEN** the stored body is `Where should we eat? <plugin:cm3x>`
 
 #### Scenario: Invalid id is ignored
-- **WHEN** the component emits `insert` with `bad id`
-- **THEN** the dialog closes, the draft is unchanged and the error is logged
+- **WHEN** the plugin calls `insert("bad id")`
+- **THEN** the draft is unchanged, the error is logged and `insert` returns `false`
 
-### Requirement: Dialog closes when the room changes
-When the member switches to another room while an action dialog is open, the dialog MUST close and unmount the component before the new room renders its composer.
+### Requirement: Handler lifetime ends with the composer's room
+The host MUST abort the signal it gave to a handler call when the member switches to another room or the composer unmounts. A handler that mounted UI is responsible for closing it when the signal aborts.
 
-#### Scenario: Room switch closes the dialog
-- **WHEN** a member opens the poll dialog in room A and then switches to room B
-- **THEN** the dialog is closed and no plugin component holds room A's id
+#### Scenario: Room switch aborts the signal
+- **WHEN** a member activates the poll control in room A and then switches to room B
+- **THEN** the signal from that call is aborted and a later `insert` from that call does nothing
 
-### Requirement: Dialog component failure is isolated
-If the dialog component throws during setup, render or a lifecycle hook, the host MUST log the error to the console, close the dialog, and keep the composer and the page usable.
+### Requirement: Handler failure is isolated
+If `onActivate` throws or returns a promise that rejects, the host MUST log the error to the console and keep the composer and the page usable.
 
-#### Scenario: Throwing form
-- **WHEN** a plugin dialog component throws while rendering
-- **THEN** the dialog closes, the error is logged and the member can keep typing in the composer
+#### Scenario: Throwing handler
+- **WHEN** a plugin's `onActivate` throws
+- **THEN** the error is logged and the member can keep typing in the composer
+
+#### Scenario: Rejecting handler
+- **WHEN** a plugin's `onActivate` returns a promise that rejects
+- **THEN** the error is logged and the composer stays usable

@@ -46,24 +46,28 @@ const needsUnknownProp = defineComponent({
 // @ts-expect-error the host does not pass `extra`
 ctx.embeds.registerRenderer({ kind: "poll", component: needsUnknownProp });
 
-const dialog = defineComponent({
-  props: { roomId: { type: String, required: true }, roomKind: String },
-  emits: ["close", "insert"],
-  setup: () => () => null,
-});
+const icon = defineComponent({ setup: () => () => null });
 ctx.composer.registerAction({
   id: "create-poll",
   label: "action.create",
-  icon: dialog,
+  icon,
   roomKinds: ["CHAT", "GROUP"],
-  dialog: { title: "dialog.title", component: dialog },
+  onActivate: ({ roomId, insert, signal, t }) => {
+    void roomId;
+    void t;
+    signal.addEventListener("abort", () => undefined);
+    insert("cm3x");
+  },
 });
 
 ctx.composer.registerAction({
   id: "create-poll",
   label: "action.create",
-  icon: dialog,
+  icon,
   // @ts-expect-error PRIVATE rooms have no embeds
   roomKinds: ["PRIVATE"],
-  dialog: { title: "dialog.title", component: dialog },
+  onActivate: () => undefined,
 });
+
+// @ts-expect-error an action needs a handler
+ctx.composer.registerAction({ id: "x", label: "x", icon, roomKinds: ["CHAT"] });
