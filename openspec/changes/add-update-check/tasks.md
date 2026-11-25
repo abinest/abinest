@@ -45,11 +45,16 @@
 
 ## 5. Integration checks and docs
 
-- [ ] 5.1 Run `pnpm exec turbo run lint typecheck test --filter @abinest/contracts --filter @abinest/api --filter @abinest/panel` and `pnpm exec turbo run build --filter @abinest/contracts --filter @abinest/api --filter @abinest/panel`. Verify that all pass.
-- [ ] 5.2 Run `openspec validate add-update-check --strict` and verify that it passes.
-- [ ] 5.3 Update `abinest/docs` or, if that repo is not in the session, list the pages in the PR description:
+- [x] 5.1 Run `pnpm exec turbo run lint typecheck test --filter @abinest/contracts --filter @abinest/api --filter @abinest/panel` and `pnpm exec turbo run build --filter @abinest/contracts --filter @abinest/api --filter @abinest/panel`. Verify that all pass.
+  Result on 2026-11-26: typecheck, test and build pass for all three packages (contracts 92, API 766 + 59, panel 128 + 36 tests). Lint passes for `@abinest/contracts` and for every file this change touches. Package lint for `@abinest/api` and `@abinest/panel` fails only on these existing problems in files this branch does not modify (`git diff main...HEAD` lists none of them):
+  - `@abinest/api`, 44 problems (40 errors, 4 warnings), mostly `no-unsafe-*` and `require-await`: `src/auth/auth.controller.ts`, `src/auth/guards/csrf.guard.ts`, `src/auth/guards/session.guard.ts`, `src/image-process/image-profiles.ts`, `src/realtime/presence.service.ts`, `src/realtime/rooms.gateway.ts`, `test/auth/auth.service.spec.ts`, `test/auth/session.service.spec.ts`, `test/files/files.service.spec.ts`, `test/image-process/image-process.service.spec.ts`.
+  - `@abinest/panel`, 4 problems (1 error, 3 warnings): `src/components/person/PersonHotspot.vue:35` (`'window' is not defined`, `no-undef`), plus `no-unnecessary-condition` warnings in `test/lib/pending-files.spec.ts` and `test/lib/room-mute.spec.ts`.
+- [x] 5.2 Run `openspec validate add-update-check --strict` and verify that it passes.
+- [x] 5.3 Update `abinest/docs` or, if that repo is not in the session, list the pages in the PR description:
   - `reference/environment-variables.md`: add `UPDATE_CHECK_ENABLED`, its default, and the outbound request it controls.
   - `self-hosting/upgrading.md`: the admin banner and how to disable it.
   - Re-copy `public/self-hosting/docker-compose.yml`, `stack.yml`, `compose.example.env`, and `swarm.example.env` from `infra/docker/`.
 
   Verify that each listed page mentions `UPDATE_CHECK_ENABLED`.
+
+  Done in the local `abinest/docs` checkout (uncommitted). The Compose and Swarm copies keep their docs-specific headers, and only the body was re-copied from `infra/docker`. `vitepress build` passes.
