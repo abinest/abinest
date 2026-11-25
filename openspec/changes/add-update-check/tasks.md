@@ -16,20 +16,20 @@
 
 ## 3. Update check in the API
 
-- [ ] 3.1 Add `UPDATE_CHECK_ENABLED: boolFromEnv("true")` to `env.schema.ts` and an `updateCheckEnabled` getter to `AppConfigService`. Verify with `test/config/env.schema.spec.ts` cases: unset → `true`, `"false"` → `false`, `"yes"` → validation error.
-- [ ] 3.2 Add `semver` and `@types/semver` to `@abinest/api` with `pnpm --filter @abinest/api add semver` and `pnpm --filter @abinest/api add -D @types/semver`. Verify that `pnpm install` leaves the lockfile consistent.
-- [ ] 3.3 Implement `apps/api/src/system/update-check.service.ts` per design D1–D4:
-  - injected `SYSTEM_UPDATE_FETCH` and clock;
+- [x] 3.1 Add `UPDATE_CHECK_ENABLED: boolFromEnv("true")` to `env.schema.ts` and an `updateCheckEnabled` getter to `AppConfigService`. Verify with `test/config/env.schema.spec.ts` cases: unset → `true`, `"false"` → `false`, `"yes"` → validation error.
+- [x] 3.2 Add `semver` and `@types/semver` to `@abinest/api` with `pnpm --filter @abinest/api add semver` and `pnpm --filter @abinest/api add -D @types/semver`. Verify that `pnpm install` leaves the lockfile consistent.
+- [x] 3.3 Implement `apps/api/src/system/update-check.service.ts` per design D1–D4:
+  - injected `SYSTEM_UPDATE_FETCH`, `SYSTEM_CORE_VERSION`, and the Nest `CACHE_MANAGER` (`CacheModule.register()` in `SystemModule`);
   - fixed `abinest/abinest` `releases/latest` URL, 5 s timeout, no `Authorization` header;
   - feature-local Zod release schema in `system.types.ts` or `dto/`;
   - tag normalization;
   - skips for disabled, development, and prerelease `current`;
-  - 24 h freshness, shared in-flight request, last-good fallback, and a 15 min failure cooldown.
+  - cache keys for the 24 h fresh result, the never-expiring last-good result, and a 15 min failure marker; plus a shared in-flight request.
 
   Running version comes from `findPackageVersion(__dirname, "@abinest/api")`. Verify with `test/system/update-check.service.spec.ts` covering every `system-update-check` scenario: newer, same, ahead, `1.9.0` vs `1.10.0`, `v` tag, non-semver tag, disabled, development, snapshot, fresh reuse, stale refresh, concurrent sharing, failure with and without last good, no auth header with `PLUGIN_REGISTRY_TOKEN` set, and no request at construction.
-- [ ] 3.4 Add `SystemController` (`GET /system/update`, `@Roles("ADMIN")`) and `SystemModule`, and register the module in `app.module.ts`. Verify with `test/system/system.controller.spec.ts` (delegation) and an e2e or guard test showing `401` anonymous, `403` `USER`, and `200` `ADMIN`.
-- [ ] 3.5 Add `bruno/system/folder.bru` and `bruno/system/update.bru` asserting `200` and the `status` / `current` properties. Verify the files exist and follow the collection's `{{baseUrl}}` convention.
-- [ ] 3.6 Add `UPDATE_CHECK_ENABLED` (commented, default `true`) to `apps/api/.env.example`, and as `${UPDATE_CHECK_ENABLED:-true}` to `infra/docker/compose/docker-compose.yml` and `infra/docker/swarm/stack.yml`. Verify with `docker compose -f infra/docker/compose/docker-compose.yml config --quiet` if Docker is available, otherwise by a YAML parse.
+- [x] 3.4 Add `SystemController` (`GET /system/update`, `@Roles("ADMIN")`) and `SystemModule`, and register the module in `app.module.ts`. Verify with `test/system/system.controller.spec.ts` (delegation) and an e2e or guard test showing `401` anonymous, `403` `USER`, and `200` `ADMIN`.
+- [x] 3.5 Add `bruno/system/folder.bru` and `bruno/system/update.bru` asserting `200` and the `status` / `current` properties. Verify the files exist and follow the collection's `{{baseUrl}}` convention.
+- [x] 3.6 Add `UPDATE_CHECK_ENABLED` (commented, default `true`) to `apps/api/.env.example`, and as `${UPDATE_CHECK_ENABLED:-true}` to `infra/docker/compose/docker-compose.yml` and `infra/docker/swarm/stack.yml`. Verify with `docker compose -f infra/docker/compose/docker-compose.yml config --quiet` if Docker is available, otherwise by a YAML parse.
 
 ## 4. Panel banner
 

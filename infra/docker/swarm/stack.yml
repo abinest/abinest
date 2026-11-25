@@ -70,6 +70,8 @@ services:
       PLUGIN_REGISTRY_REPO: ${PLUGIN_REGISTRY_REPO:-abinest/plugin-registry}
       PLUGIN_REGISTRY_TOKEN: ${PLUGIN_REGISTRY_TOKEN:-}
       PLUGIN_REGISTRY_CACHE_TTL_SECONDS: ${PLUGIN_REGISTRY_CACHE_TTL_SECONDS:-300}
+      # Admin update banner; set false for air-gapped installs or forks.
+      UPDATE_CHECK_ENABLED: ${UPDATE_CHECK_ENABLED:-true}
       # Keep false while replicas=1. If you scale api, set true and migrate out-of-band.
       skip_migration: "false"
     volumes:

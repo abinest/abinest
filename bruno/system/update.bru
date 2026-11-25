@@ -1,0 +1,28 @@
+meta {
+  name: Get Update Status
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/system/update
+  body: none
+  auth: none
+}
+
+docs {
+  Admin only. A USER session gets 403. Always 200 for an admin; status is "unknown" when the
+  check is disabled, in development, on a snapshot build, or when GitHub cannot be read.
+}
+
+tests {
+  test("returns the update status", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(["available", "current", "unknown"]).to.include(body.status);
+    expect(body).to.have.property("current");
+    expect(body).to.have.property("latest");
+    expect(body).to.have.property("releaseUrl");
+    expect(body).to.have.property("checkedAt");
+  });
+}

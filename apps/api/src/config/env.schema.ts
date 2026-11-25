@@ -102,6 +102,9 @@ export const envSchema = z
     PLUGIN_REGISTRY_TOKEN: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     PLUGIN_REGISTRY_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).default(300),
 
+    // Admin update check against GitHub Releases of abinest/abinest. Never runs in development.
+    UPDATE_CHECK_ENABLED: boolFromEnv("true"),
+
     // Dev hot reload of plugins. Unset: on in development, off in production and test.
     PLUGINS_WATCH: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
 

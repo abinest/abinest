@@ -34,19 +34,29 @@ Use `GET https://api.github.com/repos/abinest/abinest/releases/latest`. GitHub a
 - A self-hosted `version.json`, as Gitea does: a new artifact to publish and host.
 - The `/releases` list: more data for nothing.
 
-### D2. On-demand check with an in-process state
+### D2. On-demand check with Nest cache state
 
-`UpdateCheckService` holds `lastGood: { latest, releaseUrl, checkedAt } | null`, `lastAttemptAt`, and `inflight?: Promise`. On `getStatus()`:
+`SystemModule` imports `CacheModule.register()`, which is the in-memory store `PluginsModule` already uses. `UpdateCheckService` keeps its state in three cache keys instead of instance fields:
+
+| Key | Value | TTL |
+|---|---|---|
+| `system-update:fresh` | `{ latest, releaseUrl, checkedAt }` | 24 h |
+| `system-update:last-good` | same snapshot | 0 (never expires; replaced on every success) |
+| `system-update:failed` | `true` | 15 min |
+
+On `getStatus()`:
 
 1. If the check is disabled, `NODE_ENV=development`, or `current` has a prerelease suffix, return `unknown` with no I/O.
-2. If `lastGood` is fresh (`now - checkedAt < 24h`), compare and return.
-3. If the last attempt failed less than 15 minutes ago, return `lastGood` or `unknown` without retrying. This cooldown keeps a GitHub outage from turning every admin page load into a request.
-4. Otherwise start or join `inflight`, update `lastGood` on success, and record the attempt time.
+2. If `fresh` is cached, compare and return.
+3. If `failed` is cached, return `last-good` or `unknown` without retrying. This cooldown keeps a GitHub outage from turning every admin page load into a request.
+4. Otherwise start or join the in-flight lookup. On success it writes `fresh` and `last-good` and deletes `failed`. On failure it writes `failed`. Then return `last-good` or `unknown`.
 
-A clock is injected (`() => Date`) so tests can move time.
+`checkedAt` is stored as an ISO string, so the snapshot survives any serializing store. The cache's own expiry handles time, so the service has no clock. Tests use Jest fake timers.
+
+The pending lookup promise is the only instance field. A promise cannot live in a cache store, and it exists only to make concurrent callers share one GitHub request, exactly like `PluginRegistryClient.inflight`.
 
 *Alternatives:*
-- `@nestjs/cache-manager`, as the plugin registry uses: TTL eviction loses the last-good value unless it is kept in a second key. A plain field with explicit timestamps is simpler and easier to test.
+- Plain instance fields with timestamps: replaced at the user's request, to follow the existing cache pattern.
 - A boot-time or interval check: rejected by the spec, which requires on-demand checks.
 
 ### D3. Outbound request hygiene
@@ -123,19 +133,19 @@ sequenceDiagram
     C->>S: getStatus()
     alt disabled / development / prerelease current
         S-->>C: { status: unknown }
-    else lastGood fresh (< 24h)
-        S-->>C: compare(current, lastGood)
-    else failure cooldown (< 15 min since failed attempt)
-        S-->>C: lastGood ? compare : unknown
+    else cache fresh hit (24h TTL)
+        S-->>C: compare(current, fresh)
+    else cache failed hit (15 min TTL)
+        S-->>C: last-good ? compare : unknown
     else refresh (shared in-flight)
         S->>G: GET /repos/abinest/abinest/releases/latest (no auth, 5s timeout)
         alt ok and stable X.Y.Z
             G-->>S: { tag_name, html_url }
-            S->>S: lastGood = { latest, releaseUrl, checkedAt: now }
+            S->>S: cache.set fresh (24h), last-good (no TTL), del failed
         else error / non-2xx / invalid
-            S->>S: record failed attempt, keep lastGood
+            S->>S: cache.set failed (15 min), keep last-good
         end
-        S-->>C: lastGood ? compare : unknown
+        S-->>C: last-good ? compare : unknown
     end
     C-->>P: 200 UpdateStatus
     P->>P: visible = available && latest != dismissed
