@@ -11,7 +11,7 @@
 
 ## 2. Persistence
 
-- [ ] 2.1 Add the `SystemSetting` model (`system_settings`: cuid `id`, unique `key VarChar(120)`, `value Json`, `updatedById String?` with `onDelete: SetNull`, `createdAt`, `updatedAt`) and the `User` back-relation to `schema.prisma`. Generate the migration only with `pnpm --filter @abinest/api db:create-migration -- --name add_system_settings` (needs a reachable database) and do not hand-edit it. Agents never apply migrations. Verify that `prisma-lint` passes, that `db:generate` succeeds, and that the generated SQL creates only `system_settings`, its unique `key` index, and the `SET NULL` foreign key.
+- [x] 2.1 Add the `SystemSetting` model (`system_settings`: cuid `id`, unique `key VarChar(120)`, `value Json`, `updatedById String?` with `onDelete: SetNull` and an index, `createdAt`, `updatedAt`) and the `User` back-relation to `schema.prisma`. Generate the migration only with `pnpm --filter @abinest/api db:create-migration --name add_system_settings` (needs a reachable database) and do not hand-edit it. Agents never apply migrations. Verify that `prisma-lint` passes, that `db:generate` succeeds, and that the generated SQL creates only `system_settings`, its unique `key` index, the `updatedById` index, and the `SET NULL` foreign key.
 
 ## 3. Settings service and API
 

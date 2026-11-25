@@ -63,6 +63,7 @@ model User {
   files             File[]
   preferences       UserPreference[]
   pluginInstall     PluginInstall?
+  systemSettings    SystemSetting[]
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -103,6 +104,21 @@ model UserPreference {
   @@unique([userId, key])
   @@index([userId])
   @@map("user_preferences")
+}
+
+/// Instance-wide settings, one JSON object per group. Groups and defaults live in contracts.
+model SystemSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique @db.VarChar(120)
+  value       Json
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("system_settings")
 }
 
 // In-app (and multi-channel) notification record. Deliveries track per-channel status.

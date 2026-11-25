@@ -7,11 +7,11 @@ Lets admins manage instance-wide settings at runtime instead of through environm
 ## ADDED Requirements
 
 ### Requirement: SystemSetting stores one JSON row per group
-The Prisma schema MUST add a `SystemSetting` model mapped to `system_settings` with `id` (cuid primary key), `key` (`VarChar(120)`, unique), `value` (`Json`), `updatedById` (`String?`), `createdAt` (default now), and `updatedAt`. `updatedById` MUST relate to `User` with `onDelete: SetNull`, and `User` MUST gain only the matching back-relation. The migration MUST be created with the create-only script and MUST NOT backfill rows.
+The Prisma schema MUST add a `SystemSetting` model mapped to `system_settings` with `id` (cuid primary key), `key` (`VarChar(120)`, unique), `value` (`Json`), `updatedById` (`String?`), `createdAt` (default now), and `updatedAt`. `updatedById` MUST be indexed and MUST relate to `User` with `onDelete: SetNull`, and `User` MUST gain only the matching back-relation. The migration MUST be created with the create-only script and MUST NOT backfill rows.
 
 #### Scenario: Table shape after migration
 - **WHEN** the migration is applied
-- **THEN** `system_settings` has `id`, `key`, `value`, `updatedById`, `createdAt`, and `updatedAt`, with a unique constraint on `key`
+- **THEN** `system_settings` has `id`, `key`, `value`, `updatedById`, `createdAt`, and `updatedAt`, with a unique constraint on `key` and an index on `updatedById`
 
 #### Scenario: No rows after deploy
 - **WHEN** the migration is applied to a database with existing users
