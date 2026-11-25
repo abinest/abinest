@@ -11,7 +11,7 @@
 
 ## 2. Preference key in the API
 
-- [x] 2.1 Per design D5a: change `UserPreferencesService.resolve` / `applyPatch` to take `AuthUser`. Load system rows only for admins and map invalid values to `null`. Reject `system.*` keys from non-admins with `FORBIDDEN` before any write. Remove the `/preferences/system` routes and DTO. Verify with `test/preferences/user-preferences.service.spec.ts`: a `USER` document has no system key and its query never asks for one; an `ADMIN` gets no row → `null`, a valid row, and a corrupt row → `null`; an admin single-key upsert; and a `USER` mixed patch → `FORBIDDEN` with no upsert.
+- [x] 2.1 Per design D5a: change `UserPreferencesService.resolve` / `applyPatch` to take `AuthUser`. Load system rows only for admins and map invalid values to `null`. Reject `system.*` keys from non-admins with `AUTH_INSUFFICIENT_ROLE` before any write. Remove the `/preferences/system` routes and DTO. Verify with `test/preferences/user-preferences.service.spec.ts`: a `USER` document has no system key and its query never asks for one; an `ADMIN` gets no row → `null`, a valid row, and a corrupt row → `null`; an admin single-key upsert; and a `USER` mixed patch → `AUTH_INSUFFICIENT_ROLE` with no upsert.
 - [x] 2.2 Bruno: delete `system-get.bru`, `system-update.bru` and `system-update-invalid.bru`. Update `get.bru` and `update.bru` to note that the system key appears only for admins and to round-trip `1.4.0` (the collection runs as the bootstrap admin). Replace `update-system-key-invalid.bru` with a `422` check for `"1.4.0-rc.1"`. Verify the files match the Zod schemas.
 
 ## 3. Update check in the API
@@ -33,15 +33,15 @@
 
 ## 4. Panel banner
 
-- [ ] 4.1 Add `apps/panel/src/api/system.api.ts` (`getUpdateStatus` parsed with `updateStatusSchema`) and `queryKeys.system.update`. Verify with the panel typecheck.
-- [ ] 4.2 Add the `useUpdateBanner()` composable per design D7:
+- [x] 4.1 Add `apps/panel/src/api/system.api.ts` (`getUpdateStatus` parsed with `updateStatusSchema`) and `queryKeys.system.update`. Verify with the panel typecheck.
+- [x] 4.2 Add the `useUpdateBanner()` composable per design D7:
   - admin-gated query with 1 h `staleTime`, no refetch on window focus, no retry;
   - `visible` computed from the status and the shared `queryKeys.preferences` query;
   - dismiss mutation through `PATCH /preferences` that writes `queryKeys.preferences` from the response.
 
   Keep the `visible` rule in a pure helper under `apps/panel/src/lib/` and verify it with `test/lib/update-banner.spec.ts`: available and undismissed, same version dismissed, newer after dismissal, `current`, `unknown`, and loading.
-- [ ] 4.3 Add `components/layout/UpdateBanner.vue` and mount it in `AppLayout.vue` above the `RouterView`. It is a non-closable `NAlert type="info"` with a release-notes `NButton tag="a"` (`target="_blank" rel="noopener noreferrer"`) and a dismiss `NButton` with `loading`. Errors render in the alert via `useErrorMessage()` and success shows `useMessage().success`. Add `en` and `tr` strings. Verify that `test/lib/locales.spec.ts` passes (key parity) and panel lint and typecheck pass.
-- [ ] 4.4 Per design D5b, skip `system.*` keys in `PreferencesView.vue` when building sections, using `isSystemPreferenceKey`. Verify with a panel test on the section builder: an admin document with `system.dismissedUpdateVersion` yields only the appearance and notification sections.
+- [x] 4.3 Add `components/layout/UpdateBanner.vue` and mount it in `AppLayout.vue` above the `RouterView`. It is a non-closable `NAlert type="info"` with a release-notes `NButton tag="a"` (`target="_blank" rel="noopener noreferrer"`) and a dismiss `NButton` with `loading`. Errors render in the alert via `useErrorMessage()` and success shows `useMessage().success`. Add `en` and `tr` strings. Verify that `test/lib/locales.spec.ts` passes (key parity) and panel lint and typecheck pass.
+- [x] 4.4 Per design D5b, skip `system.*` keys in `PreferencesView.vue` when building sections, using `isSystemPreferenceKey`. Verify with a panel test on the section builder: an admin document with `system.dismissedUpdateVersion` yields only the appearance and notification sections.
 
 ## 5. Integration checks and docs
 

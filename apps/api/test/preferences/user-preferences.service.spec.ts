@@ -158,13 +158,13 @@ describe("UserPreferencesService", () => {
       expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundMode]).toBe("SILENT");
     });
 
-    it("refuses a regular user's mixed patch with FORBIDDEN and writes nothing", async () => {
+    it("refuses a regular user's mixed patch with AUTH_INSUFFICIENT_ROLE and writes nothing", async () => {
       await expect(
         service.applyPatch(user, {
           [NOTIFICATION_PREFERENCE_KEYS.soundMode]: "SILENT",
           [key]: "1.4.0",
         }),
-      ).rejects.toMatchObject({ code: ErrorCode.FORBIDDEN });
+      ).rejects.toMatchObject({ code: ErrorCode.AUTH_INSUFFICIENT_ROLE });
       expect(prisma.userPreference.upsert).not.toHaveBeenCalled();
     });
   });

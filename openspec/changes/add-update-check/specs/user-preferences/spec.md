@@ -50,7 +50,7 @@ The dismissed update version MUST be stored as a row in the existing `user_prefe
 - **THEN** the body has no `system.dismissedUpdateVersion` property
 
 ### Requirement: Only admins patch system keys
-`PATCH /preferences` MUST accept `system.dismissedUpdateVersion` from `ADMIN` callers, alone or with user keys, and MUST upsert only the sent keys. A value that is not a stable `X.Y.Z` string MUST be rejected with `422` and `VALIDATION_FAILED`. A body with any `system.*` key from a non-admin MUST be rejected with `403` and `FORBIDDEN`. Rejections MUST change no row.
+`PATCH /preferences` MUST accept `system.dismissedUpdateVersion` from `ADMIN` callers, alone or with user keys, and MUST upsert only the sent keys. A value that is not a stable `X.Y.Z` string MUST be rejected with `422` and `VALIDATION_FAILED`. A body with any `system.*` key from a non-admin MUST be rejected with `403` and `AUTH_INSUFFICIENT_ROLE`. Rejections MUST change no row.
 
 #### Scenario: Admin patches the dismissed version
 - **WHEN** an `ADMIN` sends `PATCH /preferences` with `{"system.dismissedUpdateVersion": "1.4.0"}`
@@ -62,7 +62,7 @@ The dismissed update version MUST be stored as a row in the existing `user_prefe
 
 #### Scenario: Regular user sends a system key
 - **WHEN** a `USER` sends `PATCH /preferences` with `{"notifications.soundMode": "SILENT", "system.dismissedUpdateVersion": "1.4.0"}`
-- **THEN** the system responds with `403` and `FORBIDDEN` and no preference row changes, including `notifications.soundMode`
+- **THEN** the system responds with `403` and `AUTH_INSUFFICIENT_ROLE` and no preference row changes, including `notifications.soundMode`
 
 #### Scenario: Unauthenticated patch
 - **WHEN** a caller without a valid session sends `PATCH /preferences` with the dismissed version

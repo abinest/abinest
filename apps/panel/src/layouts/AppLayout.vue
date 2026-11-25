@@ -19,6 +19,7 @@ import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
+import UpdateBanner from "@/components/layout/UpdateBanner.vue";
 import PersonProfileDialog from "@/components/person/PersonProfileDialog.vue";
 import {
   DIRECTORY_SIDEBAR_MAX_WIDTH,
@@ -132,6 +133,7 @@ onUnmounted(() => {
           </template>
         </NButton>
       </div>
+      <UpdateBanner />
       <NLayoutContent :content-class="layoutContentClass">
         <RouterView v-slot="{ Component, route: viewRoute }">
           <component :is="Component" :key="roomViewKey(viewRoute)" />

@@ -113,6 +113,13 @@ export default {
       tr: "Türkçe",
     },
   },
+  update: {
+    title: "Update available",
+    body: "abinest {latest} is available. This server runs {current}.",
+    releaseNotes: "Release notes",
+    dismiss: "Dismiss",
+    dismissed: "Update notice for {version} hidden.",
+  },
   person: {
     dialogTitle: "Profile",
     message: "Message",

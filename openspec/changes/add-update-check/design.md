@@ -86,7 +86,7 @@ The fetch is injected through a `SYSTEM_UPDATE_FETCH` token that defaults to the
 There is no separate endpoint. `PreferencesController` passes the caller's `AuthUser` to `resolve(user)` and `applyPatch(user, patch)`.
 
 - `resolve` reads `PREFERENCE_KEYS` rows, plus `SYSTEM_PREFERENCE_KEY_LIST` rows when `hasRequiredUserRole(user.role, ["ADMIN"])`. Admins get the system fields (null when missing or invalid). Non-admins never get a system key, because the query never loads those rows.
-- `applyPatch` rejects any `system.*` key from a non-admin with `AppException(ErrorCode.FORBIDDEN)` before writing anything. Otherwise it upserts the sent user keys and, for admins, the sent system keys. A mixed body from a non-admin changes no row.
+- `applyPatch` rejects any `system.*` key from a non-admin with `AppException(ErrorCode.AUTH_INSUFFICIENT_ROLE)`, the code `RolesGuard` uses, before writing anything. Otherwise it upserts the sent user keys and, for admins, the sent system keys. A mixed body from a non-admin changes no row.
 
 The role decision lives in the service, so any future caller gets the same filtering without depending on a route guard.
 
@@ -151,7 +151,7 @@ sequenceDiagram
     P->>P: visible = available && latest != dismissed
     opt admin clicks Dismiss
         P->>PR: PATCH /preferences { "system.dismissedUpdateVersion": latest }
-        PR->>PR: service: FORBIDDEN unless ADMIN, upsert system key
+        PR->>PR: service: AUTH_INSUFFICIENT_ROLE unless ADMIN, upsert system key
         PR-->>P: preferences document
         P->>P: setQueryData(preferences), banner hides, success message
     end

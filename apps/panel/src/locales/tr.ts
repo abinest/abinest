@@ -115,6 +115,13 @@ const tr: MessageSchema = {
       tr: "Türkçe",
     },
   },
+  update: {
+    title: "Güncelleme mevcut",
+    body: "abinest {latest} yayımlandı. Bu sunucu {current} sürümünü çalıştırıyor.",
+    releaseNotes: "Sürüm notları",
+    dismiss: "Gizle",
+    dismissed: "{version} güncelleme bildirimi gizlendi.",
+  },
   person: {
     dialogTitle: "Profil",
     message: "Mesaj gönder",

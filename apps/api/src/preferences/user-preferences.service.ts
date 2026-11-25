@@ -122,7 +122,7 @@ export class UserPreferencesService {
   async applyPatch(user: AuthUser, patch: UpdatePreferencesInput): Promise<UserPreferences> {
     const admin = isAdmin(user);
     if (!admin && Object.keys(patch).some(isSystemPreferenceKey)) {
-      throw new AppException(ErrorCode.FORBIDDEN, {
+      throw new AppException(ErrorCode.AUTH_INSUFFICIENT_ROLE, {
         detail: "System preferences can be changed by admins only.",
       });
     }

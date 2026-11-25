@@ -9,6 +9,7 @@ import { queryKeys } from "@/api/query-keys";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import PreferenceFamily from "@/components/preferences/PreferenceFamily.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { preferenceFamilyIds } from "@/lib/preference-families";
 
 const { t } = useI18n();
 const { messageFor } = useErrorMessage();
@@ -25,10 +26,7 @@ const families = computed(() => {
   if (!data) {
     return [];
   }
-  const ids = [...new Set(Object.keys(data).map(familyOf))].sort(
-    (left, right) => familyRank(left) - familyRank(right),
-  );
-  return ids.map((id) => ({ id, label: familyLabel(id) }));
+  return preferenceFamilyIds(Object.keys(data)).map((id) => ({ id, label: familyLabel(id) }));
 });
 
 watch(
@@ -44,21 +42,6 @@ watch(
 const selectedFamily = computed(() =>
   families.value.find((family) => family.id === selected.value),
 );
-
-function familyOf(key: string): string {
-  const dot = key.indexOf(".");
-  return dot === -1 ? key : key.slice(0, dot);
-}
-
-function familyRank(id: string): number {
-  if (id === "appearance") {
-    return 0;
-  }
-  if (id === "notifications") {
-    return 1;
-  }
-  return 2;
-}
 
 function familyLabel(id: string): string {
   if (id === "appearance") {
