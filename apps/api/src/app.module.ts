@@ -21,6 +21,7 @@ import { SearchModule } from "./search/search.module";
 import { SeedModule } from "./seed/seed.module";
 import { StorageModule } from "./storage/storage.module";
 import { SystemModule } from "./system/system.module";
+import { SystemSettingsModule } from "./system-settings/system-settings.module";
 import { TimesheetModule } from "./timesheet/timesheet.module";
 import { UsersModule } from "./users/users.module";
 import { WorkspacesModule } from "./workspaces/workspaces.module";
@@ -39,6 +40,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     AppConfigModule,
     LoggerAppModule,
     PrismaModule,
+    SystemSettingsModule,
     SeedModule,
     AuthModule,
     PreferencesModule,

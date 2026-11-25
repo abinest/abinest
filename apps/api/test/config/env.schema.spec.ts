@@ -204,3 +204,24 @@ describe("validateEnv update check", () => {
     );
   });
 });
+
+describe("validateEnv SETTINGS_ENCRYPTION_KEY", () => {
+  it("is optional, and an empty string counts as unset", () => {
+    expect(validateEnv(baseEnv).SETTINGS_ENCRYPTION_KEY).toBeUndefined();
+    expect(
+      validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "" }).SETTINGS_ENCRYPTION_KEY,
+    ).toBeUndefined();
+  });
+
+  it("rejects a key shorter than 32 characters", () => {
+    expect(() => validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "k".repeat(16) })).toThrow(
+      /SETTINGS_ENCRYPTION_KEY must be at least 32 characters/,
+    );
+  });
+
+  it("accepts a 32-character key", () => {
+    expect(
+      validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "k".repeat(32) }).SETTINGS_ENCRYPTION_KEY,
+    ).toBe("k".repeat(32));
+  });
+});

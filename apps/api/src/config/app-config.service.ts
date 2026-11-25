@@ -86,6 +86,11 @@ export class AppConfigService {
     return this.config.get("JWT_ACCESS_SECRET", { infer: true });
   }
 
+  /** Key material for secret system settings. Unset when secrets cannot be stored. */
+  get settingsEncryptionKey(): string | undefined {
+    return this.config.get("SETTINGS_ENCRYPTION_KEY", { infer: true });
+  }
+
   get sessionTtlDays(): number {
     return this.config.get("SESSION_TTL_DAYS", { infer: true });
   }

@@ -1,0 +1,34 @@
+meta {
+  name: Patch Auth Settings
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/system/settings/auth
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "sessionTtlDays": 7,
+    "sessionIdleHours": 12
+  }
+}
+
+docs {
+  Admin only. Body is any non-empty subset of the group's fields. Secret fields take a string to
+  set or null to clear; omitting them keeps the stored value.
+}
+
+tests {
+  test("returns the resolved group", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({ sessionTtlDays: 7, sessionIdleHours: 12 });
+  });
+}

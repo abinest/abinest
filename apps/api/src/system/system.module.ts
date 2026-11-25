@@ -4,6 +4,7 @@ import { Module } from "@nestjs/common";
 import { findPackageVersion } from "../plugins/host-versions";
 import { type FetchFn } from "../plugins/plugins.types";
 
+import { SystemSettingsController } from "./system-settings.controller";
 import { SystemController } from "./system.controller";
 import {
   SYSTEM_CORE_VERSION,
@@ -13,7 +14,7 @@ import {
 
 @Module({
   imports: [CacheModule.register()],
-  controllers: [SystemController],
+  controllers: [SystemController, SystemSettingsController],
   providers: [
     UpdateCheckService,
     { provide: SYSTEM_UPDATE_FETCH, useValue: globalThis.fetch satisfies FetchFn },
