@@ -1,0 +1,45 @@
+{
+  "name": "@abinest/plugin-sdk-server",
+  "version": "0.1.0",
+  "description": "Server plugin author SDK",
+  "license": "Apache-2.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test \"dist-test/test/**/*.spec.js\"",
+    "clean": "rm -rf dist dist-test"
+  },
+  "dependencies": {
+    "@abinest/contracts": "workspace:*",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.7.0",
+    "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abinest/abinest.git",
+    "directory": "packages/plugin-sdk-server"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

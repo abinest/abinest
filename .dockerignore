@@ -1,0 +1,37 @@
+# Dependencies & caches
+**/node_modules
+**/.pnpm-store
+**/.turbo
+**/dist
+**/.output
+**/.nuxt
+**/.nitro
+**/.data
+coverage
+**/coverage
+.nyc_output
+
+# Local prune output must never enter the build context
+out
+
+# VCS / IDE / agent
+.git
+.github
+.cursor
+.vscode
+.idea
+**/.DS_Store
+
+# Env secrets (examples stay available if needed)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Docs, collections, misc (not part of the runtime graph)
+bruno
+**/*.md
+!packages/**/README.md
+**/CHANGELOG*
+**/*.log
+**/tsconfig.tsbuildinfo
+**/*.tsbuildinfo

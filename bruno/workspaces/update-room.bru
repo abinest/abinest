@@ -1,0 +1,40 @@
+meta {
+  name: Update room
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/projects/{{projectSlug}}/workspaces/{{workspaceSlug}}/rooms/{{roomSlug}}
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+body:json {
+  {
+    "name": "Izinler"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.slug) {
+      bru.setVar("roomSlug", body.slug);
+    }
+  }
+}
+
+tests {
+  test("renames a workspace room", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.name).to.equal("Izinler");
+    expect(body.slug).to.equal("izinler");
+  });
+}

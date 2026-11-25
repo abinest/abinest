@@ -1,0 +1,22 @@
+meta {
+  name: Remove member
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/projects/{{projectSlug}}/members/{{memberUserId}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+tests {
+  test("removes a project member", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

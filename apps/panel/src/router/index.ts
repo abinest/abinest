@@ -1,0 +1,173 @@
+import { type UserRole } from "@abinest/contracts";
+import { createRouter, createWebHistory } from "vue-router";
+
+import { useAuthStore } from "@/stores/auth.store";
+
+declare module "vue-router" {
+  interface RouteMeta {
+    /** When true, unauthenticated visitors are redirected to login. Default for app shell. */
+    requiresAuth?: boolean;
+    /** When true, authenticated visitors are redirected away (login/register). */
+    guestOnly?: boolean;
+    /** Platform role required to enter the route. Checked after authentication. */
+    requiresRole?: UserRole;
+  }
+}
+
+export function isRoomRouteName(name: unknown): boolean {
+  return name === "rooms" || name === "room-message";
+}
+
+export const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    {
+      path: "/auth",
+      component: () => import("@/layouts/AuthLayout.vue"),
+      meta: { guestOnly: true },
+      children: [
+        {
+          path: "login",
+          name: "login",
+          component: () => import("@/views/auth/LoginView.vue"),
+        },
+        {
+          path: "register",
+          name: "register",
+          component: () => import("@/views/auth/RegisterView.vue"),
+        },
+        { path: "", redirect: { name: "login" } },
+      ],
+    },
+    {
+      path: "/join/:token",
+      component: () => import("@/layouts/JoinLayout.vue"),
+      children: [
+        {
+          path: "",
+          name: "project-join",
+          component: () => import("@/views/projects/ProjectJoinView.vue"),
+        },
+      ],
+    },
+    {
+      path: "/",
+      component: () => import("@/layouts/AppLayout.vue"),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: "",
+          name: "dashboard",
+          component: () => import("@/views/DashboardView.vue"),
+        },
+        {
+          path: "profile",
+          name: "profile",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/profile/ProfileView.vue"),
+        },
+        {
+          path: "preferences",
+          name: "preferences",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/preferences/PreferencesView.vue"),
+        },
+        {
+          path: "users",
+          name: "users",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/users/UsersListView.vue"),
+        },
+        {
+          path: "plugins",
+          name: "plugins",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/plugins/PluginsView.vue"),
+        },
+        {
+          path: "users/:id",
+          name: "user-detail",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/users/UserDetailView.vue"),
+        },
+        {
+          path: "projects",
+          name: "projects",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/projects/ProjectsListView.vue"),
+        },
+        {
+          path: "projects/new",
+          name: "project-create",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/projects/ProjectCreateView.vue"),
+        },
+        {
+          path: "time",
+          name: "time",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/projects/ProjectTimeView.vue"),
+        },
+        {
+          path: "projects/:slug/time",
+          redirect: (to) => ({
+            name: "time",
+            query: { project: String(to.params.slug) },
+          }),
+        },
+        {
+          path: "projects/:slug/members",
+          name: "project-members",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/projects/ProjectMembersView.vue"),
+        },
+        {
+          path: "projects/:slug",
+          name: "project-detail",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/projects/ProjectDetailView.vue"),
+        },
+        {
+          path: "rooms/:roomId",
+          name: "rooms",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/rooms/RoomView.vue"),
+        },
+        {
+          path: "rooms/:roomId/messages/:messageId",
+          name: "room-message",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/rooms/RoomView.vue"),
+        },
+      ],
+    },
+    { path: "/:pathMatch(.*)*", redirect: { name: "dashboard" } },
+  ],
+});
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore();
+
+  if (!auth.sessionReady) {
+    await auth.hydrateSession();
+  }
+
+  const needsAuth = to.matched.some((record) => record.meta.requiresAuth);
+  const guestOnly = to.matched.some((record) => record.meta.guestOnly);
+
+  if (needsAuth && !auth.isAuthenticated) {
+    return { name: "login", query: { redirect: to.fullPath } };
+  }
+
+  if (guestOnly && auth.isAuthenticated) {
+    return { name: "dashboard" };
+  }
+
+  const requiredRole = [...to.matched].reverse().find((record) => record.meta.requiresRole)
+    ?.meta.requiresRole;
+  if (requiredRole && auth.user?.role !== requiredRole) {
+    return { name: "dashboard" };
+  }
+
+  return true;
+});

@@ -1,0 +1,21 @@
+meta {
+  name: List Unauthorized
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/plugins
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  bru.setCookie("{{baseUrl}}", "sid", "");
+}
+
+tests {
+  test("rejects unauthenticated plugin list", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

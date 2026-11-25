@@ -1,0 +1,137 @@
+# panel-shell Specification
+
+## Purpose
+
+Defines the panel shell's navigation, light/dark theme and form validation. The appearance comes with the default theme; it carries no utility classes or hand-written visual classes.
+
+## Requirements
+
+### Requirement: Signed-in shell exposes navigation and preferences
+A signed-in user MUST see the application name and an account trigger. The authenticated shell MUST NOT render a top bar. Opening the account menu MUST show navigation for the routes they may open, a control that changes the caller's stored availability, a theme control, a locale control, a control that opens the profile page, and a control that signs them out. The account trigger MUST show the caller's current raw availability through the shared presence indicator, including `INVISIBLE`. The auth screens MUST show the application name, the theme control, and the locale control to a signed-out visitor on those screens and MUST NOT show an availability picker.
+
+#### Scenario: Signed-in shell
+- **WHEN** a signed-in user opens the app shell
+- **THEN** the application name and the account trigger are visible and the shell shows no top bar
+
+#### Scenario: Account menu reaches profile
+- **WHEN** a signed-in user opens the account menu
+- **THEN** the menu includes a control that navigates to the profile page and a control that signs them out
+
+#### Scenario: Preferences sit in the account menu
+- **WHEN** a signed-in user opens the account menu
+- **THEN** the theme control and the locale control are inside that menu
+
+#### Scenario: Account menu changes availability
+- **WHEN** a signed-in user selects `BUSY` in the account menu
+- **THEN** the panel sends the status write, the trigger shows Busy, and the menu stays open
+
+#### Scenario: Auth screen chrome
+- **WHEN** a signed-out visitor opens the login or register screen
+- **THEN** the application name, theme control, and locale control are visible on that screen
+
+
+#### Scenario: Signed-in shell
+- **WHEN** a signed-in user opens the app shell
+- **THEN** the application name and the account trigger are visible and the shell shows no top bar
+
+#### Scenario: Account menu reaches profile
+- **WHEN** a signed-in user opens the account menu
+- **THEN** the menu includes a control that navigates to the profile page and a control that signs them out
+
+#### Scenario: Preferences sit in the account menu
+- **WHEN** a signed-in user opens the account menu
+- **THEN** the theme control and the locale control are inside that menu
+
+#### Scenario: Auth screen chrome
+- **WHEN** a signed-out visitor opens the login or register screen
+- **THEN** the application name, theme control, and locale control are visible on that screen
+
+### Requirement: Theme follows the saved preference or the system
+The panel MUST use light appearance when the saved preference is light and dark appearance when it is dark. When no preference is saved, it MUST follow the system color scheme. Changing the theme control MUST persist the choice in local storage and update the appearance immediately. The light and dark appearances MUST be the component theme defaults, without a custom color palette.
+
+#### Scenario: Saved dark preference
+- **WHEN** the saved theme preference is dark and the user opens the panel
+- **THEN** the panel renders in the default dark appearance
+
+#### Scenario: System preference when unset
+- **WHEN** no theme preference is saved and the system color scheme is light
+- **THEN** the panel renders in the default light appearance
+
+#### Scenario: Toggle persists
+- **WHEN** the user switches the theme control from light to dark
+- **THEN** the panel renders in the default dark appearance and a later visit still uses dark
+
+### Requirement: Navigation collapses below 1024 pixels
+When the viewport width is below 1024 pixels, the side navigation MUST stay hidden until the user opens it from a control at the leading edge of the content frame. That control MUST be the only shell control in the content frame. Opening it MUST show the same navigation entries in an overlay that the user can dismiss. At 1024 pixels and above, the side navigation MUST stay visible beside the page content without an overlay, and that content-frame control MUST be absent.
+
+#### Scenario: Narrow viewport hides navigation
+- **WHEN** a signed-in user views the shell below 1024 pixels wide
+- **THEN** the side navigation is hidden until they open it
+
+#### Scenario: Narrow viewport overlay
+- **WHEN** the user opens navigation below 1024 pixels wide and then dismisses it
+- **THEN** the navigation entries appear in an overlay and disappear after dismissal
+
+#### Scenario: Narrow viewport opens from the content frame
+- **WHEN** a signed-in user below 1024 pixels wide uses the control at the leading edge of the content frame
+- **THEN** the side navigation opens and the content frame shows no other shell control
+
+#### Scenario: Wide viewport keeps navigation
+- **WHEN** a signed-in user views the shell at 1024 pixels wide or more
+- **THEN** the side navigation stays visible beside the content, no overlay is shown, and the content frame has no directory control
+
+### Requirement: Forms block invalid contract input with a locale message
+Login, registration, admin user edit, profile name edit, and password change MUST validate the entered values against the shared request schema before sending the request. Each invalid field MUST show a message in the active locale. The schema's built-in English issue text MUST NOT be shown. A valid submission MUST send the parsed contract values. A blank admin user name MUST be sent as null and MUST be accepted by the form. A blank profile name MUST be sent as null and MUST be accepted by the profile form.
+
+#### Scenario: Login rejects an invalid email
+- **WHEN** the user submits login with an email the login schema rejects
+- **THEN** the email field shows a message in the active locale and no login request is sent
+
+#### Scenario: Registration rejects a short password
+- **WHEN** the user submits registration with a password shorter than the register schema allows
+- **THEN** the password field shows a message in the active locale and no registration request is sent
+
+#### Scenario: User edit rejects an overlong name
+- **WHEN** an admin submits a user name longer than the update schema allows
+- **THEN** the name field shows a message in the active locale and no update request is sent
+
+#### Scenario: Blank user name clears the name
+- **WHEN** an admin submits the user edit form with an empty name and a valid role
+- **THEN** the form sends the name as null and the role as selected
+
+#### Scenario: Profile name rejects an overlong value
+- **WHEN** the user submits a profile name longer than the profile update schema allows
+- **THEN** the name field shows a message in the active locale and no profile update request is sent
+
+#### Scenario: Blank profile name clears the name
+- **WHEN** the user submits the profile name form with an empty name
+- **THEN** the form sends the name as null
+
+#### Scenario: Password change rejects a short new password
+- **WHEN** the user submits a password change with a new password shorter than the change-password schema allows
+- **THEN** the new-password field shows a message in the active locale and no password change request is sent
+
+### Requirement: Signed-in state comes from the cookie session
+The panel MUST decide whether a visitor is signed in from the success or failure of `GET /auth/me`. A `401` MUST send the visitor to login when the route requires auth; the panel MUST NOT attempt a token refresh. The account menu sign-out control MUST call logout, MUST clear client session user state, and MUST leave no access token, refresh token, or session id in `localStorage`, `sessionStorage`, or application state.
+
+#### Scenario: Protected route without a session
+- **WHEN** a visitor opens a protected route and `/auth/me` returns `401`
+- **THEN** the panel redirects to login and does not read an access token from storage
+
+#### Scenario: Sign-out clears the client session
+- **WHEN** a signed-in user signs out from the account menu
+- **THEN** the panel returns them to the auth screens and application state has no user and no auth token
+
+### Requirement: Request failures show the translated error code
+When a panel request fails, the panel MUST show the translated message for the shared error code. It MUST NOT show the raw server detail string.
+
+#### Scenario: Last admin message
+- **WHEN** a role update fails with `USER_LAST_ADMIN`
+- **THEN** the panel shows the active locale message for that code
+
+### Requirement: Screens do not use a utility stylesheet
+The panel MUST lay out and color screens through component props and the default theme. Screen templates MUST NOT depend on a utility-class stylesheet or hand-authored visual classes for spacing, color, or typography. A document-level rule that sets the app root to the viewport height is allowed.
+
+#### Scenario: No utility stylesheet in the panel
+- **WHEN** the panel is built
+- **THEN** it does not include a utility-class stylesheet and its screen templates do not use hand-authored visual classes for spacing, color, or typography

@@ -1,0 +1,120 @@
+# Spec Delta
+
+## Purpose
+
+Defines how a signed-in user manages their own name, profile-owned avatar and password, and sees a profile page in the panel for this. It does not cover another user's avatar or the room face.
+
+## ADDED Requirements
+
+### Requirement: User schema records optional avatar timestamp
+The Prisma `User` model MUST gain an optional nullable `avatarUpdatedAt` field of type `DateTime` with no default. A null value MUST mean the user has no avatar. A non-null value MUST mean avatar object bytes exist for that user and MUST be used as the cache-busting signal for avatar reads. Existing `User` fields, indexes, relations, and cascades MUST remain unchanged except for this added field. The schema MUST NOT add an `avatarFileId`, a `File` relation for avatars, or avatar storage keys on the row. Database schema changes MUST be produced only through the API create-only migration script and MUST NOT be hand-edited. This change MUST NOT include a data backfill. Local and development environments MUST apply the schema by hard-resetting the database rather than migrating historical rows.
+
+#### Scenario: New column shape
+- **WHEN** the schema is applied
+- **THEN** `users` has nullable `avatarUpdatedAt` and no avatar file foreign key
+
+#### Scenario: Null means no avatar
+- **WHEN** a user has never uploaded an avatar
+- **THEN** `avatarUpdatedAt` is null
+
+### Requirement: Caller updates own name
+A signed-in caller MUST be able to update their own `name` through the API. The request body MUST accept `name` as a trimmed string of length 1–120 or null to clear the name. A successful update MUST return the public user including `id`, `email`, `name`, `role`, and `avatarUpdatedAt`, and MUST NOT return a password hash. The update MUST NOT change `email`, `role`, `passwordHash`, or `emailVerified`. A body that omits `name` MUST be rejected with `422` and `VALIDATION_FAILED`. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Name update succeeds
+- **WHEN** a signed-in caller sends a valid name
+- **THEN** the response is the updated public user with that name and unchanged email and role
+
+#### Scenario: Name clear
+- **WHEN** a signed-in caller sends `name: null`
+- **THEN** the stored name is null and the public user returns a null name
+
+#### Scenario: Unauthenticated update
+- **WHEN** a caller without a valid session updates the profile name
+- **THEN** the system responds with `401` and does not change the user
+
+### Requirement: Public user exposes avatarUpdatedAt
+`GET /auth/me` and every successful profile name or avatar mutation response MUST include `avatarUpdatedAt` as an ISO datetime string when set, or null when the user has no avatar. Clients MUST NOT receive storage keys or avatar URLs in the JSON body.
+
+#### Scenario: Me includes avatar stamp
+- **WHEN** a signed-in caller with an avatar requests `GET /auth/me`
+- **THEN** the body includes a non-null `avatarUpdatedAt` and omits storage keys
+
+#### Scenario: Me without avatar
+- **WHEN** a signed-in caller without an avatar requests `GET /auth/me`
+- **THEN** `avatarUpdatedAt` is null
+
+### Requirement: Caller uploads own avatar
+A signed-in caller MUST be able to upload one image as multipart bytes for their avatar. On success the system MUST decode the image, produce exactly the catalog profiles `thumb` and `sm` through the image-process capability, store those webp bytes under stable per-user object keys for those profiles, set `User.avatarUpdatedAt` to the current time, and return the public user. The system MUST NOT create a `File` row. An upload whose MIME type is not `image/jpeg`, `image/png`, `image/gif`, or `image/webp` MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change storage or `avatarUpdatedAt`. An upload larger than 5242880 bytes MUST be rejected with `422` and `VALIDATION_FAILED`. A request with no file part MUST be rejected with `422` and `VALIDATION_FAILED`. When image processing fails, the system MUST reject with `IMAGE_PROCESS_FAILED` and MUST NOT leave a partial avatar or update `avatarUpdatedAt`. A request without a valid session MUST be rejected with `401`. When storage is disabled, the avatar upload route MUST NOT be available.
+
+#### Scenario: Avatar upload succeeds
+- **WHEN** a signed-in caller uploads a valid PNG under the size limit
+- **THEN** `thumb` and `sm` webp objects are stored, `avatarUpdatedAt` is set, no `File` row is created, and the public user is returned
+
+#### Scenario: Replace avatar
+- **WHEN** a signed-in caller who already has an avatar uploads a new valid image
+- **THEN** the previous avatar objects are replaced, `avatarUpdatedAt` is updated, and a later avatar read returns the new bytes
+
+#### Scenario: Disallowed type
+- **WHEN** a signed-in caller uploads `application/pdf` as an avatar
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and does not change `avatarUpdatedAt`
+
+#### Scenario: Process failure
+- **WHEN** the uploaded bytes cannot be decoded as an image
+- **THEN** the system responds with `IMAGE_PROCESS_FAILED` and does not set a new avatar
+
+### Requirement: Caller reads and deletes own avatar
+A signed-in caller MUST be able to read their own avatar bytes for size `thumb` or `sm`. A successful read MUST stream `image/webp` with `Content-Length`, an `ETag` derived from `avatarUpdatedAt`, and a `Cache-Control` that is private (no shared/CDN cache) and may allow long-lived browser caching when the client cache-busts via a version query. The read MUST NOT require a `File` id. A missing avatar or unknown size MUST produce `404` and `AVATAR_NOT_FOUND`. A signed-in caller MUST be able to delete their own avatar: success MUST remove both stored profile objects, set `avatarUpdatedAt` to null, and respond with `204`. A later avatar read MUST return `AVATAR_NOT_FOUND`. The system MUST NOT expose an API in this change that returns another user's avatar bytes. A request without a valid session cookie MUST be rejected with `401`. When storage is disabled, avatar read and delete routes MUST NOT be available.
+
+#### Scenario: Self reads thumb
+- **WHEN** a signed-in caller with an avatar requests their avatar with size `thumb`
+- **THEN** the response is `200` with `image/webp` body
+
+#### Scenario: No avatar
+- **WHEN** a signed-in caller without an avatar requests their avatar
+- **THEN** the system responds with `404` and `AVATAR_NOT_FOUND`
+
+#### Scenario: Delete avatar
+- **WHEN** a signed-in caller with an avatar deletes it
+- **THEN** the response is `204`, `avatarUpdatedAt` is null, and a later read returns `AVATAR_NOT_FOUND`
+
+#### Scenario: Other user avatar not in scope
+- **WHEN** this change is applied
+- **THEN** no route is added that streams another user's avatar by id
+
+### Requirement: Caller changes own password
+A signed-in caller MUST be able to change their password by sending `currentPassword`, `newPassword` (length 8–128), and their current `refreshToken`. The system MUST verify `currentPassword` with the stored hash before updating. On success the system MUST store a new argon2 hash for `newPassword`, MUST revoke every active refresh token for that user that does not belong to the family of the provided `refreshToken`, MUST leave that family active, and MUST respond with `204`. A wrong `currentPassword` MUST be rejected with `401` and `AUTH_INVALID_CREDENTIALS` and MUST NOT change the hash or revoke tokens. An invalid or foreign `refreshToken` MUST be rejected with `401` and `AUTH_INVALID_REFRESH_TOKEN` and MUST NOT change the hash. A request without a valid access session MUST be rejected with `401`. The update MUST NOT change email, name, or role.
+
+#### Scenario: Password change succeeds
+- **WHEN** a signed-in caller sends the correct current password, a valid new password, and their current refresh token
+- **THEN** the response is `204`, the new password works for login, and other refresh families are revoked while the provided family remains active
+
+#### Scenario: Wrong current password
+- **WHEN** a signed-in caller sends an incorrect current password
+- **THEN** the system responds with `401` and `AUTH_INVALID_CREDENTIALS` and the password hash is unchanged
+
+#### Scenario: Invalid refresh token on change
+- **WHEN** a signed-in caller sends a valid password pair but a refresh token that is not an active token for that user
+- **THEN** the system responds with `401` and `AUTH_INVALID_REFRESH_TOKEN` and the password hash is unchanged
+
+### Requirement: Panel profile page edits name, avatar, and password
+The panel MUST provide an authenticated `/profile` route. The page MUST show the caller's email as read-only, a form to edit `name`, controls to upload and remove the avatar with a preview of the current avatar or initials fallback, and a separate security form for password change. The account menu MUST offer a control that navigates to the profile page. Avatar preview MUST use the avatar content URL as an image `src` (for example `NAvatar` `:src`) so the browser loads it with the session cookie; the panel MUST NOT fetch avatar bytes into a blob URL for preview. The URL MUST include a cache-busting value derived from `avatarUpdatedAt`. Room message avatars MUST continue to show initials only; this change MUST NOT wire other users' photos into the room UI. Profile writes MUST follow panel-feedback busy, in-flow error, and success acknowledgement rules. All user-facing strings MUST go through i18n.
+
+#### Scenario: Open profile from account menu
+- **WHEN** a signed-in user selects the profile entry in the account menu
+- **THEN** the panel opens the profile page
+
+#### Scenario: Save name
+- **WHEN** the user submits a valid name on the profile page
+- **THEN** the name is saved and a short-lived success acknowledgement names the save
+
+#### Scenario: Upload avatar preview
+- **WHEN** the user uploads a valid avatar on the profile page
+- **THEN** the page shows the new avatar from the versioned avatar URL and a success acknowledgement names the upload
+
+#### Scenario: Change password
+- **WHEN** the user submits a valid password change on the profile page
+- **THEN** the write succeeds with a busy control until settle and a success acknowledgement names the password change
+
+#### Scenario: Rooms stay initials
+- **WHEN** a user who has an avatar appears in a room message list
+- **THEN** the room avatar control still shows initials and does not request another user's avatar bytes

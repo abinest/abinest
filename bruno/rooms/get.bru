@@ -1,0 +1,37 @@
+meta {
+  name: Get
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/rooms/{{roomId}}
+  body: none
+  auth: none
+}
+
+
+docs {
+  `GET /rooms/:id` returns the visible room. `participants` is the roster.
+  Each item has `userId`, `email`, `name`, `avatarUpdatedAt`, and `role`
+  (`OWNER`, `MEMBER`, or null for an announcement or chat membership roster).
+  Example item:
+  `{ "userId": "user_1", "email": "ada@example.com", "name": "Ada", "avatarUpdatedAt": null, "role": "OWNER" }`
+}
+
+tests {
+  test("returns a visible room", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("id");
+    expect(body).to.have.property("kind");
+    expect(body.participants).to.be.an("array");
+    for (const row of body.participants) {
+      expect(row).to.have.property("userId");
+      expect(row).to.have.property("email");
+      expect(row).to.have.property("name");
+      expect(row).to.have.property("avatarUpdatedAt");
+      expect(row).to.have.property("role");
+    }
+  });
+}

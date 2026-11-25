@@ -1,0 +1,32 @@
+meta {
+  name: Update Me Status Unauthorized
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/auth/me/status
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "availability": "AWAY"
+  }
+}
+
+script:pre-request {
+  // Clear session cookie so the request is unauthenticated.
+  bru.setCookie("{{baseUrl}}", "sid", "");
+}
+
+tests {
+  test("rejects unauthenticated status write", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

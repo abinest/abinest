@@ -1,0 +1,33 @@
+meta {
+  name: Update
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/users/{{userId}}
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+body:json {
+  {
+    "name": "Ada",
+    "role": "ADMIN"
+  }
+}
+
+tests {
+  test("returns the updated public user", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.name).to.equal("Ada");
+    expect(body.role).to.equal("ADMIN");
+    expect(body).to.not.have.property("passwordHash");
+  });
+}

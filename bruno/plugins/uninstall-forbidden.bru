@@ -1,0 +1,22 @@
+meta {
+  name: Uninstall Forbidden
+  type: http
+  seq: 24
+}
+
+delete {
+  url: {{baseUrl}}/plugins/hello-plugin
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("forbids a non-admin from uninstalling plugins", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().code).to.equal("AUTH_INSUFFICIENT_ROLE");
+  });
+}

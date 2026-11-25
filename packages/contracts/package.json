@@ -1,0 +1,53 @@
+{
+  "name": "@abinest/contracts",
+  "version": "0.1.0",
+  "description": "Framework-agnostic API contracts: Zod schemas, shared error codes and types",
+  "license": "Apache-2.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./plugin-engines": {
+      "types": "./dist/plugins/engines.d.ts",
+      "default": "./dist/plugins/engines.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test \"dist-test/test/**/*.spec.js\"",
+    "clean": "rm -rf dist dist-test"
+  },
+  "dependencies": {
+    "dayjs": "^1.11.23",
+    "markdown-it": "^15.0.3",
+    "semver": "^7.8.5",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^24.0.0",
+    "@types/semver": "^7.8.0",
+    "eslint": "^10.7.0",
+    "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abinest/abinest.git",
+    "directory": "packages/contracts"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

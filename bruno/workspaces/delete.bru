@@ -1,0 +1,22 @@
+meta {
+  name: Delete
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/projects/{{projectSlug}}/workspaces/{{workspaceSlug}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+tests {
+  test("deletes the workspace", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

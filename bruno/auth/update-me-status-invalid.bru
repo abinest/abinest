@@ -1,0 +1,28 @@
+meta {
+  name: Update Me Status Invalid
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{baseUrl}}/auth/me/status
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "availability": "ONLINE"
+  }
+}
+
+tests {
+  test("rejects invalid availability", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody()).to.have.property("code", "VALIDATION_FAILED");
+  });
+}

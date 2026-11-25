@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { defaultStatusForCode, ErrorCode } from "../../src/errors/error-code";
+
+describe("defaultStatusForCode", () => {
+  it("maps plugin registry codes to their statuses", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_NOT_IN_REGISTRY), 404);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_ALREADY_INSTALLED), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_INCOMPATIBLE), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED), 502);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_ARCHIVE_INVALID), 502);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE), 503);
+  });
+
+  it("maps plugin lifecycle codes to their statuses", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_NOT_MANAGED), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_BUSY), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_UP_TO_DATE), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_UPDATE_FAILED), 500);
+  });
+
+  it("maps a plugin rejection to 400 by default", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_REJECTED), 400);
+  });
+
+  it("maps message token codes to 422", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.MENTION_INVALID), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.COMMAND_INVALID), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.EMBED_INVALID), 422);
+  });
+
+  it("maps a missing plugin embed to 404", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.EMBED_NOT_FOUND), 404);
+  });
+});

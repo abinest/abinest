@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Thin spine</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: flex; background: #fff; color: rgb(31, 34, 37); font: 14px/1.45 system-ui, sans-serif; }
+  aside { width: 240px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { font-weight: 650; letter-spacing: -0.03em; margin: 0 8px 16px; }
+  .room { padding: 6px 8px; border-radius: 3px; }
+  .room.on { background: color-mix(in srgb, #18a058 14%, #fff); }
+  .who { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(224, 224, 230); font-size: 13px; }
+  main { flex: 1; display: flex; min-width: 0; }
+  .spine { width: 168px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 28px 12px; }
+  h1 { margin: 0 0 20px; font-size: 13px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+  .tab { background: #0e5c34; color: #fff; border-radius: 3px; padding: 16px 12px; writing-mode: horizontal-tb; }
+  .work { flex: 1; padding: 28px 36px; }
+  .value { margin: 0 0 8px; font-size: 40px; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
+  .hint { margin: 0 0 22px; color: rgb(55, 60, 66); }
+  .field { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgb(224, 224, 230); max-width: 640px; }
+  .field b { width: 160px; font-weight: 500; }
+  .field em { flex: 1; font-style: normal; font-size: 20px; font-weight: 650; }
+  button { border: 1px solid rgb(224, 224, 230); background: #fff; border-radius: 3px; padding: 8px 14px; font: inherit; }
+</style>
+</head>
+<body>
+  <aside>
+    <p class="brand">abinest</p>
+    <div class="room on"># general</div>
+    <div class="room"># design</div>
+    <div class="room">Ada Yılmaz</div>
+    <div class="who">Kerem Demir</div>
+  </aside>
+  <main>
+    <div class="spine">
+      <h1>Preferences</h1>
+      <div class="tab">Notifications</div>
+    </div>
+    <div class="work">
+      <p class="value">All messages</p>
+      <p class="hint">Notifications</p>
+      <div class="field"><b>Sound</b><em>All messages</em></div>
+      <div class="field"><b>Message sound</b><em>Pop</em><button>Preview</button></div>
+      <div class="field"><b>Mention sound</b><em>Glass</em><button>Preview</button></div>
+    </div>
+  </main>
+</body>
+</html>

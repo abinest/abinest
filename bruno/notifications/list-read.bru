@@ -1,0 +1,33 @@
+meta {
+  name: List read
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/notifications?limit=20&filter[unread]=false
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  filter[unread]: false
+  ~cursor:
+  ~sort: createdAt:desc
+}
+
+
+docs {
+  `filter[unread]=false` returns only notifications whose `readAt` is set.
+}
+
+tests {
+  test("returns read notification page", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("data");
+    expect(body).to.have.property("nextCursor");
+    expect(body).to.have.property("hasMore");
+  });
+}

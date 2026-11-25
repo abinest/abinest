@@ -1,0 +1,168 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Directory lists the caller's visible tree
+
+The directory MUST load `GET /directory` for the signed-in user. It MUST show each project, that project's workspaces in `position` order, and those workspaces' non-archived `ANNOUNCEMENT` and `CHAT` rooms in `position` order. An empty workspace MUST still appear under its project. It MUST show each visible `PRIVATE` room by the other participant's name, and each visible `GROUP` room by its name. A `PRIVATE` or `GROUP` room whose `hiddenAt` is set MUST NOT appear. A workspace room whose `archivedAt` is set MUST NOT appear while the archive control is off. While the archive control is on, each archived workspace room MUST appear under its own workspace after that workspace's active rooms, visually distinct from an active room, and MUST still show its unread badge when `unreadCount` is greater than zero. A `PRIVATE` room MUST NOT use a room name as its label. While the directory read is pending, the directory MUST show in-column pending text. When the read fails, the directory MUST show the active-locale message for that error code and MUST NOT present an empty tree as success.
+
+#### Scenario: Member sees a project branch and a direct room
+
+- **WHEN** a signed-in member belongs to a project that has a workspace with one chat room and also participates in one visible private room
+- **THEN** the directory shows that project, that workspace, that chat room, and the private room labeled with the other participant's name
+
+#### Scenario: Hidden room is omitted
+
+- **WHEN** a private or group room in the directory response has `hiddenAt` set
+- **THEN** that room does not appear in the directory
+
+#### Scenario: Directory failure stays in the column
+
+- **WHEN** the directory read fails
+- **THEN** the directory shows the active-locale message for that error code
+
+#### Scenario: Archived room stays hidden until the control is on
+
+- **WHEN** the directory response includes a chat room with `archivedAt` set and the archive control is off
+- **THEN** that chat room does not appear in the directory
+
+### Requirement: Project and workspace rows only toggle their branch
+
+Selecting a project row MUST expand or collapse that project's workspaces and MUST NOT change the route. Selecting a workspace row MUST expand or collapse that workspace's rooms and MUST NOT change the route. A project row and a workspace row MUST show a prefix icon for the collapsed state and a different prefix icon for the expanded state. Selecting an `ANNOUNCEMENT`, `CHAT`, `PRIVATE`, or `GROUP` room row MUST open `/rooms/:roomId` for that room, except while that project's edit mode is active. While a project's edit mode is active, selecting one of that project's workspace room rows MUST NOT change the route. Selecting a `PRIVATE` or `GROUP` room row MUST still open `/rooms/:roomId` while an edit mode is active.
+
+#### Scenario: Project row does not navigate
+
+- **WHEN** a signed-in user selects a project row
+- **THEN** that project's branch toggles and the route stays unchanged
+
+#### Scenario: Room row opens the room
+
+- **WHEN** a signed-in user selects a chat, thread, private, or group room row
+- **THEN** the panel opens `/rooms/:roomId` for that room
+
+#### Scenario: Edit mode keeps the workspace room closed
+
+- **WHEN** a project admin selects a workspace room row while that project's edit mode is active
+- **THEN** the route stays unchanged
+
+### Requirement: Narrow viewport keeps the directory in a drawer
+
+When the viewport is narrower than 1024px, the directory column MUST be hidden and MUST open from a control in the top bar as a left drawer. Selecting a room that opens a route, or an existing destination, MUST close that drawer. Selecting a workspace room while its project's edit mode is active MUST leave the drawer open. When the viewport is at least 1024px, the directory MUST stay visible and the drawer MUST be closed.
+
+#### Scenario: Narrow screen opens the directory from the top bar
+
+- **WHEN** a signed-in user on a viewport narrower than 1024px uses the top-bar directory control
+- **THEN** the directory opens as a left drawer
+
+#### Scenario: Choosing a room closes the drawer
+
+- **WHEN** a signed-in user selects a room from the open drawer
+- **THEN** the panel opens that room and the drawer closes
+
+#### Scenario: Edit mode keeps the drawer open
+
+- **WHEN** a project admin selects a workspace room in the open drawer while that project's edit mode is active
+- **THEN** the drawer stays open and the route stays unchanged
+
+### Requirement: Chat, private, and group rooms share one stream
+
+Opening `/rooms/:roomId` for a `CHAT`, `PRIVATE`, or `GROUP` room MUST show that room's messages as one stream. The page title MUST be the room name for `CHAT` and `GROUP`, and the other participant's name for `PRIVATE`. Messages on screen MUST read oldest at the top and newest at the bottom. The first view MUST show the newest page. When more older messages exist, the user MUST be able to load them, and those messages MUST appear above the messages already shown. Each message MUST show its author label, a time label, and its body. The author label MUST be the author's name when present, and the author's email otherwise. The first message in a run from the same author MUST show one inert avatar. Later messages in that run MUST NOT repeat the avatar. The stream MUST fill the remaining page height. When the `CHAT` room is not archived, the composer MUST stay at the bottom of the page. The message field and the send control MUST sit on one row and MUST align with each other vertically. The composer MUST accept only a body. It MUST NOT offer a title. A blank body MUST NOT be sent. A successful post MUST append that message at the bottom of the stream. The send control MUST stay busy until the write settles. On failure, the stream MUST show the active-locale message for that error code in its content flow. On success, the panel MUST show a short-lived acknowledgement that names the send. A room the caller cannot see MUST show the active-locale message for `ROOM_NOT_FOUND` on that screen and MUST NOT show a composer. An archived `CHAT` room MUST show the same stream and MUST NOT show a composer.
+
+#### Scenario: Chat opens on the newest messages
+
+- **WHEN** a project member opens a chat room that has more than one page of messages
+- **THEN** the stream shows the newest page with the latest message at the bottom and offers a way to load older messages above
+
+#### Scenario: Member sends a body
+
+- **WHEN** a project member submits a non-blank body in a chat, private, or group room
+- **THEN** the send control stays busy until the write settles, and the new message appears at the bottom of the stream
+
+#### Scenario: Blank body is not sent
+
+- **WHEN** a project member submits an empty body
+- **THEN** the panel does not send a message
+
+#### Scenario: Missing room stays on the screen
+
+- **WHEN** a signed-in user opens a room they cannot see
+- **THEN** the screen shows the active-locale message for `ROOM_NOT_FOUND` and no composer
+
+#### Scenario: Archived chat has no composer
+
+- **WHEN** a project member opens a chat room whose `archivedAt` is set
+- **THEN** the screen shows that room's messages and no composer
+
+### Requirement: Thread room lists threads and replies in place
+
+Opening `/rooms/:roomId` for an `ANNOUNCEMENT` room MUST list that room's threads, newest first, each in its own separated block. The panel MUST call this room a thread room. Each thread MUST show its author, an inert avatar, and a time label above its title, and MUST show its body when the body is non-empty. A horizontal rule MUST separate that root from its replies. Each reply MUST show an inert avatar, its author label, a time label, and its body. Selecting a thread MUST NOT open another route. When the room is not archived, the post form MUST start closed behind a control that opens it inside a card, and that card MUST be closable from its top-right corner. A blank title MUST NOT be sent. A successful post MUST show the new thread in the list and MUST close the form. Each thread MUST show its three latest replies, with the newest at the bottom. When older replies exist, a control above those three MUST reveal the older replies above them. When the room is not archived, a horizontal rule on the thread MUST offer a reply control that opens a body-only composer. A successful reply MUST appear among that thread's replies. Posting a thread or a reply MUST keep the send control busy until the write settles, MUST show a failure as the active-locale error code in that screen's content flow, and MUST show a short-lived success acknowledgement that names the action. An archived `ANNOUNCEMENT` room MUST show the same thread list and MUST NOT show the post control or a reply control.
+
+#### Scenario: Thread list separates roots
+
+- **WHEN** a project member opens a thread room that has two threads
+- **THEN** the screen shows the two threads, newest first, as separate blocks, and stays on `/rooms/:roomId`
+
+#### Scenario: Older replies open above the latest
+
+- **WHEN** a project member opens a thread that has more than three replies and chooses to show all
+- **THEN** the three latest replies stay visible and the older replies appear above them, and the route stays unchanged
+
+#### Scenario: Member posts a root
+
+- **WHEN** a project member opens the post control and submits a title and an optional body
+- **THEN** the new thread appears in the list and the post form closes
+
+#### Scenario: Archived thread room has no post control
+
+- **WHEN** a project member opens a thread room whose `archivedAt` is set
+- **THEN** the screen shows that room's threads and neither a post control nor a reply control
+
+## ADDED Requirements
+
+### Requirement: Everyone can reveal archived rooms
+The directory column MUST show one archive control above the scrolling tree and below the application name. The control MUST stay visible while the tree scrolls. Every signed-in user MUST see it, including a user who is a `MEMBER` on every project and a user with no projects. Activating it MUST reveal archived workspace rooms already present in the directory response and MUST NOT change the route, MUST NOT send a request, and MUST NOT change private or group rooms. Activating it again MUST hide those archived rooms. The control MUST show a pressed state while archived rooms are revealed.
+
+#### Scenario: Member reveals an archived room
+- **WHEN** a project member activates the archive control and the directory contains an archived chat room
+- **THEN** that room appears under its workspace and the route stays unchanged
+
+#### Scenario: Second activation hides archived rooms
+- **WHEN** a signed-in user activates the archive control while it is pressed
+- **THEN** archived workspace rooms disappear from the tree and active rooms remain
+
+### Requirement: Each project has its own edit mode
+A project row whose membership role is `ADMIN` MUST show a separate edit control. A `MEMBER` MUST NOT see that control on that project. The control MUST NOT toggle the branch and MUST NOT change the route. Activating it MUST turn on edit mode for that project only. Activating it again MUST turn edit mode off. Activating the edit control of another project MUST turn the previous project's edit mode off. While edit mode is on, workspace rows of that project MUST be reorderable among themselves, and active room rows MUST be reorderable among the active rooms of their own workspace. A drop MUST NOT move a room into another workspace or another project. A successful drop MUST persist that sibling order, keep the control busy until the write settles, show a short-lived acknowledgement, and keep edit mode on. A failed drop MUST restore the previous order and show the active-locale message for that error code. While one project's edit mode is on, another project's rows MUST NOT be reorderable.
+
+#### Scenario: Admin starts edit mode
+- **WHEN** a project admin activates that project's edit control
+- **THEN** that project's workspaces and active rooms can be reordered and the route stays unchanged
+
+#### Scenario: Member has no edit control
+- **WHEN** a `MEMBER` views a project row
+- **THEN** that row has no edit control
+
+#### Scenario: A second project replaces the first
+- **WHEN** a user who is admin of two projects activates the second project's edit control while the first is in edit mode
+- **THEN** only the second project stays in edit mode
+
+### Requirement: Edit mode archives, restores, and renames
+While a project's edit mode is on, each of that project's workspace rows and each of its active room rows MUST offer a separate control that opens a dialog containing the current name. The dialog MUST NOT include a slug or a room kind. Saving a valid name MUST use the existing workspace or room name update, keep the save control busy until the write settles, close the dialog on success, show a short-lived acknowledgement, and leave edit mode on. A blank name MUST NOT be sent. A failure MUST remain in the dialog as the active-locale message for that error code. Closing the dialog MUST leave edit mode on. While edit mode is on, each active workspace room row MUST offer an archive control. A successful archive MUST remove that room from the active list, or show it as archived when the archive control is on, and MUST leave edit mode on. While edit mode and the archive control are both on, each archived room row MUST offer a restore control. A successful restore MUST place that room at the end of its workspace's active rooms. Archive and restore failures MUST show the active-locale message for that error code and MUST leave the row unchanged. A `MEMBER` MUST NOT see rename, archive, or restore controls.
+
+#### Scenario: Admin renames from the dialog
+- **WHEN** a project admin opens the name dialog for a workspace room, replaces the name, and saves
+- **THEN** the directory shows the new name, the dialog closes, and edit mode stays on
+
+#### Scenario: Admin archives from the row
+- **WHEN** a project admin archives a room while that project's edit mode is on and the archive control is off
+- **THEN** that room disappears from the active list and edit mode stays on
+
+#### Scenario: Admin restores to the end
+- **WHEN** a project admin restores an archived room while edit mode and the archive control are both on
+- **THEN** that room appears at the end of its workspace's active rooms
+
+### Requirement: Directory changes from other members refresh the tree
+When the signed-in user receives `directory.changed` for a project in the directory, the panel MUST reload the directory and show the resulting names, order, and archive state. The archive control's pressed state and any active edit mode MUST stay as they were.
+
+#### Scenario: Another admin's reorder arrives
+- **WHEN** a signed-in member receives `directory.changed` after another admin reorders a workspace's rooms
+- **THEN** the directory shows that new room order without changing the archive control

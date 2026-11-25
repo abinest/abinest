@@ -1,0 +1,108 @@
+import { type AuthUser, type RoomKind } from "@abinest/contracts";
+
+export type PluginHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+export type PluginRouteAuth = "session" | "public";
+
+/**
+ * What the host checks before `handle` runs. `room` reads `roomId` and `embed` reads `embedId`
+ * from the query (`GET`, `DELETE`) or the JSON body (other methods). A scoped route needs
+ * `auth: "session"`.
+ */
+export type PluginRouteScope = "room" | "embed";
+
+/** The room a scoped call targets; the caller can see it and it passed `roomKinds`. */
+export interface PluginReqRoom {
+  id: string;
+  kind: RoomKind;
+  archived: boolean;
+}
+
+/** The plugin embed a `scope: "embed"` call targets, resolved by the host from `embedId`. */
+export interface PluginReqEmbed {
+  id: string;
+  kind: string;
+  ref: string;
+}
+
+export interface PluginReqCtx {
+  auth: { user: AuthUser | null };
+  query: unknown;
+  body: unknown;
+  /** Set for `room` and `embed` routes, otherwise null. */
+  room: PluginReqRoom | null;
+  /** Set for `embed` routes, otherwise null. */
+  embed: PluginReqEmbed | null;
+}
+
+export interface PluginRoute {
+  method: PluginHttpMethod;
+  path: string;
+  auth?: PluginRouteAuth;
+  scope?: PluginRouteScope;
+  /** Room kinds a scoped route accepts; requires `scope`. Any other kind gets `409`. */
+  roomKinds?: readonly RoomKind[];
+  handle: (req: PluginReqCtx) => unknown;
+}
+
+export interface PluginLogger {
+  info(message: string): void;
+  warn(message: string): void;
+  error(message: string): void;
+}
+
+export interface PluginCommandCtx {
+  name: string;
+  args: string;
+  roomId: string;
+  messageId: string;
+  userId: string;
+}
+
+export interface PluginCommand {
+  name: string;
+  /** Shown next to the command in the composer popover. */
+  description?: string;
+  handle: (cmd: PluginCommandCtx) => unknown;
+}
+
+export interface PluginDb {
+  readonly url: string;
+  readonly schema: string;
+  readonly migrate: boolean;
+}
+
+export interface PluginAppCtx {
+  readonly pluginId: string;
+  readonly version: string;
+  readonly root: string;
+  readonly log: PluginLogger;
+  readonly db: PluginDb;
+  readonly routes: {
+    register(route: PluginRoute): void;
+  };
+  readonly commands: {
+    register(command: PluginCommand): void;
+  };
+  readonly messages: {
+    send(input: { roomId: string; body: string }): unknown;
+  };
+  readonly embeds: {
+    /**
+     * Registers a card for a room and resolves with the host embed id. Members place it in a
+     * message as `<plugin:{id}>`. Only existing, non-archived chat or group rooms are accepted.
+     */
+    create(input: { roomId: string; kind: string; ref: string }): Promise<{ id: string }>;
+    /**
+     * Sends live data for one of this plugin's embeds to everyone viewing its room. The host
+     * does not store it, so it must hold nothing a viewer may not see: a JSON object of at most
+     * 4096 UTF-8 bytes.
+     */
+    publish(kind: string, ref: string, data: Record<string, unknown>): Promise<void>;
+  };
+}
+
+export interface PluginDefinition {
+  start(app: PluginAppCtx): unknown;
+  stop?(): unknown;
+}

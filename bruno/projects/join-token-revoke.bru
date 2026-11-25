@@ -1,0 +1,25 @@
+meta {
+  name: Revoke join token
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectSlug}}/join-tokens/{{joinTokenId}}/revoke
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+tests {
+  test("revokes a join token by id", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.id).to.equal(bru.getVar("joinTokenId"));
+    expect(body.status).to.equal("revoked");
+  });
+}

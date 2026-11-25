@@ -1,0 +1,30 @@
+meta {
+  name: Update Me Status
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/auth/me/status
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "availability": "AWAY"
+  }
+}
+
+tests {
+  test("updates availability", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.property("availability", "AWAY");
+    expect(res.getBody()).to.have.property("id");
+    expect(res.getBody()).to.not.have.property("passwordHash");
+  });
+}

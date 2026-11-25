@@ -1,0 +1,50 @@
+meta {
+  name: Create
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/rooms/{{roomId}}/messages
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+body:json {
+  {
+    "body": "merhaba"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 201 || res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.id) {
+      bru.setVar("messageId", body.id);
+    }
+  }
+}
+
+docs {
+  Response `mentions` lists USER targets from the body. Each item has `userId`,
+  `label`, `email`, `name`, and `avatarUpdatedAt`.
+  Optional `fileIds` claims files the caller uploaded, in order. A chat body may
+  be empty when `fileIds` is non-empty. The response `attachments` array is
+  always present and omits `storageKey`.
+  Example: `{ "body": "bak", "fileIds": ["{{fileId}}"] }`.
+}
+
+tests {
+  test("posts a chat message", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.body).to.equal("merhaba");
+    expect(body).to.have.property("author");
+    expect(body).to.have.property("mentions");
+  });
+}

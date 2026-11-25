@@ -1,0 +1,33 @@
+meta {
+  name: Patch Enable
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/plugins/hello
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "enabled": true
+  }
+}
+
+tests {
+  test("returns the hello install item", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.pluginId).to.equal("hello");
+    expect(body.install.enabled).to.equal(true);
+    expect(body.install).to.have.property("running");
+    expect(body.install).to.have.property("version");
+    expect(body).to.have.property("registry");
+  });
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Patch
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/messages/{{messageId}}
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "body": "merhaba duzeltildi"
+  }
+}
+
+tests {
+  test("patches own message body", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.body).to.equal("merhaba duzeltildi");
+    expect(body).to.have.property("editedAt");
+    expect(body.editedAt).to.not.equal(null);
+    expect(body).to.have.property("sequence");
+  });
+}

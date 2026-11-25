@@ -1,0 +1,50 @@
+{
+  "name": "@abinest/cli",
+  "version": "0.1.0",
+  "description": "Bundle first-party plugins: server entry to dist/index.js, optional panel entry to dist/ui.js",
+  "license": "Apache-2.0",
+  "bin": {
+    "abinest": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test \"dist-test/test/**/*.spec.js\"",
+    "clean": "rm -rf dist dist-test"
+  },
+  "dependencies": {
+    "@abinest/contracts": "workspace:*",
+    "@abinest/logger": "workspace:*",
+    "@clack/prompts": "^1.9.0",
+    "@vitejs/plugin-vue": "^6.0.9",
+    "esbuild": "^0.28.2",
+    "tar": "^7.5.23",
+    "vite": "^8.3.3",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.7.0",
+    "naive-ui": "^2.45.3",
+    "typescript": "^5.9.3",
+    "vue": "^3.5.45"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abinest/abinest.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

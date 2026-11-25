@@ -1,0 +1,270 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The caller lists only their own notifications
+A signed-in user MUST be able to list their notifications, newest `createdAt` first when no sort is given. The list MUST be cursor-paged. `filter[unread]=true` MUST return only rows whose `readAt` is empty. `filter[unread]=false` MUST return only rows whose `readAt` is set. Omitting `filter[unread]` MUST return both. `filter[type]` when present MUST be a non-empty string of at most 120 characters and MUST return only rows whose `type` equals that value. `filter[excludeType]` when present MUST be a non-empty string of at most 120 characters and MUST return only rows whose `type` differs from that value. Omitting both type filters MUST return every type. A type filter and `filter[unread]` MUST both apply. Sending both `filter[type]` and `filter[excludeType]`, or sending an empty type filter value, MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT return a page. A row belonging to another user MUST NOT appear. A request without a valid session MUST be rejected with `401`.
+
+#### Scenario: Unread filter
+- **WHEN** a signed-in user lists notifications with `filter[unread]=true`
+- **THEN** the page contains only that user's rows whose `readAt` is empty, newest first
+
+#### Scenario: Read filter
+- **WHEN** a signed-in user lists notifications with `filter[unread]=false`
+- **THEN** the page contains only that user's rows whose `readAt` is set, newest first
+
+#### Scenario: Omitted filter returns both
+- **WHEN** a signed-in user lists notifications without `filter[unread]` and without a type filter
+- **THEN** the page contains that user's read and unread rows of every type
+
+#### Scenario: Type filter keeps one type
+- **WHEN** a signed-in user lists notifications with `filter[type]=message.mentioned`
+- **THEN** the page contains only that user's `message.mentioned` rows
+
+#### Scenario: Exclude type drops one type
+- **WHEN** a signed-in user lists notifications with `filter[excludeType]=message.mentioned`
+- **THEN** the page contains that user's rows of every other type and no `message.mentioned` row
+
+#### Scenario: Unread and type apply together
+- **WHEN** a signed-in user lists notifications with `filter[unread]=true` and `filter[type]=message.mentioned`
+- **THEN** the page contains only that user's unread `message.mentioned` rows
+
+#### Scenario: Both type filters are rejected
+- **WHEN** a signed-in user lists notifications with both `filter[type]` and `filter[excludeType]`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and returns no page
+
+#### Scenario: Another user's rows stay hidden
+- **WHEN** a signed-in user lists notifications and another user has rows
+- **THEN** those rows are absent
+
+#### Scenario: No session
+- **WHEN** a request lists notifications without a valid session
+- **THEN** the system responds with `401`
+
+### Requirement: The bell opens two tabs of ten
+The authenticated app shell MUST show a bell in the directory footer, at the trailing side of the account trigger. Opening the bell MUST show an Unread tab and a Read tab, with labels in the active locale. The Unread tab MUST request that user's unread notifications with `filter[excludeType]=message.mentioned`. The Read tab MUST request that user's read notifications with `filter[excludeType]=message.mentioned`. Each tab MUST show at most 10 notifications, newest first. When a further page exists, the open tab MUST show a control whose label is in the active locale, and activating it MUST append the next 10 of that same tab. When no further page exists, that control MUST be absent. A `message.mentioned` row MUST NOT appear in either tab. Activating a bell row MUST NOT change the route. The bell MUST NOT add a notification route. Auth and join screens MUST NOT show the bell.
+
+#### Scenario: Bell sits in the directory toolbar
+- **WHEN** a signed-in user views the application shell
+- **THEN** the bell is in the directory footer at the trailing side of the account trigger and the shell shows no top bar
+
+#### Scenario: Unread tab is the caller's unread page
+- **WHEN** a signed-in user opens the bell and has unread notifications whose type is not `message.mentioned`
+- **THEN** the Unread tab shows at most 10 of that user's unread notifications of those types, newest first
+
+#### Scenario: Mentions stay out of the bell
+- **WHEN** a signed-in user opens the bell and has a `message.mentioned` notification
+- **THEN** that row is absent from both tabs
+
+#### Scenario: A bell row does not navigate
+- **WHEN** a signed-in user activates a `project.member_joined` row in the bell
+- **THEN** the panel stays on the current route
+
+#### Scenario: More loads the open tab
+- **WHEN** the open tab has a further page and the user activates the more control
+- **THEN** the next 10 notifications of that same tab appear after the ones already shown
+
+#### Scenario: More is absent on the last page
+- **WHEN** the open tab has no further page
+- **THEN** the more control is absent
+
+#### Scenario: No notification route
+- **WHEN** a signed-in user opens the bell
+- **THEN** the panel stays on the current route
+
+### Requirement: The bell chooses the tab once per opening
+When the dropdown opens and the bell's unread list has at least one notification, the Unread tab MUST be active. That list MUST exclude `message.mentioned`. When that list is empty, the Read tab MUST be active, including when the read list is also empty and including when the user has only unread `message.mentioned` notifications. Both tabs MUST stay selectable after that choice. Marking the last unread notification read while the dropdown is open MUST leave the Unread tab active and MUST show that tab's empty state in the active locale. The choice MUST NOT move to the Read tab because the unread list became empty.
+
+#### Scenario: Unread exists
+- **WHEN** a signed-in user opens the bell and has an unread notification whose type is not `message.mentioned`
+- **THEN** the Unread tab is active
+
+#### Scenario: No unread
+- **WHEN** a signed-in user opens the bell and has no unread notification outside `message.mentioned`
+- **THEN** the Read tab is active
+
+#### Scenario: Only mentions are unread
+- **WHEN** a signed-in user opens the bell and every unread notification is `message.mentioned`
+- **THEN** the Read tab is active
+
+#### Scenario: Both lists empty
+- **WHEN** a signed-in user opens the bell and has no notifications
+- **THEN** the Read tab is active and shows its empty state in the active locale
+
+#### Scenario: Last unread stays on the empty tab
+- **WHEN** the Unread tab is open and the user marks the last unread notification read
+- **THEN** the Unread tab stays active and shows its empty state
+
+### Requirement: The bell shows the unread page count
+The bell MUST show the number of unread notifications on the first unread page that excludes `message.mentioned`. When a further unread page of that same filter exists, the badge MUST show that this page of 10 is full. When that page is empty, the bell MUST show no count. Unread `message.mentioned` rows MUST NOT increase the bell badge.
+
+#### Scenario: Three unread
+- **WHEN** a signed-in user has 3 unread notifications whose type is not `message.mentioned` and no further unread page of that filter
+- **THEN** the bell badge shows 3
+
+#### Scenario: More than one unread page
+- **WHEN** a signed-in user has more than 10 unread notifications whose type is not `message.mentioned`
+- **THEN** the bell badge shows that the first page of 10 is full
+
+#### Scenario: Mentions do not fill the bell badge
+- **WHEN** a signed-in user has unread `message.mentioned` notifications and no other unread notification
+- **THEN** the bell shows no count
+
+#### Scenario: Nothing unread
+- **WHEN** a signed-in user has no unread notification
+- **THEN** the bell shows no count
+
+### Requirement: The bell catches up without a reload
+While the authenticated shell stays open, the badge and the Unread tab MUST show a newly stored unread notification whose type is not `message.mentioned` within 60 seconds without a full page reload. A newly stored `message.mentioned` notification MUST NOT appear in the bell and MUST NOT increase the bell badge. Opening the dropdown MUST request the lists again.
+
+#### Scenario: A join appears while the shell stays open
+- **WHEN** another session joins a project and the admin's shell stays open
+- **THEN** within 60 seconds the admin's bell counts that unread notification without a full page reload
+
+#### Scenario: A mention does not appear on the bell
+- **WHEN** a `message.mentioned` notification is stored for the signed-in user and the shell stays open
+- **THEN** the bell badge and the Unread tab omit that row
+
+#### Scenario: Opening refreshes the lists
+- **WHEN** a signed-in user opens the bell
+- **THEN** the tabs show the non-mention notifications stored at that opening
+
+### Requirement: A disabled notification service looks empty
+When notifications are disabled, listing notifications MUST return an empty page and MUST NOT read or write notification rows. The bell dropdown MUST show the active tab's empty state and the bell MUST show no count. The mention control MUST show its empty state and MUST show no count. When the notification list responds with `404`, the open dropdown MUST show the same empty state and its control MUST show no count. When the list fails with any other status and a domain error code, that dropdown MUST show the active-locale message for that code.
+
+#### Scenario: Notifications are off
+- **WHEN** notifications are disabled and a signed-in user lists notifications
+- **THEN** the page is empty and no notification row is read or written
+
+#### Scenario: A missing list still looks empty
+- **WHEN** the notification list responds with `404`
+- **THEN** the open tab shows its empty state and the bell shows no count
+
+#### Scenario: A missing mention list still looks empty
+- **WHEN** the mention list responds with `404`
+- **THEN** the mention control shows its empty state and shows no count
+
+#### Scenario: A domain list error stays in the dropdown
+- **WHEN** the notification list fails with a domain error code
+- **THEN** the dropdown that requested it shows the active-locale message for that code
+
+## REMOVED Requirements
+
+### Requirement: A mention row opens the message permalink and marks the notification read
+**Reason**: `message.mentioned` rows leave the bell. The permalink and the read mark are in the `@` control.
+**Migration**: The same navigation and eye behavior is in the requirements `A mention row opens the message permalink` and `The mention eye marks the row read and leaves it listed`. A bell row does not change the route.
+
+## ADDED Requirements
+
+### Requirement: The mention control opens one mixed list of ten
+The authenticated app shell MUST show a mention control in the directory toolbar, immediately before the search icon. Opening it MUST show one list of that user's `message.mentioned` notifications, read and unread together, newest `createdAt` first, with no unread tab and no read tab. The list MUST request `filter[type]=message.mentioned` and MUST omit `filter[unread]`. The list MUST show at most 10 notifications. When a further page exists, the list MUST show a control whose label is in the active locale, and activating it MUST append the next 10. When no further page exists, that control MUST be absent. When the list is empty, the control MUST show an empty state in the active locale. The control MUST NOT add a notification route. Auth and join screens MUST NOT show the control. Opening the control MUST request the list again.
+
+#### Scenario: The mention control sits beside search
+- **WHEN** a signed-in user views the application shell
+- **THEN** the mention control is in the directory toolbar immediately before the search icon
+
+#### Scenario: One list mixes read and unread
+- **WHEN** a signed-in user opens the mention control and has both a read and an unread `message.mentioned` notification
+- **THEN** both rows appear in one list, newest first, and the control shows no tabs
+
+#### Scenario: Other types stay out
+- **WHEN** a signed-in user opens the mention control and has a `project.member_joined` notification
+- **THEN** that row is absent
+
+#### Scenario: More loads the next page
+- **WHEN** the mention list has a further page and the user activates the more control
+- **THEN** the next 10 `message.mentioned` notifications appear after the ones already shown
+
+#### Scenario: Auth screens hide the control
+- **WHEN** a visitor opens sign-in, registration, or a join link
+- **THEN** those screens do not show the mention control
+
+### Requirement: Unread mentions use the emphasis color
+An unread `message.mentioned` row MUST show its title in the active theme's emphasis color. A read `message.mentioned` row MUST show its title in the active theme's muted text color. The same distinction MUST hold in the light theme and the dark theme. The row MUST show the stored `title` and MUST NOT show the stored `body`.
+
+#### Scenario: An unread title is emphasized
+- **WHEN** the mention list shows an unread `message.mentioned` row
+- **THEN** that row's title uses the active theme's emphasis color
+
+#### Scenario: A read title is muted
+- **WHEN** the mention list shows a read `message.mentioned` row
+- **THEN** that row's title uses the active theme's muted text color
+
+### Requirement: A mention row shows the directory label
+Each `message.mentioned` row MUST show a second line with the label of the room in `data.roomId`, taken from the signed-in user's loaded directory. A `CHAT`, `ANNOUNCEMENT`, or `GROUP` room MUST use that room's name. A `PRIVATE` room MUST use the other participant's name when that name is non-blank, and that participant's email otherwise, and MUST NOT use the stored room name. The label MUST still resolve when that room is archived or when `hiddenAt` is set. While the directory read is pending, the second line MUST be absent. When the directory read has failed, or the room id is absent from the loaded directory, the second line MUST be an active-locale fallback and MUST NOT show the raw room id or the stored name `private`.
+
+#### Scenario: A chat row shows the room name
+- **WHEN** a mention row's `roomId` is a chat room named "tasarim" in the loaded directory
+- **THEN** the row's second line is "tasarim"
+
+#### Scenario: A private row shows the other person
+- **WHEN** a mention row's `roomId` is a private room whose other participant is named "Ada"
+- **THEN** the row's second line is "Ada"
+
+#### Scenario: An archived room still has a label
+- **WHEN** a mention row's `roomId` is an archived chat room that the directory response includes
+- **THEN** the row's second line is that room's name
+
+#### Scenario: A missing room uses the fallback
+- **WHEN** a mention row's `roomId` is not in the loaded directory
+- **THEN** the second line is the active-locale fallback and does not show that room id
+
+### Requirement: The mention eye marks the row read and leaves it listed
+Each unread mention row MUST show an eye control on the right, with an accessible name in the active locale. Activating it MUST mark that notification read, MUST leave the row in the mixed list, and MUST show that title in the muted color. The eye MUST show a busy state until the write settles. A read row MUST NOT show the eye. When the mark fails, the row MUST stay unread and the mention control MUST show the active-locale message for the error code. A successful mark MUST NOT show a success acknowledgement. Activating the eye MUST NOT change the route.
+
+#### Scenario: Eye mutes the row
+- **WHEN** a signed-in user activates the eye on an unread mention row
+- **THEN** that row stays in the list with a muted title, a later unread mention list omits it, and the route does not change
+
+#### Scenario: Read rows have no eye
+- **WHEN** the mention list shows a read notification
+- **THEN** that row has no eye control
+
+#### Scenario: Failed mark stays emphasized
+- **WHEN** marking a mention row read fails with `NOTIFICATION_NOT_FOUND`
+- **THEN** the row stays unread and the mention control shows the active-locale message for that code
+
+### Requirement: A mention row opens the message permalink
+Activating a `message.mentioned` row whose `data` includes a non-empty `roomId` and `messageId` MUST close the mention control, mark that notification read, and open `/rooms/:roomId/messages/:messageId` for those values. Marking read MUST use the same mark as the eye and MUST NOT show a success acknowledgement. A later unread mention list MUST omit that row. When the mark fails, the panel MUST still open that permalink and MUST show the active-locale message for the error code after the control closes or on the destination screen. Activating the eye on that row MUST still only mark it read and MUST NOT change the route. A `message.mentioned` row missing `roomId` or `messageId` MUST NOT change the route when activated. On a viewport narrower than 1024px, a row that opens a permalink MUST close the directory drawer.
+
+#### Scenario: Mention row opens the message
+- **WHEN** a signed-in user activates an unread `message.mentioned` row whose `data` has a room id and a message id
+- **THEN** the mention control closes, that notification is read, and the panel opens `/rooms/:roomId/messages/:messageId` for those ids
+
+#### Scenario: Eye still does not navigate
+- **WHEN** a signed-in user activates the eye on an unread `message.mentioned` row
+- **THEN** the route does not change and the row stays in the mixed list
+
+#### Scenario: A row without a message id stays put
+- **WHEN** a signed-in user activates a `message.mentioned` row whose `data` has no `messageId`
+- **THEN** the panel stays on the current route
+
+#### Scenario: A narrow drawer closes on the permalink
+- **WHEN** a signed-in user on a viewport narrower than 1024px activates a mention row that has a room id and a message id
+- **THEN** the directory drawer closes and the panel opens that permalink
+
+### Requirement: The mention control shows the unread mention page count
+The mention control MUST show the number of unread `message.mentioned` notifications on the first page of `filter[unread]=true` and `filter[type]=message.mentioned`. When a further page of that filter exists, the badge MUST show that this page of 10 is full. When that page is empty, the control MUST show no count. Unread notifications of any other type MUST NOT increase this badge.
+
+#### Scenario: Three unread mentions
+- **WHEN** a signed-in user has 3 unread `message.mentioned` notifications and no further unread page of that type
+- **THEN** the mention badge shows 3
+
+#### Scenario: More than one unread mention page
+- **WHEN** a signed-in user has more than 10 unread `message.mentioned` notifications
+- **THEN** the mention badge shows that the first page of 10 is full
+
+#### Scenario: A join does not fill the mention badge
+- **WHEN** a signed-in user has an unread `project.member_joined` notification and no unread mention
+- **THEN** the mention control shows no count
+
+### Requirement: The mention control catches up without a reload
+While the authenticated shell stays open, the mention badge and the open mention list MUST show a newly stored unread `message.mentioned` notification within 60 seconds without a full page reload. Opening the control MUST request the list again.
+
+#### Scenario: A mention appears while the shell stays open
+- **WHEN** a `message.mentioned` notification is stored for the signed-in user and the shell stays open
+- **THEN** within 60 seconds the mention badge counts that unread notification without a full page reload
+
+#### Scenario: Opening refreshes the mention list
+- **WHEN** a signed-in user opens the mention control
+- **THEN** the list shows the `message.mentioned` notifications stored at that opening

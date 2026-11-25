@@ -1,0 +1,39 @@
+meta {
+  name: Create quote
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/rooms/{{roomId}}/messages
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "body": "hangi dosya?",
+    "parentId": "{{messageId}}",
+    "fileIds": []
+  }
+}
+
+docs {
+  `fileIds` is optional. A quote may be file-only:
+  `{ "body": "", "parentId": "{{messageId}}", "fileIds": ["{{fileId}}"] }`.
+}
+
+tests {
+  test("posts a chat quote", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.body).to.equal("hangi dosya?");
+    expect(body.parentId).to.equal(bru.getVar("messageId"));
+    expect(body.replyTo).to.be.an("object");
+    expect(body.replyTo.id).to.equal(bru.getVar("messageId"));
+  });
+}

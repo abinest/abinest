@@ -1,0 +1,21 @@
+meta {
+  name: Hello Calls Unauthorized
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/ext/hello/calls
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  bru.setCookie("{{baseUrl}}", "sid", "");
+}
+
+tests {
+  test("rejects anonymous hello calls", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

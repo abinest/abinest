@@ -1,0 +1,21 @@
+meta {
+  name: Avatar Delete
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/auth/me/avatar
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("deletes avatar", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

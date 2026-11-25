@@ -1,0 +1,201 @@
+---
+name: abinest Panel
+description: A Naive-first project workspace for communication and team administration.
+colors:
+  naive-light-primary: "#18a058"
+  naive-light-surface: "#ffffff"
+  naive-light-text: "rgb(31, 34, 37)"
+  naive-light-border: "rgb(224, 224, 230)"
+  naive-dark-primary: "#63e2b7"
+  naive-dark-surface: "rgb(16, 16, 20)"
+  naive-dark-text: "rgba(255, 255, 255, 0.9)"
+  naive-dark-border: "rgba(255, 255, 255, 0.24)"
+typography:
+  title:
+    fontFamily: 'v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
+    fontSize: "1.5rem"
+    fontWeight: 500
+    lineHeight: 1.25
+  room-title:
+    fontFamily: 'v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
+    fontSize: "1.125rem"
+    fontWeight: 650
+    lineHeight: 1.25
+    letterSpacing: "-0.02em"
+  body:
+    fontFamily: 'v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.6
+  meta:
+    fontFamily: 'v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: 1.3
+rounded:
+  naive-default: "3px"
+  naive-small: "2px"
+  message-surface: "8px"
+  message-emphasis: "10px"
+---
+
+# Design System: abinest Panel
+
+## Overview
+
+**Creative North Star: "The Naive Workbench"**
+
+abinest is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, and tables.
+
+The shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, shell Spotlight search, room identity header, rich message editor, message focus states, and responsive shell behavior.
+
+**Key Characteristics:**
+- Naive UI components and default light/dark themes are the visual authority.
+- Compact system typography supports dense operational screens.
+- Product CSS controls layout and composition without replacing library primitives.
+- Green accent states connect default Naive controls with room and directory feedback.
+- Turkish and English surfaces keep the same structure and visual hierarchy.
+
+## Colors
+
+The palette is Naive UI's default green-led light/dark system, with the active mode selected by `NConfigProvider`; the frontmatter records its core roles without creating a parallel theme.
+
+### Primary
+- **Naive Light Green:** The light-mode action, focus, link, and product-accent color.
+- **Naive Dark Mint:** The dark-mode action, focus, link, and product-accent color.
+
+### Neutral
+- **Naive Light Surface:** The light-mode body, layout, and standard card ground.
+- **Naive Light Ink:** The strongest light-mode text role.
+- **Naive Light Border:** The light-mode control and container boundary.
+- **Naive Dark Surface:** The dark-mode body and layout ground.
+- **Naive Dark Ink:** The strongest dark-mode text role.
+- **Naive Dark Border:** The dark-mode control and container boundary.
+
+### Named Rules
+
+**The Theme Authority Rule.** Use Naive UI's default light and dark theme roles through `NConfigProvider`; do not introduce `themeOverrides`, duplicate palette objects, or a competing custom theme.
+
+**The Accent Bridge Rule.** `--primary-color` may carry the current Naive primary into product-specific accent mixes, but it must not redefine Naive component styling.
+
+## Typography
+
+**Display Font:** None; the product has no separate display face.
+**Body Font:** Naive UI's `v-sans` system stack.
+**Label/Mono Font:** Naive UI's system stack for labels and `v-mono` for code content.
+
+**Character:** Neutral, compact, and highly legible. Weight and size changes establish hierarchy without introducing a brand typeface or decorative display treatment.
+
+### Hierarchy
+- **Title** (medium, `title`, compact line height): Standard page headings rendered with `NH1` and the shared page-title component.
+- **Room Title** (semibold, `room-title`, tight tracking): Conversation identity in the room header strip.
+- **Body** (regular, `body`): Default Naive UI copy, controls, forms, tables, and messages.
+- **Meta** (regular, `meta`): Timestamps, email addresses, keyboard hints, message state, and supporting labels.
+
+### Named Rules
+
+**The One System Voice Rule.** Stay on Naive UI's system font stack; use the observed title and metadata roles instead of adding a display family or page-specific type scale.
+
+## Layout
+
+The application fills the viewport through `html`, `body`, `#app`, `NLayout`, and `NLayoutContent`. At wide widths (minimum 1024px), the app shell uses a bordered, resizable directory sider beside the main route. Below that breakpoint the directory becomes a left drawer and a quaternary menu control opens it.
+
+Room routes use a fill layout with constrained overflow so the header, message stream, and composer can divide available height. Standard administration screens compose content with `NFlex`, `NGrid`, forms, cards, and data tables. Authentication and join flows center narrow columns with observed maximum widths of 28rem and 26rem. The directory sider is resizable between 200px and 480px (default 240px). Shell Spotlight search opens as a centered modal capped near 580px wide; its keyboard-hint footer end collapses below 520px.
+
+Spacing is compact and component-led. Repeated product composition uses 4px, 8px, 12px, and 16px intervals, while larger 20px to 48px gaps and padding are reserved for page-level separation and centered entry flows. Use Naive `size`, `justify`, `align`, and responsive component props before adding scoped layout CSS.
+
+### Named Rules
+
+**The Adaptive Directory Rule.** Keep project navigation persistent as a sider on wide screens and move the same directory into a drawer on narrow screens; do not create a second mobile navigation model.
+
+## Elevation & Depth
+
+The system is flat by default. Naive borders, surface tones, hover fills, and library-managed overlay shadows establish most depth. Message focus and editing states use temporary tonal fills rather than permanent card shadows.
+
+### Shadow Vocabulary
+- **Naive Overlay Levels:** Use the active Naive theme's built-in low, medium, and high shadows for library popovers, modals, dialogs, and other elevated primitives.
+
+### Named Rules
+
+**The Layer By Purpose Rule.** Keep ordinary content flat; let Naive overlays own elevation.
+
+## Shapes
+
+Naive controls use gently squared corners (`naive-default` and `naive-small`). Product-specific message surfaces use softer 8px and 10px corners to group conversational content without changing the shape of buttons, inputs, tags, cards, or data tables. Circular forms come from explicit Naive props for avatars and icon buttons; pill geometry is reserved for compact toolbars and round tags.
+
+### Named Rules
+
+**The Two Radius Languages Rule.** Preserve Naive's compact control radii and use the larger message radii only for conversational composition; do not globally round the component library.
+
+## Components
+
+Naive UI components are the first choice for every standard control and container. Import them by name from `naive-ui`, keep their public props and states authoritative, and add semantic scoped classes only when product layout or composition requires them.
+
+### Buttons
+- **Shape:** Default Naive radius and size system; circular icon actions use `circle`.
+- **Primary:** `NButton type="primary"` for the main committed action in a flow.
+- **Hover / Focus:** Default Naive hover, pressed, keyboard-focus, disabled, and loading behavior.
+- **Secondary / Ghost / Tertiary:** Use `secondary`, `quaternary`, `text`, or the default button according to action emphasis; do not recreate these variants in CSS.
+
+### Chips
+- **Style:** `NTag` supplies status, count, archived, and keyboard-hint treatments.
+- **State:** Use Naive `type`, `size`, `round`, and `bordered` props; product CSS may position tags but must not replace their state palette.
+
+### Cards / Containers
+- **Corner Style:** Default Naive card shape for ordinary cards; message-only surfaces may use the documented conversational radii.
+- **Background:** Theme-owned Naive card and layout surfaces.
+- **Shadow Strategy:** Flat for inline content; Naive elevation for overlays.
+- **Border:** Use `bordered` and component defaults instead of custom card borders.
+- **Internal Padding:** Use Naive card sizes; add scoped padding only for a distinct product composition such as the join flow.
+
+### Inputs / Fields
+- **Style:** `NInput`, `NInputNumber`, `NSelect`, `NDatePicker`, and `NFormItem` own field geometry, labels, validation, and disabled states.
+- **Focus:** Default Naive primary border and focus ring.
+- **Error / Disabled:** Keep validation on the field and use Naive error and disabled states.
+
+### Navigation
+- **Style:** The directory combines Naive layout, flex, buttons, badges, inputs, popovers, and drawers. Active and focus feedback use the current primary color; mobile reuses the same directory tree inside `NDrawer`.
+
+### Room Header
+- **Style:** A compact identity strip above the conversation: room name and kind in one row, optional stacked faces or a 16px kind icon, and a type tag. Extra metadata (email, presence caption) appears only when it adds information. The kind icon and group faces are identity, not controls. The trailing cluster is the actions slot, then — on a chat, group, or thread room — a people control as the rightmost item. That control opens a right-side Naive drawer. Room mute is a quaternary circle icon in the actions slot; a Naive popconfirm states what mute or unmute changes before the write. The drawer lists each person with avatar, name, email when it differs from the name, presence, and an owner tag on groups. The drawer is an overlay, not a third column.
+- **Shape:** No card shell and no product shadow. A single bottom border separates identity from the stream; this is a signature room composition, not a replacement card primitive.
+
+### Shell Spotlight Search
+- **Style:** A bordered Naive modal card with a large search field in the header, scrollable result rows grouped by section, and a compact keyboard-hint footer.
+- **Behavior:** Active rows use a primary-tint fill via `--primary-color`; message rows may show an 8px icon tile. Compose from `NModal`, `NInput`, `NButton`, `NTag`, `NEmpty`, and related Naive primitives rather than a custom overlay shell.
+
+### Rich Message Field
+- **Style:** An action-footer writing dock: one 8px-radius card holds an optional 28px edit/quote context rail, an optional thread title line, the editor, and a ~28px footer. Quaternary tiny circle format icons sit left; a small primary Send or Save sits right. Compose from `NButton`, `NInput`, `NPopover`, `NFlex`, `NProgress`, and `NText` around ProseMirror content rather than overlay toolbars or stacked cards.
+- **Behavior:** Formatting and Send stay visible. Compact density starts at one line (1.5rem) and grows to 12rem; a maximize control on compact docks switches to thread density (4.5rem–16rem, Enter inserts a line). Thread composers stay at 4.5rem–16rem with the title inside the same card. Focus-within turns the theme border to `--primary-color`. Dragging files over the dock covers it with a primary-tint drop overlay (upload icon and short copy) and keeps the same primary border; dropping attaches. Edit and quote are a thin rail on the dock, not a separate surface. Pending attachments sit in a rail inside the dock, above the field, using the same chips as the stream (40px image thumb or type tile, truncated name, type and size) plus a remove control; that rail is not a second formatting row, and the compact field and send control stay on one row. While Send is uploading those files, the active rail chip shows a determinate `NProgress` line, already-claimed files in the same send stay at 100, and Send stays loading until the uploads finish.
+
+### Message Attachments
+- **Style:** Every attached file is a chip: 40px image thumb or type-icon tile, truncated name, type and size on a meta line. No separate image gallery. Compose from `NImage` (hidden preview host), `NImageGroup`, `NButton`, `NIcon`, `NFlex`, and `NText` rather than status tags.
+- **Behavior:** Hover or focus-within on a chip overlays a dark scrim with light actions: download plus inspect on images, download only on other files. Inspect opens Naive's image preview. Confirmed files download from the message content URL. Chips use the same primary-tint hover as message rows.
+
+### Person Preview
+- **Style:** A compact Naive `NPopover` card anchored to an identity hotspot (face, author name, USER mention tag, roster label, Direct face, private-header title, Spotlight face). Identity row: 40px avatar beside display name and localized presence caption, with a quaternary circle icon action on the trailing edge when applicable (message square for Message, pencil for Edit profile). No email line and no full-width action button. Soft 8–10px radius; identity hover uses a primary tint.
+- **Behavior:** Opens on hover only when `(hover: hover)` matches. Activating the identity row opens the person dialog and closes the popover. The icon runs Message (private-room open) or Edit profile without opening the dialog first; hide Message on self and when already in that peer's private room. Coarse pointers skip the preview.
+
+### Person Dialog
+- **Style:** A centered Naive `NModal` card (about 360px) composed as a room-header cousin: no card-header title chrome; the accessible name is the person’s display name. A 56px face sits beside a copy column — room-title-weight name, email (when it differs from the name), then localized presence caption — with a strip-pinned close control. One full-width primary action sits under a hairline. Message for another user, or Edit profile for self. Compose from `NModal`, `NButton`, `NText`, and the shared person card.
+- **Behavior:** Opens from hotspot activation (click / Enter / Space). Message reuses the private-room open write; Edit profile navigates to `/profile`. Hide Message on self and when already in that peer's private room. Hide the action dock when no primary action applies. No person route.
+
+### Named Rules
+
+**The Component First Rule.** Before writing CSS for a control, verify that a named Naive UI component and its props cannot express the requirement.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** import Naive UI components by name and keep `NConfigProvider` on the default light theme or `darkTheme`.
+- **Do** use Naive props for hierarchy, state, density, loading, validation, borders, shape, and layout before adding CSS.
+- **Do** keep custom CSS scoped, semantic, and limited to product-specific layout or composition.
+- **Do** carry the current primary into custom feedback through `--primary-color` and theme-owned `--n-*` variables already exposed on the relevant Naive component.
+- **Do** preserve equivalent structure and hierarchy for Turkish and English localized content.
+
+### Don't:
+- **Don't** add `themeOverrides`, custom theme objects, or custom tokens that duplicate Naive UI defaults.
+- **Don't** recreate buttons, inputs, cards, tags, tables, drawers, modals, popovers, or layout primitives with raw HTML and CSS.
+- **Don't** use inline styles or style-bearing component props for layout; use semantic scoped classes.
+- **Don't** target Naive UI implementation classes with brittle deep selectors when a public prop or wrapper composition can express the result.
+- **Don't** promote one-off page styling or repair-oriented overrides into reusable design-system rules.

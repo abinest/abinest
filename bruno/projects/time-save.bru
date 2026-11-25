@@ -1,0 +1,47 @@
+meta {
+  name: Time save
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/timesheet?week=2026-10-11
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+params:query {
+  week: 2026-10-11
+}
+
+
+body:json {
+  {
+    "rows": [
+      {
+        "project": "{{projectSlug}}",
+        "title": "API auth",
+        "description": "Session login",
+        "2026-10-12": 7200,
+        "2026-10-14": 10800
+      }
+    ]
+  }
+}
+
+tests {
+  test("saves the caller week", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.week).to.equal("2026-10-11");
+    expect(body.rows[0].project.slug).to.equal(bru.getVar("projectSlug"));
+    expect(body.rows[0].title).to.equal("API auth");
+    expect(body.rows[0].description).to.equal("Session login");
+    expect(body.rows[0]["2026-10-12"]).to.equal(7200);
+    expect(body.rows[0]["2026-10-14"]).to.equal(10800);
+  });
+}

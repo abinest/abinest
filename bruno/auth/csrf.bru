@@ -1,0 +1,29 @@
+meta {
+  name: CSRF
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/auth/csrf
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const header = res.getHeader("set-cookie");
+  const cookies = Array.isArray(header) ? header : header ? [header] : [];
+  for (const cookie of cookies) {
+    const match = String(cookie).match(/(?:^|,\s*)csrf=([^;]+)/);
+    if (match) {
+      bru.setEnvVar("csrfToken", decodeURIComponent(match[1]));
+      break;
+    }
+  }
+}
+
+tests {
+  test("issues csrf cookie", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

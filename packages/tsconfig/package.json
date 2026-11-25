@@ -1,0 +1,17 @@
+{
+  "name": "@abinest/tsconfig",
+  "version": "0.1.0",
+  "description": "Shared TypeScript configurations",
+  "license": "Apache-2.0",
+  "files": [
+    "*.json"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abinest/abinest.git",
+    "directory": "packages/tsconfig"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

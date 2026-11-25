@@ -1,0 +1,26 @@
+meta {
+  name: Messages load more
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/search?q={{searchQuery}}&messagesCursor={{messagesCursor}}&peopleLimit=0&roomsLimit=0&filesLimit=0
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("pages messages while skipping people and rooms", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.people.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.rooms.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.files.items).to.be.an("array").that.has.lengthOf(0);
+    expect(body.messages.items).to.be.an("array");
+  });
+}

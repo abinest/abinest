@@ -1,0 +1,35 @@
+meta {
+  name: List
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/users?limit=20
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  ~cursor:
+  ~sort: createdAt:desc
+  ~filter[role]: ADMIN
+  ~filter[email]: ada
+}
+
+
+tests {
+  test("returns a user page without secrets", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("data");
+    expect(body).to.have.property("nextCursor");
+    expect(body).to.have.property("hasMore");
+    if (body.data.length > 0) {
+      expect(body.data[0]).to.have.property("email");
+      expect(body.data[0]).to.have.property("role");
+      expect(body.data[0]).to.not.have.property("passwordHash");
+    }
+  });
+}

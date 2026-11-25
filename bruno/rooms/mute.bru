@@ -1,0 +1,29 @@
+meta {
+  name: Mute room
+  type: http
+  seq: 12
+}
+
+patch {
+  url: {{baseUrl}}/rooms/{{roomId}}/mute
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "muted": true
+  }
+}
+
+tests {
+  test("sets mutedAt for the caller", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.mutedAt).to.not.equal(null);
+  });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: List replies
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/messages/{{messageId}}/replies?limit=20
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  ~cursor:
+  ~sort: createdAt:asc
+}
+
+
+tests {
+  test("returns a replies page", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("data");
+    expect(body).to.have.property("nextCursor");
+    expect(body).to.have.property("hasMore");
+  });
+}

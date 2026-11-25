@@ -1,0 +1,30 @@
+meta {
+  name: List
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/plugins
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns installed and registry plugins without a cursor", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.registry).to.have.property("available");
+    expect(body).to.have.property("data");
+    expect(body).to.not.have.property("nextCursor");
+    for (const item of body.data) {
+      expect(item).to.have.all.keys("pluginId", "install", "registry");
+      if (item.install) {
+        expect(item.install).to.have.all.keys("enabled", "running", "version");
+      }
+      if (item.registry) {
+        expect(item.registry).to.have.all.keys("repository", "latestVersion", "releases");
+      }
+    }
+  });
+}

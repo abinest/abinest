@@ -1,0 +1,41 @@
+meta {
+  name: Create
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectSlug}}/workspaces
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+body:json {
+  {
+    "name": "DEV"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 201 || res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.slug) {
+      bru.setVar("workspaceSlug", body.slug);
+    }
+  }
+}
+
+tests {
+  test("creates a workspace with a generated slug", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.name).to.equal("DEV");
+    expect(body.slug).to.equal("dev");
+    expect(body).to.have.property("id");
+  });
+}

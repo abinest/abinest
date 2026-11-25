@@ -1,0 +1,12 @@
+{
+  "extends": "@abinest/tsconfig/vue.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
+    "types": ["vite/client", "node"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "test/**/*.ts", "env.d.ts", "vite.config.ts", "vitest.config.ts"]
+}

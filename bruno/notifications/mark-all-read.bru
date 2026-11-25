@@ -1,0 +1,24 @@
+meta {
+  name: Mark all read
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/notifications/read-all
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+
+tests {
+  test("marks all notifications as read", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.property("updated");
+  });
+}

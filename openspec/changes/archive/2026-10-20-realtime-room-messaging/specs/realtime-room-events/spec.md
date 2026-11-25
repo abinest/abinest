@@ -1,0 +1,93 @@
+# Spec Delta
+
+## Purpose
+
+Defines how an authenticated user subscribes live to the rooms they can see and safely reconciles message and read state across connection losses.
+
+## ADDED Requirements
+
+### Requirement: Authenticated caller opens a personal real-time connection
+The panel MUST open a real-time connection only while it has a valid signed-in session. The server MUST derive the caller identity from the validated access token and MUST NOT accept a client-supplied user id as identity or authorization. An absent, invalid, or expired token MUST NOT establish an authenticated connection. A successful connection MUST receive only events addressed to that caller until the caller subscribes to a visible room.
+
+#### Scenario: Valid session connects
+- **WHEN** a signed-in caller opens the real-time connection with a valid access token
+- **THEN** the connection is authenticated as the token subject and can receive that caller's personal events
+
+#### Scenario: Client cannot select another identity
+- **WHEN** a caller supplies another user's id while connecting
+- **THEN** the server ignores that id for identity and MUST NOT deliver the other user's events
+
+#### Scenario: Expired session is rejected
+- **WHEN** a caller opens a connection with an expired access token
+- **THEN** the connection is rejected and no room or personal event is delivered
+
+### Requirement: Caller subscribes only to a currently visible room
+An authenticated caller MUST be able to subscribe to one room they can currently see. The server MUST evaluate the same current visibility rules used by the room read before accepting each subscription. A caller who cannot see the room MUST receive a subscription rejection equivalent to `ROOM_NOT_FOUND` and MUST NOT receive that room's message payloads. A room channel membership MUST NOT itself grant access.
+
+#### Scenario: Visible room subscription succeeds
+- **WHEN** a project member subscribes to a workspace room visible to that member
+- **THEN** the connection receives later message-created events for that room
+
+#### Scenario: Hidden-by-authorization room subscription fails
+- **WHEN** a signed-in caller subscribes to a room they cannot currently see
+- **THEN** the subscription is rejected with `ROOM_NOT_FOUND` and later room events are not delivered
+
+#### Scenario: Forged channel name grants nothing
+- **WHEN** a caller sends a project, workspace, room, or user channel name they are not authorized to use
+- **THEN** the server MUST NOT join that channel or disclose its events
+
+### Requirement: Active room receives idempotent message-created events
+After a message transaction commits, every currently authorized connection subscribed to that room MUST receive one `message.created` event containing the created message, its room id, its room sequence, its root thread id when it is a reply, and the root's resulting last activity time. The event MUST contain a stable message id so clients can ignore a duplicate HTTP response or repeated event. The system MUST NOT emit the event for a transaction that rolls back.
+
+#### Scenario: Another caller posts in the active room
+- **WHEN** user B commits a message while user A has an authorized subscription to that room
+- **THEN** user A receives a `message.created` event sufficient to append the message without fetching it again
+
+#### Scenario: Sender sees one copy
+- **WHEN** the sender has already inserted the HTTP create response and later receives the event with the same message id
+- **THEN** the panel keeps one copy of that message
+
+#### Scenario: Failed write emits nothing
+- **WHEN** message creation is rejected or its transaction rolls back
+- **THEN** no `message.created` event is delivered
+
+### Requirement: Caller receives personal unread and read-state updates
+When a committed message changes a visible room's unread count for a caller, that caller's authenticated connections MUST receive a personal `room.unread.updated` event containing the room id, authoritative unread count, and latest message sequence. The author of a message MUST NOT gain unread count for their own message. When one connection marks a room read, every authenticated connection for the same caller MUST receive a personal `room.read.updated` event with the resulting read sequence and unread count.
+
+#### Scenario: Background room badge increments
+- **WHEN** another user commits a message in a visible room that the caller has not read
+- **THEN** each of the caller's connected clients receives the room's new authoritative unread count
+
+#### Scenario: Own message does not increment
+- **WHEN** the caller commits a message in a room they can see
+- **THEN** the caller's unread count does not increase because of that message
+
+#### Scenario: Read state reaches another device
+- **WHEN** the caller marks a room read on one connected device
+- **THEN** another connected device for that caller receives the resulting read sequence and unread count
+
+### Requirement: Active visible room advances its read cursor
+After the newest received message is rendered, the panel MUST mark through that message's sequence only when the room route is active and the document is visible. Merely maintaining a background connection MUST NOT mark a room read. Repeated or out-of-order read acknowledgements MUST NOT move the stored cursor backwards.
+
+#### Scenario: Foreground room is marked read
+- **WHEN** a new message is rendered in the active room while the document is visible
+- **THEN** the panel marks through that message's sequence and the badge reflects the server result
+
+#### Scenario: Hidden tab keeps unread
+- **WHEN** a new message arrives while the room route is open but the document is hidden
+- **THEN** the panel does not mark that message read
+
+#### Scenario: Stale acknowledgement cannot reopen unread
+- **WHEN** a delayed client marks through a sequence lower than the caller's stored read sequence
+- **THEN** the stored read sequence and unread count remain at the newer state
+
+### Requirement: Reconnect reconciles authoritative state
+After a real-time connection is newly established or re-established, the panel MUST reload the caller's directory before treating locally maintained unread counts as authoritative. It MUST re-subscribe the active room, and the server MUST repeat the current visibility check. Events received more than once during reconciliation MUST remain idempotent by message id and room sequence.
+
+#### Scenario: Missed event is recovered
+- **WHEN** a message is committed while the caller is disconnected
+- **THEN** reconnect reloads the directory and shows the authoritative unread count
+
+#### Scenario: Active room no longer visible after reconnect
+- **WHEN** the caller reconnects while the active room is no longer visible under current membership or participant rules
+- **THEN** reconnect refuses that room subscription with `ROOM_NOT_FOUND`

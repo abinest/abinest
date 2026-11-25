@@ -1,0 +1,22 @@
+meta {
+  name: Update Forbidden
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/plugins/hello-plugin/update
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("forbids a non-admin from updating plugins", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().code).to.equal("AUTH_INSUFFICIENT_ROLE");
+  });
+}

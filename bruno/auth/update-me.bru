@@ -1,0 +1,29 @@
+meta {
+  name: Update Me
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/auth/me
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "name": "Ada Lovelace"
+  }
+}
+
+tests {
+  test("updates name", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.property("name", "Ada Lovelace");
+    expect(res.getBody()).to.have.property("avatarUpdatedAt");
+  });
+}

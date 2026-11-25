@@ -1,0 +1,427 @@
+// Prisma schema — SaaS boilerplate
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Platform-level role. ADMIN = platform operator. BOT = plugin persona (no session).
+enum UserRole {
+  USER
+  ADMIN
+  BOT
+}
+
+/// User-chosen availability preference (not the computed public presence).
+enum UserAvailability {
+  AVAILABLE
+  AWAY
+  BUSY
+  DO_NOT_DISTURB
+  INVISIBLE
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id              String           @id @default(cuid())
+  email           String           @unique
+  passwordHash    String
+  name            String?
+  role            UserRole         @default(USER)
+  emailVerified   Boolean          @default(false)
+  /// Null = no avatar; set when profile-owned avatar objects exist.
+  avatarUpdatedAt DateTime?
+  availability    UserAvailability @default(AVAILABLE)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  sessions          Session[]
+  notifications     Notification[]
+  memberships       Membership[]
+  timesheets        Timesheet[]
+  createdJoinTokens JoinToken[]
+  roomParticipants  RoomParticipant[]
+  messages          Message[]
+  messageMentions   MessageMention[]
+  files             File[]
+  preferences       UserPreference[]
+  pluginInstall     PluginInstall?
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("users")
+}
+
+// Opaque browser sessions. Only the SHA-256 hash is persisted; the raw id is
+// set on the HttpOnly `sid` cookie.
+model Session {
+  id            String    @id @default(cuid())
+  tokenHash     String    @unique
+  userId        String
+  expiresAt     DateTime
+  idleExpiresAt DateTime
+  revokedAt     DateTime?
+  userAgent     String?
+  ip            String?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// One JSON value per account preference key. Missing keys resolve in the app.
+model UserPreference {
+  id        String   @id @default(cuid())
+  userId    String
+  key       String   @db.VarChar(120)
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@map("user_preferences")
+}
+
+// In-app (and multi-channel) notification record. Deliveries track per-channel status.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id             String                     @id @default(cuid())
+  notificationId String
+  channel        NotificationChannel
+  status         NotificationDeliveryStatus @default(PENDING)
+  error          String?
+  sentAt         DateTime?
+  createdAt      DateTime                   @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([status])
+  @@map("notification_deliveries")
+}
+
+// Project-level role. Distinct from platform UserRole.
+enum MembershipRole {
+  ADMIN
+  MEMBER
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships      Membership[]
+  timesheets       Timesheet[]
+  timesheetEntries TimesheetEntry[]
+  joinTokens       JoinToken[]
+  workspaces       Workspace[]
+
+  @@map("projects")
+}
+
+model JoinToken {
+  /// prisma-lint-ignore-model require-field-index createdById
+  id          String    @id @default(cuid())
+  projectId   String
+  token       String    @unique
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("join_tokens")
+}
+
+model TimesheetEntry {
+  id          String   @id @default(cuid())
+  projectId   String
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  timesheets Timesheet[]
+
+  @@unique([projectId, title])
+  @@map("timesheet_entries")
+}
+
+model Timesheet {
+  /// prisma-lint-ignore-model require-field-index timesheetEntryId
+  id               String   @id @default(cuid())
+  userId           String
+  timesheetEntryId String
+  projectId        String
+  date             DateTime @db.Date
+  seconds          Int
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entry   TimesheetEntry @relation(fields: [timesheetEntryId], references: [id], onDelete: Cascade)
+  project Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, timesheetEntryId, date])
+  @@index([projectId, date])
+  @@map("timesheets")
+}
+
+model Membership {
+  id        String         @id @default(cuid())
+  projectId String
+  userId    String
+  role      MembershipRole
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+enum RoomKind {
+  ANNOUNCEMENT
+  CHAT
+  PRIVATE
+  GROUP
+}
+
+enum RoomParticipantRole {
+  OWNER
+  MEMBER
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  projectId String
+  name      String
+  slug      String
+  position  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rooms   Room[]
+
+  @@unique([projectId, slug])
+  @@index([projectId])
+  @@index([projectId, position])
+  @@map("workspaces")
+}
+
+model Room {
+  id                  String    @id @default(cuid())
+  workspaceId         String?
+  name                String
+  slug                String
+  kind                RoomKind
+  position            Int?
+  archivedAt          DateTime?
+  lastMessageSequence Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  workspace    Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages     Message[]
+  participants RoomParticipant[]
+  pluginEmbeds PluginEmbed[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId])
+  @@index([workspaceId, position])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("rooms")
+}
+
+model File {
+  id           String   @id @default(cuid())
+  uploadedById String
+  originalName String
+  mimeType     String
+  byteSize     Int
+  storageKey   String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy  User                @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  attachments MessageAttachment[]
+
+  @@index([uploadedById])
+  @@index([originalName(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("files")
+}
+
+model RoomParticipant {
+  id               String              @id @default(cuid())
+  roomId           String
+  userId           String
+  role             RoomParticipantRole @default(MEMBER)
+  lastReadAt       DateTime?
+  lastReadSequence Int                 @default(0)
+  hiddenAt         DateTime?
+  mutedAt          DateTime?
+  createdAt        DateTime            @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+  @@map("room_participants")
+}
+
+enum MessageMentionKind {
+  USER
+  EVERYONE
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  roomId         String
+  authorId       String
+  parentId       String?
+  title          String?
+  body           String
+  sequence       Int
+  lastActivityAt DateTime
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  editedAt       DateTime?
+
+  room        Room                @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author      User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent      Message?            @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Message[]           @relation("MessageReplies")
+  mentions    MessageMention[]
+  attachments MessageAttachment[]
+
+  @@unique([roomId, sequence])
+  @@index([roomId, createdAt])
+  @@index([roomId, lastActivityAt])
+  @@index([parentId])
+  @@index([authorId])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([body(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("messages")
+}
+
+model MessageMention {
+  id        String             @id @default(cuid())
+  messageId String
+  kind      MessageMentionKind
+  userId    String?
+  createdAt DateTime           @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@index([userId])
+  @@map("message_mentions")
+}
+
+/// Where a plugin came from. Only REGISTRY plugins may be updated or uninstalled by the host.
+enum PluginInstallSource {
+  REGISTRY
+  LOCAL
+}
+
+/// First-party plugin enablement. Code lives on disk under /plugins; this row is "should it run?".
+model PluginInstall {
+  id            String              @id @default(cuid())
+  pluginId      String              @unique @db.VarChar(64)
+  enabled       Boolean             @default(true)
+  source        PluginInstallSource @default(LOCAL)
+  personaUserId String?             @unique
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  personaUser User? @relation(fields: [personaUserId], references: [id], onDelete: Restrict)
+
+  @@map("plugin_installs")
+}
+
+/// Link between a `<plugin:id>` token and the plugin card it means. Card state lives in the plugin;
+/// no relation to PluginInstall or Message, so uninstalling never cascades here.
+model PluginEmbed {
+  id        String   @id @default(cuid())
+  pluginId  String   @db.VarChar(64)
+  kind      String   @db.VarChar(32)
+  ref       String   @db.VarChar(128)
+  roomId    String
+  createdAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([pluginId, kind, ref])
+  @@index([roomId])
+  @@map("plugin_embeds")
+}
+
+model MessageAttachment {
+  id        String   @id @default(cuid())
+  messageId String
+  fileId    String   @unique
+  position  Int
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  file    File    @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@unique([messageId, position])
+  @@index([messageId])
+  @@map("message_attachments")
+}

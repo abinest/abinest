@@ -1,0 +1,239 @@
+import { ErrorCode } from "@abinest/contracts";
+import { Logger } from "@nestjs/common";
+import { createCache } from "cache-manager";
+
+import { type AppException } from "../../src/common/errors/app.exception";
+import {
+  type AppConfigService,
+  type PluginRegistryConfig,
+} from "../../src/config/app-config.service";
+import { PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
+
+const TOKEN = "github_pat_secret";
+const INDEX_URL = "https://api.github.com/repos/abinest/plugin-registry/contents/index.json";
+const ASSET_URL = "https://api.github.com/repos/abinest/hello-plugin/releases/assets/123";
+const SIGNED_URL = "https://release-assets.githubusercontent.com/signed?sig=abc";
+
+const index = { formatVersion: 1, plugins: {} };
+
+type FetchCall = [URL, RequestInit];
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+function createClient(registry: Partial<PluginRegistryConfig> = {}) {
+  const fetchFn = jest.fn<Promise<Response>, [URL, RequestInit]>();
+  const config = {
+    pluginRegistry: {
+      repository: "abinest/plugin-registry",
+      cacheTtlSeconds: 300,
+      ...registry,
+    },
+  } as unknown as AppConfigService;
+  const client = new PluginRegistryClient(config, fetchFn, createCache());
+  return { client, fetchFn };
+}
+
+function headersOf(call: FetchCall | undefined): Record<string, string> {
+  return (call?.[1].headers ?? {}) as Record<string, string>;
+}
+
+function expectCode(code: ErrorCode) {
+  return { code } satisfies Partial<AppException>;
+}
+
+describe("PluginRegistryClient.getIndex", () => {
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date("2026-11-18T10:00:00Z") });
+    warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("reads index.json through the contents API", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValue(json(index));
+    await expect(client.getIndex()).resolves.toEqual(index);
+    const [url] = fetchFn.mock.calls[0] ?? [];
+    expect(String(url)).toBe(INDEX_URL);
+    expect(headersOf(fetchFn.mock.calls[0])).toMatchObject({
+      Accept: "application/vnd.github.raw+json",
+    });
+  });
+
+  it("serves the cache inside the TTL and refetches after it", async () => {
+    const { client, fetchFn } = createClient({ cacheTtlSeconds: 300 });
+    fetchFn.mockImplementation(async () => json(index));
+    await client.getIndex();
+    jest.advanceTimersByTime(299_000);
+    await client.getIndex();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(2_000);
+    await client.getIndex();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("refetches every time when the TTL is 0", async () => {
+    const { client, fetchFn } = createClient({ cacheTtlSeconds: 0 });
+    fetchFn.mockImplementation(async () => json(index));
+    await client.getIndex();
+    await client.getIndex();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips the TTL when fresh is requested", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockImplementation(async () => json(index));
+    await client.getIndex();
+    await client.getIndex({ fresh: true });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("serves the stale index when GitHub fails after a good read", async () => {
+    const { client, fetchFn } = createClient({ cacheTtlSeconds: 0 });
+    fetchFn.mockResolvedValueOnce(json(index)).mockResolvedValueOnce(json({}, 500));
+    await client.getIndex();
+    await expect(client.getIndex()).resolves.toEqual(index);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("500"));
+  });
+
+  it("serves the last good index after the TTL expired and GitHub fails", async () => {
+    const { client, fetchFn } = createClient({ cacheTtlSeconds: 300 });
+    fetchFn.mockResolvedValueOnce(json(index)).mockResolvedValueOnce(json({}, 503));
+    await client.getIndex();
+    jest.advanceTimersByTime(301_000);
+    await expect(client.getIndex()).resolves.toEqual(index);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("serves the stale index when the new body is not a valid index", async () => {
+    const { client, fetchFn } = createClient({ cacheTtlSeconds: 0 });
+    fetchFn
+      .mockResolvedValueOnce(json(index))
+      .mockResolvedValueOnce(json({ ...index, formatVersion: 2 }));
+    await client.getIndex();
+    await expect(client.getIndex()).resolves.toEqual(index);
+  });
+
+  it("is unavailable when nothing was ever read", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(client.getIndex()).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE),
+    );
+  });
+
+  it("makes one request for concurrent callers", async () => {
+    const { client, fetchFn } = createClient();
+    let resolve: (response: Response) => void = () => undefined;
+    fetchFn.mockReturnValue(new Promise((done) => (resolve = done)));
+    const both = Promise.all([client.getIndex(), client.getIndex()]);
+    resolve(json(index));
+    await expect(both).resolves.toEqual([index, index]);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends no Authorization header without a token", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValue(json(index));
+    await client.getIndex();
+    expect(headersOf(fetchFn.mock.calls[0])).not.toHaveProperty("Authorization");
+  });
+
+  it("sends the token as a bearer and never logs it", async () => {
+    const { client, fetchFn } = createClient({ token: TOKEN });
+    fetchFn.mockResolvedValueOnce(json(index)).mockResolvedValue(json({}, 401));
+    await client.getIndex();
+    await client.getIndex({ fresh: true });
+    expect(headersOf(fetchFn.mock.calls[0]).Authorization).toBe(`Bearer ${TOKEN}`);
+    for (const [message] of warn.mock.calls as unknown[][]) {
+      expect(String(message)).not.toContain(TOKEN);
+    }
+  });
+});
+
+describe("PluginRegistryClient.download", () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("follows the GitHub redirect without forwarding the token", async () => {
+    const { client, fetchFn } = createClient({ token: TOKEN });
+    fetchFn
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: SIGNED_URL } }))
+      .mockResolvedValueOnce(new Response("archive-bytes"));
+    const body = await client.download(ASSET_URL, 1024);
+    expect(body.toString()).toBe("archive-bytes");
+    const [first, second] = fetchFn.mock.calls;
+    expect(String(first[0])).toBe(ASSET_URL);
+    expect(first[1].redirect).toBe("manual");
+    expect(headersOf(first)).toMatchObject({
+      Accept: "application/octet-stream",
+      Authorization: `Bearer ${TOKEN}`,
+    });
+    expect(String(second[0])).toBe(SIGNED_URL);
+    expect(headersOf(second)).not.toHaveProperty("Authorization");
+  });
+
+  it("never requests an asset URL that is not on api.github.com", async () => {
+    const { client, fetchFn } = createClient({ token: TOKEN });
+    await expect(client.download("https://evil.example.com/a.tgz", 1024)).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED),
+    );
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("rejects a redirect to plain http", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValueOnce(
+      new Response(null, { status: 302, headers: { location: "http://insecure.example.com/x" } }),
+    );
+    await expect(client.download(ASSET_URL, 1024)).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED),
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps a deleted release (404) to PLUGIN_DOWNLOAD_FAILED", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValue(new Response("Not Found", { status: 404 }));
+    await expect(client.download(ASSET_URL, 1024)).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED),
+    );
+  });
+
+  it("aborts when content-length exceeds the limit", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValue(
+      new Response("x".repeat(10), { headers: { "content-length": "10" } }),
+    );
+    await expect(client.download(ASSET_URL, 5)).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED),
+    );
+  });
+
+  it("aborts when the streamed body exceeds the limit", async () => {
+    const { client, fetchFn } = createClient();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(4));
+        controller.enqueue(new Uint8Array(4));
+        controller.close();
+      },
+    });
+    fetchFn.mockResolvedValue(new Response(stream));
+    await expect(client.download(ASSET_URL, 5)).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED),
+    );
+  });
+});

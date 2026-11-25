@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sticky ledger</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: flex; background: #fff; color: rgb(31, 34, 37); font: 14px/1.45 system-ui, sans-serif; }
+  aside { width: 240px; flex: none; border-right: 1px solid rgb(224, 224, 230); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { font-weight: 650; letter-spacing: -0.03em; margin: 0 8px 16px; }
+  .room { padding: 6px 8px; border-radius: 3px; }
+  .room.on { background: color-mix(in srgb, #18a058 14%, #fff); }
+  .who { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(224, 224, 230); font-size: 13px; }
+  main { flex: 1; padding: 28px 32px 0; display: flex; flex-direction: column; }
+  h1 { margin: 0 0 16px; font-size: 1.5rem; font-weight: 500; }
+  .family { position: sticky; top: 0; background: #fff; padding: 14px 0; border-bottom: 1px solid rgb(31, 34, 37); font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+  .row { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 12px 0; border-bottom: 1px solid rgb(224, 224, 230); }
+  .row b { width: 180px; font-weight: 500; }
+  .row span { flex: 1; font-size: 18px; font-weight: 650; letter-spacing: -0.02em; }
+  .modes { display: flex; gap: 14px; flex: 1; }
+  button { border: 1px solid rgb(224, 224, 230); background: #fff; border-radius: 3px; padding: 6px 12px; font: inherit; }
+  .mark { width: 14px; height: 14px; border-radius: 50%; border: 4px solid #0e5c34; }
+  .idle { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(180, 180, 186); }
+</style>
+</head>
+<body>
+  <aside>
+    <p class="brand">abinest</p>
+    <div class="room on"># general</div>
+    <div class="room"># design</div>
+    <div class="room">Ada Yılmaz</div>
+    <div class="who">Kerem Demir</div>
+  </aside>
+  <main>
+    <h1>Preferences</h1>
+    <div class="family">Notifications</div>
+    <div class="row">
+      <b>Sound</b>
+      <div class="modes">
+        <span class="mark"></span> All messages
+        <span class="idle"></span> Mentions only
+        <span class="idle"></span> Silent
+      </div>
+    </div>
+    <div class="row"><b>Message sound</b><span>Pop</span><button>Preview</button></div>
+    <div class="row"><b>Mention sound</b><span>Glass</span><button>Preview</button></div>
+  </main>
+</body>
+</html>

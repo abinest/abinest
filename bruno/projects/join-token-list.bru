@@ -1,0 +1,22 @@
+meta {
+  name: List join tokens
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectSlug}}/join-tokens
+  body: none
+  auth: none
+}
+
+
+tests {
+  test("lists join tokens including the raw token", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.data).to.be.an("array");
+    expect(body.data[0].token).to.equal(bru.getVar("joinToken"));
+    expect(body.data[0].status).to.equal("active");
+  });
+}
