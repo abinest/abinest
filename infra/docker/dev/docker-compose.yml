@@ -1,0 +1,91 @@
+# Local development backing services. The api and panel run on the host (`pnpm dev`).
+#
+# Usage:
+#   docker compose -f infra/docker/dev/docker-compose.yml up -d
+#   docker compose -f infra/docker/dev/docker-compose.yml down
+#   rm -rf .data/postgres .data/redis .data/rustfs                    # wipe data (after down)
+#
+# Matching apps/api/.env values:
+#   DATABASE_URL="postgresql://abinest:abinest@localhost:5432/abinest?schema=public"
+#   REDIS_URL="redis://localhost:6379"
+#   STORAGE_ENDPOINT="http://localhost:9000"  STORAGE_ACCESS_KEY_ID / SECRET = rustfsadmin
+#   STORAGE_BUCKET="app-uploads"
+#   MAIL_HOST="localhost"  MAIL_PORT="1025"
+#
+# Data lives in .data/ at the repo root (gitignored); paths below are relative to this file.
+# Ports bind to 127.0.0.1 only; override with the *_PORT variables when one is taken.
+
+name: abinest-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: abinest
+      POSTGRES_PASSWORD: abinest
+      POSTGRES_DB: abinest
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ../../../.data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U abinest -d abinest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ../../../.data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+    ports:
+      - "127.0.0.1:${RUSTFS_API_PORT:-9000}:9000"
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - ../../../.data/rustfs:/data
+
+  # Creates the bucket with anonymous read so STORAGE_PUBLIC_URL links work locally, then exits.
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - rustfs
+    restart: "no"
+    environment:
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://rustfs:9000
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until aws s3api list-buckets > /dev/null 2>&1; do sleep 1; done
+        aws s3api head-bucket --bucket app-uploads 2> /dev/null || aws s3api create-bucket --bucket app-uploads
+        aws s3api put-bucket-policy --bucket app-uploads --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::app-uploads/*"]}]}'
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"

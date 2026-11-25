@@ -74,6 +74,10 @@ export const errorCodeSchema = z.enum([
   // Mail domain
   "MAIL_SEND_FAILED",
   "MAIL_TEMPLATE_NOT_FOUND",
+  "MAIL_DISABLED",
+
+  // System settings domain
+  "SETTINGS_SECRET_KEY_MISSING",
 
   // Notification domain
   "NOTIFICATION_NOT_FOUND",
@@ -160,6 +164,8 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
 
   MAIL_SEND_FAILED: 502,
   MAIL_TEMPLATE_NOT_FOUND: 500,
+  MAIL_DISABLED: 422,
+  SETTINGS_SECRET_KEY_MISSING: 422,
 
   NOTIFICATION_NOT_FOUND: 404,
   NOTIFICATION_CHANNEL_FAILED: 502,
