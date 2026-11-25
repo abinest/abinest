@@ -1,7 +1,11 @@
 import {
   APPEARANCE_PREFERENCE_KEYS,
+  type AuthUser,
   DEFAULT_NOTIFICATION_SOUND_ID,
+  ErrorCode,
   NOTIFICATION_PREFERENCE_KEYS,
+  PREFERENCE_KEYS,
+  SYSTEM_PREFERENCE_KEY_LIST,
   SYSTEM_PREFERENCE_KEYS,
   defaultUserPreferences,
 } from "@abinest/contracts";
@@ -23,6 +27,8 @@ describe("UserPreferencesService", () => {
   };
 
   const service = new UserPreferencesService(prisma as unknown as PrismaService);
+  const user: AuthUser = { userId: "user-1", email: "ada@example.com", role: "USER" };
+  const admin: AuthUser = { userId: "admin-1", email: "admin@example.com", role: "ADMIN" };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -32,7 +38,7 @@ describe("UserPreferencesService", () => {
   it("resolves missing keys to ALL and the catalog default", async () => {
     prisma.userPreference.findMany.mockResolvedValue([]);
 
-    await expect(service.resolve("user-1")).resolves.toEqual(defaultUserPreferences);
+    await expect(service.resolve(user)).resolves.toEqual(defaultUserPreferences);
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
@@ -41,7 +47,7 @@ describe("UserPreferencesService", () => {
       { key: NOTIFICATION_PREFERENCE_KEYS.soundMode, value: "SILENT" },
     ]);
 
-    const bag = await service.resolve("user-1");
+    const bag = await service.resolve(user);
 
     expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundMode]).toBe("SILENT");
     expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundId]).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
@@ -53,7 +59,7 @@ describe("UserPreferencesService", () => {
       { key: NOTIFICATION_PREFERENCE_KEYS.soundId, value: "retired-tone" },
     ]);
 
-    const bag = await service.resolve("user-1");
+    const bag = await service.resolve(user);
 
     expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundId]).toBe(DEFAULT_NOTIFICATION_SOUND_ID);
   });
@@ -64,7 +70,7 @@ describe("UserPreferencesService", () => {
       { key: NOTIFICATION_PREFERENCE_KEYS.soundId, value: "bounce" },
     ]);
 
-    const bag = await service.applyPatch("user-1", {
+    const bag = await service.applyPatch(user, {
       [NOTIFICATION_PREFERENCE_KEYS.soundMode]: "MENTIONS",
     });
 
@@ -85,21 +91,40 @@ describe("UserPreferencesService", () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
-  describe("dismissed update version", () => {
+  describe("system keys", () => {
     const key = SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion;
 
-    it("resolves to null without a row", async () => {
+    it("never loads or returns them for a regular user", async () => {
       prisma.userPreference.findMany.mockResolvedValue([]);
 
-      const resolved = await service.resolve("user-1");
+      const resolved = await service.resolve(user);
 
-      expect(resolved[key]).toBeNull();
+      expect(resolved).not.toHaveProperty(key);
+      expect(prisma.userPreference.findMany).toHaveBeenCalledWith({
+        where: { userId: "user-1", key: { in: [...PREFERENCE_KEYS] } },
+        select: { key: true, value: true },
+      });
     });
 
-    it("returns a stored stable version", async () => {
+    it("loads them for an admin and defaults to null", async () => {
+      prisma.userPreference.findMany.mockResolvedValue([]);
+
+      const resolved = await service.resolve(admin);
+
+      expect(resolved).toEqual({ ...defaultUserPreferences, [key]: null });
+      expect(prisma.userPreference.findMany).toHaveBeenCalledWith({
+        where: {
+          userId: "admin-1",
+          key: { in: [...PREFERENCE_KEYS, ...SYSTEM_PREFERENCE_KEY_LIST] },
+        },
+        select: { key: true, value: true },
+      });
+    });
+
+    it("returns an admin's stored stable version", async () => {
       prisma.userPreference.findMany.mockResolvedValue([{ key, value: "1.4.0" }]);
 
-      const resolved = await service.resolve("user-1");
+      const resolved = await service.resolve(admin);
 
       expect(resolved[key]).toBe("1.4.0");
     });
@@ -109,28 +134,38 @@ describe("UserPreferencesService", () => {
       async (value) => {
         prisma.userPreference.findMany.mockResolvedValue([{ key, value }]);
 
-        const resolved = await service.resolve("user-1");
+        const resolved = await service.resolve(admin);
 
         expect(resolved[key]).toBeNull();
       },
     );
 
-    it("upserts only that key and leaves other rows alone", async () => {
+    it("upserts only the dismissed version for an admin", async () => {
       prisma.userPreference.findMany.mockResolvedValue([
         { key: NOTIFICATION_PREFERENCE_KEYS.soundMode, value: "SILENT" },
         { key, value: "1.4.0" },
       ]);
 
-      const bag = await service.applyPatch("user-1", { [key]: "1.4.0" });
+      const bag = await service.applyPatch(admin, { [key]: "1.4.0" });
 
       expect(prisma.userPreference.upsert).toHaveBeenCalledTimes(1);
       expect(prisma.userPreference.upsert).toHaveBeenCalledWith({
-        where: { userId_key: { userId: "user-1", key } },
-        create: { userId: "user-1", key, value: "1.4.0" },
+        where: { userId_key: { userId: "admin-1", key } },
+        create: { userId: "admin-1", key, value: "1.4.0" },
         update: { value: "1.4.0" },
       });
       expect(bag[key]).toBe("1.4.0");
       expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundMode]).toBe("SILENT");
+    });
+
+    it("refuses a regular user's mixed patch with FORBIDDEN and writes nothing", async () => {
+      await expect(
+        service.applyPatch(user, {
+          [NOTIFICATION_PREFERENCE_KEYS.soundMode]: "SILENT",
+          [key]: "1.4.0",
+        }),
+      ).rejects.toMatchObject({ code: ErrorCode.FORBIDDEN });
+      expect(prisma.userPreference.upsert).not.toHaveBeenCalled();
     });
   });
 
@@ -139,7 +174,7 @@ describe("UserPreferencesService", () => {
       { key: APPEARANCE_PREFERENCE_KEYS.locale, value: "tr" },
     ]);
 
-    const resolved = await service.resolve("user-1");
+    const resolved = await service.resolve(user);
     expect(resolved[APPEARANCE_PREFERENCE_KEYS.theme]).toBeNull();
     expect(resolved[APPEARANCE_PREFERENCE_KEYS.locale]).toBe("tr");
 
@@ -148,7 +183,7 @@ describe("UserPreferencesService", () => {
       { key: APPEARANCE_PREFERENCE_KEYS.locale, value: "tr" },
     ]);
 
-    const bag = await service.applyPatch("user-1", {
+    const bag = await service.applyPatch(user, {
       [APPEARANCE_PREFERENCE_KEYS.theme]: "dark",
     });
 

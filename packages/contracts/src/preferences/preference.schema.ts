@@ -50,18 +50,27 @@ export const APPEARANCE_PREFERENCE_KEYS = {
   locale: "appearance.locale",
 } as const;
 
-/** Platform keys. The dismissed update version hides the admin update banner for that version only. */
+/**
+ * Admin-only keys. The service returns and accepts them for ADMIN callers only, and the
+ * Preferences page never renders them.
+ */
 export const SYSTEM_PREFERENCE_KEYS = {
   dismissedUpdateVersion: "system.dismissedUpdateVersion",
 } as const;
 
+export const SYSTEM_PREFERENCE_KEY_LIST = [SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion] as const;
+
+export function isSystemPreferenceKey(key: string): boolean {
+  return key.startsWith("system.");
+}
+
+/** User-editable keys. System keys are deliberately excluded. */
 export const PREFERENCE_KEYS = [
   APPEARANCE_PREFERENCE_KEYS.theme,
   APPEARANCE_PREFERENCE_KEYS.locale,
   NOTIFICATION_PREFERENCE_KEYS.soundMode,
   NOTIFICATION_PREFERENCE_KEYS.soundId,
   NOTIFICATION_PREFERENCE_KEYS.mentionSoundId,
-  SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion,
 ] as const;
 
 export const notificationPreferenceKeySchema = z.enum([
@@ -74,7 +83,8 @@ export type NotificationPreferenceKey = z.infer<typeof notificationPreferenceKey
 
 /**
  * Caller preferences keyed by the stored preference key.
- * Notification keys are filled with defaults. Appearance and system keys stay null until saved.
+ * Notification keys are filled with defaults. Appearance keys stay null until saved.
+ * System keys are present only for admins.
  * This document is not part of `GET /auth/me`.
  */
 export const userPreferencesSchema = z
@@ -84,7 +94,7 @@ export const userPreferencesSchema = z
     [NOTIFICATION_PREFERENCE_KEYS.soundMode]: notificationSoundModeSchema,
     [NOTIFICATION_PREFERENCE_KEYS.soundId]: notificationSoundIdSchema,
     [NOTIFICATION_PREFERENCE_KEYS.mentionSoundId]: notificationSoundIdSchema,
-    [SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion]: stableVersionSchema.nullable(),
+    [SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion]: stableVersionSchema.nullable().optional(),
   })
   .strict();
 
@@ -96,7 +106,6 @@ export const defaultUserPreferences: UserPreferences = {
   [NOTIFICATION_PREFERENCE_KEYS.soundMode]: "ALL",
   [NOTIFICATION_PREFERENCE_KEYS.soundId]: DEFAULT_NOTIFICATION_SOUND_ID,
   [NOTIFICATION_PREFERENCE_KEYS.mentionSoundId]: DEFAULT_NOTIFICATION_SOUND_ID,
-  [SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion]: null,
 };
 
 /** Non-empty partial write. Keys are the stored preference keys. Unknown fields fail `.strict()`. */

@@ -52,3 +52,4 @@ out/
 **/hook.cache.json
 
 .vscode/launch.json
+.mcp.json

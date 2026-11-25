@@ -8,7 +8,7 @@ See proposal.md (Why). Constraints from the current code:
 - `release.yml` pushes plain `X.Y.Z` tags and creates a GitHub Release for each one. Snapshot builds (`snapshot.yml`) carry prerelease versions.
 - `PluginRegistryClient` is the existing pattern for GitHub calls: an injected `fetch` token for tests, a `User-Agent`, Zod parsing of the body, one shared in-flight request, and a last-good fallback.
 - Notifications and Redis are off by default, so this design must not depend on them.
-- Preferences are generic rows in `user_preferences`. `GET/PATCH /preferences` returns a strict document keyed by preference key (`userPreferencesSchema` in contracts), resolved by `preferencesFromRows`. The panel reads it through `queryKeys.preferences`, which `useNotificationSound` already uses.
+- Preferences are generic rows in `user_preferences`. `GET/PATCH /preferences` returns a strict document keyed by preference key (`userPreferencesSchema` in contracts), resolved by `preferencesFromRows`. The Preferences page builds one section per key prefix from that document, so any key it returns becomes visible to every user.
 - The panel's `auth.store` holds the `PublicUser` with `role`. `AppLayout.vue` hosts the shell main area: `NLayoutContent` around the `RouterView`.
 
 ## Goals / Non-Goals
@@ -64,7 +64,29 @@ The fetch is injected through a `SYSTEM_UPDATE_FETCH` token that defaults to the
 - `stableVersionSchema`: `X.Y.Z` with no leading zeros and no prerelease or build suffix.
 - `updateStatusSchema` and `UpdateStatus`.
 
-`preference.schema.ts` imports `stableVersionSchema` and adds `SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion = "system.dismissedUpdateVersion"` to `PREFERENCE_KEYS`. It also adds the key to `userPreferencesSchema` as `.nullable()`, to `updatePreferencesSchema` as `.optional()`, and to `defaultUserPreferences` as `null`. `preferencesFromRows` gains an `asVersion` reader that maps invalid stored values to `null`. `applyPatch` already iterates `PREFERENCE_KEYS`, so it upserts the new key without new code paths.
+`preference.schema.ts` keeps `PREFERENCE_KEYS` and `defaultUserPreferences` user-only, so every panel consumer that iterates them is unchanged. It adds:
+
+- `SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion = "system.dismissedUpdateVersion"` and `SYSTEM_PREFERENCE_KEY_LIST`.
+- `userPreferencesSchema`: the key as `stableVersionSchema.nullable().optional()`. It is present for admins and absent for everyone else.
+- `updatePreferencesSchema`: the key as `stableVersionSchema.optional()`.
+- `isSystemPreferenceKey(key)` (`key.startsWith("system.")`), shared by the API filter and the panel.
+
+### D5a. Role filtering in the service
+
+There is no separate endpoint. `PreferencesController` passes the caller's `AuthUser` to `resolve(user)` and `applyPatch(user, patch)`.
+
+- `resolve` reads `PREFERENCE_KEYS` rows, plus `SYSTEM_PREFERENCE_KEY_LIST` rows when `hasRequiredUserRole(user.role, ["ADMIN"])`. Admins get the system fields (null when missing or invalid). Non-admins never get a system key, because the query never loads those rows.
+- `applyPatch` rejects any `system.*` key from a non-admin with `AppException(ErrorCode.FORBIDDEN)` before writing anything. Otherwise it upserts the sent user keys and, for admins, the sent system keys. A mixed body from a non-admin changes no row.
+
+The role decision lives in the service, so any future caller gets the same filtering without depending on a route guard.
+
+*Alternatives:*
+- A separate `/preferences/system` endpoint: tried, then dropped. It doubled the API surface for one key.
+- Leaving system keys in the document for every role: rejected, because they would leak to non-admins and render on their Preferences page.
+
+### D5b. Preferences page
+
+`PreferencesView.vue` builds its sections from the keys of the document. It skips any key where `isSystemPreferenceKey` is true, so an admin's document does not create a "system" section. `PreferenceFamily.vue` iterates `PREFERENCE_KEYS`, which has no system keys, so it needs no change.
 
 ### D6. Endpoint shape
 
@@ -75,7 +97,7 @@ The fetch is injected through a `SYSTEM_UPDATE_FETCH` token that defaults to the
 - `api/system.api.ts` provides `systemApi.getUpdateStatus()`, parsed with `updateStatusSchema`. `queryKeys.system.update` is added.
 - The `useUpdateBanner()` composable:
   - Runs `useQuery` with `enabled: isAdmin`, `staleTime: 1h`, `refetchOnWindowFocus: false`, and `retry: false`.
-  - Reads preferences through the existing `queryKeys.preferences` query.
+  - Reads the dismissed version from the existing `queryKeys.preferences` query. For an admin, that document carries `system.dismissedUpdateVersion`.
   - Exposes a `visible` computed: `status === "available" && latest !== dismissed`, with both queries loaded.
   - Runs the dismiss mutation through `preferencesApi.update`, then calls `setQueryData(queryKeys.preferences, result)`.
 - `components/layout/UpdateBanner.vue` is mounted in `AppLayout.vue` directly above the `RouterView`, inside the main `NLayout`, so room views (fill layout) keep their flex sizing. It renders a non-closable `NAlert type="info"` with:
@@ -95,6 +117,7 @@ sequenceDiagram
     participant PR as PreferencesController
 
     P->>PR: GET /preferences (shared query)
+    PR->>PR: service: user keys + system keys if ADMIN
     PR-->>P: { ..., "system.dismissedUpdateVersion": "1.3.0" | null }
     P->>C: GET /system/update
     C->>S: getStatus()
@@ -118,6 +141,7 @@ sequenceDiagram
     P->>P: visible = available && latest != dismissed
     opt admin clicks Dismiss
         P->>PR: PATCH /preferences { "system.dismissedUpdateVersion": latest }
+        PR->>PR: service: FORBIDDEN unless ADMIN, upsert system key
         PR-->>P: preferences document
         P->>P: setQueryData(preferences), banner hides, success message
     end

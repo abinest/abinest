@@ -18,7 +18,7 @@ The authenticated app shell MUST request `GET /system/update` only when the sign
 - **THEN** the panel does not request `GET /system/update` and shows no banner
 
 ### Requirement: The banner shows for an undismissed available update
-The shell MUST show the update banner when the status is `available` and `latest` differs from the caller's `system.dismissedUpdateVersion` preference. It MUST NOT show the banner when the status is `current` or `unknown`, when the status request fails, while the status or preferences are still loading, or when `latest` equals the dismissed version.
+The shell MUST show the update banner when the status is `available` and `latest` differs from the caller's `system.dismissedUpdateVersion` preference. It MUST NOT show the banner when the status is `current` or `unknown`, when either request fails, while either is loading, or when `latest` equals the dismissed version.
 
 #### Scenario: Update available and not dismissed
 - **WHEN** an admin's status is `available` with `latest` `1.4.0` and their dismissed version is `null`
@@ -75,6 +75,13 @@ The panel MUST request the update status when the admin shell loads and MUST NOT
 #### Scenario: Navigation within the hour
 - **WHEN** an admin navigates between shell pages for 30 minutes after loading the shell
 - **THEN** the panel has made one `GET /system/update` request
+
+### Requirement: The Preferences page never renders system keys
+The Preferences page MUST NOT render a section, row, or control for any `system.*` key, even when an admin's preferences document contains one.
+
+#### Scenario: Admin opens Preferences
+- **WHEN** an `ADMIN` whose document includes `system.dismissedUpdateVersion` opens the Preferences page
+- **THEN** the page shows only the appearance and notification sections
 
 ### Requirement: Banner presentation follows the panel component language
 All banner strings MUST go through i18n with `en` and `tr` entries. The banner MUST use named Naive UI components and MUST NOT add `themeOverrides`. It MUST be readable in the default light and dark themes.

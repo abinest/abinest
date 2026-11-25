@@ -30,6 +30,7 @@ tests {
     expect(body["notifications.soundMode"]).to.equal("SILENT");
     expect(body["notifications.soundId"]).to.equal("bounce");
     expect(body["notifications.mentionSoundId"]).to.equal("glass");
+    // Admin-only key; a USER session sending it gets 403 FORBIDDEN.
     expect(body["system.dismissedUpdateVersion"]).to.equal("1.4.0");
     expect(body).to.have.property("appearance.theme");
     expect(body).to.have.property("appearance.locale");
