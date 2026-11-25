@@ -22,6 +22,9 @@ export const queryKeys = {
     preview: (token: string) => ["join-tokens", "preview", token] as const,
   },
   preferences: ["preferences"] as const,
+  system: {
+    update: ["system", "update"] as const,
+  },
   notifications: {
     all: ["notifications"] as const,
     bell: {

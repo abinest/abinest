@@ -186,3 +186,21 @@ describe("validateEnv session and CORS", () => {
     expect(env.CORS_ORIGINS).toEqual(["https://app.example.com"]);
   });
 });
+
+describe("validateEnv update check", () => {
+  it("enables the update check when unset", () => {
+    expect(validateEnv(baseEnv).UPDATE_CHECK_ENABLED).toBe(true);
+  });
+
+  it("disables the update check with false", () => {
+    expect(validateEnv({ ...baseEnv, UPDATE_CHECK_ENABLED: "false" }).UPDATE_CHECK_ENABLED).toBe(
+      false,
+    );
+  });
+
+  it("rejects any other value", () => {
+    expect(() => validateEnv({ ...baseEnv, UPDATE_CHECK_ENABLED: "yes" })).toThrow(
+      /UPDATE_CHECK_ENABLED/,
+    );
+  });
+});

@@ -19,6 +19,8 @@ tests {
     expect(body).to.have.property("notifications.soundMode");
     expect(body).to.have.property("notifications.soundId");
     expect(body).to.have.property("notifications.mentionSoundId");
+    // The collection signs in as the bootstrap admin; a USER session never gets system keys.
+    expect(body).to.have.property("system.dismissedUpdateVersion");
     expect(body).to.not.have.property("notificationSound");
     expect(body).to.not.have.property("preferences");
   });

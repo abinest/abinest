@@ -1,19 +1,28 @@
 import {
   APPEARANCE_PREFERENCE_KEYS,
+  type AuthUser,
   type AppearanceLocale,
   type AppearanceTheme,
   DEFAULT_NOTIFICATION_SOUND_ID,
   NOTIFICATION_PREFERENCE_KEYS,
   NOTIFICATION_SOUND_IDS,
+  ErrorCode,
   PREFERENCE_KEYS,
+  SYSTEM_PREFERENCE_KEY_LIST,
+  SYSTEM_PREFERENCE_KEYS,
   type NotificationSoundId,
   type NotificationSoundMode,
+  type StableVersion,
   type UpdatePreferencesInput,
   type UserPreferences,
   defaultUserPreferences,
+  isSystemPreferenceKey,
+  stableVersionSchema,
 } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
+import { hasRequiredUserRole } from "../auth/roles/role-hierarchy";
+import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -47,6 +56,11 @@ function asLocale(value: Prisma.JsonValue | undefined): AppearanceLocale | null 
   return null;
 }
 
+function asVersion(value: Prisma.JsonValue | undefined): StableVersion | null {
+  const parsed = stableVersionSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 export function preferencesFromRows(
   rows: { key: string; value: Prisma.JsonValue }[],
 ): UserPreferences {
@@ -66,26 +80,62 @@ export function preferencesFromRows(
   };
 }
 
+/** Adds the system fields an admin document carries; never called for other roles. */
+function withSystemFields(
+  preferences: UserPreferences,
+  rows: { key: string; value: Prisma.JsonValue }[],
+): UserPreferences {
+  const byKey = new Map(rows.map((row) => [row.key, row.value]));
+  return {
+    ...preferences,
+    [SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion]: asVersion(
+      byKey.get(SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion),
+    ),
+  };
+}
+
+function isAdmin(user: AuthUser): boolean {
+  return hasRequiredUserRole(user.role, ["ADMIN"]);
+}
+
+/**
+ * System keys are filtered by role here rather than by a route guard, so every caller of the
+ * service gets the same rule: only admins read or write them.
+ */
 @Injectable()
 export class UserPreferencesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async resolve(userId: string): Promise<UserPreferences> {
+  async resolve(user: AuthUser): Promise<UserPreferences> {
+    const admin = isAdmin(user);
+    const keys: readonly string[] = admin
+      ? [...PREFERENCE_KEYS, ...SYSTEM_PREFERENCE_KEY_LIST]
+      : PREFERENCE_KEYS;
     const rows = await this.prisma.userPreference.findMany({
-      where: { userId },
+      where: { userId: user.userId, key: { in: [...keys] } },
       select: { key: true, value: true },
     });
-    return preferencesFromRows(rows);
+    const preferences = preferencesFromRows(rows);
+    return admin ? withSystemFields(preferences, rows) : preferences;
   }
 
-  async applyPatch(userId: string, patch: UpdatePreferencesInput): Promise<UserPreferences> {
-    for (const key of PREFERENCE_KEYS) {
+  async applyPatch(user: AuthUser, patch: UpdatePreferencesInput): Promise<UserPreferences> {
+    const admin = isAdmin(user);
+    if (!admin && Object.keys(patch).some(isSystemPreferenceKey)) {
+      throw new AppException(ErrorCode.AUTH_INSUFFICIENT_ROLE, {
+        detail: "System preferences can be changed by admins only.",
+      });
+    }
+    const keys: readonly (keyof UpdatePreferencesInput)[] = admin
+      ? [...PREFERENCE_KEYS, ...SYSTEM_PREFERENCE_KEY_LIST]
+      : PREFERENCE_KEYS;
+    for (const key of keys) {
       const value = patch[key];
       if (value !== undefined) {
-        await this.upsert(userId, key, value);
+        await this.upsert(user.userId, key, value);
       }
     }
-    return this.resolve(userId);
+    return this.resolve(user);
   }
 
   private upsert(userId: string, key: string, value: string) {

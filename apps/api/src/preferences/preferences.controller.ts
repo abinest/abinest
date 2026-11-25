@@ -12,11 +12,11 @@ export class PreferencesController {
 
   @Get()
   getMine(@CurrentUser() user: AuthUser) {
-    return this.preferences.resolve(user.userId);
+    return this.preferences.resolve(user);
   }
 
   @Patch()
   updateMine(@CurrentUser() user: AuthUser, @Body() dto: UpdatePreferencesDto) {
-    return this.preferences.applyPatch(user.userId, dto);
+    return this.preferences.applyPatch(user, dto);
   }
 }

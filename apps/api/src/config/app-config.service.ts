@@ -209,6 +209,10 @@ export class AppConfigService {
     };
   }
 
+  get updateCheckEnabled(): boolean {
+    return this.config.get("UPDATE_CHECK_ENABLED", { infer: true });
+  }
+
   get notification(): NotificationConfig {
     this.assertEnabled(this.notificationEnabled, "Notifications");
     return {
