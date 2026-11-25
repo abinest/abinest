@@ -6,11 +6,14 @@ import {
   NOTIFICATION_PREFERENCE_KEYS,
   NOTIFICATION_SOUND_IDS,
   PREFERENCE_KEYS,
+  SYSTEM_PREFERENCE_KEYS,
   type NotificationSoundId,
   type NotificationSoundMode,
+  type StableVersion,
   type UpdatePreferencesInput,
   type UserPreferences,
   defaultUserPreferences,
+  stableVersionSchema,
 } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
@@ -47,6 +50,11 @@ function asLocale(value: Prisma.JsonValue | undefined): AppearanceLocale | null 
   return null;
 }
 
+function asVersion(value: Prisma.JsonValue | undefined): StableVersion | null {
+  const parsed = stableVersionSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 export function preferencesFromRows(
   rows: { key: string; value: Prisma.JsonValue }[],
 ): UserPreferences {
@@ -62,6 +70,9 @@ export function preferencesFromRows(
     ),
     [NOTIFICATION_PREFERENCE_KEYS.mentionSoundId]: asSound(
       byKey.get(NOTIFICATION_PREFERENCE_KEYS.mentionSoundId),
+    ),
+    [SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion]: asVersion(
+      byKey.get(SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion),
     ),
   };
 }

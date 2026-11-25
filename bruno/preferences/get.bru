@@ -19,6 +19,7 @@ tests {
     expect(body).to.have.property("notifications.soundMode");
     expect(body).to.have.property("notifications.soundId");
     expect(body).to.have.property("notifications.mentionSoundId");
+    expect(body).to.have.property("system.dismissedUpdateVersion");
     expect(body).to.not.have.property("notificationSound");
     expect(body).to.not.have.property("preferences");
   });

@@ -2,6 +2,7 @@ import {
   APPEARANCE_PREFERENCE_KEYS,
   DEFAULT_NOTIFICATION_SOUND_ID,
   NOTIFICATION_PREFERENCE_KEYS,
+  SYSTEM_PREFERENCE_KEYS,
   defaultUserPreferences,
 } from "@abinest/contracts";
 
@@ -82,6 +83,55 @@ describe("UserPreferencesService", () => {
     expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundMode]).toBe("MENTIONS");
     expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundId]).toBe("bounce");
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  describe("dismissed update version", () => {
+    const key = SYSTEM_PREFERENCE_KEYS.dismissedUpdateVersion;
+
+    it("resolves to null without a row", async () => {
+      prisma.userPreference.findMany.mockResolvedValue([]);
+
+      const resolved = await service.resolve("user-1");
+
+      expect(resolved[key]).toBeNull();
+    });
+
+    it("returns a stored stable version", async () => {
+      prisma.userPreference.findMany.mockResolvedValue([{ key, value: "1.4.0" }]);
+
+      const resolved = await service.resolve("user-1");
+
+      expect(resolved[key]).toBe("1.4.0");
+    });
+
+    it.each([42, "latest", "1.4.0-rc.1", null])(
+      "resolves corrupt value %p to null",
+      async (value) => {
+        prisma.userPreference.findMany.mockResolvedValue([{ key, value }]);
+
+        const resolved = await service.resolve("user-1");
+
+        expect(resolved[key]).toBeNull();
+      },
+    );
+
+    it("upserts only that key and leaves other rows alone", async () => {
+      prisma.userPreference.findMany.mockResolvedValue([
+        { key: NOTIFICATION_PREFERENCE_KEYS.soundMode, value: "SILENT" },
+        { key, value: "1.4.0" },
+      ]);
+
+      const bag = await service.applyPatch("user-1", { [key]: "1.4.0" });
+
+      expect(prisma.userPreference.upsert).toHaveBeenCalledTimes(1);
+      expect(prisma.userPreference.upsert).toHaveBeenCalledWith({
+        where: { userId_key: { userId: "user-1", key } },
+        create: { userId: "user-1", key, value: "1.4.0" },
+        update: { value: "1.4.0" },
+      });
+      expect(bag[key]).toBe("1.4.0");
+      expect(bag[NOTIFICATION_PREFERENCE_KEYS.soundMode]).toBe("SILENT");
+    });
   });
 
   it("keeps an unsaved theme null and upserts a chosen locale", async () => {

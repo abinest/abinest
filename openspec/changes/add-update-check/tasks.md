@@ -11,8 +11,8 @@
 
 ## 2. Preference key in the API
 
-- [ ] 2.1 Add an `asVersion` reader to `preferencesFromRows` in `user-preferences.service.ts` that returns the stored value only when it parses with `stableVersionSchema`, else `null`. Verify with `test/preferences/user-preferences.service.spec.ts` cases for no row, a valid row, and a corrupt row (`42`). Also check that a patch with only `system.dismissedUpdateVersion` upserts that key and leaves the other rows unchanged.
-- [ ] 2.2 Update `bruno/preferences/get.bru` and `update.bru` to assert the `system.dismissedUpdateVersion` property, and add `bruno/preferences/update-dismissed-version-invalid.bru` expecting `422` for `"1.4.0-rc.1"`. Verify the files exist and their bodies match the Zod schema.
+- [x] 2.1 Add an `asVersion` reader to `preferencesFromRows` in `user-preferences.service.ts` that returns the stored value only when it parses with `stableVersionSchema`, else `null`. Verify with `test/preferences/user-preferences.service.spec.ts` cases for no row, a valid row, and a corrupt row (`42`). Also check that a patch with only `system.dismissedUpdateVersion` upserts that key and leaves the other rows unchanged.
+- [x] 2.2 Update `bruno/preferences/get.bru` and `update.bru` to assert the `system.dismissedUpdateVersion` property, and add `bruno/preferences/update-dismissed-version-invalid.bru` expecting `422` for `"1.4.0-rc.1"`. Verify the files exist and their bodies match the Zod schema.
 
 ## 3. Update check in the API
 
