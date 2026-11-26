@@ -101,25 +101,6 @@ An authenticated user who submits acceptance of an active token MUST gain exactl
 - **WHEN** two authenticated users who are not members accept the same active token
 - **THEN** each user has a `MEMBER` membership on that project
 
-### Requirement: Join writes an in-app notification record
-When acceptance creates a new `MEMBER` membership and notifications are enabled, the system MUST write one in-app notification for each user whose membership role on that project is `ADMIN`. The notification type MUST be `project.member_joined`. Its data MUST identify the project by slug and the joined user by id. Its title and body MUST be non-empty English text that includes the project name and the joined user's email. The notification MUST NOT use the email or sms channel. The joined user MUST NOT receive that notification. Acceptance that does not create a membership MUST NOT write a notification. When notifications are disabled, acceptance MUST still succeed and MUST NOT write a notification. When the notification queue rejects the job, acceptance MUST still succeed and the new membership MUST remain. The panel MUST NOT add a notification inbox in this change.
-
-#### Scenario: Admins receive a record
-- **WHEN** a user joins through an active token and notifications are enabled
-- **THEN** each membership admin has an in-app notification of type `project.member_joined` and the joined user has none
-
-#### Scenario: Already a member stays quiet
-- **WHEN** an existing member accepts an active token and notifications are enabled
-- **THEN** no new `project.member_joined` notification is written
-
-#### Scenario: Notifications disabled
-- **WHEN** a user joins through an active token and notifications are disabled
-- **THEN** the membership exists and no notification is written
-
-#### Scenario: Queue failure keeps the membership
-- **WHEN** a user joins through an active token and the notification queue rejects the job
-- **THEN** the accept response succeeds and the membership remains
-
 ### Requirement: Panel manages tokens from the project list
 The project list MUST show an action that opens `/projects/:slug/members` on each row whose membership role is `ADMIN`. A row whose membership role is `MEMBER` MUST NOT show that action. The members screen MUST list each member's email and membership role, and MUST list every join token with its join URL, expiry or unlimited state, and status. The join URL MUST contain the raw token and MUST open `/join/:token`. The screen MUST let a membership admin create a token by choosing one of `unlimited`, `30d`, `7d`, `1d`, and `1h`, and MUST let them revoke an active token. The screen MUST let a membership admin change a listed member's role to `ADMIN` or `MEMBER`. The control that starts that change MUST stay busy until it settles. Failure MUST show the translated error for that code, including `PROJECT_LAST_ADMIN`. Success MUST confirm the role change. The screen MUST offer removal only on a listed row whose membership role is `MEMBER`, and only after the admin confirms. The control that starts that removal MUST stay busy until it settles. A listed row whose membership role is `ADMIN` MUST NOT offer removal. Failure of that removal MUST show the translated error for that code, including `PROJECT_ADMIN_NOT_REMOVABLE` and `MEMBERSHIP_NOT_FOUND`, in the members list flow. Success MUST confirm the removal and MUST drop that row from the list. A signed-in user whose membership role is `MEMBER` who opens the members screen MUST see the translated `PROJECT_INSUFFICIENT_ROLE` message and MUST NOT be offered create, revoke, or removal. `PROJECT_NOT_FOUND`, `PROJECT_INSUFFICIENT_ROLE`, `JOIN_TOKEN_NOT_FOUND`, `JOIN_TOKEN_INACTIVE`, `PROJECT_ADMIN_NOT_REMOVABLE`, and `MEMBERSHIP_NOT_FOUND` MUST be shown with the translated message for that code.
 
@@ -187,3 +168,36 @@ The project members table MUST show the compact shared presence indicator for ea
 #### Scenario: Member payload omits preference
 - **WHEN** the members list HTTP response is returned
 - **THEN** each item does not include `availability` or a public status field
+
+### Requirement: A join notifies each project admin
+When acceptance creates a new `MEMBER` membership, the system MUST create one notification of type `project.member_joined` for each user whose membership role on that project is `ADMIN`. The joined user MUST NOT receive that notification. Acceptance that does not create a membership MUST NOT create a notification.
+
+#### Scenario: Admins receive a record
+- **WHEN** a user joins through an active token
+- **THEN** each membership admin has an in-app notification of type `project.member_joined` and the joined user has none
+
+#### Scenario: Already a member stays quiet
+- **WHEN** an existing member accepts an active token
+- **THEN** no new `project.member_joined` notification is created
+
+#### Scenario: Default install still notifies
+- **WHEN** a user joins through an active token on an instance without Redis or mail
+- **THEN** each membership admin has an in-app notification of type `project.member_joined`
+
+### Requirement: A join notification identifies the project and the user
+The notification's data MUST identify the project by slug and the joined user by id. Its title and body MUST be non-empty English text that includes the project name and the joined user's email.
+
+#### Scenario: Notification content
+- **WHEN** a user joins a project through an active token
+- **THEN** each admin's notification data includes the project slug and the joined user's id, and its title includes the project name and the joined user's email
+
+### Requirement: A join notification follows the delivery policy
+The notification MUST be delivered as the `notification-delivery` capability defines, so it also uses email or SMS when that delivery is enabled. When the notification queue rejects the job, acceptance MUST still succeed and the new membership MUST remain.
+
+#### Scenario: Queue failure keeps the membership
+- **WHEN** a user joins through an active token and the notification queue rejects the job
+- **THEN** the accept response succeeds and the membership remains
+
+#### Scenario: Join is also emailed
+- **WHEN** mail and notification email are enabled and a user joins through an active token
+- **THEN** each admin's notification has an in-app delivery and an email delivery
