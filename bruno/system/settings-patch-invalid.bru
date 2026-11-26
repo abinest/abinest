@@ -1,0 +1,29 @@
+meta {
+  name: Patch Settings Invalid
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/system/settings/auth
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "sessionTtlDays": 1,
+    "sessionIdleHours": 48
+  }
+}
+
+tests {
+  test("rejects idle hours above the absolute TTL", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().code).to.equal("VALIDATION_FAILED");
+  });
+}

@@ -1,0 +1,5 @@
+Test email
+
+Your email settings work. This message was sent from System settings.
+
+— {{appName}}

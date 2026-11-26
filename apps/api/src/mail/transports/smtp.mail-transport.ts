@@ -1,38 +1,43 @@
 import { ErrorCode } from "@abinest/contracts";
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
+import { OnEvent } from "@nestjs/event-emitter";
 import nodemailer, { type Transporter } from "nodemailer";
 
 import { AppException } from "../../common/errors/app.exception";
-import { AppConfigService, type MailConfig } from "../../config/app-config.service";
+import { SystemSettingsService } from "../../system-settings/system-settings.service";
+import {
+  SYSTEM_SETTINGS_CHANGED_EVENT,
+  type SystemSettingsChangedEvent,
+} from "../../system-settings/system-settings.types";
 import { type MailTransport, type SendMailInput } from "../mail.types";
 
 /**
- * SMTP transport via nodemailer. Works against Mailpit in development and any
- * real SMTP relay in staging/prod. Auth is omitted when credentials are empty.
+ * SMTP transport via nodemailer, configured from the `mail` settings group. The transporter
+ * is built on first send and dropped when mail settings change, so the next send uses them.
  */
 @Injectable()
-export class SmtpMailTransport implements MailTransport {
+export class SmtpMailTransport implements MailTransport, OnModuleDestroy {
   private readonly logger = new Logger(SmtpMailTransport.name);
-  private readonly config: MailConfig;
-  private readonly transporter: Transporter;
+  private transporter?: Transporter;
 
-  constructor(appConfig: AppConfigService) {
-    this.config = appConfig.mail;
-    this.transporter = nodemailer.createTransport({
-      host: this.config.host,
-      port: this.config.port,
-      secure: this.config.secure,
-      auth:
-        this.config.user.length > 0
-          ? { user: this.config.user, pass: this.config.password }
-          : undefined,
-    });
+  constructor(private readonly settings: SystemSettingsService) {}
+
+  @OnEvent(SYSTEM_SETTINGS_CHANGED_EVENT)
+  onSettingsChanged(event: SystemSettingsChangedEvent): void {
+    if (event.group === "mail") {
+      this.reset();
+    }
+  }
+
+  onModuleDestroy(): void {
+    this.reset();
   }
 
   async send(input: SendMailInput): Promise<void> {
+    const { from } = this.settings.get("mail");
     try {
-      await this.transporter.sendMail({
-        from: this.config.from,
+      await this.current().sendMail({
+        from,
         to: input.to,
         subject: input.subject,
         html: input.html,
@@ -50,5 +55,25 @@ export class SmtpMailTransport implements MailTransport {
         cause: error,
       });
     }
+  }
+
+  private current(): Transporter {
+    if (!this.transporter) {
+      const mail = this.settings.get("mail");
+      this.transporter = nodemailer.createTransport({
+        host: mail.host ?? undefined,
+        port: mail.port,
+        secure: mail.secure,
+        // A user without a readable password still authenticates, so the server reports the
+        // failure instead of the message silently going out unauthenticated.
+        auth: mail.user.length > 0 ? { user: mail.user, pass: mail.password ?? "" } : undefined,
+      });
+    }
+    return this.transporter;
+  }
+
+  private reset(): void {
+    this.transporter?.close();
+    this.transporter = undefined;
   }
 }

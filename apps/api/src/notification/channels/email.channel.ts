@@ -2,9 +2,9 @@ import { ErrorCode, NotificationChannel } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 
 import { AppException } from "../../common/errors/app.exception";
-import { AppConfigService } from "../../config/app-config.service";
 import { MailService } from "../../mail/mail.service";
 import { PrismaService } from "../../prisma/prisma.service";
+import { SystemSettingsService } from "../../system-settings/system-settings.service";
 
 import {
   type NotificationChannelAdapter,
@@ -13,7 +13,8 @@ import {
 
 /**
  * Delivers notifications over email via the Mail module (MJML template + SMTP).
- * Enable with `NOTIFICATION_EMAIL_ENABLED=true`.
+ * Delivers only while both `notifications.emailEnabled` and `mail.enabled` are set, evaluated
+ * per delivery so settings apply without a restart.
  */
 @Injectable()
 export class EmailChannel implements NotificationChannelAdapter {
@@ -21,13 +22,13 @@ export class EmailChannel implements NotificationChannelAdapter {
   private readonly logger = new Logger(EmailChannel.name);
 
   constructor(
-    private readonly config: AppConfigService,
     private readonly mail: MailService,
     private readonly prisma: PrismaService,
+    private readonly settings: SystemSettingsService,
   ) {}
 
   isEnabled(): boolean {
-    return this.config.notification.emailEnabled;
+    return this.settings.get("notifications").emailEnabled && this.settings.get("mail").enabled;
   }
 
   async send(ctx: NotificationSendContext): Promise<void> {

@@ -1,0 +1,532 @@
+import {
+  ErrorCode,
+  SYSTEM_SETTING_GROUPS,
+  type SystemSettingGroup,
+  systemSettingDefaults,
+  type SystemSettings,
+  systemSettingSecretFields,
+  type SystemSettingsResponse,
+  type UpdateStatus,
+} from "@abinest/contracts";
+import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { AxiosError, type AxiosResponse } from "axios";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
+
+import { i18n } from "@/plugins/i18n";
+import { useAuthStore } from "@/stores/auth.store";
+import SystemSettingsView from "@/views/settings/SystemSettingsView.vue";
+
+const api = vi.hoisted(() => ({
+  getSystemSettings: vi.fn(),
+  patchSystemSettings: vi.fn(),
+  sendTestMail: vi.fn(),
+  getUpdateStatus: vi.fn(),
+}));
+const toast = vi.hoisted(() => ({ success: vi.fn() }));
+
+vi.mock("@/api/system.api", () => ({ systemApi: api }));
+vi.mock("naive-ui", async (original) => ({
+  ...(await original<object>()),
+  useMessage: () => toast,
+}));
+
+type Overrides = { [G in SystemSettingGroup]?: Partial<SystemSettings[G]> };
+
+function response(
+  overrides: Overrides = {},
+  extra: Partial<Pick<SystemSettingsResponse, "secretsWritable">> & {
+    runtime?: Partial<SystemSettingsResponse["runtime"]>;
+  } = {},
+): SystemSettingsResponse {
+  const settings = Object.fromEntries(
+    SYSTEM_SETTING_GROUPS.map((group) => [
+      group,
+      {
+        ...systemSettingDefaults(group),
+        ...Object.fromEntries(
+          systemSettingSecretFields(group).map((field: string) => [field, { state: "unset" }]),
+        ),
+        ...overrides[group],
+      },
+    ]),
+  );
+  return {
+    // Safe: one entry per group, built from the contract defaults.
+    settings: settings as unknown as SystemSettings,
+    secretsWritable: extra.secretsWritable ?? true,
+    runtime: {
+      version: "0.2.0",
+      nodeEnv: "production",
+      storageEnabled: true,
+      notificationBackend: "redis",
+      realtimeRedisEnabled: false,
+      ...extra.runtime,
+    },
+  };
+}
+
+const unknownUpdate: UpdateStatus = {
+  status: "unknown",
+  current: "0.2.0",
+  latest: null,
+  releaseUrl: null,
+  checkedAt: null,
+};
+
+function problem(code: ErrorCode, status: number): AxiosError {
+  const error = new AxiosError("rejected");
+  // Test double: the panel reads only the status and the problem body.
+  error.response = {
+    status,
+    data: {
+      type: "about:blank",
+      title: "Rejected",
+      status,
+      detail: "raw server detail",
+      code,
+      traceId: "t1",
+    },
+  } as AxiosResponse;
+  return error;
+}
+
+let wrapper: VueWrapper | undefined;
+
+async function open(tab: string, data: SystemSettingsResponse = response()) {
+  api.getSystemSettings.mockResolvedValue(data);
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: "/settings", name: "settings", component: SystemSettingsView }],
+  });
+  await router.push({ path: "/settings", query: { tab } });
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  // Test double: the email tab reads only the address.
+  useAuthStore().setUser({ id: "u1", email: "ada@example.com", role: "ADMIN" } as never);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const mounted = mount(SystemSettingsView, {
+    global: { plugins: [i18n, pinia, router, [VueQueryPlugin, { queryClient }]] },
+    attachTo: document.body,
+  });
+  wrapper = mounted;
+  await settle();
+  return { wrapper: mounted, router, queryClient };
+}
+
+/** TanStack Query delivers cache updates on a macrotask. */
+async function settle(): Promise<void> {
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushPromises();
+}
+
+function find(selector: string): DOMWrapper<Element> {
+  const found = wrapper?.find(selector);
+  if (!found?.exists()) {
+    throw new Error(`missing ${selector}`);
+  }
+  return found;
+}
+
+const input = (field: string) => find(`.${field} input`) as DOMWrapper<HTMLInputElement>;
+
+async function type(field: string, value: string): Promise<void> {
+  await input(field).setValue(value);
+  await settle();
+}
+
+async function click(selector: string): Promise<void> {
+  await find(`.${selector}`).trigger("click");
+  await settle();
+}
+
+async function toggle(field: string): Promise<void> {
+  await switchControl(field).trigger("click");
+  await settle();
+}
+
+const isDisabled = (selector: string) => find(selector).attributes("disabled") !== undefined;
+const switchControl = (field: string) => find(`.${field} .n-switch`);
+const switchDisabled = (field: string) => switchControl(field).classes("n-switch--disabled");
+
+function visible(selector: string): DOMWrapper<Element> {
+  const found = wrapper?.findAll(selector).find((item) => item.isVisible());
+  if (!found) {
+    throw new Error(`no visible ${selector}`);
+  }
+  return found;
+}
+
+/** The Save of the group that owns `field`, or the first one shown. */
+function saveButton(field?: string): DOMWrapper<Element> {
+  if (!field) {
+    return visible(".settings-save");
+  }
+  const button = find(`.${field}`).element.closest("form")?.querySelector(".settings-save");
+  if (!button) {
+    throw new Error(`no Save for ${field}`);
+  }
+  return new DOMWrapper(button);
+}
+
+const saveDisabled = (field?: string) => saveButton(field).attributes("disabled") !== undefined;
+
+async function save(field?: string): Promise<void> {
+  await saveButton(field).trigger("click");
+  await settle();
+}
+
+async function selectTab(label: string): Promise<void> {
+  await wrapper
+    ?.findAll(".n-tabs-tab")
+    .find((item) => item.text() === label)
+    ?.trigger("click");
+  await settle();
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.getUpdateStatus.mockResolvedValue(unknownUpdate);
+});
+
+afterEach(() => {
+  wrapper?.unmount();
+  wrapper = undefined;
+  document.body.innerHTML = "";
+});
+
+describe("saving a group", () => {
+  it("keeps Save disabled until a field changes, and again when the change is reverted", async () => {
+    await open("general");
+    expect(saveDisabled("field-ttl-days")).toBe(true);
+
+    await type("field-ttl-days", "30");
+    expect(saveDisabled("field-ttl-days")).toBe(false);
+
+    await type("field-ttl-days", "7");
+    expect(saveDisabled("field-ttl-days")).toBe(true);
+  });
+
+  it("sends only the changed fields and shows what the API returned", async () => {
+    await open("general");
+    api.patchSystemSettings.mockResolvedValue({ sessionTtlDays: 31, sessionIdleHours: 12 });
+
+    await type("field-ttl-days", "30");
+    await save("field-ttl-days");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["auth", { sessionTtlDays: 30 }]]);
+    expect(input("field-ttl-days").element.value).toBe("31");
+    expect(saveDisabled("field-ttl-days")).toBe(true);
+    expect(toast.success).toHaveBeenCalledWith("Settings saved.");
+  });
+
+  it("keeps the input and shows the translated code on a 422", async () => {
+    await open("general");
+    api.patchSystemSettings.mockRejectedValue(problem(ErrorCode.VALIDATION_FAILED, 422));
+
+    await type("field-ttl-days", "30");
+    await save("field-ttl-days");
+
+    expect(input("field-ttl-days").element.value).toBe("30");
+    expect(saveDisabled("field-ttl-days")).toBe(false);
+    expect(wrapper?.text()).toContain("Please check the highlighted fields.");
+    expect(wrapper?.text()).not.toContain("raw server detail");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a value out of range", "field-ttl-days", "999", "Enter a whole number from 1 to 365."],
+    ["a broken cross-field rule", "field-idle-hours", "200", "no longer than the session lifetime"],
+    ["a cleared number", "field-ttl-days", "", "Enter a whole number from 1 to 365."],
+  ])("blocks %s before sending", async (_label, field, value, text) => {
+    await open("general");
+
+    await type(field, value);
+    await input(field).trigger("blur");
+    await settle();
+
+    expect(wrapper?.text()).toContain(text);
+    expect(saveDisabled("field-ttl-days")).toBe(true);
+    expect(api.patchSystemSettings).not.toHaveBeenCalled();
+  });
+
+  it("saves the email and notification tabs separately", async () => {
+    await open("email", response({ mail: { enabled: true, host: "smtp.example.com" } }));
+    api.patchSystemSettings.mockResolvedValue({ emailEnabled: true });
+    await type("field-mail-host", "unsaved.example.com");
+
+    await selectTab("Notifications");
+    await toggle("field-notification-email");
+    await save();
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["notifications", { emailEnabled: true }]]);
+    expect(input("field-mail-host").element.value).toBe("unsaved.example.com");
+  });
+
+  it("keeps the tab in the URL and unsaved input in every editable tab", async () => {
+    const { router } = await open("general", response({ mail: { enabled: true, host: "a" } }));
+    const edits = [
+      ["General", "field-app-name", "Acme"],
+      ["General", "field-ttl-days", "30"],
+      ["Email", "field-mail-host", "smtp.example.com"],
+      ["Plugins", "field-registry-repo", "acme/registry"],
+    ] as const;
+
+    for (const [label, field, value] of edits) {
+      await selectTab(label);
+      await type(field, value);
+    }
+    for (const label of ["Notifications", "About"]) {
+      await selectTab(label);
+    }
+    for (const [label, field, value] of edits) {
+      await selectTab(label);
+      expect(input(field).element.value).toBe(value);
+    }
+
+    expect(router.currentRoute.value.query.tab).toBe("plugins");
+  });
+
+  it("marks the plugin list stale after the registry changes", async () => {
+    const { queryClient } = await open("plugins");
+    queryClient.setQueryData(["plugins", "list"], { plugins: [] });
+    api.patchSystemSettings.mockResolvedValue({
+      ...response().settings.plugins,
+      registryRepo: "acme/registry",
+    });
+
+    await type("field-registry-repo", "acme/registry");
+    await save();
+
+    expect(queryClient.getQueryState(["plugins", "list"])?.isInvalidated).toBe(true);
+  });
+
+  it("gives each General group its own Save", async () => {
+    await open("general");
+    api.patchSystemSettings.mockResolvedValue({ checkEnabled: false });
+    await type("field-app-name", "Acme");
+
+    await toggle("field-update-check");
+    expect(saveDisabled("field-ttl-days")).toBe(true);
+    await save("field-update-check");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["updates", { checkEnabled: false }]]);
+    expect(input("field-app-name").element.value).toBe("Acme");
+    expect(saveDisabled("field-app-name")).toBe(false);
+  });
+
+  it("offers one Save for the two mail sections and explains what it covers", async () => {
+    await open("email", response({ mail: { enabled: true, host: "smtp.example.com" } }));
+    expect(wrapper?.findAll(".settings-save")).toHaveLength(1);
+    expect(wrapper?.text()).toContain("A test goes to ada@example.com.");
+
+    await type("field-mail-host", "other.example.com");
+
+    expect(wrapper?.text()).toContain("Save covers both mail sections.");
+  });
+
+  it("falls back to General for an unknown tab", async () => {
+    await open("nope");
+
+    expect(input("field-app-name").element.value).toBe("abinest");
+  });
+});
+
+describe("secret fields", () => {
+  const withState = (state: "unset" | "set" | "unreadable") =>
+    response({ mail: { password: { state } } });
+  const password = () => input("field-mail-password");
+
+  it.each([
+    ["unset", "Not set", "No value is stored.", false],
+    ["set", "Set", "Leave empty to keep the stored value.", true],
+    ["unreadable", "Needs re-entry", "Enter it again.", true],
+  ] as const)("shows the %s state without a value", async (state, label, hint, removable) => {
+    await open("email", withState(state));
+
+    expect(password().element.value).toBe("");
+    expect(find(".field-mail-password .secret-field-state").text()).toBe(label);
+    expect(find(".field-mail-password").text()).toContain(hint);
+    expect(wrapper?.find(".field-mail-password .secret-field-remove").exists()).toBe(removable);
+  });
+
+  it("sends a typed password and empties the input afterwards", async () => {
+    await open("email", withState("unset"));
+    api.patchSystemSettings.mockResolvedValue(withState("set").settings.mail);
+
+    await type("field-mail-password", "hunter2");
+    await save();
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["mail", { password: "hunter2" }]]);
+    expect(password().element.value).toBe("");
+    expect(find(".field-mail-password .secret-field-state").text()).toBe("Set");
+  });
+
+  it("keeps the stored value when the input is emptied again", async () => {
+    await open("email", withState("set"));
+
+    await type("field-mail-password", "x");
+    await type("field-mail-password", "");
+
+    expect(saveDisabled()).toBe(true);
+  });
+
+  it("sends null for Remove, and Undo takes it back", async () => {
+    await open("email", withState("set"));
+    api.patchSystemSettings.mockResolvedValue(withState("unset").settings.mail);
+
+    await click("field-mail-password .secret-field-remove");
+    expect(find(".field-mail-password").text()).toContain("removed when you save");
+    await click("field-mail-password .secret-field-undo");
+    expect(saveDisabled()).toBe(true);
+
+    await click("field-mail-password .secret-field-remove");
+    await save();
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["mail", { password: null }]]);
+  });
+
+  it.each([
+    ["email", "field-mail-password"],
+    ["plugins", "field-registry-token"],
+  ])("disables the %s secret without an encryption key", async (tab, field) => {
+    await open(
+      tab,
+      response({ mail: { password: { state: "unreadable" } } }, { secretsWritable: false }),
+    );
+
+    expect(input(field).element.disabled).toBe(true);
+    expect(find(`.${field}`).text()).toContain("SETTINGS_ENCRYPTION_KEY");
+  });
+});
+
+describe("email tab", () => {
+  const mailOn = () => response({ mail: { enabled: true, host: "smtp.example.com" } });
+
+  it("keeps the test action off while the stored mail is off", async () => {
+    await open("email");
+    expect(isDisabled(".settings-test-mail")).toBe(true);
+
+    await toggle("field-mail-enabled");
+    await type("field-mail-host", "smtp.example.com");
+
+    expect(isDisabled(".settings-test-mail")).toBe(true);
+  });
+
+  it("keeps the test action off while there are unsaved changes", async () => {
+    await open("email", mailOn());
+    expect(isDisabled(".settings-test-mail")).toBe(false);
+
+    await type("field-mail-host", "other.example.com");
+
+    expect(isDisabled(".settings-test-mail")).toBe(true);
+  });
+
+  it("confirms a sent test with the admin's address", async () => {
+    await open("email", mailOn());
+    api.sendTestMail.mockResolvedValue(undefined);
+
+    await click("settings-test-mail");
+
+    expect(api.sendTestMail).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Test email sent to ada@example.com.");
+  });
+
+  it("shows the translated code when the test fails", async () => {
+    await open("email", mailOn());
+    api.sendTestMail.mockRejectedValue(problem(ErrorCode.MAIL_SEND_FAILED, 502));
+
+    await click("settings-test-mail");
+
+    expect(find(".settings-test-error").text()).toBe(
+      "Failed to send email. Please try again later.",
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("requires a host while mail is on", async () => {
+    await open("email");
+
+    await toggle("field-mail-enabled");
+
+    expect(wrapper?.text()).toContain("Enter an SMTP host.");
+    expect(saveDisabled()).toBe(true);
+  });
+});
+
+describe("notifications tab", () => {
+  const mailOn = () => response({ mail: { enabled: true, host: "smtp.example.com" } });
+
+  it("disables notification email while mail is off and says why", async () => {
+    await open("notifications");
+
+    expect(switchDisabled("field-notification-email")).toBe(true);
+    expect(wrapper?.text()).toContain("Turn on and save email sending first.");
+    expect(wrapper?.text()).toContain(
+      "Every notification appears in the app, and this is always on.",
+    );
+    expect(wrapper?.findAll(".n-switch")).toHaveLength(1);
+  });
+
+  it("enables notification email once mail is enabled and saved on the email tab", async () => {
+    await open("email");
+    api.patchSystemSettings.mockResolvedValue(mailOn().settings.mail);
+
+    await toggle("field-mail-enabled");
+    await type("field-mail-host", "smtp.example.com");
+    await selectTab("Notifications");
+    expect(switchDisabled("field-notification-email")).toBe(true);
+    await selectTab("Email");
+    await save();
+    await selectTab("Notifications");
+
+    expect(switchDisabled("field-notification-email")).toBe(false);
+  });
+});
+
+describe("notifications to email link", () => {
+  it("opens the email tab from the disabled switch", async () => {
+    const { router } = await open("notifications");
+
+    await click("settings-open-email");
+
+    expect(router.currentRoute.value.query.tab).toBe("email");
+  });
+});
+
+describe("about tab", () => {
+  it("shows the environment read-only, with no inputs or switches", async () => {
+    await open("about", response({}, { runtime: { storageEnabled: true } }));
+
+    const about = find(".settings-about");
+    expect(about.text()).toContain("0.2.0");
+    expect(about.text()).toContain("production");
+    expect(about.text()).toContain("Enabled");
+    expect(about.text()).toContain("Redis queue; failed deliveries are retried.");
+    expect(about.findAll("input, textarea, select, [role='switch'], .n-switch")).toHaveLength(0);
+    expect(about.text()).not.toContain("Updates");
+  });
+
+  it("describes in-process delivery without mentioning retries", async () => {
+    await open("about", response({}, { runtime: { notificationBackend: "in-process" } }));
+
+    expect(find(".settings-about").text()).toContain("Inside the API process.");
+    expect(find(".settings-about").text()).not.toMatch(/retr|queue/i);
+  });
+
+  it("shows an available release when the status is known", async () => {
+    api.getUpdateStatus.mockResolvedValue({
+      status: "available",
+      current: "0.2.0",
+      latest: "0.3.0",
+      releaseUrl: "https://example.com/releases/0.3.0",
+      checkedAt: "2026-11-26T00:00:00.000Z",
+    });
+    await open("about");
+
+    expect(find(".settings-about").text()).toContain("abinest 0.3.0 is available.");
+  });
+});

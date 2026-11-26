@@ -7,21 +7,19 @@ import { ChannelRegistry } from "./channels/channel.registry";
 import { EmailChannel } from "./channels/email.channel";
 import { InAppChannel } from "./channels/in-app.channel";
 import { SmsChannel } from "./channels/sms.channel";
+import { DeliveryRunner } from "./delivery-runner";
 import { NOTIFICATIONS_QUEUE } from "./notification.constants";
 import { NotificationController } from "./notification.controller";
+import { NotificationDispatcher } from "./notification.dispatcher";
 import { NotificationProcessor } from "./notification.processor";
 import { NotificationService } from "./notification.service";
 
-/** Email channel needs MailService; only register when the email channel is on. */
-const emailChannelProviders: Provider[] =
-  process.env.NOTIFICATION_EMAIL_ENABLED === "true" ? [EmailChannel] : [];
-
 /**
- * BullMQ worker and channel adapters need Redis. They stay unwired when
- * `NOTIFICATION_ENABLED` is false so the process can boot without it.
+ * The BullMQ queue and worker are wired only when `REDIS_URL` is set, so the process boots
+ * without Redis. `NotificationDispatcher` then delivers in-process.
  */
-const notificationRuntime =
-  process.env.NOTIFICATION_ENABLED === "true"
+const queueRuntime =
+  (process.env.REDIS_URL ?? "") !== ""
     ? {
         imports: [
           BullModule.forRootAsync({
@@ -32,25 +30,25 @@ const notificationRuntime =
           }),
           BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
         ],
-        providers: [
-          NotificationProcessor,
-          ChannelRegistry,
-          InAppChannel,
-          SmsChannel,
-          ...emailChannelProviders,
-        ] satisfies Provider[],
+        providers: [NotificationProcessor] satisfies Provider[],
       }
     : { imports: [], providers: [] satisfies Provider[] };
 
-/**
- * Always loaded. `NotificationService` no-ops and logs when notifications are
- * disabled. The queue and worker exist only when `NOTIFICATION_ENABLED=true`.
- */
+/** Notifications are always on; only the delivery backend depends on the environment. */
 @Global()
 @Module({
-  imports: notificationRuntime.imports,
+  imports: queueRuntime.imports,
   controllers: [NotificationController],
-  providers: [NotificationService, ...notificationRuntime.providers],
+  providers: [
+    NotificationService,
+    NotificationDispatcher,
+    DeliveryRunner,
+    ChannelRegistry,
+    InAppChannel,
+    SmsChannel,
+    EmailChannel,
+    ...queueRuntime.providers,
+  ],
   exports: [NotificationService],
 })
 export class NotificationModule {}

@@ -1,0 +1,185 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  SYSTEM_SETTING_GROUPS,
+  systemSettingDefaults,
+  systemSettingGroupSchema,
+  systemSettingPatchSchema,
+  systemSettingSecretFields,
+  systemSettingsResponseSchema,
+  systemSettingValuesSchema,
+} from "../../src/system/settings.schema";
+
+function valid<G extends (typeof SYSTEM_SETTING_GROUPS)[number]>(
+  group: G,
+  overrides: Record<string, unknown>,
+): boolean {
+  return systemSettingValuesSchema(group).safeParse({
+    ...systemSettingDefaults(group),
+    ...overrides,
+  }).success;
+}
+
+describe("system settings registry", () => {
+  it("has exactly the closed group set", () => {
+    assert.deepEqual([...SYSTEM_SETTING_GROUPS].sort(), [
+      "auth",
+      "general",
+      "mail",
+      "notifications",
+      "plugins",
+      "updates",
+    ]);
+    assert.equal(systemSettingGroupSchema.safeParse("theme").success, false);
+  });
+
+  it("defaults match the spec and validate", () => {
+    assert.deepEqual(systemSettingDefaults("general"), { appName: "abinest" });
+    assert.deepEqual(systemSettingDefaults("auth"), { sessionTtlDays: 7, sessionIdleHours: 12 });
+    assert.deepEqual(systemSettingDefaults("mail"), {
+      enabled: false,
+      host: null,
+      port: 587,
+      secure: false,
+      user: "",
+      from: "abinest <noreply@localhost>",
+    });
+    assert.deepEqual(systemSettingDefaults("notifications"), { emailEnabled: false });
+    assert.deepEqual(systemSettingDefaults("plugins"), {
+      registryRepo: "abinest/plugin-registry",
+      registryCacheTtlSeconds: 300,
+    });
+    assert.deepEqual(systemSettingDefaults("updates"), { checkEnabled: true });
+    for (const group of SYSTEM_SETTING_GROUPS) {
+      assert.equal(valid(group, {}), true, group);
+    }
+  });
+
+  it("returns a fresh defaults object each time", () => {
+    const first = systemSettingDefaults("auth");
+    first.sessionTtlDays = 99;
+    assert.equal(systemSettingDefaults("auth").sessionTtlDays, 7);
+  });
+
+  it("lists secrets per group", () => {
+    assert.deepEqual(systemSettingSecretFields("mail"), ["password"]);
+    assert.deepEqual(systemSettingSecretFields("plugins"), ["registryToken"]);
+    assert.deepEqual(systemSettingSecretFields("auth"), []);
+  });
+});
+
+describe("system settings validation bounds", () => {
+  it("general.appName is 1 to 60 characters", () => {
+    assert.equal(valid("general", { appName: "" }), false);
+    assert.equal(valid("general", { appName: "a".repeat(60) }), true);
+    assert.equal(valid("general", { appName: "a".repeat(61) }), false);
+  });
+
+  it("auth ranges and idle within TTL", () => {
+    assert.equal(valid("auth", { sessionTtlDays: 0 }), false);
+    assert.equal(valid("auth", { sessionTtlDays: 365 }), true);
+    assert.equal(valid("auth", { sessionTtlDays: 366 }), false);
+    assert.equal(valid("auth", { sessionIdleHours: 0 }), false);
+    assert.equal(valid("auth", { sessionTtlDays: 30, sessionIdleHours: 720 }), true);
+    assert.equal(valid("auth", { sessionTtlDays: 30, sessionIdleHours: 721 }), false);
+    assert.equal(valid("auth", { sessionTtlDays: 1, sessionIdleHours: 48 }), false);
+    assert.equal(valid("auth", { sessionTtlDays: 1, sessionIdleHours: 24 }), true);
+    assert.equal(valid("auth", { sessionTtlDays: 1.5 }), false);
+  });
+
+  it("mail port, from, and host when enabled", () => {
+    assert.equal(valid("mail", { port: 0 }), false);
+    assert.equal(valid("mail", { port: 65535 }), true);
+    assert.equal(valid("mail", { port: 70000 }), false);
+    assert.equal(valid("mail", { from: "" }), false);
+    assert.equal(valid("mail", { enabled: true }), false);
+    assert.equal(valid("mail", { enabled: true, host: "smtp.example.com" }), true);
+  });
+
+  it("plugins repo shape and non-negative TTL", () => {
+    assert.equal(valid("plugins", { registryRepo: "not-a-repo" }), false);
+    assert.equal(valid("plugins", { registryRepo: "acme/registry" }), true);
+    assert.equal(valid("plugins", { registryCacheTtlSeconds: 0 }), true);
+    assert.equal(valid("plugins", { registryCacheTtlSeconds: -1 }), false);
+  });
+
+  it("rejects unknown fields on the full schema", () => {
+    assert.equal(valid("updates", { interval: 5 }), false);
+  });
+});
+
+describe("system settings patch schemas", () => {
+  it("rejects an empty body and unknown fields", () => {
+    assert.equal(systemSettingPatchSchema("general").safeParse({}).success, false);
+    assert.equal(systemSettingPatchSchema("updates").safeParse({ interval: 5 }).success, false);
+  });
+
+  it("accepts a partial body", () => {
+    assert.equal(systemSettingPatchSchema("auth").safeParse({ sessionIdleHours: 8 }).success, true);
+  });
+
+  it("accepts a string or null only for secret fields", () => {
+    const mail = systemSettingPatchSchema("mail");
+    assert.equal(mail.safeParse({ password: "hunter2-long" }).success, true);
+    assert.equal(mail.safeParse({ password: null }).success, true);
+    assert.equal(mail.safeParse({ password: "" }).success, false);
+    assert.equal(mail.safeParse({ host: null }).success, true);
+    assert.equal(mail.safeParse({ port: null }).success, false);
+    assert.equal(
+      systemSettingPatchSchema("plugins").safeParse({ registryToken: null }).success,
+      true,
+    );
+    assert.equal(
+      systemSettingPatchSchema("auth").safeParse({ sessionTtlDays: null }).success,
+      false,
+    );
+  });
+});
+
+describe("system settings response runtime", () => {
+  const settings = Object.fromEntries(
+    SYSTEM_SETTING_GROUPS.map((group) => [
+      group,
+      {
+        ...systemSettingDefaults(group),
+        ...Object.fromEntries(
+          systemSettingSecretFields(group).map((field: string) => [field, { state: "unset" }]),
+        ),
+      },
+    ]),
+  );
+  const runtime = {
+    version: "1.2.3",
+    nodeEnv: "production",
+    storageEnabled: false,
+    notificationBackend: "in-process",
+    realtimeRedisEnabled: false,
+  };
+  const response = (overrides: Record<string, unknown>) => ({
+    settings,
+    secretsWritable: false,
+    runtime: { ...runtime, ...overrides },
+  });
+
+  it("accepts both notification backends", () => {
+    for (const notificationBackend of ["redis", "in-process"]) {
+      assert.equal(
+        systemSettingsResponseSchema.safeParse(response({ notificationBackend })).success,
+        true,
+        notificationBackend,
+      );
+    }
+  });
+
+  it("rejects an unknown backend and the removed notificationsEnabled flag", () => {
+    assert.equal(
+      systemSettingsResponseSchema.safeParse(response({ notificationBackend: "memory" })).success,
+      false,
+    );
+    assert.equal(
+      systemSettingsResponseSchema.safeParse(response({ notificationsEnabled: true })).success,
+      false,
+    );
+  });
+});

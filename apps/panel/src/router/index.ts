@@ -85,6 +85,12 @@ export const router = createRouter({
           component: () => import("@/views/plugins/PluginsView.vue"),
         },
         {
+          path: "settings",
+          name: "settings",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/settings/SystemSettingsView.vue"),
+        },
+        {
           path: "users/:id",
           name: "user-detail",
           meta: { requiresRole: "ADMIN" },

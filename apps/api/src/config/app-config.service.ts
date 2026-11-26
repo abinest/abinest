@@ -16,26 +16,6 @@ export interface StorageConfig {
   bucket: string;
   forcePathStyle: boolean;
   publicUrl?: string;
-  presignExpiresSeconds: number;
-}
-
-/** Resolved SMTP mail configuration. */
-export interface MailConfig {
-  host: string;
-  port: number;
-  secure: boolean;
-  user: string;
-  password: string;
-  from: string;
-  appName: string;
-}
-
-/** Resolved notification queue + channel flags. */
-export interface NotificationConfig {
-  enabled: boolean;
-  queueName: string;
-  emailEnabled: boolean;
-  smsEnabled: boolean;
 }
 
 /** Resolved limits applied to every plugin worker. */
@@ -46,13 +26,6 @@ export interface PluginWorkerConfig {
   pingIntervalMs: number;
   pingMaxMisses: number;
   maxOldGenerationSizeMb: number;
-}
-
-/** Resolved plugin registry source. */
-export interface PluginRegistryConfig {
-  repository: string;
-  token?: string;
-  cacheTtlSeconds: number;
 }
 
 /** Typed, discoverable accessor over the validated environment config. */
@@ -86,12 +59,9 @@ export class AppConfigService {
     return this.config.get("JWT_ACCESS_SECRET", { infer: true });
   }
 
-  get sessionTtlDays(): number {
-    return this.config.get("SESSION_TTL_DAYS", { infer: true });
-  }
-
-  get sessionIdleHours(): number {
-    return this.config.get("SESSION_IDLE_HOURS", { infer: true });
+  /** Key material for secret system settings. Unset when secrets cannot be stored. */
+  get settingsEncryptionKey(): string | undefined {
+    return this.config.get("SETTINGS_ENCRYPTION_KEY", { infer: true });
   }
 
   get corsOrigins(): string[] {
@@ -127,18 +97,16 @@ export class AppConfigService {
       bucket: bucket!,
       forcePathStyle: this.config.get("STORAGE_FORCE_PATH_STYLE", { infer: true }),
       publicUrl: this.config.get("STORAGE_PUBLIC_URL", { infer: true }),
-      presignExpiresSeconds: this.config.get("STORAGE_PRESIGN_EXPIRES_SECONDS", { infer: true }),
     };
   }
 
-  get notificationEnabled(): boolean {
-    return this.config.get("NOTIFICATION_ENABLED", { infer: true });
+  /** Optional. When set, notification deliveries run through a BullMQ queue on this server. */
+  get redisUrl(): string | undefined {
+    return this.config.get("REDIS_URL", { infer: true });
   }
 
-  get redisUrl(): string {
-    this.assertEnabled(this.notificationEnabled, "Redis (notifications)");
-    const url = this.config.get("REDIS_URL", { infer: true });
-    return url!;
+  get notificationSmsEnabled(): boolean {
+    return this.config.get("NOTIFICATION_SMS_ENABLED", { infer: true });
   }
 
   get realtimeRedisEnabled(): boolean {
@@ -150,24 +118,6 @@ export class AppConfigService {
     this.assertEnabled(this.realtimeRedisEnabled, "Realtime Redis adapter");
     const url = this.config.get("REDIS_URL", { infer: true });
     return url!;
-  }
-
-  get mailEnabled(): boolean {
-    return this.config.get("MAIL_ENABLED", { infer: true });
-  }
-
-  get mail(): MailConfig {
-    this.assertEnabled(this.mailEnabled, "Mail");
-    const host = this.config.get("MAIL_HOST", { infer: true });
-    return {
-      host: host!,
-      port: this.config.get("MAIL_PORT", { infer: true }),
-      secure: this.config.get("MAIL_SECURE", { infer: true }),
-      user: this.config.get("MAIL_USER", { infer: true }),
-      password: this.config.get("MAIL_PASSWORD", { infer: true }),
-      from: this.config.get("MAIL_FROM", { infer: true }),
-      appName: this.config.get("MAIL_APP_NAME", { infer: true }),
-    };
   }
 
   /**
@@ -198,28 +148,6 @@ export class AppConfigService {
       pingIntervalMs: this.config.get("PLUGIN_PING_INTERVAL_MS", { infer: true }),
       pingMaxMisses: this.config.get("PLUGIN_PING_MAX_MISSES", { infer: true }),
       maxOldGenerationSizeMb: this.config.get("PLUGIN_WORKER_MAX_OLD_GEN_MB", { infer: true }),
-    };
-  }
-
-  get pluginRegistry(): PluginRegistryConfig {
-    return {
-      repository: this.config.get("PLUGIN_REGISTRY_REPO", { infer: true }),
-      token: this.config.get("PLUGIN_REGISTRY_TOKEN", { infer: true }),
-      cacheTtlSeconds: this.config.get("PLUGIN_REGISTRY_CACHE_TTL_SECONDS", { infer: true }),
-    };
-  }
-
-  get updateCheckEnabled(): boolean {
-    return this.config.get("UPDATE_CHECK_ENABLED", { infer: true });
-  }
-
-  get notification(): NotificationConfig {
-    this.assertEnabled(this.notificationEnabled, "Notifications");
-    return {
-      enabled: true,
-      queueName: this.config.get("NOTIFICATION_QUEUE_NAME", { infer: true }),
-      emailEnabled: this.config.get("NOTIFICATION_EMAIL_ENABLED", { infer: true }),
-      smsEnabled: this.config.get("NOTIFICATION_SMS_ENABLED", { infer: true }),
     };
   }
 

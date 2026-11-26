@@ -1,0 +1,205 @@
+# system-settings Specification
+
+## Purpose
+
+Lets admins manage instance-wide settings at runtime instead of through environment variables. It covers how settings are stored per group, validated, defaulted, kept secret, and read or written through the admin API.
+
+## Requirements
+
+### Requirement: SystemSetting stores one JSON row per group
+The Prisma schema MUST add a `SystemSetting` model mapped to `system_settings` with `id` (cuid primary key), `key` (`VarChar(120)`, unique), `value` (`Json`), `updatedById` (`String?`), `createdAt` (default now), and `updatedAt`. `updatedById` MUST be indexed and MUST relate to `User` with `onDelete: SetNull`, and `User` MUST gain only the matching back-relation. The migration MUST be created with the create-only script and MUST NOT backfill rows.
+
+#### Scenario: Table shape after migration
+- **WHEN** the migration is applied
+- **THEN** `system_settings` has `id`, `key`, `value`, `updatedById`, `createdAt`, and `updatedAt`, with a unique constraint on `key` and an index on `updatedById`
+
+#### Scenario: No rows after deploy
+- **WHEN** the migration is applied to a database with existing users
+- **THEN** `system_settings` is empty
+
+#### Scenario: Deleting the last editor keeps the row
+- **WHEN** the user referenced by a row's `updatedById` is deleted
+- **THEN** the row remains and its `updatedById` is `null`
+
+### Requirement: The group set is closed
+The settings keys MUST be exactly `general`, `auth`, `mail`, `notifications`, `plugins`, and `updates`. The API MUST NOT read or write any other key.
+
+#### Scenario: Unknown group on write
+- **WHEN** an admin sends `PATCH /system/settings/theme`
+- **THEN** the system responds with `404` and `NOT_FOUND`, and no row changes
+
+### Requirement: Missing fields resolve to defaults
+A group without a stored row MUST resolve to its defaults. A stored row that lacks a field the current schema defines MUST resolve that field to its default and keep the other stored fields. Every write MUST validate the merged group and reject a violation with `422` and `VALIDATION_FAILED` without changing the row.
+
+#### Scenario: Fresh install
+- **WHEN** `system_settings` is empty and an admin requests `GET /system/settings`
+- **THEN** every group in the body has its default values and both secrets report `unset`
+
+#### Scenario: Field added after a row was stored
+- **WHEN** a stored `mail` row lacks a field that the current schema defines
+- **THEN** that field resolves to its default and the other stored fields are kept
+
+### Requirement: General group
+`general` MUST have `appName`, a string of 1 to 60 characters that defaults to `"abinest"`.
+
+#### Scenario: Empty name rejected
+- **WHEN** an admin patches `general` with `appName` `""`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+### Requirement: Auth group
+`auth` MUST have `sessionTtlDays`, an integer from 1 to 365 that defaults to `7`, and `sessionIdleHours`, an integer from 1 to 720 that defaults to `12`. `sessionIdleHours` MUST NOT exceed `sessionTtlDays * 24`.
+
+#### Scenario: Idle longer than absolute TTL
+- **WHEN** an admin patches `auth` with `sessionTtlDays` `1` and `sessionIdleHours` `48`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and the `auth` row is unchanged
+
+#### Scenario: Zero idle rejected
+- **WHEN** an admin patches `auth` with `sessionIdleHours` `0`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+### Requirement: Mail group
+`mail` MUST have `enabled` (default `false`), `host` (string or `null`, default `null`), `port` (integer 1 to 65535, default `587`), `secure` (default `false`), `user` (default `""`), the secret `password`, and `from` (non-empty, default `"abinest <noreply@localhost>"`). `host` MUST be non-empty when `enabled` is `true`.
+
+#### Scenario: Enabling mail without a host
+- **WHEN** an admin patches `mail` with `{ "enabled": true }` and no host is stored
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+#### Scenario: Port out of range
+- **WHEN** an admin patches `mail` with `port` `70000`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+### Requirement: Notifications group
+`notifications` MUST have `emailEnabled`, a boolean that defaults to `false`.
+
+#### Scenario: Default off
+- **WHEN** no `notifications` row is stored
+- **THEN** `notifications.emailEnabled` resolves to `false`
+
+### Requirement: Plugins group
+`plugins` MUST have `registryRepo` (`<owner>/<name>`, default `"abinest/plugin-registry"`), the secret `registryToken`, and `registryCacheTtlSeconds` (integer 0 or more, default `300`).
+
+#### Scenario: Invalid registry repository
+- **WHEN** an admin patches `plugins` with `registryRepo` `not-a-repo`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+### Requirement: Updates group
+`updates` MUST have `checkEnabled`, a boolean that defaults to `true`.
+
+#### Scenario: Default on
+- **WHEN** no `updates` row is stored
+- **THEN** `updates.checkEnabled` resolves to `true`
+
+### Requirement: Notification email requires mail
+Setting `notifications.emailEnabled` to `true` MUST be rejected with `422` and `VALIDATION_FAILED` unless the resolved `mail.enabled` is `true`. Turning `mail.enabled` off while `notifications.emailEnabled` is `true` MUST be allowed, and notification email then stops until mail is enabled again.
+
+#### Scenario: Mail disabled
+- **WHEN** `mail.enabled` is `false` and an admin patches `notifications` with `emailEnabled` `true`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and the row is unchanged
+
+#### Scenario: Mail enabled
+- **WHEN** `mail.enabled` is `true` and an admin patches `notifications` with `emailEnabled` `true`
+- **THEN** the system responds with `200` and `emailEnabled` is `true`
+
+#### Scenario: Mail switched off later
+- **WHEN** `notifications.emailEnabled` is `true` and an admin patches `mail` with `enabled` `false`
+- **THEN** the write succeeds and `notifications.emailEnabled` stays `true`
+
+### Requirement: Stored values are the only source
+The API MUST resolve every group field from the stored row, falling back to the contract default. It MUST NOT read `SESSION_TTL_DAYS`, `SESSION_IDLE_HOURS`, any `MAIL_*` variable, `NOTIFICATION_ENABLED`, `NOTIFICATION_EMAIL_ENABLED`, any `PLUGIN_REGISTRY_*` variable, `UPDATE_CHECK_ENABLED`, or `STORAGE_PRESIGN_EXPIRES_SECONDS`. A leftover variable MUST NOT fail boot and MUST NOT be logged.
+
+#### Scenario: Leftover mail env after upgrade
+- **WHEN** the API starts with `MAIL_ENABLED=true` and `MAIL_HOST` set and no `mail` row exists
+- **THEN** boot succeeds and the resolved `mail.enabled` is `false`
+
+#### Scenario: Leftover session env
+- **WHEN** `SESSION_TTL_DAYS=30` is set and no `auth` row exists
+- **THEN** new sessions use the 7-day default
+
+### Requirement: An invalid stored row falls back to defaults
+When a stored row cannot be parsed by its group schema, the API MUST resolve that group to its defaults, MUST log the group key without its value, and MUST NOT fail the request.
+
+#### Scenario: Corrupt auth row
+- **WHEN** the `auth` row holds `{ "sessionTtlDays": "abc" }`
+- **THEN** `GET /system/settings` succeeds and `auth` shows the defaults
+
+### Requirement: Admins read all settings
+`GET /system/settings` MUST be available only to `ADMIN` callers. It MUST return every group's resolved values with secrets redacted, a `secretsWritable` boolean that is `true` only when `SETTINGS_ENCRYPTION_KEY` is configured, and a read-only `runtime` block with the core version, `NODE_ENV`, whether storage and realtime Redis are enabled, and the notification delivery backend (`redis` when `REDIS_URL` is set, otherwise `in-process`).
+
+#### Scenario: Non-admin
+- **WHEN** a signed-in `USER` requests `GET /system/settings`
+- **THEN** the system responds with `403` and `FORBIDDEN`
+
+#### Scenario: Unauthenticated
+- **WHEN** a caller without a valid session requests `GET /system/settings`
+- **THEN** the system responds with `401`
+
+#### Scenario: Runtime block
+- **WHEN** an admin requests `GET /system/settings` on an instance with `STORAGE_ENABLED=true`
+- **THEN** `runtime.storageEnabled` is `true`
+
+#### Scenario: Delivery backend without Redis
+- **WHEN** an admin requests `GET /system/settings` on an instance with no `REDIS_URL`
+- **THEN** `runtime.notificationBackend` is `in-process`
+
+### Requirement: Admins patch one group at a time
+`PATCH /system/settings/:group` MUST be available only to `ADMIN` callers. The body MUST be a non-empty partial of the group's fields and MUST NOT contain unknown fields. The system MUST merge the body over the resolved group, validate the result, store it, record the caller as `updatedById`, and return the resolved group with secrets redacted. Omitted fields MUST stay unchanged.
+
+#### Scenario: Partial update
+- **WHEN** an admin patches `auth` with `{ "sessionIdleHours": 8 }` and `sessionTtlDays` is stored as `14`
+- **THEN** the stored `auth` has `sessionTtlDays` `14` and `sessionIdleHours` `8`
+
+#### Scenario: Empty body
+- **WHEN** an admin patches `general` with `{}`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+#### Scenario: Unknown field
+- **WHEN** an admin patches `updates` with `{ "interval": 5 }`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+#### Scenario: Non-admin write
+- **WHEN** a signed-in `USER` patches `general`
+- **THEN** the system responds with `403` and `FORBIDDEN` and no row changes
+
+### Requirement: Writes take effect without a restart
+After a successful write, every later read of that group in the same API process MUST return the new values. Consumers MUST read settings when they use them, not once at boot.
+
+#### Scenario: Registry repo change
+- **WHEN** an admin changes `plugins.registryRepo` and then lists registry plugins
+- **THEN** the index is read from the new repository without a restart
+
+### Requirement: Secret fields are write-only
+`mail.password` and `plugins.registryToken` MUST be redacted on every read to `{ "state": "unset" | "set" | "unreadable" }`. On write, a string MUST set the secret, `null` MUST clear it, and an omitted field MUST keep the stored secret. Secret values MUST NOT appear in responses, logs, or error details.
+
+#### Scenario: Saving a tab without retyping the password
+- **WHEN** a password is stored and an admin patches `mail` with `{ "port": 465 }`
+- **THEN** the password is still stored and the response shows `password.state` `set`
+
+#### Scenario: Clearing the token
+- **WHEN** an admin patches `plugins` with `{ "registryToken": null }`
+- **THEN** registry requests are sent without credentials and the response shows `registryToken.state` `unset`
+
+### Requirement: Secrets are encrypted with SETTINGS_ENCRYPTION_KEY
+The environment MUST accept an optional `SETTINGS_ENCRYPTION_KEY` of at least 32 characters, and a shorter value MUST fail boot validation. Secrets MUST be stored only in encrypted form, tagged with an identifier of the key. Setting a secret while the key is unset MUST be rejected with `422` and `SETTINGS_SECRET_KEY_MISSING`. Clearing a secret MUST work without the key.
+
+#### Scenario: Key missing
+- **WHEN** `SETTINGS_ENCRYPTION_KEY` is unset and an admin patches `mail` with a `password` string
+- **THEN** the system responds with `422` and `SETTINGS_SECRET_KEY_MISSING` and the row is unchanged
+
+#### Scenario: Stored form
+- **WHEN** an admin sets `mail.password` to `hunter2-long`
+- **THEN** the `mail` row's JSON does not contain `hunter2-long`
+
+#### Scenario: Short key
+- **WHEN** the API starts with a 16-character `SETTINGS_ENCRYPTION_KEY`
+- **THEN** boot fails env validation
+
+### Requirement: A secret under another key is unreadable, not fatal
+When a stored secret was encrypted with a different key, or the key is unset, reads MUST report its state as `unreadable` and consumers MUST treat it as unset. The request MUST NOT fail.
+
+#### Scenario: Key rotated
+- **WHEN** `mail.password` was stored under one key and the API restarts with another key
+- **THEN** `GET /system/settings` reports `password.state` `unreadable` and succeeds
+
+#### Scenario: Re-entering fixes it
+- **WHEN** a secret is `unreadable` and an admin patches it with a new string under the current key
+- **THEN** its state becomes `set`

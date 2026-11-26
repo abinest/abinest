@@ -1,10 +1,15 @@
 import { ErrorCode } from "@abinest/contracts";
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { OnEvent } from "@nestjs/event-emitter";
 import { type Cache } from "cache-manager";
 
 import { AppException } from "../common/errors/app.exception";
-import { AppConfigService } from "../config/app-config.service";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
+import {
+  SYSTEM_SETTINGS_CHANGED_EVENT,
+  type SystemSettingsChangedEvent,
+} from "../system-settings/system-settings.types";
 
 import { registryIndexSchema, type RegistryIndex } from "./dto/registry-index.schema";
 import { type FetchFn, type GetIndexOptions } from "./plugins.types";
@@ -25,7 +30,7 @@ export class PluginRegistryClient {
   private inflight?: Promise<RegistryIndex>;
 
   constructor(
-    private readonly config: AppConfigService,
+    private readonly settings: SystemSettingsService,
     @Inject(PLUGIN_REGISTRY_FETCH) private readonly fetchFn: FetchFn,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
   ) {}
@@ -43,6 +48,17 @@ export class PluginRegistryClient {
       this.inflight = undefined;
     });
     return this.inflight;
+  }
+
+  /**
+   * The repository is part of the cache key, so a repo change already misses the cache; a token
+   * change does not, so the current repo's index is dropped on any plugins settings write.
+   */
+  @OnEvent(SYSTEM_SETTINGS_CHANGED_EVENT)
+  async onSettingsChanged(event: SystemSettingsChangedEvent): Promise<void> {
+    if (event.group === "plugins") {
+      await this.cache.del(this.cacheKey("index"));
+    }
   }
 
   /** Downloads a release asset into memory, aborting past `maxBytes`. */
@@ -111,16 +127,16 @@ export class PluginRegistryClient {
   }
 
   private ttlMs(): number {
-    return this.config.pluginRegistry.cacheTtlSeconds * 1000;
+    return this.settings.get("plugins").registryCacheTtlSeconds * 1000;
   }
 
   private cacheKey(kind: "index" | "last-good"): string {
-    return `plugin-registry:${this.config.pluginRegistry.repository}:${kind}`;
+    return `plugin-registry:${this.settings.get("plugins").registryRepo}:${kind}`;
   }
 
   private async fetchIndex(): Promise<RegistryIndex> {
     const url = new URL(
-      `/repos/${this.config.pluginRegistry.repository}/contents/index.json`,
+      `/repos/${this.settings.get("plugins").registryRepo}/contents/index.json`,
       GITHUB_API_ORIGIN,
     );
     const response = await this.fetchFn(url, {
@@ -142,9 +158,9 @@ export class PluginRegistryClient {
       return headers;
     }
     headers["X-GitHub-Api-Version"] = GITHUB_API_VERSION;
-    const { token } = this.config.pluginRegistry;
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
+    const { registryToken } = this.settings.get("plugins");
+    if (registryToken) {
+      headers.Authorization = `Bearer ${registryToken}`;
     }
     return headers;
   }

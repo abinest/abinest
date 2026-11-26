@@ -65,9 +65,9 @@ describe("applyRoomMute", () => {
     const next = applyRoomMute(directory(), "chat-1", "2026-05-01T00:00:00.000Z");
     const room = next.projects[0]?.workspaces[0]?.rooms[0];
     assert.equal(room?.mutedAt, "2026-05-01T00:00:00.000Z");
-    assert.equal(room?.unreadCount, 2);
+    assert.equal(room.unreadCount, 2);
     assert.equal(next.privateRooms[0]?.hiddenAt, null);
-    assert.equal(next.privateRooms[0]?.mutedAt, null);
+    assert.equal(next.privateRooms[0].mutedAt, null);
 
     const cleared = applyRoomMute(next, "priv-1", null);
     assert.equal(cleared.privateRooms[0]?.mutedAt, null);

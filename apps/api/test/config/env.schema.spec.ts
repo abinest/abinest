@@ -98,32 +98,16 @@ describe("validateEnv plugins dir", () => {
 });
 
 describe("validateEnv plugin registry", () => {
-  it("defaults the repository and TTL and leaves the token unset", () => {
-    const env = validateEnv({ ...baseEnv, PLUGIN_REGISTRY_TOKEN: "" });
-    expect(env.PLUGIN_REGISTRY_REPO).toBe("abinest/plugin-registry");
-    expect(env.PLUGIN_REGISTRY_TOKEN).toBeUndefined();
-    expect(env.PLUGIN_REGISTRY_CACHE_TTL_SECONDS).toBe(300);
-  });
-
-  it("accepts an explicit repository, token and a zero TTL", () => {
+  it("ignores leftover registry variables, which moved to system settings", () => {
     const env = validateEnv({
       ...baseEnv,
-      PLUGIN_REGISTRY_REPO: "acme/plugins.index",
+      PLUGIN_REGISTRY_REPO: "not-a-repo",
       PLUGIN_REGISTRY_TOKEN: "github_pat_x",
-      PLUGIN_REGISTRY_CACHE_TTL_SECONDS: "0",
+      PLUGIN_REGISTRY_CACHE_TTL_SECONDS: "-1",
     });
-    expect(env.PLUGIN_REGISTRY_REPO).toBe("acme/plugins.index");
-    expect(env.PLUGIN_REGISTRY_TOKEN).toBe("github_pat_x");
-    expect(env.PLUGIN_REGISTRY_CACHE_TTL_SECONDS).toBe(0);
-  });
-
-  it("rejects a repository that is not owner/name", () => {
-    expect(() => validateEnv({ ...baseEnv, PLUGIN_REGISTRY_REPO: "not-a-repo" })).toThrow();
-  });
-
-  it("rejects a negative or fractional TTL", () => {
-    expect(() => validateEnv({ ...baseEnv, PLUGIN_REGISTRY_CACHE_TTL_SECONDS: "-1" })).toThrow();
-    expect(() => validateEnv({ ...baseEnv, PLUGIN_REGISTRY_CACHE_TTL_SECONDS: "1.5" })).toThrow();
+    expect(env).not.toHaveProperty("PLUGIN_REGISTRY_REPO");
+    expect(env).not.toHaveProperty("PLUGIN_REGISTRY_TOKEN");
+    expect(env).not.toHaveProperty("PLUGIN_REGISTRY_CACHE_TTL_SECONDS");
   });
 });
 
@@ -165,10 +149,10 @@ describe("validateEnv plugin worker limits", () => {
 });
 
 describe("validateEnv session and CORS", () => {
-  it("defaults session absolute and idle TTLs", () => {
-    const env = validateEnv(baseEnv);
-    expect(env.SESSION_TTL_DAYS).toBe(7);
-    expect(env.SESSION_IDLE_HOURS).toBe(12);
+  it("ignores leftover session variables, which moved to system settings", () => {
+    const env = validateEnv({ ...baseEnv, SESSION_TTL_DAYS: "30", SESSION_IDLE_HOURS: "abc" });
+    expect(env).not.toHaveProperty("SESSION_TTL_DAYS");
+    expect(env).not.toHaveProperty("SESSION_IDLE_HOURS");
   });
 
   it("rejects production with an empty CORS origin list", () => {
@@ -188,19 +172,87 @@ describe("validateEnv session and CORS", () => {
 });
 
 describe("validateEnv update check", () => {
-  it("enables the update check when unset", () => {
-    expect(validateEnv(baseEnv).UPDATE_CHECK_ENABLED).toBe(true);
+  it("ignores a leftover UPDATE_CHECK_ENABLED, which moved to system settings", () => {
+    const env = validateEnv({ ...baseEnv, UPDATE_CHECK_ENABLED: "yes" });
+    expect(env).not.toHaveProperty("UPDATE_CHECK_ENABLED");
+  });
+});
+
+describe("validateEnv SETTINGS_ENCRYPTION_KEY", () => {
+  it("is optional, and an empty string counts as unset", () => {
+    expect(validateEnv(baseEnv).SETTINGS_ENCRYPTION_KEY).toBeUndefined();
+    expect(
+      validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "" }).SETTINGS_ENCRYPTION_KEY,
+    ).toBeUndefined();
   });
 
-  it("disables the update check with false", () => {
-    expect(validateEnv({ ...baseEnv, UPDATE_CHECK_ENABLED: "false" }).UPDATE_CHECK_ENABLED).toBe(
-      false,
+  it("rejects a key shorter than 32 characters", () => {
+    expect(() => validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "k".repeat(16) })).toThrow(
+      /SETTINGS_ENCRYPTION_KEY must be at least 32 characters/,
     );
   });
 
-  it("rejects any other value", () => {
-    expect(() => validateEnv({ ...baseEnv, UPDATE_CHECK_ENABLED: "yes" })).toThrow(
-      /UPDATE_CHECK_ENABLED/,
+  it("accepts a 32-character key", () => {
+    expect(
+      validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "k".repeat(32) }).SETTINGS_ENCRYPTION_KEY,
+    ).toBe("k".repeat(32));
+  });
+});
+
+describe("validateEnv variables moved to system settings", () => {
+  it("ignores leftover values, even invalid ones, without logging", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const leftovers = {
+      MAIL_ENABLED: "true",
+      MAIL_HOST: "smtp.example.com",
+      MAIL_PORT: "not-a-port",
+      MAIL_SECURE: "maybe",
+      MAIL_USER: "mailer",
+      MAIL_PASSWORD: "hunter2-long",
+      MAIL_FROM: "",
+      MAIL_APP_NAME: "Acme",
+      NOTIFICATION_EMAIL_ENABLED: "true",
+      STORAGE_PRESIGN_EXPIRES_SECONDS: "-5",
+    };
+
+    const env = validateEnv({ ...baseEnv, ...leftovers });
+
+    for (const name of Object.keys(leftovers)) {
+      expect(env).not.toHaveProperty(name);
+    }
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    warn.mockRestore();
+    error.mockRestore();
+  });
+});
+
+describe("validateEnv notifications and Redis", () => {
+  it("ignores a leftover NOTIFICATION_ENABLED, with or without Redis", () => {
+    const env = validateEnv({ ...baseEnv, NOTIFICATION_ENABLED: "true" });
+
+    expect(env).not.toHaveProperty("NOTIFICATION_ENABLED");
+    expect(env.REDIS_URL).toBeUndefined();
+  });
+
+  it("keeps REDIS_URL optional, treating an empty string as unset", () => {
+    expect(validateEnv(baseEnv).REDIS_URL).toBeUndefined();
+    expect(validateEnv({ ...baseEnv, REDIS_URL: "" }).REDIS_URL).toBeUndefined();
+    expect(validateEnv({ ...baseEnv, REDIS_URL: "redis://localhost:6379" }).REDIS_URL).toBe(
+      "redis://localhost:6379",
     );
+  });
+
+  it("still requires REDIS_URL for the realtime adapter", () => {
+    expect(() => validateEnv({ ...baseEnv, REALTIME_REDIS_ENABLED: "true" })).toThrow(
+      /REDIS_URL is required when REALTIME_REDIS_ENABLED=true/,
+    );
+  });
+
+  it("accepts the SMS flag on its own", () => {
+    expect(
+      validateEnv({ ...baseEnv, NOTIFICATION_SMS_ENABLED: "true" }).NOTIFICATION_SMS_ENABLED,
+    ).toBe(true);
   });
 });

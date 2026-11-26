@@ -6,13 +6,14 @@ import * as semver from "semver";
 
 import { AppConfigService } from "../config/app-config.service";
 import { type FetchFn } from "../plugins/plugins.types";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 import { githubReleaseSchema } from "./dto/github-release.schema";
 
 export const SYSTEM_UPDATE_FETCH = Symbol("SYSTEM_UPDATE_FETCH");
 export const SYSTEM_CORE_VERSION = Symbol("SYSTEM_CORE_VERSION");
 
-// Fixed on purpose: forks that do not want upstream notices set UPDATE_CHECK_ENABLED=false.
+// Fixed on purpose: forks that do not want upstream notices turn off updates.checkEnabled.
 const LATEST_RELEASE_URL = "https://api.github.com/repos/abinest/abinest/releases/latest";
 const GITHUB_API_VERSION = "2022-11-28";
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -41,6 +42,7 @@ export class UpdateCheckService {
 
   constructor(
     private readonly config: AppConfigService,
+    private readonly settings: SystemSettingsService,
     @Inject(SYSTEM_UPDATE_FETCH) private readonly fetchFn: FetchFn,
     @Inject(SYSTEM_CORE_VERSION) private readonly current: string,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
@@ -65,7 +67,7 @@ export class UpdateCheckService {
 
   private applies(): boolean {
     return (
-      this.config.updateCheckEnabled &&
+      this.settings.get("updates").checkEnabled &&
       this.config.nodeEnv !== "development" &&
       semver.valid(this.current) !== null &&
       semver.prerelease(this.current) === null

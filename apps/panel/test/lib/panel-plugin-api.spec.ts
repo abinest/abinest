@@ -50,7 +50,6 @@ describe("createPluginApi", () => {
   it("rejects with status and code when the request fails", async () => {
     const http = client(() => {
       // Real HTTP clients reject with plain error-shaped objects, not Error instances.
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw { code: "PLUGIN_TIMEOUT", status: 504 };
     });
     const api = createPluginApi("hello", http, normalize);
@@ -63,7 +62,6 @@ describe("createPluginApi", () => {
 
   it("carries the plugin's own code from a rejected request", async () => {
     const http = client(() => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw { code: "PLUGIN_REJECTED", status: 409, problem: { pluginCode: "POLL_CLOSED" } };
     });
     const api = createPluginApi("poll", http, normalize);
@@ -79,7 +77,6 @@ describe("createPluginApi", () => {
 
   it("leaves pluginCode undefined for other failures", async () => {
     const http = client(() => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw { code: "PLUGIN_TIMEOUT", status: 504 };
     });
     await assert.rejects(

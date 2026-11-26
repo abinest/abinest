@@ -60,7 +60,7 @@ describe("ImageProcessService", () => {
     expect(variants[0]?.width).toBe(64);
     expect(variants[0]?.height).toBe(64);
     expect(variants[1]?.width).toBeLessThanOrEqual(800);
-    expect(variants.every((v) => v.mimeType === "image/webp")).toBe(true);
+    expect(variants.map((v) => v.mimeType)).toEqual(["image/webp", "image/webp"]);
   });
 
   it("rejects an empty profile list", async () => {

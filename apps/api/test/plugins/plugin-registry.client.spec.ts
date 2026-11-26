@@ -3,11 +3,8 @@ import { Logger } from "@nestjs/common";
 import { createCache } from "cache-manager";
 
 import { type AppException } from "../../src/common/errors/app.exception";
-import {
-  type AppConfigService,
-  type PluginRegistryConfig,
-} from "../../src/config/app-config.service";
 import { PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
+import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
 
 const TOKEN = "github_pat_secret";
 const INDEX_URL = "https://api.github.com/repos/abinest/plugin-registry/contents/index.json";
@@ -22,17 +19,24 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
-function createClient(registry: Partial<PluginRegistryConfig> = {}) {
+interface RegistryOptions {
+  repository?: string;
+  /** Undefined covers both an unset and an unreadable stored token. */
+  token?: string;
+  cacheTtlSeconds?: number;
+}
+
+function createClient(registry: RegistryOptions = {}) {
   const fetchFn = jest.fn<Promise<Response>, [URL, RequestInit]>();
-  const config = {
-    pluginRegistry: {
-      repository: "abinest/plugin-registry",
-      cacheTtlSeconds: 300,
-      ...registry,
-    },
-  } as unknown as AppConfigService;
-  const client = new PluginRegistryClient(config, fetchFn, createCache());
-  return { client, fetchFn };
+  const plugins = {
+    registryRepo: registry.repository ?? "abinest/plugin-registry",
+    registryToken: registry.token,
+    registryCacheTtlSeconds: registry.cacheTtlSeconds ?? 300,
+  };
+  // Test double: the client only reads the "plugins" group, and reads it on every use.
+  const settings = { get: () => plugins } as unknown as SystemSettingsService;
+  const client = new PluginRegistryClient(settings, fetchFn, createCache());
+  return { client, fetchFn, plugins };
 }
 
 function headersOf(call: FetchCall | undefined): Record<string, string> {
@@ -139,8 +143,54 @@ describe("PluginRegistryClient.getIndex", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it("reads a changed repository on the next call without a restart", async () => {
+    const { client, fetchFn, plugins } = createClient({ cacheTtlSeconds: 300 });
+    fetchFn.mockImplementation(async () => json(index));
+    await client.getIndex();
+
+    plugins.registryRepo = "acme/registry";
+    await client.getIndex();
+
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe(
+      "https://api.github.com/repos/acme/registry/contents/index.json",
+    );
+  });
+
+  it("drops the cached index when plugins settings change", async () => {
+    const { client, fetchFn, plugins } = createClient({ cacheTtlSeconds: 300 });
+    fetchFn.mockImplementation(async () => json(index));
+    await client.getIndex();
+
+    plugins.registryToken = TOKEN;
+    await client.onSettingsChanged({ group: "plugins" });
+    await client.getIndex();
+
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(headersOf(fetchFn.mock.calls[1]).Authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("keeps the cached index when another group changes", async () => {
+    const { client, fetchFn } = createClient({ cacheTtlSeconds: 300 });
+    fetchFn.mockImplementation(async () => json(index));
+    await client.getIndex();
+
+    await client.onSettingsChanged({ group: "mail" });
+    await client.getIndex();
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it("sends no Authorization header without a token", async () => {
     const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValue(json(index));
+    await client.getIndex();
+    expect(headersOf(fetchFn.mock.calls[0])).not.toHaveProperty("Authorization");
+  });
+
+  it("reads anonymously when the stored token is unreadable", async () => {
+    // The settings service resolves an unreadable secret to undefined.
+    const { client, fetchFn } = createClient({ token: undefined });
     fetchFn.mockResolvedValue(json(index));
     await client.getIndex();
     expect(headersOf(fetchFn.mock.calls[0])).not.toHaveProperty("Authorization");

@@ -4,8 +4,8 @@ import { type AuthUser, ErrorCode, userRoleSchema } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
-import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 /** Server-only request metadata captured when a session is created. */
 export interface SessionMeta {
@@ -38,7 +38,7 @@ export class SessionService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: AppConfigService,
+    private readonly settings: SystemSettingsService,
   ) {}
 
   /** Realtime binds this so revoke can drop open sockets without a module cycle. */
@@ -52,9 +52,10 @@ export class SessionService {
   ): Promise<{ rawToken: string; sessionId: string }> {
     const rawToken = randomBytes(48).toString("base64url");
     const now = Date.now();
-    const expiresAt = new Date(now + this.config.sessionTtlDays * DAY_IN_MS);
+    const { sessionTtlDays, sessionIdleHours } = this.settings.get("auth");
+    const expiresAt = new Date(now + sessionTtlDays * DAY_IN_MS);
     const idleExpiresAt = new Date(
-      Math.min(now + this.config.sessionIdleHours * HOUR_IN_MS, expiresAt.getTime()),
+      Math.min(now + sessionIdleHours * HOUR_IN_MS, expiresAt.getTime()),
     );
 
     const row = await this.prisma.session.create({
@@ -110,7 +111,10 @@ export class SessionService {
 
     if (slideIdle) {
       const nextIdle = new Date(
-        Math.min(now + this.config.sessionIdleHours * HOUR_IN_MS, existing.expiresAt.getTime()),
+        Math.min(
+          now + this.settings.get("auth").sessionIdleHours * HOUR_IN_MS,
+          existing.expiresAt.getTime(),
+        ),
       );
       await this.prisma.session.update({
         where: { id: existing.id },
@@ -170,7 +174,7 @@ export class SessionService {
   }
 
   absoluteMaxAgeMs(): number {
-    return this.config.sessionTtlDays * DAY_IN_MS;
+    return this.settings.get("auth").sessionTtlDays * DAY_IN_MS;
   }
 
   private async emitRevoked(sessionIds: string[]): Promise<void> {

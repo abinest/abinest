@@ -5,7 +5,7 @@ This guide covers working on the abinest monorepo. For using abinest, see the [d
 ## Requirements
 
 - Node `>= 22.19` and pnpm `>= 10`
-- PostgreSQL running locally. Redis, MinIO and Mailpit are only needed when the related feature flag is on.
+- PostgreSQL running locally. Redis, MinIO and Mailpit are optional.
 
 ## Set up
 
@@ -18,7 +18,7 @@ cp apps/panel/.env.example apps/panel/.env
 
 In `apps/api/.env`, set a real `DATABASE_URL` and a `JWT_ACCESS_SECRET` of at least 32 characters. On an empty database the API also needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the first administrator.
 
-Storage, mail and notifications start disabled (`STORAGE_ENABLED`, `MAIL_ENABLED`, `NOTIFICATION_ENABLED`). Email notifications need both `MAIL_ENABLED=true` and `NOTIFICATION_EMAIL_ENABLED=true`.
+Storage starts disabled (`STORAGE_ENABLED`). In-app notifications are always on, and `REDIS_URL` optionally puts their delivery on a queue. Mail starts off and has no environment variables: sign in as an administrator and set it up under Settings > Email, with host `localhost` and port `1025` for Mailpit. To save an SMTP password or a plugin registry token, set `SETTINGS_ENCRYPTION_KEY` in `apps/api/.env`.
 
 Prepare the database:
 

@@ -20,6 +20,8 @@ export const NotificationChannel = notificationChannelSchema.enum;
 
 // --- Notify (internal / service input) ---
 
+// Callers never choose channels: delivery is derived from the mail and notification settings.
+
 export const notifyInputSchema = z.object({
   userId: z.string().min(1),
   /** Stable event key, e.g. `auth.welcome` or `billing.invoice_ready`. */
@@ -27,7 +29,6 @@ export const notifyInputSchema = z.object({
   title: z.string().min(1).max(200),
   body: z.string().min(1).max(2000),
   data: z.record(z.string(), z.unknown()).optional(),
-  channels: z.array(notificationChannelSchema).min(1),
 });
 
 export type NotifyInput = z.infer<typeof notifyInputSchema>;

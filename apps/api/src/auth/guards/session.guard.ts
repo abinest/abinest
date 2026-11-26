@@ -37,7 +37,9 @@ export class SessionGuard implements CanActivate {
     const http = context.switchToHttp();
     const req = http.getRequest<AuthedRequest>();
     const res = http.getResponse<Response>();
-    const raw = req.cookies?.[SID_COOKIE];
+    // Typed as always present, but undefined on a request cookie-parser never saw.
+    const cookies = req.cookies as Partial<Record<string, string>> | undefined;
+    const raw = cookies?.[SID_COOKIE];
 
     try {
       const session = await this.sessions.authenticate(raw);

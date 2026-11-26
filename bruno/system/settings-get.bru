@@ -1,0 +1,36 @@
+meta {
+  name: Get System Settings
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/system/settings
+  body: none
+  auth: none
+}
+
+docs {
+  Admin only. Returns every settings group with secrets redacted to { state }, whether secrets
+  can be stored (SETTINGS_ENCRYPTION_KEY set), and read-only runtime facts from the environment.
+}
+
+tests {
+  test("returns all groups with redacted secrets", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.settings).to.have.keys([
+      "general",
+      "auth",
+      "mail",
+      "notifications",
+      "plugins",
+      "updates",
+    ]);
+    expect(["unset", "set", "unreadable"]).to.include(body.settings.mail.password.state);
+    expect(body.settings.plugins.registryToken).to.have.property("state");
+    expect(body.secretsWritable).to.be.a("boolean");
+    expect(body.runtime).to.have.property("version");
+    expect(["redis", "in-process"]).to.include(body.runtime.notificationBackend);
+  });
+}

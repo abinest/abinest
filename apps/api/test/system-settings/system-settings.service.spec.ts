@@ -1,0 +1,259 @@
+import { type AuthUser, ErrorCode } from "@abinest/contracts";
+import { type EventEmitter2 } from "@nestjs/event-emitter";
+import { ZodValidationException } from "nestjs-zod";
+
+import { AppException } from "../../src/common/errors/app.exception";
+import { type AppConfigService } from "../../src/config/app-config.service";
+import { type PrismaService } from "../../src/prisma/prisma.service";
+import { SettingsCipher } from "../../src/system-settings/settings-cipher";
+import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { SYSTEM_SETTINGS_CHANGED_EVENT } from "../../src/system-settings/system-settings.types";
+
+const KEY_A = "a".repeat(32);
+const KEY_B = "b".repeat(32);
+const admin: AuthUser = { userId: "admin-1", email: "admin@example.com", role: "ADMIN" };
+
+interface Row {
+  key: string;
+  value: unknown;
+}
+
+function setup(options: { rows?: Row[]; key?: string; redisUrl?: string; upsertError?: Error }) {
+  const config = {
+    settingsEncryptionKey: options.key,
+    nodeEnv: "production",
+    storageEnabled: true,
+    redisUrl: options.redisUrl,
+    realtimeRedisEnabled: false,
+  };
+  const upsert = jest.fn(async () => {
+    if (options.upsertError) {
+      throw options.upsertError;
+    }
+    return {};
+  });
+  const prisma = {
+    systemSetting: { findMany: jest.fn(async () => options.rows ?? []), upsert },
+  };
+  const emit = jest.fn();
+  // Test doubles: only the members the service touches are provided.
+  const appConfig = config as unknown as AppConfigService;
+  const service = new SystemSettingsService(
+    prisma as unknown as PrismaService,
+    new SettingsCipher(appConfig),
+    appConfig,
+    { emit } as unknown as EventEmitter2,
+  );
+  return { service, upsert, emit, config };
+}
+
+async function loaded(options: Parameters<typeof setup>[0]) {
+  const context = setup(options);
+  await context.service.onModuleInit();
+  return context;
+}
+
+async function expectAppError(promise: Promise<unknown>, code: string, status: number) {
+  const error = await promise.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  expect(error).toBeInstanceOf(AppException);
+  expect((error as AppException).code).toBe(code);
+  expect((error as AppException).getStatus()).toBe(status);
+  return error as AppException;
+}
+
+describe("SystemSettingsService", () => {
+  it("resolves every group to its defaults on a fresh install", async () => {
+    const { service } = await loaded({});
+    const body = service.read("1.2.3");
+
+    expect(body.settings.auth).toEqual({ sessionTtlDays: 7, sessionIdleHours: 12 });
+    expect(body.settings.mail.password).toEqual({ state: "unset" });
+    expect(body.settings.plugins.registryToken).toEqual({ state: "unset" });
+    expect(body.secretsWritable).toBe(false);
+    expect(body.runtime).toEqual({
+      version: "1.2.3",
+      nodeEnv: "production",
+      storageEnabled: true,
+      notificationBackend: "in-process",
+      realtimeRedisEnabled: false,
+    });
+  });
+
+  it("reports the redis backend when REDIS_URL is set", async () => {
+    const { service } = await loaded({ redisUrl: "redis://localhost:6379" });
+
+    expect(service.read("1.2.3").runtime.notificationBackend).toBe("redis");
+  });
+
+  it("fills a field missing from a stored row with its default", async () => {
+    const { service } = await loaded({
+      rows: [{ key: "mail", value: { enabled: false, host: "smtp.example.com" } }],
+    });
+
+    expect(service.get("mail")).toMatchObject({ host: "smtp.example.com", port: 587 });
+  });
+
+  it("falls back to defaults for a corrupt row", async () => {
+    const { service } = await loaded({ rows: [{ key: "auth", value: { sessionTtlDays: "abc" } }] });
+
+    expect(service.get("auth")).toEqual({ sessionTtlDays: 7, sessionIdleHours: 12 });
+  });
+
+  it("merges a partial patch over stored values and records the caller", async () => {
+    const { service, upsert, emit } = await loaded({
+      rows: [{ key: "auth", value: { sessionTtlDays: 14, sessionIdleHours: 12 } }],
+    });
+
+    const result = await service.patch("auth", { sessionIdleHours: 8 }, admin);
+
+    expect(result).toEqual({ sessionTtlDays: 14, sessionIdleHours: 8 });
+    expect(service.get("auth").sessionIdleHours).toBe(8);
+    expect(upsert).toHaveBeenCalledWith({
+      where: { key: "auth" },
+      create: {
+        key: "auth",
+        value: { sessionTtlDays: 14, sessionIdleHours: 8 },
+        updatedById: "admin-1",
+      },
+      update: { value: { sessionTtlDays: 14, sessionIdleHours: 8 }, updatedById: "admin-1" },
+    });
+    expect(emit).toHaveBeenCalledWith(SYSTEM_SETTINGS_CHANGED_EVENT, { group: "auth" });
+  });
+
+  it("rejects an unknown group with 404", async () => {
+    const { service, upsert } = await loaded({});
+
+    await expectAppError(service.patch("theme", { a: 1 }, admin), ErrorCode.NOT_FOUND, 404);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an empty body", "general", {}],
+    ["an unknown field", "updates", { interval: 5 }],
+    ["idle longer than the TTL", "auth", { sessionTtlDays: 1, sessionIdleHours: 48 }],
+    ["mail enabled without a host", "mail", { enabled: true }],
+    ["an invalid registry repo", "plugins", { registryRepo: "not-a-repo" }],
+  ])("rejects %s with a validation error and no write", async (_label, group, body) => {
+    const { service, upsert } = await loaded({});
+
+    await expect(service.patch(group, body, admin)).rejects.toBeInstanceOf(ZodValidationException);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("keeps the stored password when a patch omits it", async () => {
+    const { service, upsert } = await loaded({ key: KEY_A });
+    await service.patch("mail", { password: "hunter2-long" }, admin);
+
+    const result = await service.patch("mail", { port: 465 }, admin);
+
+    expect(result.password).toEqual({ state: "set" });
+    expect(service.get("mail").password).toBe("hunter2-long");
+    const lastValue = (upsert.mock.calls.at(-1) as unknown as [{ update: { value: object } }])[0]
+      .update.value;
+    expect(JSON.stringify(lastValue)).not.toContain("hunter2-long");
+  });
+
+  it("clears a secret with null, even without a key", async () => {
+    const stored = new SettingsCipher({ settingsEncryptionKey: KEY_A } as AppConfigService).encrypt(
+      "token-value",
+    );
+    const { service } = await loaded({
+      rows: [{ key: "plugins", value: { registryToken: stored } }],
+    });
+
+    const result = await service.patch("plugins", { registryToken: null }, admin);
+
+    expect(result.registryToken).toEqual({ state: "unset" });
+    expect(service.get("plugins").registryToken).toBeUndefined();
+  });
+
+  it("refuses to set a secret without a key", async () => {
+    const { service, upsert } = await loaded({});
+
+    await expectAppError(
+      service.patch("mail", { password: "hunter2-long" }, admin),
+      ErrorCode.SETTINGS_SECRET_KEY_MISSING,
+      422,
+    );
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("reports a secret stored under another key as unreadable and treats it as unset", async () => {
+    const stored = new SettingsCipher({ settingsEncryptionKey: KEY_A } as AppConfigService).encrypt(
+      "hunter2-long",
+    );
+    const { service } = await loaded({
+      key: KEY_B,
+      rows: [{ key: "mail", value: { password: stored } }],
+    });
+
+    expect(service.read("1.0.0").settings.mail.password).toEqual({ state: "unreadable" });
+    expect(service.get("mail").password).toBeUndefined();
+
+    const result = await service.patch("mail", { password: "new-password" }, admin);
+    expect(result.password).toEqual({ state: "set" });
+  });
+
+  it("rejects notification email while mail is disabled", async () => {
+    const { service, upsert } = await loaded({});
+
+    const error = await expectAppError(
+      service.patch("notifications", { emailEnabled: true }, admin),
+      ErrorCode.VALIDATION_FAILED,
+      422,
+    );
+    expect(error.fieldErrors?.[0]?.path).toBe("emailEnabled");
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("allows notification email while mail is enabled", async () => {
+    const { service } = await loaded({
+      rows: [{ key: "mail", value: { enabled: true, host: "smtp.example.com" } }],
+    });
+
+    await expect(service.patch("notifications", { emailEnabled: true }, admin)).resolves.toEqual({
+      emailEnabled: true,
+    });
+  });
+
+  it("keeps notification email set when mail is switched off later", async () => {
+    const { service } = await loaded({
+      rows: [
+        { key: "mail", value: { enabled: true, host: "smtp.example.com" } },
+        { key: "notifications", value: { emailEnabled: true } },
+      ],
+    });
+
+    await expect(service.patch("mail", { enabled: false }, admin)).resolves.toMatchObject({
+      enabled: false,
+    });
+    expect(service.get("notifications").emailEnabled).toBe(true);
+  });
+
+  it("does not echo a secret in validation errors", async () => {
+    const { service } = await loaded({ key: KEY_A });
+
+    const error = await service
+      .patch("mail", { password: "hunter2-long", port: 70000 }, admin)
+      .then(
+        () => undefined,
+        (thrown: unknown) => thrown,
+      );
+
+    expect(error).toBeInstanceOf(ZodValidationException);
+    const zodError = (error as ZodValidationException).getZodError();
+    expect(JSON.stringify(zodError)).not.toContain("hunter2-long");
+    expect((error as Error).message).not.toContain("hunter2-long");
+  });
+
+  it("leaves the snapshot unchanged when the write fails", async () => {
+    const { service, emit } = await loaded({ upsertError: new Error("db down") });
+
+    await expect(service.patch("general", { appName: "Acme" }, admin)).rejects.toThrow("db down");
+    expect(service.get("general").appName).toBe("abinest");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});

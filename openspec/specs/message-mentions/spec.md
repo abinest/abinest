@@ -99,25 +99,6 @@ A signed-in caller who can see a room MUST be able to list mention candidates fo
 - **WHEN** a signed-in user who cannot see the room lists mention candidates
 - **THEN** the system responds with `404` and `ROOM_NOT_FOUND`
 
-### Requirement: Mentioned users receive an in-app notification
-After a message create that persisted at least one `MessageMention` commits successfully, the system MUST create an in-app notification of type `message.mentioned` for each distinct target user. Target users MUST be: every `userId` from `USER` mention rows for that message, plus—when an `EVERYONE` row exists—every `RoomParticipant.userId` of that room except the author. The author MUST NEVER receive a `message.mentioned` notification for their own message. If the same user appears both via `USER` and via `@everyone` expansion, the system MUST create at most one notification for that user for that message. Each notification's `data` MUST include `messageId`, `roomId`, and `mentionKind` of `USER` or `EVERYONE` (when the user was included only because of `@everyone`, `mentionKind` MUST be `EVERYONE`; when included by a direct user mention, `mentionKind` MUST be `USER` even if `@everyone` is also present). When notifications are disabled, the system MUST still persist `MessageMention` rows and MUST NOT require notification rows. When notification enqueue fails for one recipient, other recipients MUST still be attempted.
-
-#### Scenario: Direct mention notifies the user
-- **WHEN** Alice posts a message that mentions Bob and notifications are enabled
-- **THEN** Bob receives one unread `message.mentioned` notification whose `data` includes that `messageId` and `mentionKind` `USER`
-
-#### Scenario: Everyone expands to other participants
-- **WHEN** Alice posts `@everyone` in a room where Bob and Carol are the other participants
-- **THEN** Bob and Carol each receive one `message.mentioned` notification with `mentionKind` `EVERYONE` and Alice does not
-
-#### Scenario: Overlap dedupes
-- **WHEN** Alice posts a body that both `@`-mentions Bob and includes `@everyone`
-- **THEN** Bob receives exactly one `message.mentioned` notification for that message
-
-#### Scenario: Notifications disabled still indexes
-- **WHEN** notifications are disabled and Alice posts a body that mentions Bob
-- **THEN** the `MessageMention` row for Bob is stored and no notification row is required
-
 ### Requirement: A content patch rewrites MessageMention rows
 When a content patch whose trimmed body differs from the stored body commits, the system MUST parse mention tokens from the new stored `body` with the same token shape, participant, self, and `@everyone` rules as create. Invalid targets MUST produce `422` and `MENTION_INVALID` and MUST NOT change the message or any `MessageMention` row. On success the system MUST replace that message's `MessageMention` rows in the same transaction as the message patch so the index matches the new body: insert the rows the new body requires and remove rows the new body no longer requires. An announcement root whose new body is empty MUST end with no `MessageMention` rows. A no-op identical patch MUST NOT change `MessageMention` rows. When the patch transaction rolls back, mention rows MUST remain as they were before the attempt.
 
@@ -137,24 +118,6 @@ When a content patch whose trimmed body differs from the stored body commits, th
 - **WHEN** the author patches an announcement root that mentioned Bob to a title-only empty body
 - **THEN** the root is stored with an empty body and no `MessageMention` row remains for it
 
-### Requirement: A content patch notifies only newly added mention targets
-After a content patch that changed the stored body commits successfully, the system MUST create an in-app notification of type `message.mentioned` only for target users who are in the new mention expansion and were not in the previous mention expansion. Target expansion MUST use the same rules as create: every `userId` from `USER` rows, plus—when an `EVERYONE` row exists—every `RoomParticipant.userId` of that room except the author, with at most one notification per user and `mentionKind` `USER` when the user is in a `USER` row. The author MUST NEVER receive a `message.mentioned` notification for their own patch. A user present in both the previous and the new expansion MUST NOT receive another notification for that patch. A user present only in the previous expansion MUST NOT have their existing notification deleted. When notifications are disabled, the system MUST still rewrite `MessageMention` rows and MUST NOT require notification rows. When notification enqueue fails for one recipient, other recipients MUST still be attempted.
-
-#### Scenario: Newly mentioned user is notified
-- **WHEN** Alice patches a message that mentioned nobody so that it mentions Bob, and notifications are enabled
-- **THEN** Bob receives one unread `message.mentioned` notification whose `data` includes that `messageId` and `mentionKind` `USER`
-
-#### Scenario: Already mentioned user is not notified again
-- **WHEN** Alice patches a message that already mentioned Bob so that it still mentions Bob and also mentions Carol
-- **THEN** Carol receives one `message.mentioned` notification and Bob does not receive another for that patch
-
-#### Scenario: New everyone notifies the rest of the room
-- **WHEN** Alice patches a message that had no `@everyone` so that the body contains `@everyone`, and Bob and Carol are the other participants
-- **THEN** Bob and Carol each receive one `message.mentioned` notification with `mentionKind` `EVERYONE` unless they were already in the previous expansion
-
-#### Scenario: Dropped mention keeps the old notification
-- **WHEN** Alice patches a message that mentioned Bob so that Bob is no longer mentioned
-- **THEN** Bob's existing `message.mentioned` notification for that message remains
 ### Requirement: Mention suggestions show public status
 The mention suggestion list MUST show the compact shared presence indicator for each user candidate. The `@everyone` candidate MUST NOT show a presence indicator. Rendered mention tags inside a message body MUST NOT show a presence indicator. The panel MUST watch the user ids currently listed as mention candidates while that list is open and MUST drop those ids from the watch set when the list closes, unless another visible surface still shows them.
 
@@ -195,3 +158,58 @@ A confirmed or outgoing message body that renders a USER mention tag MUST treat 
 #### Scenario: Suggestion still inserts
 - **WHEN** a signed-in user activates a user row in the mention suggestion list
 - **THEN** that mention is inserted into the composer and the person dialog does not open
+
+### Requirement: A mention notifies each target user
+After a message create that persisted at least one `MessageMention` commits successfully, the system MUST create an in-app notification of type `message.mentioned` for each distinct target user. Target users MUST be every `userId` from `USER` mention rows, plus, when an `EVERYONE` row exists, every `RoomParticipant.userId` of that room except the author. The author MUST NEVER receive a `message.mentioned` notification for their own message.
+
+#### Scenario: Direct mention notifies the user
+- **WHEN** Alice posts a message that mentions Bob
+- **THEN** Bob receives one unread `message.mentioned` notification whose `data` includes that `messageId` and `mentionKind` `USER`
+
+#### Scenario: Everyone expands to other participants
+- **WHEN** Alice posts `@everyone` in a room where Bob and Carol are the other participants
+- **THEN** Bob and Carol each receive one `message.mentioned` notification with `mentionKind` `EVERYONE` and Alice does not
+
+#### Scenario: Default install still notifies
+- **WHEN** an instance has no Redis and no mail settings and Alice posts a body that mentions Bob
+- **THEN** the `MessageMention` row for Bob is stored and Bob has one unread in-app `message.mentioned` notification
+
+### Requirement: Mention notifications dedupe and carry the mention kind
+If the same user appears both via `USER` and via `@everyone` expansion, the system MUST create at most one notification for that user for that message. Each notification's `data` MUST include `messageId`, `roomId`, and `mentionKind`. `mentionKind` MUST be `EVERYONE` only when the user was included solely by `@everyone`, and `USER` when they were mentioned directly, even if `@everyone` is also present.
+
+#### Scenario: Overlap dedupes
+- **WHEN** Alice posts a body that both `@`-mentions Bob and includes `@everyone`
+- **THEN** Bob receives exactly one `message.mentioned` notification for that message with `mentionKind` `USER`
+
+### Requirement: Mention notifications follow the delivery policy
+Each `message.mentioned` notification MUST be delivered as the `notification-delivery` capability defines, so it is also emailed when email delivery is enabled. When a notification cannot be queued for one recipient, the other recipients MUST still be attempted.
+
+#### Scenario: Mention is also emailed
+- **WHEN** mail and notification email are enabled and Alice mentions Bob
+- **THEN** Bob's notification has an in-app delivery and an email delivery
+
+#### Scenario: One recipient fails to queue
+- **WHEN** Alice mentions Bob and Carol and the queue rejects the job for Bob
+- **THEN** Carol still receives her notification and the message is created
+
+### Requirement: A content patch notifies only newly mentioned users
+After a content patch that changed the stored body commits successfully, the system MUST create a `message.mentioned` notification only for target users who are in the new mention expansion and were not in the previous one. The expansion rules MUST be those of message create, with at most one notification per user and `mentionKind` `USER` when the user is in a `USER` row. The author MUST NEVER receive one for their own patch, and a user in both expansions MUST NOT receive another.
+
+#### Scenario: Newly mentioned user is notified
+- **WHEN** Alice patches a message that mentioned nobody so that it mentions Bob
+- **THEN** Bob receives one unread `message.mentioned` notification whose `data` includes that `messageId` and `mentionKind` `USER`
+
+#### Scenario: Already mentioned user is not notified again
+- **WHEN** Alice patches a message that already mentioned Bob so that it still mentions Bob and also mentions Carol
+- **THEN** Carol receives one `message.mentioned` notification and Bob does not receive another for that patch
+
+#### Scenario: New everyone notifies the rest of the room
+- **WHEN** Alice patches a message that had no `@everyone` so that the body contains `@everyone`, and Bob and Carol are the other participants
+- **THEN** Bob and Carol each receive one `message.mentioned` notification with `mentionKind` `EVERYONE` unless they were already in the previous expansion
+
+### Requirement: A content patch keeps notifications for dropped mentions
+A user present only in the previous mention expansion MUST NOT have their existing notification deleted by a content patch.
+
+#### Scenario: Dropped mention keeps the old notification
+- **WHEN** Alice patches a message that mentioned Bob so that Bob is no longer mentioned
+- **THEN** Bob's existing `message.mentioned` notification for that message remains

@@ -74,7 +74,7 @@ describe("pending files", () => {
     assert.equal(uploads.length, 2);
     assert.equal(claimed?.length, 2);
     assert.deepEqual(
-      claimed?.map((file) => file.id),
+      claimed.map((file) => file.id),
       ["file-1", "file-2"],
     );
     assert.equal(queue.snapshot().files.length, 0);

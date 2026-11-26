@@ -1,0 +1,222 @@
+import { ErrorCode } from "@abinest/contracts";
+import { type INestApplication, VersioningType } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { EventEmitter2 } from "@nestjs/event-emitter";
+import { Test } from "@nestjs/testing";
+import cookieParser from "cookie-parser";
+import { ZodValidationPipe } from "nestjs-zod";
+import request from "supertest";
+
+import { createCsrfToken } from "../../src/auth/csrf";
+import { CsrfGuard } from "../../src/auth/guards/csrf.guard";
+import { RolesGuard } from "../../src/auth/guards/roles.guard";
+import { SessionGuard } from "../../src/auth/guards/session.guard";
+import { SessionService } from "../../src/auth/session.service";
+import { AppException } from "../../src/common/errors/app.exception";
+import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
+import { AppConfigService } from "../../src/config/app-config.service";
+import { MailService } from "../../src/mail/mail.service";
+import { PrismaService } from "../../src/prisma/prisma.service";
+import { SystemSettingsController } from "../../src/system/system-settings.controller";
+import { SYSTEM_CORE_VERSION } from "../../src/system/update-check.service";
+import { SettingsCipher } from "../../src/system-settings/settings-cipher";
+import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+
+const SECRET = "x".repeat(32);
+const ADMIN = { userId: "admin", email: "admin@example.com", role: "ADMIN", sessionId: "s1" };
+const USER = { userId: "u1", email: "ada@example.com", role: "USER", sessionId: "s2" };
+
+describe("system settings HTTP", () => {
+  let app: INestApplication;
+
+  const sessions = { authenticate: jest.fn() };
+  const appConfig: Record<string, unknown> = {
+    isProduction: false,
+    jwtAccessSecret: SECRET,
+    corsOrigins: [],
+    settingsEncryptionKey: undefined,
+    nodeEnv: "production",
+    storageEnabled: false,
+    redisUrl: undefined,
+    realtimeRedisEnabled: false,
+  };
+  const upsert = jest.fn(async () => ({}));
+  const mail = { sendTemplate: jest.fn(async () => undefined) };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [SystemSettingsController],
+      providers: [
+        { provide: APP_GUARD, useClass: CsrfGuard },
+        { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: RolesGuard },
+        { provide: AppConfigService, useValue: appConfig },
+        { provide: SessionService, useValue: sessions },
+        {
+          provide: PrismaService,
+          useValue: { systemSetting: { findMany: async () => [], upsert } },
+        },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: MailService, useValue: mail },
+        { provide: SYSTEM_CORE_VERSION, useValue: "1.2.3" },
+        SettingsCipher,
+        SystemSettingsService,
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    app.setGlobalPrefix("api");
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
+    app.useGlobalPipes(new ZodValidationPipe());
+    app.useGlobalFilters(new AllExceptionsFilter());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  function server() {
+    return request(app.getHttpServer() as never);
+  }
+
+  function post(path: string) {
+    const csrf = createCsrfToken(SECRET);
+    return server().post(path).set("Cookie", `sid=raw; csrf=${csrf}`).set("X-CSRF-Token", csrf);
+  }
+
+  function patch(path: string) {
+    const csrf = createCsrfToken(SECRET);
+    return server().patch(path).set("Cookie", `sid=raw; csrf=${csrf}`).set("X-CSRF-Token", csrf);
+  }
+
+  it("rejects an anonymous caller with 401", async () => {
+    sessions.authenticate.mockResolvedValue(null);
+
+    expect((await server().get("/api/v1/system/settings")).status).toBe(401);
+  });
+
+  it("rejects a regular user with 403 on read and write", async () => {
+    sessions.authenticate.mockResolvedValue(USER);
+
+    const read = await server().get("/api/v1/system/settings").set("Cookie", "sid=raw");
+    expect(read.status).toBe(403);
+
+    const write = await patch("/api/v1/system/settings/general").send({ appName: "Acme" });
+    expect(write.status).toBe(403);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("returns settings, secret states and the runtime block to an admin", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await server().get("/api/v1/system/settings").set("Cookie", "sid=raw");
+
+    expect(res.status).toBe(200);
+    const body = res.body as {
+      settings: { mail: { password: unknown } };
+      secretsWritable: boolean;
+      runtime: { version: string; notificationBackend: string };
+    };
+    expect(body.settings.mail.password).toEqual({ state: "unset" });
+    expect(body.secretsWritable).toBe(false);
+    expect(body.runtime.version).toBe("1.2.3");
+    expect(body.runtime.notificationBackend).toBe("in-process");
+    expect(body.runtime).not.toHaveProperty("notificationsEnabled");
+  });
+
+  it("reports the redis backend when REDIS_URL is set", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+    appConfig.redisUrl = "redis://localhost:6379";
+
+    const res = await server().get("/api/v1/system/settings").set("Cookie", "sid=raw");
+    appConfig.redisUrl = undefined;
+
+    const body = res.body as { runtime: { notificationBackend: string } };
+    expect(body.runtime.notificationBackend).toBe("redis");
+  });
+
+  it("patches a group for an admin", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await patch("/api/v1/system/settings/auth").send({ sessionIdleHours: 8 });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ sessionTtlDays: 7, sessionIdleHours: 8 });
+  });
+
+  it.each([
+    ["an empty body", "general", {}],
+    ["an unknown field", "updates", { interval: 5 }],
+  ])("answers 422 for %s", async (_label, group, body) => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await patch(`/api/v1/system/settings/${group}`).send(body);
+
+    expect(res.status).toBe(422);
+    expect((res.body as { code?: string }).code).toBe(ErrorCode.VALIDATION_FAILED);
+  });
+
+  it("answers 404 for an unknown group", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await patch("/api/v1/system/settings/theme").send({ a: 1 });
+
+    expect(res.status).toBe(404);
+    expect((res.body as { code?: string }).code).toBe(ErrorCode.NOT_FOUND);
+  });
+
+  describe("POST /system/settings/mail/test", () => {
+    it("sends the fixed test message to the caller only and answers 204", async () => {
+      sessions.authenticate.mockResolvedValue(ADMIN);
+
+      const res = await post("/api/v1/system/settings/mail/test").send({ to: "x@evil.example" });
+
+      expect(res.status).toBe(204);
+      expect(mail.sendTemplate).toHaveBeenCalledWith({
+        to: "admin@example.com",
+        template: "system-test",
+        vars: {},
+      });
+    });
+
+    it("answers 422 MAIL_DISABLED while mail is off", async () => {
+      sessions.authenticate.mockResolvedValue(ADMIN);
+      mail.sendTemplate.mockRejectedValueOnce(new AppException(ErrorCode.MAIL_DISABLED));
+
+      const res = await post("/api/v1/system/settings/mail/test");
+
+      expect(res.status).toBe(422);
+      expect((res.body as { code?: string }).code).toBe(ErrorCode.MAIL_DISABLED);
+    });
+
+    it("answers 502 MAIL_SEND_FAILED without leaking the cause", async () => {
+      sessions.authenticate.mockResolvedValue(ADMIN);
+      mail.sendTemplate.mockRejectedValueOnce(
+        new AppException(ErrorCode.MAIL_SEND_FAILED, {
+          detail: "Failed to send email.",
+          cause: new Error("535 auth failed for mailer:hunter2-long"),
+        }),
+      );
+
+      const res = await post("/api/v1/system/settings/mail/test");
+
+      expect(res.status).toBe(502);
+      expect((res.body as { code?: string }).code).toBe(ErrorCode.MAIL_SEND_FAILED);
+      expect(JSON.stringify(res.body)).not.toContain("hunter2-long");
+    });
+
+    it("rejects a regular user with 403 and sends nothing", async () => {
+      sessions.authenticate.mockResolvedValue(USER);
+
+      const res = await post("/api/v1/system/settings/mail/test");
+
+      expect(res.status).toBe(403);
+      expect(mail.sendTemplate).not.toHaveBeenCalled();
+    });
+  });
+});

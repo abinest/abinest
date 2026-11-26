@@ -1,0 +1,30 @@
+meta {
+  name: Send Test Email
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/system/settings/mail/test
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+docs {
+  Admin only. Sends a fixed test message to the caller's own address using the stored mail
+  settings. 204 on success, 422 MAIL_DISABLED while mail is off, 502 MAIL_SEND_FAILED when the
+  SMTP server rejects the message.
+}
+
+tests {
+  test("answers with a known outcome", function () {
+    expect([204, 422, 502]).to.include(res.getStatus());
+    if (res.getStatus() === 422) {
+      expect(res.getBody().code).to.equal("MAIL_DISABLED");
+    }
+  });
+}

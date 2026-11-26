@@ -181,25 +181,6 @@ While the authenticated shell stays open, the badge and the Unread tab MUST show
 - **WHEN** a signed-in user opens the bell
 - **THEN** the tabs show the non-mention notifications stored at that opening
 
-### Requirement: A disabled notification service looks empty
-When notifications are disabled, listing notifications MUST return an empty page and MUST NOT read or write notification rows. The bell dropdown MUST show the active tab's empty state and the bell MUST show no count. The mention control MUST show its empty state and MUST show no count. When the notification list responds with `404`, the open dropdown MUST show the same empty state and its control MUST show no count. When the list fails with any other status and a domain error code, that dropdown MUST show the active-locale message for that code.
-
-#### Scenario: Notifications are off
-- **WHEN** notifications are disabled and a signed-in user lists notifications
-- **THEN** the page is empty and no notification row is read or written
-
-#### Scenario: A missing list still looks empty
-- **WHEN** the notification list responds with `404`
-- **THEN** the open tab shows its empty state and the bell shows no count
-
-#### Scenario: A missing mention list still looks empty
-- **WHEN** the mention list responds with `404`
-- **THEN** the mention control shows its empty state and shows no count
-
-#### Scenario: A domain list error stays in the dropdown
-- **WHEN** the notification list fails with a domain error code
-- **THEN** the dropdown that requested it shows the active-locale message for that code
-
 ### Requirement: The mention control opens one mixed list of ten
 The authenticated app shell MUST show a mention control in the directory toolbar, immediately before the search icon. Opening it MUST show one list of that user's `message.mentioned` notifications, read and unread together, newest `createdAt` first, with no unread tab and no read tab. The list MUST request `filter[type]=message.mentioned` and MUST omit `filter[unread]`. The list MUST show at most 10 notifications. When a further page exists, the list MUST show a control whose label is in the active locale, and activating it MUST append the next 10. When no further page exists, that control MUST be absent. When the list is empty, the control MUST show an empty state in the active locale. The control MUST NOT add a notification route. Auth and join screens MUST NOT show the control. Opening the control MUST request the list again.
 
@@ -312,3 +293,25 @@ While the authenticated shell stays open, the mention badge and the open mention
 #### Scenario: Opening refreshes the mention list
 - **WHEN** a signed-in user opens the mention control
 - **THEN** the list shows the `message.mentioned` notifications stored at that opening
+
+### Requirement: Notifications always list stored rows
+Listing notifications MUST always read the caller's stored notification rows, whatever the Redis and mail configuration of the instance.
+
+#### Scenario: A fresh instance lists normally
+- **WHEN** a signed-in user lists notifications on an instance without Redis or mail
+- **THEN** the page contains that user's stored notifications
+
+### Requirement: A failed notification list stays contained
+When the notification list responds with `404`, the open dropdown MUST show the active tab's empty state and its control MUST show no count. The mention control MUST do the same when the mention list responds with `404`. When the list fails with any other status and a domain error code, that dropdown MUST show the active-locale message for that code.
+
+#### Scenario: A missing list still looks empty
+- **WHEN** the notification list responds with `404`
+- **THEN** the open tab shows its empty state and the bell shows no count
+
+#### Scenario: A missing mention list still looks empty
+- **WHEN** the mention list responds with `404`
+- **THEN** the mention control shows its empty state and shows no count
+
+#### Scenario: A domain list error stays in the dropdown
+- **WHEN** the notification list fails with a domain error code
+- **THEN** the dropdown that requested it shows the active-locale message for that code

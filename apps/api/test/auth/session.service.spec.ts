@@ -22,20 +22,40 @@ function createPrismaMock() {
   };
 }
 
-function createConfigMock() {
-  return {
-    sessionTtlDays: 7,
-    sessionIdleHours: 12,
-  };
+/** First Prisma call's `data`; the service always passes a single `{ data }` argument. */
+function firstCallData<T>(mock: jest.Mock): T {
+  const calls = mock.mock.calls as [{ data: T }][];
+  return calls[0][0].data;
+}
+
+function createSettingsMock() {
+  const auth = { sessionTtlDays: 7, sessionIdleHours: 12 };
+  return { auth, get: jest.fn(() => auth) };
 }
 
 describe("SessionService", () => {
   const prisma = createPrismaMock();
-  const config = createConfigMock();
-  const service = new SessionService(prisma as never, config as never);
+  const settings = createSettingsMock();
+  const service = new SessionService(prisma as never, settings as never);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    settings.auth.sessionTtlDays = 7;
+    settings.auth.sessionIdleHours = 12;
+  });
+
+  it("applies a changed TTL to the next session without a restart", async () => {
+    prisma.session.create.mockResolvedValue({ id: "sess-2" });
+    settings.auth.sessionTtlDays = 30;
+    settings.auth.sessionIdleHours = 2;
+    const before = Date.now();
+
+    await service.create("user-1", {});
+
+    const data = firstCallData<{ expiresAt: Date; idleExpiresAt: Date }>(prisma.session.create);
+    expect(data.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 30 * DAY_IN_MS);
+    expect(data.idleExpiresAt.getTime()).toBeLessThan(before + 3 * HOUR_IN_MS);
+    expect(service.absoluteMaxAgeMs()).toBe(30 * DAY_IN_MS);
   });
 
   it("creates a session with hashed token and both TTLs", async () => {
@@ -45,14 +65,14 @@ describe("SessionService", () => {
 
     expect(result.sessionId).toBe("sess-1");
     expect(result.rawToken.length).toBeGreaterThan(20);
-    const data = prisma.session.create.mock.calls[0][0].data as {
+    const data = firstCallData<{
       tokenHash: string;
       userId: string;
       expiresAt: Date;
       idleExpiresAt: Date;
       userAgent: string;
       ip: string;
-    };
+    }>(prisma.session.create);
     expect(data.userId).toBe("user-1");
     expect(data.tokenHash).toHaveLength(64);
     expect(data.tokenHash).not.toBe(result.rawToken);
@@ -81,8 +101,30 @@ describe("SessionService", () => {
       email: "a@b.com",
       role: "USER",
     });
-    const update = prisma.session.update.mock.calls[0][0].data as { idleExpiresAt: Date };
+    const update = firstCallData<{ idleExpiresAt: Date }>(prisma.session.update);
     expect(update.idleExpiresAt.getTime()).toBeLessThanOrEqual(expiresAt.getTime());
+  });
+
+  it("keeps an existing session's expiresAt after the TTL setting is lowered", async () => {
+    const expiresAt = new Date(Date.now() + 10 * DAY_IN_MS);
+    prisma.session.findUnique.mockResolvedValue({
+      id: "sess-1",
+      revokedAt: null,
+      expiresAt,
+      idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
+      user: { id: "user-1", email: "a@b.com", role: "USER" },
+    });
+    prisma.session.update.mockResolvedValue({});
+    settings.auth.sessionTtlDays = 1;
+    settings.auth.sessionIdleHours = 4;
+
+    await service.authenticate("raw-token");
+
+    const update = firstCallData<Record<string, unknown>>(prisma.session.update);
+    expect(Object.keys(update)).toEqual(["idleExpiresAt"]);
+    expect((update.idleExpiresAt as Date).getTime()).toBeLessThanOrEqual(
+      Date.now() + 4 * HOUR_IN_MS,
+    );
   });
 
   it("re-checks a valid session without sliding idle when slideIdle is false", async () => {
@@ -179,7 +221,7 @@ describe("SessionService", () => {
 
     expect(prisma.session.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { revokedAt: expect.any(Date) },
+        data: { revokedAt: expect.any(Date) as Date },
       }),
     );
     expect(hook).toHaveBeenCalledWith(["sess-1"]);
@@ -201,7 +243,7 @@ describe("SessionService", () => {
 
     expect(prisma.session.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ["sess-a", "sess-b"] }, revokedAt: null },
-      data: { revokedAt: expect.any(Date) },
+      data: { revokedAt: expect.any(Date) as Date },
     });
     expect(hook).toHaveBeenCalledWith(["sess-a", "sess-b"]);
   });

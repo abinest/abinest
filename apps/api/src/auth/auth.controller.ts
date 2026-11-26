@@ -67,7 +67,9 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post("logout")
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
-    const raw = req.cookies?.[SID_COOKIE] as string | undefined;
+    // Typed as always present, but undefined on a request cookie-parser never saw.
+    const cookies = req.cookies as Partial<Record<string, string>> | undefined;
+    const raw = cookies?.[SID_COOKIE];
     await this.auth.logout(raw);
     clearAuthCookies(res, this.secure(req));
   }

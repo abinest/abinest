@@ -52,7 +52,9 @@ for (const { dir, manifest } of packages) {
 }
 
 if (problems.length > 0) {
-  console.error(`Release check failed for tag ${tag}:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+  console.error(
+    `Release check failed for tag ${tag}:\n${problems.map((p) => `  - ${p}`).join("\n")}`,
+  );
   process.exit(1);
 }
 

@@ -1,4 +1,4 @@
-import { ErrorCode, NotificationChannel } from "@abinest/contracts";
+import { ErrorCode } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
@@ -37,7 +37,6 @@ export class ProjectNotifier {
             projectName: notice.projectName,
             joinedUserEmail: notice.joinedUserEmail,
           },
-          channels: [NotificationChannel.in_app],
         });
       } catch (error) {
         if (error instanceof AppException && error.code === ErrorCode.NOTIFICATION_QUEUE_FAILED) {
