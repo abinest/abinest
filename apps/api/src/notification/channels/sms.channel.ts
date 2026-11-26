@@ -20,7 +20,7 @@ export class SmsChannel implements NotificationChannelAdapter {
   constructor(private readonly config: AppConfigService) {}
 
   isEnabled(): boolean {
-    return this.config.notification.smsEnabled;
+    return this.config.notificationSmsEnabled;
   }
 
   send(ctx: NotificationSendContext): Promise<void> {

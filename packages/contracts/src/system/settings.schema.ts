@@ -183,12 +183,16 @@ function resolvedGroupSchema<G extends SystemSettingGroup>(group: G) {
     .strict() as unknown as z.ZodType<ResolvedSystemSettings<G>>;
 }
 
+export const notificationBackendSchema = z.enum(["redis", "in-process"]);
+
+export type NotificationBackend = z.infer<typeof notificationBackendSchema>;
+
 export const systemSettingsRuntimeSchema = z
   .object({
     version: z.string().min(1),
     nodeEnv: z.enum(["development", "test", "production"]),
     storageEnabled: z.boolean(),
-    notificationsEnabled: z.boolean(),
+    notificationBackend: notificationBackendSchema,
     realtimeRedisEnabled: z.boolean(),
   })
   .strict();

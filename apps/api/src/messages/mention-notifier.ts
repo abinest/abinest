@@ -2,7 +2,6 @@ import {
   ErrorCode,
   MESSAGE_MENTIONED_NOTIFICATION_TYPE,
   type MessageMentionKind,
-  NotificationChannel,
 } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
 
@@ -63,7 +62,6 @@ export class MentionNotifier {
             roomId: notice.roomId,
             mentionKind: target.mentionKind,
           },
-          channels: [NotificationChannel.in_app],
         });
       } catch (error) {
         if (error instanceof AppException && error.code === ErrorCode.NOTIFICATION_QUEUE_FAILED) {

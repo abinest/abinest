@@ -1,4 +1,4 @@
-import { ErrorCode, NotificationChannel } from "@abinest/contracts";
+import { ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../../src/common/errors/app.exception";
 import { type NotificationService } from "../../src/notification/notification.service";
@@ -21,7 +21,7 @@ describe("ProjectNotifier", () => {
     notifications.notify.mockResolvedValue({});
   });
 
-  it("writes an in-app record for each admin except the joiner", async () => {
+  it("creates one notification, without channels, for each admin except the joiner", async () => {
     await notifier.memberJoined({
       projectId: "project-1",
       projectSlug: "is-takibi",
@@ -43,7 +43,6 @@ describe("ProjectNotifier", () => {
         projectName: "İş Takibi",
         joinedUserEmail: "ada@example.com",
       },
-      channels: [NotificationChannel.in_app],
     });
   });
 

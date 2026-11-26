@@ -6,7 +6,8 @@ import {
 } from "@abinest/contracts";
 
 import { AppException } from "../../src/common/errors/app.exception";
-import { type AppConfigService } from "../../src/config/app-config.service";
+import { type ChannelRegistry } from "../../src/notification/channels/channel.registry";
+import { type NotificationDispatcher } from "../../src/notification/notification.dispatcher";
 import { NotificationService } from "../../src/notification/notification.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 
@@ -61,12 +62,11 @@ describe("NotificationService", () => {
   const prisma = {
     notification: { findMany, findFirst, update },
   };
-  const queue = { add: jest.fn() };
-  const config = { notificationEnabled: true };
+  // The inbox methods touch neither the registry nor the dispatcher.
   const service = new NotificationService(
     prisma as unknown as PrismaService,
-    config as unknown as AppConfigService,
-    queue as unknown as ConstructorParameters<typeof NotificationService>[2],
+    {} as unknown as ChannelRegistry,
+    {} as unknown as NotificationDispatcher,
   );
 
   beforeEach(() => {
@@ -204,53 +204,5 @@ describe("NotificationService", () => {
       where: { id: "n-other", userId: "user-1" },
     });
     expect(update).not.toHaveBeenCalled();
-  });
-});
-
-describe("NotificationService when disabled", () => {
-  const findMany = jest.fn();
-  const create = jest.fn();
-  const updateMany = jest.fn();
-  const prisma = {
-    notification: { findMany, create, updateMany },
-  };
-  const queue = { add: jest.fn() };
-  const service = new NotificationService(
-    prisma as unknown as PrismaService,
-    { notificationEnabled: false } as unknown as AppConfigService,
-    queue as unknown as ConstructorParameters<typeof NotificationService>[2],
-  );
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it("returns an empty page and does not read storage", async () => {
-    const page = await service.listForUser("user-1", listQuery(true));
-
-    expect(page).toEqual({ data: [], nextCursor: null, hasMore: false });
-    expect(findMany).not.toHaveBeenCalled();
-  });
-
-  it("skips notify", async () => {
-    const result = await service.notify({
-      userId: "user-1",
-      type: "project.member_joined",
-      title: "ada@example.com joined İş Takibi",
-      body: "ada@example.com joined the project İş Takibi.",
-      channels: ["in_app"],
-    });
-
-    expect(result).toBeNull();
-    expect(create).not.toHaveBeenCalled();
-    expect(queue.add).not.toHaveBeenCalled();
-  });
-
-  it("does not mark rows read", async () => {
-    await expect(service.markRead("user-1", "n-1")).rejects.toMatchObject({
-      code: ErrorCode.NOTIFICATION_NOT_FOUND,
-    });
-    await expect(service.markAllRead("user-1")).resolves.toEqual({ updated: 0 });
-    expect(updateMany).not.toHaveBeenCalled();
   });
 });

@@ -35,7 +35,7 @@ Infrastructure stays in env and is out of scope: database, secrets, port, CORS, 
 - `system-update-check`: `UPDATE_CHECK_ENABLED` is replaced by `updates.checkEnabled`. This capability is still a delta in the unarchived change `add-update-check`, which must be archived before this change is archived.
 - `notification-inbox`: The "disabled notification service looks empty" requirement is removed, because notifications can no longer be disabled. Listing always reads stored rows, and the `404` and domain-error handling stays under a renamed requirement.
 - `message-mentions`: The two mention-notification requirements are split and no longer mention a notification switch. A mention notification follows the delivery policy, so it is also emailed when email delivery is enabled.
-- `project-join-link`: The join-notification requirement is split and no longer depends on a notification switch. A join notification may also be emailed under the delivery policy, and it still never uses SMS.
+- `project-join-link`: The join-notification requirement is split and no longer depends on a notification switch. A join notification may also use email or SMS under the delivery policy.
 
 ## Impact
 

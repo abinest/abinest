@@ -122,7 +122,8 @@ The notifications rule (`emailEnabled` needs `mail.enabled`) depends on another 
 ```
  notify(input)                       (no channels in the input)
    |
-   +--> channels = [in_app] + [email if mail.enabled && notifications.emailEnabled]
+   +--> channels = [in_app] + [sms if NOTIFICATION_SMS_ENABLED]
+   |               + [email if mail.enabled && notifications.emailEnabled]
    +--> persist notification + one delivery row per channel (always)
    |
    +--> NotificationDispatcher.dispatch(deliveries)
@@ -137,7 +138,7 @@ The notifications rule (`emailEnabled` needs `mail.enabled`) depends on another 
 
 - **`DeliveryRunner`** takes the body of today's `NotificationProcessor.process` (load rows, skip when already `SENT`, find the adapter, fail the delivery when the adapter is disabled, send, mark `SENT`, or mark `FAILED` and rethrow). The processor becomes a thin BullMQ wrapper around it, and the in-process path calls it directly and swallows the rethrow. Both paths share one definition of "delivered".
 - **Module wiring.** `NotificationModule` imports `BullModule` only when `REDIS_URL` is non-empty, which is the same import-time gate the module uses today, and always registers `ChannelRegistry`, all channel adapters, and the dispatcher. The dispatcher takes the queue as `@Optional()`, as `NotificationService` does today.
-- **SMS.** No code path creates an SMS delivery any more, so `NOTIFICATION_SMS_ENABLED` only guards `SmsChannel.isEnabled()`. `AppConfigService.notification` (which asserted the old flag) is replaced by a plain `notificationSmsEnabled` getter, and the env rules that tied SMS and Redis to `NOTIFICATION_ENABLED` are dropped.
+- **SMS.** `ChannelRegistry.enabledChannels()` returns every adapter whose `isEnabled()` is true, so `NOTIFICATION_SMS_ENABLED=true` adds an SMS delivery. The adapter is still a stub that logs and ends as `SENT`. `AppConfigService.notification` (which asserted the old flag) is replaced by a plain `notificationSmsEnabled` getter, and the env rules that tied SMS and Redis to `NOTIFICATION_ENABLED` are dropped.
 - **Callers.** `channels` leaves `notifyInputSchema`, and `MentionNotifier` and `ProjectNotifier` stop passing it. No plugin SDK API exposes `notify`.
 - **Runtime block.** `runtime.notificationsEnabled` becomes `runtime.notificationBackend: "redis" | "in-process"`.
 

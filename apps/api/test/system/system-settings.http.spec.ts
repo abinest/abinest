@@ -30,6 +30,16 @@ describe("system settings HTTP", () => {
   let app: INestApplication;
 
   const sessions = { authenticate: jest.fn() };
+  const appConfig: Record<string, unknown> = {
+    isProduction: false,
+    jwtAccessSecret: SECRET,
+    corsOrigins: [],
+    settingsEncryptionKey: undefined,
+    nodeEnv: "production",
+    storageEnabled: false,
+    redisUrl: undefined,
+    realtimeRedisEnabled: false,
+  };
   const upsert = jest.fn(async () => ({}));
   const mail = { sendTemplate: jest.fn(async () => undefined) };
 
@@ -40,19 +50,7 @@ describe("system settings HTTP", () => {
         { provide: APP_GUARD, useClass: CsrfGuard },
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
-        {
-          provide: AppConfigService,
-          useValue: {
-            isProduction: false,
-            jwtAccessSecret: SECRET,
-            corsOrigins: [],
-            settingsEncryptionKey: undefined,
-            nodeEnv: "production",
-            storageEnabled: false,
-            notificationEnabled: false,
-            realtimeRedisEnabled: false,
-          },
-        },
+        { provide: AppConfigService, useValue: appConfig },
         { provide: SessionService, useValue: sessions },
         {
           provide: PrismaService,
@@ -122,11 +120,24 @@ describe("system settings HTTP", () => {
     const body = res.body as {
       settings: { mail: { password: unknown } };
       secretsWritable: boolean;
-      runtime: { version: string };
+      runtime: { version: string; notificationBackend: string };
     };
     expect(body.settings.mail.password).toEqual({ state: "unset" });
     expect(body.secretsWritable).toBe(false);
     expect(body.runtime.version).toBe("1.2.3");
+    expect(body.runtime.notificationBackend).toBe("in-process");
+    expect(body.runtime).not.toHaveProperty("notificationsEnabled");
+  });
+
+  it("reports the redis backend when REDIS_URL is set", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+    appConfig.redisUrl = "redis://localhost:6379";
+
+    const res = await server().get("/api/v1/system/settings").set("Cookie", "sid=raw");
+    appConfig.redisUrl = undefined;
+
+    const body = res.body as { runtime: { notificationBackend: string } };
+    expect(body.runtime.notificationBackend).toBe("redis");
   });
 
   it("patches a group for an admin", async () => {

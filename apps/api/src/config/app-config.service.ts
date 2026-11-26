@@ -18,13 +18,6 @@ export interface StorageConfig {
   publicUrl?: string;
 }
 
-/** Resolved notification queue + channel flags. */
-export interface NotificationConfig {
-  enabled: boolean;
-  queueName: string;
-  smsEnabled: boolean;
-}
-
 /** Resolved limits applied to every plugin worker. */
 export interface PluginWorkerConfig {
   startTimeoutMs: number;
@@ -107,14 +100,13 @@ export class AppConfigService {
     };
   }
 
-  get notificationEnabled(): boolean {
-    return this.config.get("NOTIFICATION_ENABLED", { infer: true });
+  /** Optional. When set, notification deliveries run through a BullMQ queue on this server. */
+  get redisUrl(): string | undefined {
+    return this.config.get("REDIS_URL", { infer: true });
   }
 
-  get redisUrl(): string {
-    this.assertEnabled(this.notificationEnabled, "Redis (notifications)");
-    const url = this.config.get("REDIS_URL", { infer: true });
-    return url!;
+  get notificationSmsEnabled(): boolean {
+    return this.config.get("NOTIFICATION_SMS_ENABLED", { infer: true });
   }
 
   get realtimeRedisEnabled(): boolean {
@@ -156,15 +148,6 @@ export class AppConfigService {
       pingIntervalMs: this.config.get("PLUGIN_PING_INTERVAL_MS", { infer: true }),
       pingMaxMisses: this.config.get("PLUGIN_PING_MAX_MISSES", { infer: true }),
       maxOldGenerationSizeMb: this.config.get("PLUGIN_WORKER_MAX_OLD_GEN_MB", { infer: true }),
-    };
-  }
-
-  get notification(): NotificationConfig {
-    this.assertEnabled(this.notificationEnabled, "Notifications");
-    return {
-      enabled: true,
-      queueName: this.config.get("NOTIFICATION_QUEUE_NAME", { infer: true }),
-      smsEnabled: this.config.get("NOTIFICATION_SMS_ENABLED", { infer: true }),
     };
   }
 

@@ -2,53 +2,34 @@ import {
   buildCursorPage,
   ErrorCode,
   type Notification as NotificationDto,
-  type NotificationJob,
   type NotificationListPage,
   type NotificationListQuery,
   type NotifyInput,
   notifyInputSchema,
 } from "@abinest/contracts";
-import { InjectQueue } from "@nestjs/bullmq";
-import { Injectable, Logger, Optional } from "@nestjs/common";
-import { type Queue } from "bullmq";
+import { Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
-import { AppConfigService } from "../config/app-config.service";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
-import {
-  NOTIFICATION_JOB_ATTEMPTS,
-  NOTIFICATION_JOB_BACKOFF_MS,
-  NOTIFICATIONS_QUEUE,
-} from "./notification.constants";
+import { ChannelRegistry } from "./channels/channel.registry";
+import { NotificationDispatcher } from "./notification.dispatcher";
 import { toContractChannel, toNotificationDto, toPrismaChannel } from "./notification.mapper";
 
 @Injectable()
 export class NotificationService {
-  private readonly logger = new Logger(NotificationService.name);
-
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: AppConfigService,
-    @Optional() @InjectQueue(NOTIFICATIONS_QUEUE) private readonly queue?: Queue,
-  ) {
-    if (!config.notificationEnabled) {
-      this.logger.log("Notifications are disabled");
-    }
-  }
+    private readonly registry: ChannelRegistry,
+    private readonly dispatcher: NotificationDispatcher,
+  ) {}
 
   /**
-   * Persists a notification + per-channel deliveries, then enqueues one BullMQ
-   * job per delivery. Other feature modules should call this (not the queue).
-   * Returns null when notifications are disabled.
+   * Persists a notification + per-channel deliveries, then dispatches them. Other feature
+   * modules should call this (not the dispatcher). Callers do not choose channels.
    */
-  async notify(input: NotifyInput): Promise<NotificationDto | null> {
-    if (this.disabled()) {
-      this.logger.warn("Notifications are disabled; skipping notification");
-      return null;
-    }
-
+  async notify(input: NotifyInput): Promise<NotificationDto> {
     const data = notifyInputSchema.parse(input);
 
     const notification = await this.prisma.notification.create({
@@ -59,51 +40,26 @@ export class NotificationService {
         body: data.body,
         data: (data.data as Prisma.InputJsonValue | undefined) ?? undefined,
         deliveries: {
-          create: data.channels.map((channel) => ({
-            channel: toPrismaChannel(channel),
-          })),
+          create: this.registry
+            .enabledChannels()
+            .map((channel) => ({ channel: toPrismaChannel(channel) })),
         },
       },
       include: { deliveries: true },
     });
 
-    try {
-      await Promise.all(
-        notification.deliveries.map(async (delivery) => {
-          const channel = toContractChannel(delivery.channel);
-          const job: NotificationJob = {
-            notificationId: notification.id,
-            deliveryId: delivery.id,
-            channel,
-          };
-
-          await this.requireQueue().add(`deliver:${channel}`, job, {
-            attempts: NOTIFICATION_JOB_ATTEMPTS,
-            backoff: { type: "exponential", delay: NOTIFICATION_JOB_BACKOFF_MS },
-            removeOnComplete: true,
-            removeOnFail: false,
-          });
-        }),
-      );
-    } catch (error) {
-      this.logger.error(
-        `Failed to enqueue notification jobs for ${notification.id}`,
-        error instanceof Error ? error.stack : undefined,
-      );
-      throw new AppException(ErrorCode.NOTIFICATION_QUEUE_FAILED, {
-        detail: "Failed to enqueue notification delivery",
-        cause: error,
-      });
-    }
+    await this.dispatcher.dispatch(
+      notification.deliveries.map((delivery) => ({
+        notificationId: notification.id,
+        deliveryId: delivery.id,
+        channel: toContractChannel(delivery.channel),
+      })),
+    );
 
     return toNotificationDto(notification);
   }
 
   async listForUser(userId: string, query: NotificationListQuery): Promise<NotificationListPage> {
-    if (this.disabled()) {
-      return { data: [], nextCursor: null, hasMore: false };
-    }
-
     const filter = query.filter;
     const where: Prisma.NotificationWhereInput = {
       userId,
@@ -145,10 +101,6 @@ export class NotificationService {
   }
 
   async markRead(userId: string, notificationId: string): Promise<NotificationDto> {
-    if (this.disabled()) {
-      throw new AppException(ErrorCode.NOTIFICATION_NOT_FOUND);
-    }
-
     const existing = await this.prisma.notification.findFirst({
       where: { id: notificationId, userId },
     });
@@ -170,28 +122,11 @@ export class NotificationService {
   }
 
   async markAllRead(userId: string): Promise<{ updated: number }> {
-    if (this.disabled()) {
-      return { updated: 0 };
-    }
-
     const result = await this.prisma.notification.updateMany({
       where: { userId, readAt: null },
       data: { readAt: new Date() },
     });
 
     return { updated: result.count };
-  }
-
-  private disabled(): boolean {
-    return !this.config.notificationEnabled;
-  }
-
-  private requireQueue(): Queue {
-    if (!this.queue) {
-      throw new AppException(ErrorCode.NOTIFICATION_QUEUE_FAILED, {
-        detail: "Notification queue is not available",
-      });
-    }
-    return this.queue;
   }
 }

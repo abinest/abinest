@@ -18,17 +18,12 @@ interface Row {
   value: unknown;
 }
 
-function setup(options: {
-  rows?: Row[];
-  key?: string;
-  notificationEnabled?: boolean;
-  upsertError?: Error;
-}) {
+function setup(options: { rows?: Row[]; key?: string; redisUrl?: string; upsertError?: Error }) {
   const config = {
     settingsEncryptionKey: options.key,
     nodeEnv: "production",
     storageEnabled: true,
-    notificationEnabled: options.notificationEnabled ?? false,
+    redisUrl: options.redisUrl,
     realtimeRedisEnabled: false,
   };
   const upsert = jest.fn(async () => {
@@ -82,9 +77,15 @@ describe("SystemSettingsService", () => {
       version: "1.2.3",
       nodeEnv: "production",
       storageEnabled: true,
-      notificationsEnabled: false,
+      notificationBackend: "in-process",
       realtimeRedisEnabled: false,
     });
+  });
+
+  it("reports the redis backend when REDIS_URL is set", async () => {
+    const { service } = await loaded({ redisUrl: "redis://localhost:6379" });
+
+    expect(service.read("1.2.3").runtime.notificationBackend).toBe("redis");
   });
 
   it("fills a field missing from a stored row with its default", async () => {
@@ -208,9 +209,8 @@ describe("SystemSettingsService", () => {
     expect(upsert).not.toHaveBeenCalled();
   });
 
-  it("allows notification email while mail is enabled, whatever the env says", async () => {
+  it("allows notification email while mail is enabled", async () => {
     const { service } = await loaded({
-      notificationEnabled: false,
       rows: [{ key: "mail", value: { enabled: true, host: "smtp.example.com" } }],
     });
 

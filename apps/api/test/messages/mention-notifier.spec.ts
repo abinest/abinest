@@ -1,7 +1,6 @@
 import {
   ErrorCode,
   MESSAGE_MENTIONED_NOTIFICATION_TYPE,
-  NotificationChannel,
   type NotifyInput,
 } from "@abinest/contracts";
 
@@ -63,7 +62,6 @@ describe("MentionNotifier", () => {
         roomId: "room-1",
         mentionKind: "USER",
       },
-      channels: [NotificationChannel.in_app],
     });
     expect(prisma.roomParticipant.findMany).not.toHaveBeenCalled();
   });

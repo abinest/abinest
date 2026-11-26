@@ -25,7 +25,7 @@ The notification's data MUST identify the project by slug and the joined user by
 - **THEN** each admin's notification data includes the project slug and the joined user's id, and its title includes the project name and the joined user's email
 
 ### Requirement: A join notification follows the delivery policy
-The notification MUST be delivered as the `notification-delivery` capability defines, so it is also emailed when email delivery is enabled, and it MUST NOT use the sms channel. When the notification queue rejects the job, acceptance MUST still succeed and the new membership MUST remain.
+The notification MUST be delivered as the `notification-delivery` capability defines, so it also uses email or SMS when that delivery is enabled. When the notification queue rejects the job, acceptance MUST still succeed and the new membership MUST remain.
 
 #### Scenario: Queue failure keeps the membership
 - **WHEN** a user joins through an active token and the notification queue rejects the job

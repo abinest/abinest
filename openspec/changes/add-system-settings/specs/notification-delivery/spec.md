@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how a notification is stored and delivered: always on, in-app for everyone, email when the admin has enabled it, and handled by a Redis-backed queue when one is configured or in the API process when it is not.
+Defines how a notification is stored and delivered: always on, in-app for everyone, email when the admin has enabled it, SMS when the environment flag is on, and handled by a Redis-backed queue when one is configured or in the API process when it is not.
 
 ## ADDED Requirements
 
@@ -33,7 +33,7 @@ A notification MUST also get an email delivery only when `mail.enabled` and `not
 
 #### Scenario: Email not enabled
 - **WHEN** `notifications.emailEnabled` is `false` and a user is mentioned
-- **THEN** the notification has an in-app delivery only and no email is sent
+- **THEN** the notification has an in-app delivery and no email delivery, and no email is sent
 
 #### Scenario: Mail switched off before sending
 - **WHEN** an email delivery is waiting and an admin sets `mail.enabled` to `false`
@@ -43,8 +43,19 @@ A notification MUST also get an email delivery only when `mail.enabled` and `not
 - **WHEN** an admin enables mail and then notification email
 - **THEN** the next notification is also emailed, with no restart
 
+### Requirement: SMS delivery follows the environment flag
+A notification MUST also get an SMS delivery only when `NOTIFICATION_SMS_ENABLED` is `true`. The SMS adapter is a stub: it MUST only log the delivery, which then ends as `SENT`, and no message is sent to anyone.
+
+#### Scenario: SMS flag on
+- **WHEN** `NOTIFICATION_SMS_ENABLED` is `true` and a user is mentioned
+- **THEN** the notification also has an SMS delivery, and it ends as `SENT`
+
+#### Scenario: SMS flag unset
+- **WHEN** `NOTIFICATION_SMS_ENABLED` is unset and a user is mentioned
+- **THEN** the notification has no SMS delivery
+
 ### Requirement: Features do not choose channels
-A feature that creates a notification MUST NOT pass channels. The set of deliveries MUST come only from the rules above. No notification MUST create an SMS delivery.
+A feature that creates a notification MUST NOT pass channels. The set of deliveries MUST come only from the rules above.
 
 #### Scenario: Join notification by email
 - **WHEN** mail and notification email are enabled and a user joins a project through a join token

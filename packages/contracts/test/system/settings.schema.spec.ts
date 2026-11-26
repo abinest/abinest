@@ -7,6 +7,7 @@ import {
   systemSettingGroupSchema,
   systemSettingPatchSchema,
   systemSettingSecretFields,
+  systemSettingsResponseSchema,
   systemSettingValuesSchema,
 } from "../../src/system/settings.schema";
 
@@ -140,6 +141,53 @@ describe("system settings patch schemas", () => {
     );
     assert.equal(
       systemSettingPatchSchema("auth").safeParse({ sessionTtlDays: null }).success,
+      false,
+    );
+  });
+});
+
+describe("system settings response runtime", () => {
+  const settings = Object.fromEntries(
+    SYSTEM_SETTING_GROUPS.map((group) => [
+      group,
+      {
+        ...systemSettingDefaults(group),
+        ...Object.fromEntries(
+          systemSettingSecretFields(group).map((field: string) => [field, { state: "unset" }]),
+        ),
+      },
+    ]),
+  );
+  const runtime = {
+    version: "1.2.3",
+    nodeEnv: "production",
+    storageEnabled: false,
+    notificationBackend: "in-process",
+    realtimeRedisEnabled: false,
+  };
+  const response = (overrides: Record<string, unknown>) => ({
+    settings,
+    secretsWritable: false,
+    runtime: { ...runtime, ...overrides },
+  });
+
+  it("accepts both notification backends", () => {
+    for (const notificationBackend of ["redis", "in-process"]) {
+      assert.equal(
+        systemSettingsResponseSchema.safeParse(response({ notificationBackend })).success,
+        true,
+        notificationBackend,
+      );
+    }
+  });
+
+  it("rejects an unknown backend and the removed notificationsEnabled flag", () => {
+    assert.equal(
+      systemSettingsResponseSchema.safeParse(response({ notificationBackend: "memory" })).success,
+      false,
+    );
+    assert.equal(
+      systemSettingsResponseSchema.safeParse(response({ notificationsEnabled: true })).success,
       false,
     );
   });

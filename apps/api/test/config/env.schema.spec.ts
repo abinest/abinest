@@ -227,3 +227,32 @@ describe("validateEnv variables moved to system settings", () => {
     error.mockRestore();
   });
 });
+
+describe("validateEnv notifications and Redis", () => {
+  it("ignores a leftover NOTIFICATION_ENABLED, with or without Redis", () => {
+    const env = validateEnv({ ...baseEnv, NOTIFICATION_ENABLED: "true" });
+
+    expect(env).not.toHaveProperty("NOTIFICATION_ENABLED");
+    expect(env.REDIS_URL).toBeUndefined();
+  });
+
+  it("keeps REDIS_URL optional, treating an empty string as unset", () => {
+    expect(validateEnv(baseEnv).REDIS_URL).toBeUndefined();
+    expect(validateEnv({ ...baseEnv, REDIS_URL: "" }).REDIS_URL).toBeUndefined();
+    expect(validateEnv({ ...baseEnv, REDIS_URL: "redis://localhost:6379" }).REDIS_URL).toBe(
+      "redis://localhost:6379",
+    );
+  });
+
+  it("still requires REDIS_URL for the realtime adapter", () => {
+    expect(() => validateEnv({ ...baseEnv, REALTIME_REDIS_ENABLED: "true" })).toThrow(
+      /REDIS_URL is required when REALTIME_REDIS_ENABLED=true/,
+    );
+  });
+
+  it("accepts the SMS flag on its own", () => {
+    expect(
+      validateEnv({ ...baseEnv, NOTIFICATION_SMS_ENABLED: "true" }).NOTIFICATION_SMS_ENABLED,
+    ).toBe(true);
+  });
+});

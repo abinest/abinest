@@ -19,4 +19,10 @@ export class ChannelRegistry {
   get(channel: NotificationChannel): NotificationChannelAdapter | undefined {
     return this.byChannel.get(channel);
   }
+
+  enabledChannels(): NotificationChannel[] {
+    return [...this.byChannel.values()]
+      .filter((adapter) => adapter.isEnabled())
+      .map((adapter) => adapter.channel);
+  }
 }
