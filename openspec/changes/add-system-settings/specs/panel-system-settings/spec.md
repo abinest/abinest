@@ -18,18 +18,22 @@ The panel MUST serve the settings page at `/settings` only to `ADMIN` users. A n
 - **THEN** the panel shows the dashboard and the menu has no Settings entry
 
 ### Requirement: Page is organized in tabs
-The page MUST show the tabs General, Authentication, Email, Plugins, Updates, and About. General MUST hold `general.appName` and `storage.presignExpiresSeconds`. Authentication MUST hold the `auth` group. Email MUST hold the `mail` group and `notifications.emailEnabled`. Plugins MUST hold the `plugins` group. Updates MUST hold `updates.checkEnabled`. The selected tab MUST be reflected in the URL so that a reload keeps it.
+The page MUST show the tabs General, Email, Notifications, Plugins, and About. General MUST hold the `general`, `auth`, and `updates` groups; Email `mail`; Notifications `notifications`; Plugins `plugins`. Each group MUST be introduced by a section title and a short explanation. The selected tab MUST be reflected in the URL so that a reload keeps it.
 
 #### Scenario: Reload keeps tab
 - **WHEN** an admin selects the Email tab and reloads the page
 - **THEN** the Email tab is selected
 
-### Requirement: Each tab saves only its changed fields
-Each editable tab MUST have a Save action that is disabled until a field changes. Save MUST send one patch per changed group with only the changed fields, and MUST block values that the contract schema rejects, showing the locale message before sending. After a successful save, the tab MUST show the values the API returned. A failed save MUST show the translated error code and keep the admin's input.
+### Requirement: Each group saves only its changed fields
+Each settings group MUST have one Save action, disabled until a field of that group changes. Save MUST send one patch with only the changed fields, and MUST block values that the contract schema rejects, showing the locale message before sending. After a successful save, the group MUST show the values the API returned. A failed save MUST show the translated error code and keep the admin's input.
 
 #### Scenario: Unchanged tab
-- **WHEN** an admin opens the Authentication tab without editing
-- **THEN** Save is disabled
+- **WHEN** an admin opens the General tab without editing
+- **THEN** every Save is disabled
+
+#### Scenario: Groups save apart
+- **WHEN** an admin edits the application name and then turns the update check off and saves it
+- **THEN** only the `updates` group is sent and the application name edit stays unsaved
 
 #### Scenario: Server rejection keeps input
 - **WHEN** a save fails with `VALIDATION_FAILED`
@@ -51,7 +55,7 @@ Secret inputs MUST show their state (not set, set, or needs to be entered again)
 - **THEN** the password and registry token inputs are disabled with the encryption key hint
 
 ### Requirement: Email tab can send a test message
-The Email tab MUST offer a Send test email action that is enabled only when the stored `mail.enabled` is `true` and the tab has no unsaved changes. It MUST report success with the recipient address and failure with the translated error code.
+The Email tab MUST offer a Send test email action that is enabled only when the stored `mail.enabled` is `true` and the mail group has no unsaved changes. It MUST report success with the recipient address and failure with the translated error code.
 
 #### Scenario: Unsaved changes
 - **WHEN** an admin edits the SMTP host without saving
@@ -62,7 +66,7 @@ The Email tab MUST offer a Send test email action that is enabled only when the 
 - **THEN** the panel confirms that a message was sent to the admin's address
 
 ### Requirement: Dependent controls explain why they are off
-The notification email toggle MUST be disabled while the stored `mail.enabled` is `false`, and it MUST say that mail has to be enabled first. In-app notifications MUST be described as always on and MUST NOT have a control.
+The Notifications tab MUST hold the notification email toggle. It MUST be disabled while the stored `mail.enabled` is `false`, and it MUST say that mail has to be enabled first. In-app notifications MUST be described as always on and MUST NOT have a control.
 
 #### Scenario: Mail off
 - **WHEN** the stored `mail.enabled` is `false`

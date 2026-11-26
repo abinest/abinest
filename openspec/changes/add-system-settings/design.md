@@ -63,7 +63,7 @@ Resolution parses the stored JSON with the group schema, so fields missing from 
                    |                   entry   | 5. upsert row (updatedById)         |
                    | get(group): sync          | 6. replace Map entry                |
                    v                           | 7. emit system-settings.changed     |
-   SessionService  MailTransport  RegistryClient   UpdateCheck  S3Storage  EmailChannel
+   SessionService  MailTransport  RegistryClient   UpdateCheck   EmailChannel
 ```
 
 `SystemSettingsModule` is `@Global()`. Its service loads every row in `onModuleInit` and keeps resolved, decrypted values in a `Map`. `get(group)` is synchronous. A write updates the database first and then the `Map`. If the upsert throws, memory is untouched.
@@ -79,7 +79,7 @@ After a write the service emits `system-settings.changed` with `{ group }` on th
 - `PluginRegistryClient` clears its index cache on `plugins`. Repo changes already miss the cache because the repo is in the key, but token changes do not.
 - `SmtpMailTransport` closes its transporter on `mail` and builds a new one on the next send.
 
-Consumers without derived state (sessions, update check, presign, appName, email channel) call `get()` when they use the value and do not listen.
+Consumers without derived state (sessions, update check, appName, email channel) call `get()` when they use the value and do not listen.
 
 *Alternative for mail:* compare a fingerprint of the SMTP fields on every send. That works without events, but the event keeps the rebuild in one place and lets the old pool be closed.
 
@@ -113,7 +113,7 @@ The notifications rule (`emailEnabled` needs `mail.enabled`) depends on another 
 
 ### D8. Panel page
 
-`SystemSettingsView.vue` on route `settings` with `meta.requiresRole: "ADMIN"`, plus a Settings destination in the admin section of `UserMenu.vue`. One `useQuery` loads `GET /system/settings`. Each tab owns a form whose initial value is the resolved group. Save computes a diff against that value and sends one `PATCH` per changed group. The General tab can span `general` and `storage`, and the Email tab can span `mail` and `notifications`. Forms validate with the contract patch schemas before sending, following the existing "forms block invalid contract input" pattern. The tab key lives in the route query (`?tab=email`). Naive UI `NTabs`, `NForm`, `NInputNumber`, and `NSwitch` are used, with no custom styling beyond the existing layout tokens.
+`SystemSettingsView.vue` on route `settings` with `meta.requiresRole: "ADMIN"`, plus a Settings destination in the admin section of `UserMenu.vue`. One `useQuery` loads `GET /system/settings`. Tabs are General, Email, Notifications, Plugins, and About. Every settings group owns one form, whose initial value is the resolved group; General holds three of them (`general`, `auth`, `updates`). Each group renders as a section: a title and explanation beside a card, with that form's actions in the card footer. Save computes a diff against that value and sends one `PATCH` with the changed fields. Email (`mail`) and Notifications (`notifications`) are separate tabs. Forms validate with the contract patch schemas before sending, following the existing "forms block invalid contract input" pattern. The tab key lives in the route query (`?tab=email`). Naive UI `NTabs`, `NForm`, `NInputNumber`, and `NSwitch` are used, with no custom styling beyond the existing layout tokens.
 
 ### D9. Notifications always on, delivered by queue or in-process
 
@@ -152,11 +152,11 @@ The notifications rule (`emailEnabled` needs `mail.enabled`) depends on another 
 - [Upgrading silently turns off mail and drops a private registry token] → Accepted as a breaking change. The release notes and the `abinest/docs` upgrade page say which tabs to fill in. Mail was already off by default, so only instances that configured SMTP are affected.
 - [The snapshot goes stale on a second API replica] → One replica is the supported topology. If scaling out is added later, the change event can be fanned out over the optional Redis adapter. Recorded as a non-goal.
 - [Decrypted secrets live in process memory] → Same exposure as the env vars they replace. They are never serialised into responses or logs, and the redacted shape is built without them.
-- [Lowering session TTLs does not shorten existing sessions] → Existing `expiresAt` values are kept. New logins and the next idle slide use the new values. The Authentication tab says so.
+- [Lowering session TTLs does not shorten existing sessions] → Existing `expiresAt` values are kept. New logins and the next idle slide use the new values. The session fields say so.
 - [Losing `SETTINGS_ENCRYPTION_KEY` makes secrets unreadable] → Reads keep working and report `unreadable`. The panel asks for re-entry. No data loss beyond the secret itself.
 - [In-process delivery has no retries, and a delivery in flight when the API stops stays `PENDING`] → Accepted: in-app notifications are stored before any delivery, so nothing is lost for the inbox. Email on an instance that needs retries and durability should set `REDIS_URL`. About shows which backend is active.
 - [An instance that sets `REDIS_URL` only for the realtime adapter now also starts the notification worker] → One more idle Redis connection. Accepted, because the alternative is a second flag that has to agree with `REDIS_URL`.
-- [Every mention and join can now trigger an email when email delivery is on, which an admin may not expect] → The toggle is off by default and sits on the Email tab next to the SMTP settings, with its dependency on mail stated.
+- [Every mention and join can now trigger an email when email delivery is on, which an admin may not expect] → The toggle is off by default and sits on the Notifications tab, with its dependency on mail stated.
 - [`add-update-check` is not archived yet] → This change modifies its `system-update-check` delta. Archive `add-update-check` first, then this change.
 
 ## Migration Plan

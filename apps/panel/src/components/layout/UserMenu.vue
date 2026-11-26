@@ -9,6 +9,7 @@ import {
   LogOutIcon,
   PuzzleIcon,
   SettingsIcon,
+  SlidersHorizontalIcon,
   UserIcon,
   UsersIcon,
 } from "@lucide/vue";
@@ -141,6 +142,9 @@ const activeMenuKey = computed(() => {
   }
   if (pluginsSelected.value) {
     return "plugins";
+  }
+  if (route.name === "settings") {
+    return "settings";
   }
   return null;
 });
@@ -322,6 +326,7 @@ const options = computed<DropdownOption[]>(() => {
       children: [
         destination("users", t("nav.users"), UsersIcon),
         destination("plugins", t("nav.plugins"), PuzzleIcon),
+        destination("settings", t("nav.settings"), SlidersHorizontalIcon),
       ],
     });
   }
@@ -399,7 +404,8 @@ function onSelect(key: string): void {
     key === "projects" ||
     key === "time" ||
     key === "users" ||
-    key === "plugins"
+    key === "plugins" ||
+    key === "settings"
   ) {
     void router.push({ name: key });
     emit("navigate");

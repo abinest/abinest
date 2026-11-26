@@ -26,7 +26,6 @@ tests {
       "notifications",
       "plugins",
       "updates",
-      "storage",
     ]);
     expect(["unset", "set", "unreadable"]).to.include(body.settings.mail.password.state);
     expect(body.settings.plugins.registryToken).to.have.property("state");

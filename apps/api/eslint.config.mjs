@@ -3,7 +3,8 @@ import globals from "globals";
 
 /** API (NestJS) ESLint config — shared base + Node/Jest globals. */
 export default [
-  { ignores: ["eslint.config.mjs", "dist/**"] },
+  // `data/` is runtime state (installed plugins), not source.
+  { ignores: ["eslint.config.mjs", "dist/**", "data/**"] },
   ...base,
   {
     name: "api/nest",

@@ -29,7 +29,6 @@ describe("system settings registry", () => {
       "mail",
       "notifications",
       "plugins",
-      "storage",
       "updates",
     ]);
     assert.equal(systemSettingGroupSchema.safeParse("theme").success, false);
@@ -52,7 +51,6 @@ describe("system settings registry", () => {
       registryCacheTtlSeconds: 300,
     });
     assert.deepEqual(systemSettingDefaults("updates"), { checkEnabled: true });
-    assert.deepEqual(systemSettingDefaults("storage"), { presignExpiresSeconds: 900 });
     for (const group of SYSTEM_SETTING_GROUPS) {
       assert.equal(valid(group, {}), true, group);
     }
@@ -104,13 +102,6 @@ describe("system settings validation bounds", () => {
     assert.equal(valid("plugins", { registryRepo: "acme/registry" }), true);
     assert.equal(valid("plugins", { registryCacheTtlSeconds: 0 }), true);
     assert.equal(valid("plugins", { registryCacheTtlSeconds: -1 }), false);
-  });
-
-  it("storage presign lifetime is 60 to 604800", () => {
-    assert.equal(valid("storage", { presignExpiresSeconds: 59 }), false);
-    assert.equal(valid("storage", { presignExpiresSeconds: 60 }), true);
-    assert.equal(valid("storage", { presignExpiresSeconds: 604_800 }), true);
-    assert.equal(valid("storage", { presignExpiresSeconds: 700_000 }), false);
   });
 
   it("rejects unknown fields on the full schema", () => {

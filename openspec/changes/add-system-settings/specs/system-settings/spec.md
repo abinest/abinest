@@ -22,7 +22,7 @@ The Prisma schema MUST add a `SystemSetting` model mapped to `system_settings` w
 - **THEN** the row remains and its `updatedById` is `null`
 
 ### Requirement: The group set is closed
-The settings keys MUST be exactly `general`, `auth`, `mail`, `notifications`, `plugins`, `updates`, and `storage`. The API MUST NOT read or write any other key.
+The settings keys MUST be exactly `general`, `auth`, `mail`, `notifications`, `plugins`, and `updates`. The API MUST NOT read or write any other key.
 
 #### Scenario: Unknown group on write
 - **WHEN** an admin sends `PATCH /system/settings/theme`
@@ -88,13 +88,6 @@ A group without a stored row MUST resolve to its defaults. A stored row that lac
 #### Scenario: Default on
 - **WHEN** no `updates` row is stored
 - **THEN** `updates.checkEnabled` resolves to `true`
-
-### Requirement: Storage group
-`storage` MUST have `presignExpiresSeconds`, an integer from 60 to 604800 that defaults to `900`. Generated presigned URLs MUST use the resolved value unless the caller passes its own lifetime.
-
-#### Scenario: Above the S3 maximum
-- **WHEN** an admin patches `storage` with `presignExpiresSeconds` `700000`
-- **THEN** the system responds with `422` and `VALIDATION_FAILED`
 
 ### Requirement: Notification email requires mail
 Setting `notifications.emailEnabled` to `true` MUST be rejected with `422` and `VALIDATION_FAILED` unless the resolved `mail.enabled` is `true`. Turning `mail.enabled` off while `notifications.emailEnabled` is `true` MUST be allowed, and notification email then stops until mail is enabled again.

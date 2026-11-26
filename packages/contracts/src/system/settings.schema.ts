@@ -109,12 +109,6 @@ export const SYSTEM_SETTINGS = {
     defaults: { checkEnabled: true },
     secrets: [],
   }),
-  storage: defineGroup({
-    // 604800 s (7 days) is the S3 presign maximum.
-    fields: z.object({ presignExpiresSeconds: z.number().int().min(60).max(604_800) }).strict(),
-    defaults: { presignExpiresSeconds: 900 },
-    secrets: [],
-  }),
 } as const;
 
 type Registry = typeof SYSTEM_SETTINGS;
@@ -207,7 +201,6 @@ export const systemSettingsSchema = z
     notifications: resolvedGroupSchema("notifications"),
     plugins: resolvedGroupSchema("plugins"),
     updates: resolvedGroupSchema("updates"),
-    storage: resolvedGroupSchema("storage"),
   })
   .strict();
 

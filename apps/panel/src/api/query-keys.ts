@@ -24,6 +24,7 @@ export const queryKeys = {
   preferences: ["preferences"] as const,
   system: {
     update: ["system", "update"] as const,
+    settings: ["system", "settings"] as const,
   },
   notifications: {
     all: ["notifications"] as const,

@@ -30,7 +30,9 @@ export class CsrfGuard implements CanActivate {
       });
     }
 
-    const cookieValue = req.cookies?.[CSRF_COOKIE] as string | undefined;
+    // Typed as always present, but undefined on a request cookie-parser never saw.
+    const cookies = req.cookies as Partial<Record<string, string>> | undefined;
+    const cookieValue = cookies?.[CSRF_COOKIE];
     const headerRaw = req.headers[CSRF_HEADER];
     const headerValue = Array.isArray(headerRaw) ? headerRaw[0] : headerRaw;
 

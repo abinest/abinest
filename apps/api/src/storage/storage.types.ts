@@ -64,26 +64,6 @@ export interface ListObjectsResult {
   hasMore: boolean;
 }
 
-export interface PresignedUploadInput {
-  key: string;
-  contentType?: string;
-  /** Overrides the configured default lifetime. */
-  expiresInSeconds?: number;
-}
-
-export interface PresignedDownloadInput {
-  key: string;
-  expiresInSeconds?: number;
-  /** Forces a download with this filename (sets `Content-Disposition`). */
-  downloadFilename?: string;
-}
-
-export interface PresignedUrl {
-  url: string;
-  /** Absolute expiry time of the signed URL. */
-  expiresAt: Date;
-}
-
 /**
  * Backend-agnostic storage contract. Implemented today by `S3StorageService`
  * against any S3-compatible backend (MinIO / RustFS / AWS S3). Consumers inject
@@ -114,15 +94,9 @@ export interface StorageService {
   /** Lists objects under a prefix, cursor-paginated. */
   listObjects(input?: ListObjectsInput): Promise<ListObjectsResult>;
 
-  /** Creates a presigned URL a client can PUT to directly. */
-  createPresignedUploadUrl(input: PresignedUploadInput): Promise<PresignedUrl>;
-
-  /** Creates a presigned URL a client can GET from directly. */
-  createPresignedDownloadUrl(input: PresignedDownloadInput): Promise<PresignedUrl>;
-
   /**
    * Builds a direct public URL for a key when a public/CDN base is configured;
-   * returns `undefined` for private buckets (use a presigned URL instead).
+   * returns `undefined` for private buckets.
    */
   publicUrl(key: string): string | undefined;
 }

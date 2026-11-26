@@ -12,21 +12,16 @@ import {
   type GetObjectCommandOutput,
   type HeadObjectCommandOutput,
 } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 import { AppConfigService, type StorageConfig } from "../config/app-config.service";
-import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 import {
   type GetObjectResult,
   type ListObjectsInput,
   type ListObjectsResult,
   type ObjectMetadata,
-  type PresignedDownloadInput,
-  type PresignedUploadInput,
-  type PresignedUrl,
   type PutObjectInput,
   type StorageService,
   type StoredObject,
@@ -46,10 +41,7 @@ export class S3StorageService implements StorageService, OnModuleDestroy {
   private readonly config: StorageConfig;
   private readonly client: S3Client;
 
-  constructor(
-    appConfig: AppConfigService,
-    private readonly settings: SystemSettingsService,
-  ) {
+  constructor(appConfig: AppConfigService) {
     this.config = appConfig.storage;
     this.client = new S3Client({
       endpoint: this.config.endpoint,
@@ -177,28 +169,6 @@ export class S3StorageService implements StorageService, OnModuleDestroy {
     };
   }
 
-  async createPresignedUploadUrl(input: PresignedUploadInput): Promise<PresignedUrl> {
-    const expiresIn = input.expiresInSeconds ?? this.settings.get("storage").presignExpiresSeconds;
-    const command = new PutObjectCommand({
-      Bucket: this.config.bucket,
-      Key: input.key,
-      ContentType: input.contentType,
-    });
-    return this.presign(command, expiresIn, `presign upload ${input.key}`);
-  }
-
-  async createPresignedDownloadUrl(input: PresignedDownloadInput): Promise<PresignedUrl> {
-    const expiresIn = input.expiresInSeconds ?? this.settings.get("storage").presignExpiresSeconds;
-    const command = new GetObjectCommand({
-      Bucket: this.config.bucket,
-      Key: input.key,
-      ResponseContentDisposition: input.downloadFilename
-        ? `attachment; filename="${input.downloadFilename}"`
-        : undefined,
-    });
-    return this.presign(command, expiresIn, `presign download ${input.key}`);
-  }
-
   publicUrl(key: string): string | undefined {
     if (!this.config.publicUrl) {
       return undefined;
@@ -206,19 +176,6 @@ export class S3StorageService implements StorageService, OnModuleDestroy {
     const base = this.config.publicUrl.replace(/\/+$/, "");
     const path = key.split("/").map(encodeURIComponent).join("/");
     return `${base}/${path}`;
-  }
-
-  private async presign(
-    command: GetObjectCommand | PutObjectCommand,
-    expiresIn: number,
-    operation: string,
-  ): Promise<PresignedUrl> {
-    try {
-      const url = await getSignedUrl(this.client, command, { expiresIn });
-      return { url, expiresAt: new Date(Date.now() + expiresIn * 1000) };
-    } catch (error) {
-      throw this.operationFailed(operation, error);
-    }
   }
 
   /** Runs an S3 call, mapping not-found and transport errors to AppException. */

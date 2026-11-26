@@ -29,6 +29,8 @@ export default tseslint.config(
       },
     },
     rules: {
+      // vue-tsc already reports undefined names, with the DOM types ESLint does not know.
+      "no-undef": "off",
       "vue/multi-word-component-names": "off",
       "vue/component-name-in-template-casing": ["error", "PascalCase"],
       "vue/component-api-style": ["error", ["script-setup"]],

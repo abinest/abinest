@@ -9,6 +9,8 @@ import { type ImageProcessService } from "../../src/image-process/image-process.
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { type StorageService } from "../../src/storage/storage.types";
 
+import type * as Argon2 from "argon2";
+
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
 }));
@@ -168,7 +170,7 @@ describe("AuthService profile", () => {
     prisma.user.findUnique.mockResolvedValue(userRow);
     sessions.create.mockResolvedValue({ rawToken: "raw-sid", sessionId: "sess-1" });
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest spy on CJS export
-    const argon2 = require("argon2") as typeof import("argon2");
+    const argon2 = require("argon2") as typeof Argon2;
     const verifyMock = jest.spyOn(argon2, "verify").mockResolvedValue(true);
 
     const issued = await service.login(
@@ -250,7 +252,7 @@ describe("AuthService changePassword", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest spy on CJS export
-    const argon2 = require("argon2") as typeof import("argon2");
+    const argon2 = require("argon2") as typeof Argon2;
     verifyMock = jest.spyOn(argon2, "verify");
     hashMock = jest.spyOn(argon2, "hash").mockResolvedValue("new-hash");
     prisma.user.findUnique.mockResolvedValue({ ...userRow, passwordHash: "old-hash" });
