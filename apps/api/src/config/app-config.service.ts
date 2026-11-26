@@ -7,16 +7,29 @@ import { findPackageRoot } from "../plugins/host-versions";
 
 import { type Env } from "./env.schema";
 
-/** Resolved, typed storage configuration for the S3-compatible backend. */
-export interface StorageConfig {
+export interface FsStorageConfig {
+  driver: "fs";
+  dir: string;
+}
+
+export interface S3StorageConfig {
+  driver: "s3";
   endpoint: string;
   region: string;
   accessKeyId: string;
   secretAccessKey: string;
   bucket: string;
   forcePathStyle: boolean;
-  publicUrl?: string;
 }
+
+export type StorageConfig = FsStorageConfig | S3StorageConfig;
+
+const S3_CONNECTION_VARS = [
+  "STORAGE_ENDPOINT",
+  "STORAGE_BUCKET",
+  "STORAGE_ACCESS_KEY_ID",
+  "STORAGE_SECRET_ACCESS_KEY",
+] as const;
 
 /** Resolved limits applied to every plugin worker. */
 export interface PluginWorkerConfig {
@@ -78,26 +91,33 @@ export class AppConfigService {
     return this.config.get("ADMIN_PASSWORD", { infer: true });
   }
 
-  get storageEnabled(): boolean {
-    return this.config.get("STORAGE_ENABLED", { infer: true });
+  get storageDriver(): Env["STORAGE_DRIVER"] {
+    return this.config.get("STORAGE_DRIVER", { infer: true });
   }
 
   get storage(): StorageConfig {
-    this.assertEnabled(this.storageEnabled, "Storage");
+    if (this.storageDriver === "fs") {
+      return { driver: "fs", dir: this.storageDir };
+    }
     const endpoint = this.config.get("STORAGE_ENDPOINT", { infer: true });
     const accessKeyId = this.config.get("STORAGE_ACCESS_KEY_ID", { infer: true });
     const secretAccessKey = this.config.get("STORAGE_SECRET_ACCESS_KEY", { infer: true });
     const bucket = this.config.get("STORAGE_BUCKET", { infer: true });
-    // Guaranteed by env schema when STORAGE_ENABLED=true.
+    // Guaranteed by env schema when STORAGE_DRIVER=s3.
     return {
+      driver: "s3",
       endpoint: endpoint!,
       region: this.config.get("STORAGE_REGION", { infer: true }),
       accessKeyId: accessKeyId!,
       secretAccessKey: secretAccessKey!,
       bucket: bucket!,
       forcePathStyle: this.config.get("STORAGE_FORCE_PATH_STYLE", { infer: true }),
-      publicUrl: this.config.get("STORAGE_PUBLIC_URL", { infer: true }),
     };
+  }
+
+  /** Names only, because the result is logged and some of these values are secrets. */
+  get setS3VariableNames(): string[] {
+    return S3_CONNECTION_VARS.filter((name) => Boolean(this.config.get(name, { infer: true })));
   }
 
   /** Optional. When set, notification deliveries run through a BullMQ queue on this server. */
@@ -130,6 +150,14 @@ export class AppConfigService {
       return resolve(override);
     }
     return join(findPackageRoot(__dirname, "@abinest/api"), "data", "plugins");
+  }
+
+  private get storageDir(): string {
+    const override = this.config.get("STORAGE_DIR", { infer: true });
+    if (override) {
+      return resolve(override);
+    }
+    return join(findPackageRoot(__dirname, "@abinest/api"), "data", "storage");
   }
 
   get pluginsWatch(): boolean {

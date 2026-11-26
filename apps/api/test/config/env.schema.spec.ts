@@ -256,3 +256,68 @@ describe("validateEnv notifications and Redis", () => {
     ).toBe(true);
   });
 });
+
+describe("validateEnv storage driver", () => {
+  const s3Env = {
+    STORAGE_DRIVER: "s3",
+    STORAGE_ENDPOINT: "http://localhost:9000",
+    STORAGE_ACCESS_KEY_ID: "access",
+    STORAGE_SECRET_ACCESS_KEY: "secret",
+    STORAGE_BUCKET: "uploads",
+  };
+
+  it("defaults to fs, treating an empty string as unset", () => {
+    expect(validateEnv(baseEnv).STORAGE_DRIVER).toBe("fs");
+    expect(validateEnv({ ...baseEnv, STORAGE_DRIVER: "" }).STORAGE_DRIVER).toBe("fs");
+  });
+
+  it("rejects an unknown driver", () => {
+    expect(() => validateEnv({ ...baseEnv, STORAGE_DRIVER: "gcs" })).toThrow(/STORAGE_DRIVER/);
+  });
+
+  it("accepts fs without any S3 variable", () => {
+    const env = validateEnv({ ...baseEnv, STORAGE_DRIVER: "fs" });
+
+    expect(env.STORAGE_BUCKET).toBeUndefined();
+    expect(env.STORAGE_DIR).toBeUndefined();
+  });
+
+  it("accepts a STORAGE_DIR override", () => {
+    expect(validateEnv({ ...baseEnv, STORAGE_DIR: "/srv/abinest" }).STORAGE_DIR).toBe(
+      "/srv/abinest",
+    );
+  });
+
+  it("accepts s3 with every connection variable", () => {
+    const env = validateEnv({ ...baseEnv, ...s3Env });
+
+    expect(env.STORAGE_DRIVER).toBe("s3");
+    expect(env.STORAGE_REGION).toBe("us-east-1");
+    expect(env.STORAGE_FORCE_PATH_STYLE).toBe(true);
+  });
+
+  it("requires each S3 connection variable when the driver is s3", () => {
+    expect(() => validateEnv({ ...baseEnv, ...s3Env, STORAGE_BUCKET: "" })).toThrow(
+      /STORAGE_BUCKET is required when STORAGE_DRIVER=s3/,
+    );
+    expect(() => validateEnv({ ...baseEnv, STORAGE_DRIVER: "s3" })).toThrow(
+      /STORAGE_ENDPOINT[\s\S]*STORAGE_ACCESS_KEY_ID[\s\S]*STORAGE_SECRET_ACCESS_KEY[\s\S]*STORAGE_BUCKET/,
+    );
+  });
+
+  it("ignores leftover STORAGE_ENABLED and STORAGE_PUBLIC_URL without logging", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const leftovers = { STORAGE_ENABLED: "maybe", STORAGE_PUBLIC_URL: "not-a-url" };
+
+    const env = validateEnv({ ...baseEnv, ...leftovers });
+
+    expect(env).not.toHaveProperty("STORAGE_ENABLED");
+    expect(env).not.toHaveProperty("STORAGE_PUBLIC_URL");
+    expect(env.STORAGE_DRIVER).toBe("fs");
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    warn.mockRestore();
+    error.mockRestore();
+  });
+});

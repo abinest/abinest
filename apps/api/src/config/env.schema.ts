@@ -16,9 +16,6 @@ function emptyToUndefined(value: unknown): unknown {
 /**
  * Runtime environment schema. Parsed once at boot; the app fails fast on any
  * invalid/missing variable so misconfiguration never reaches request handling.
- *
- * Storage is opt-in (`STORAGE_ENABLED`, default false). Its vars are only required when the
- * flag is true.
  */
 export const envSchema = z
   .object({
@@ -53,8 +50,9 @@ export const envSchema = z
           .filter(Boolean),
       ),
 
-    // Storage — S3-compatible (MinIO / RustFS / AWS S3). Required when STORAGE_ENABLED.
-    STORAGE_ENABLED: boolFromEnv("false"),
+    STORAGE_DRIVER: z.preprocess(emptyToUndefined, z.enum(["fs", "s3"]).default("fs")),
+    // No default here: it is resolved from the package root in AppConfigService.
+    STORAGE_DIR: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     STORAGE_ENDPOINT: z.preprocess(emptyToUndefined, z.string().url().optional()),
     STORAGE_REGION: z.string().min(1).default("us-east-1"),
     STORAGE_ACCESS_KEY_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
@@ -65,8 +63,6 @@ export const envSchema = z
       .enum(["true", "false"])
       .default("true")
       .transform((value) => value === "true"),
-    // Optional public/CDN base URL for building direct object links.
-    STORAGE_PUBLIC_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
 
     // Redis — optional. When set, notification deliveries use a BullMQ queue with retries;
     // also required by the optional Socket.IO adapter.
@@ -116,34 +112,21 @@ export const envSchema = z
       });
     }
 
-    if (env.STORAGE_ENABLED) {
-      if (!env.STORAGE_ENDPOINT) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["STORAGE_ENDPOINT"],
-          message: "STORAGE_ENDPOINT is required when STORAGE_ENABLED=true",
-        });
-      }
-      if (!env.STORAGE_ACCESS_KEY_ID) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["STORAGE_ACCESS_KEY_ID"],
-          message: "STORAGE_ACCESS_KEY_ID is required when STORAGE_ENABLED=true",
-        });
-      }
-      if (!env.STORAGE_SECRET_ACCESS_KEY) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["STORAGE_SECRET_ACCESS_KEY"],
-          message: "STORAGE_SECRET_ACCESS_KEY is required when STORAGE_ENABLED=true",
-        });
-      }
-      if (!env.STORAGE_BUCKET) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["STORAGE_BUCKET"],
-          message: "STORAGE_BUCKET is required when STORAGE_ENABLED=true",
-        });
+    if (env.STORAGE_DRIVER === "s3") {
+      const required = [
+        "STORAGE_ENDPOINT",
+        "STORAGE_ACCESS_KEY_ID",
+        "STORAGE_SECRET_ACCESS_KEY",
+        "STORAGE_BUCKET",
+      ] as const;
+      for (const name of required) {
+        if (!env[name]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name],
+            message: `${name} is required when STORAGE_DRIVER=s3`,
+          });
+        }
       }
     }
 
