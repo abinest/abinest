@@ -39,13 +39,17 @@ export class RegisterDto extends createZodDto(registerSchema) {}
 
 - Config is a Zod schema parsed once at boot (fail-fast, `src/config/env.schema.ts`). Read config
   only through the typed `AppConfigService`; never touch `process.env` elsewhere (exception:
-  `AppModule` / feature modules may gate imports with `process.env.*_ENABLED === "true"` so
+  `AppModule` / feature modules may gate imports on `process.env`, either
+  `process.env.*_ENABLED === "true"` or, in `NotificationModule`, a non-empty `REDIS_URL`, so
   providers are never constructed when a feature is off).
-- Storage and mail are opt-in (`STORAGE_ENABLED` / `MAIL_ENABLED`, default false). Feature env
-  vars are required only when enabled. `NotificationModule` always loads. When
-  `NOTIFICATION_ENABLED` is false, `NotificationService` does no work and logs that notifications
-  are disabled; the BullMQ worker and Redis stay unwired. `NOTIFICATION_EMAIL_ENABLED` requires
-  both `NOTIFICATION_ENABLED` and `MAIL_ENABLED`.
+- Storage is opt-in (`STORAGE_ENABLED`, default false). Feature env vars are required only when
+  enabled.
+- Settings an admin changes at runtime are not env vars. They live in the system settings groups
+  (registry in `@abinest/contracts`, read through `SystemSettingsService`, never cached by a
+  consumer past a `system-settings.changed` event).
+- `MailModule` and `NotificationModule` always load. Mail and email notifications are switched by
+  the `mail` and `notifications` settings groups. In-app notifications are always on; `REDIS_URL`
+  only selects the delivery backend (BullMQ queue with retries, otherwise in-process once).
 
 ## Error handling
 - Errors surface through a single global exception filter — no ad-hoc error responses in

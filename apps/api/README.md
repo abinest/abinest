@@ -5,7 +5,7 @@ The abinest API. It holds the data and the rules, serves the panel, pushes live 
 - NestJS with Zod validation and RFC 7807 `problem+json` errors, using the shared `ErrorCode` from `@abinest/contracts`.
 - PostgreSQL through Prisma.
 - Session cookie authentication with CSRF protection. Platform roles are `USER` and `ADMIN`.
-- Optional storage (S3-compatible), mail (SMTP) and notifications (Redis and BullMQ), each switched on by an environment flag.
+- In-app notifications, optionally emailed, delivered through a BullMQ queue when Redis is configured. Mail (SMTP) is set up in the panel, and S3-compatible storage is switched on by an environment flag.
 - A plugin host that runs each plugin in its own worker thread.
 
 ## Develop

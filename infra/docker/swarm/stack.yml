@@ -38,12 +38,12 @@ services:
       PORT: "3000"
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
-      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
-      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-12}
+      # Encrypts secret settings (SMTP password, plugin registry token). Without it they cannot be saved.
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      # Opt-in features (default false). When enabled, API Zod requires the matching vars.
+      # Storage is opt-in (default false). When enabled, the API requires the matching vars.
       STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
@@ -52,26 +52,10 @@ services:
       STORAGE_BUCKET: ${STORAGE_BUCKET:-}
       STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
       STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
-      STORAGE_PRESIGN_EXPIRES_SECONDS: ${STORAGE_PRESIGN_EXPIRES_SECONDS:-900}
-      MAIL_ENABLED: ${MAIL_ENABLED:-false}
-      MAIL_HOST: ${MAIL_HOST:-}
-      MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_SECURE: ${MAIL_SECURE:-false}
-      MAIL_USER: ${MAIL_USER:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM: ${MAIL_FROM:-abinest <noreply@example.com>}
-      MAIL_APP_NAME: ${MAIL_APP_NAME:-abinest}
-      NOTIFICATION_ENABLED: ${NOTIFICATION_ENABLED:-false}
+      # Notifications are always on. Set REDIS_URL to deliver them through a queue with retries.
       REDIS_URL: ${REDIS_URL:-}
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
-      NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
       NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
-      # Plugin registry. The token is only needed while plugin repositories are private.
-      PLUGIN_REGISTRY_REPO: ${PLUGIN_REGISTRY_REPO:-abinest/plugin-registry}
-      PLUGIN_REGISTRY_TOKEN: ${PLUGIN_REGISTRY_TOKEN:-}
-      PLUGIN_REGISTRY_CACHE_TTL_SECONDS: ${PLUGIN_REGISTRY_CACHE_TTL_SECONDS:-300}
-      # Admin update banner; set false for air-gapped installs or forks.
-      UPDATE_CHECK_ENABLED: ${UPDATE_CHECK_ENABLED:-true}
       # Keep false while replicas=1. If you scale api, set true and migrate out-of-band.
       skip_migration: "false"
     volumes:

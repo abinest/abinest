@@ -10,7 +10,7 @@
 #   REDIS_URL="redis://localhost:6379"
 #   STORAGE_ENDPOINT="http://localhost:9000"  STORAGE_ACCESS_KEY_ID / SECRET = rustfsadmin
 #   STORAGE_BUCKET="app-uploads"
-#   MAIL_HOST="localhost"  MAIL_PORT="1025"
+#   Mail has no env values: in the panel, Settings > Email, use host localhost and port 1025.
 #
 # Data lives in .data/ at the repo root (gitignored); paths below are relative to this file.
 # Ports bind to 127.0.0.1 only; override with the *_PORT variables when one is taken.
