@@ -17,6 +17,7 @@ import { Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 import { AppConfigService, type StorageConfig } from "../config/app-config.service";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 import {
   type GetObjectResult,
@@ -45,7 +46,10 @@ export class S3StorageService implements StorageService, OnModuleDestroy {
   private readonly config: StorageConfig;
   private readonly client: S3Client;
 
-  constructor(appConfig: AppConfigService) {
+  constructor(
+    appConfig: AppConfigService,
+    private readonly settings: SystemSettingsService,
+  ) {
     this.config = appConfig.storage;
     this.client = new S3Client({
       endpoint: this.config.endpoint,
@@ -174,7 +178,7 @@ export class S3StorageService implements StorageService, OnModuleDestroy {
   }
 
   async createPresignedUploadUrl(input: PresignedUploadInput): Promise<PresignedUrl> {
-    const expiresIn = input.expiresInSeconds ?? this.config.presignExpiresSeconds;
+    const expiresIn = input.expiresInSeconds ?? this.settings.get("storage").presignExpiresSeconds;
     const command = new PutObjectCommand({
       Bucket: this.config.bucket,
       Key: input.key,
@@ -184,7 +188,7 @@ export class S3StorageService implements StorageService, OnModuleDestroy {
   }
 
   async createPresignedDownloadUrl(input: PresignedDownloadInput): Promise<PresignedUrl> {
-    const expiresIn = input.expiresInSeconds ?? this.config.presignExpiresSeconds;
+    const expiresIn = input.expiresInSeconds ?? this.settings.get("storage").presignExpiresSeconds;
     const command = new GetObjectCommand({
       Bucket: this.config.bucket,
       Key: input.key,

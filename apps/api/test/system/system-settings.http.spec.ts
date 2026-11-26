@@ -12,8 +12,10 @@ import { CsrfGuard } from "../../src/auth/guards/csrf.guard";
 import { RolesGuard } from "../../src/auth/guards/roles.guard";
 import { SessionGuard } from "../../src/auth/guards/session.guard";
 import { SessionService } from "../../src/auth/session.service";
+import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { MailService } from "../../src/mail/mail.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { SystemSettingsController } from "../../src/system/system-settings.controller";
 import { SYSTEM_CORE_VERSION } from "../../src/system/update-check.service";
@@ -29,6 +31,7 @@ describe("system settings HTTP", () => {
 
   const sessions = { authenticate: jest.fn() };
   const upsert = jest.fn(async () => ({}));
+  const mail = { sendTemplate: jest.fn(async () => undefined) };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -56,6 +59,7 @@ describe("system settings HTTP", () => {
           useValue: { systemSetting: { findMany: async () => [], upsert } },
         },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: MailService, useValue: mail },
         { provide: SYSTEM_CORE_VERSION, useValue: "1.2.3" },
         SettingsCipher,
         SystemSettingsService,
@@ -80,6 +84,11 @@ describe("system settings HTTP", () => {
 
   function server() {
     return request(app.getHttpServer() as never);
+  }
+
+  function post(path: string) {
+    const csrf = createCsrfToken(SECRET);
+    return server().post(path).set("Cookie", `sid=raw; csrf=${csrf}`).set("X-CSRF-Token", csrf);
   }
 
   function patch(path: string) {
@@ -148,5 +157,55 @@ describe("system settings HTTP", () => {
 
     expect(res.status).toBe(404);
     expect((res.body as { code?: string }).code).toBe(ErrorCode.NOT_FOUND);
+  });
+
+  describe("POST /system/settings/mail/test", () => {
+    it("sends the fixed test message to the caller only and answers 204", async () => {
+      sessions.authenticate.mockResolvedValue(ADMIN);
+
+      const res = await post("/api/v1/system/settings/mail/test").send({ to: "x@evil.example" });
+
+      expect(res.status).toBe(204);
+      expect(mail.sendTemplate).toHaveBeenCalledWith({
+        to: "admin@example.com",
+        template: "system-test",
+        vars: {},
+      });
+    });
+
+    it("answers 422 MAIL_DISABLED while mail is off", async () => {
+      sessions.authenticate.mockResolvedValue(ADMIN);
+      mail.sendTemplate.mockRejectedValueOnce(new AppException(ErrorCode.MAIL_DISABLED));
+
+      const res = await post("/api/v1/system/settings/mail/test");
+
+      expect(res.status).toBe(422);
+      expect((res.body as { code?: string }).code).toBe(ErrorCode.MAIL_DISABLED);
+    });
+
+    it("answers 502 MAIL_SEND_FAILED without leaking the cause", async () => {
+      sessions.authenticate.mockResolvedValue(ADMIN);
+      mail.sendTemplate.mockRejectedValueOnce(
+        new AppException(ErrorCode.MAIL_SEND_FAILED, {
+          detail: "Failed to send email.",
+          cause: new Error("535 auth failed for mailer:hunter2-long"),
+        }),
+      );
+
+      const res = await post("/api/v1/system/settings/mail/test");
+
+      expect(res.status).toBe(502);
+      expect((res.body as { code?: string }).code).toBe(ErrorCode.MAIL_SEND_FAILED);
+      expect(JSON.stringify(res.body)).not.toContain("hunter2-long");
+    });
+
+    it("rejects a regular user with 403 and sends nothing", async () => {
+      sessions.authenticate.mockResolvedValue(USER);
+
+      const res = await post("/api/v1/system/settings/mail/test");
+
+      expect(res.status).toBe(403);
+      expect(mail.sendTemplate).not.toHaveBeenCalled();
+    });
   });
 });

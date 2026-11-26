@@ -9,6 +9,7 @@ See proposal.md (Why). Constraints from the current code:
 - `SmtpMailTransport` and `S3StorageService` copy their config in the constructor. The nodemailer transporter is created once.
 - `PluginRegistryClient` caches the index under `plugin-registry:<repo>:<kind>`, so a repo change already misses the cache, but a token change does not.
 - `PrismaModule` and `AppConfigModule` are `@Global()`. `EventEmitterModule` is loaded and `@OnEvent` is already used.
+- `NotificationService.notify()` stores the notification and one delivery row per channel, then enqueues one BullMQ job per delivery. `NotificationModule` wires BullMQ only when `NOTIFICATION_ENABLED` is set, and `notify()` and the list calls no-op without it. The in-app channel does nothing on send (the row is the notification) and the panel polls the list every 60 seconds, so in-app delivery needs neither Redis nor a worker. `MentionNotifier` and `ProjectNotifier` pass `channels: [in_app]` and tolerate `NOTIFICATION_QUEUE_FAILED`.
 - DTOs use `createZodDto(schema)` from `nestjs-zod`, which takes one fixed schema per route.
 - `SystemController` (`/system`, `@Roles("ADMIN")`) exists from `add-update-check`.
 - Swarm and Compose run the API with `replicas: 1`.
@@ -84,7 +85,7 @@ Consumers without derived state (sessions, update check, presign, appName, email
 
 ### D5. Mail always loaded
 
-`MailModule` is imported unconditionally, and `NotificationModule` always registers `EmailChannel`. `MailService.send` checks `get("mail").enabled` and throws `MAIL_DISABLED` before touching the transport. `SmtpMailTransport` builds its nodemailer transporter lazily. `EmailChannel.isEnabled()` returns `notificationEnabled (env) && notifications.emailEnabled && mail.enabled`. The BullMQ wiring in `NotificationModule` stays gated by `NOTIFICATION_ENABLED`, because it is infrastructure.
+`MailModule` is imported unconditionally, and `NotificationModule` always registers `EmailChannel`. `MailService.send` checks `get("mail").enabled` and throws `MAIL_DISABLED` before touching the transport. `SmtpMailTransport` builds its nodemailer transporter lazily. `EmailChannel.isEnabled()` returns `notifications.emailEnabled && mail.enabled`, and `notify()` uses the same predicate to decide whether to create an email delivery (see D9).
 
 The test endpoint `POST /system/settings/mail/test` sends a fixed template to the caller's email. It maps transport errors to `502 MAIL_SEND_FAILED`, using the existing sanitised error detail.
 
@@ -108,11 +109,42 @@ Decryption with a missing key, a different `kid`, or a failed GCM tag check yiel
 
 `nestjs-zod` DTOs have one fixed schema per route. The controller takes `@Param("group")` and an untyped body. The service resolves the group with `systemSettingGroupSchema` (an unknown group gives `404 NOT_FOUND`) and parses the body with that group's patch schema. Zod errors are converted through the same formatter the global validation pipe uses, so the `422 VALIDATION_FAILED` body is identical to every other route.
 
-The notifications rule (needs env `NOTIFICATION_ENABLED` and `mail.enabled`) depends on runtime state, not only on the payload. So it is checked in the service after the schema parse, not in the contract schema.
+The notifications rule (`emailEnabled` needs `mail.enabled`) depends on another group's stored state, not only on the payload. So it is checked in the service after the schema parse, not in the contract schema.
 
 ### D8. Panel page
 
 `SystemSettingsView.vue` on route `settings` with `meta.requiresRole: "ADMIN"`, plus a Settings destination in the admin section of `UserMenu.vue`. One `useQuery` loads `GET /system/settings`. Each tab owns a form whose initial value is the resolved group. Save computes a diff against that value and sends one `PATCH` per changed group. The General tab can span `general` and `storage`, and the Email tab can span `mail` and `notifications`. Forms validate with the contract patch schemas before sending, following the existing "forms block invalid contract input" pattern. The tab key lives in the route query (`?tab=email`). Naive UI `NTabs`, `NForm`, `NInputNumber`, and `NSwitch` are used, with no custom styling beyond the existing layout tokens.
+
+### D9. Notifications always on, delivered by queue or in-process
+
+`NOTIFICATION_ENABLED` did two jobs: it wired Redis and the worker at import time, and it switched the feature on. The second job goes away. The first becomes "is `REDIS_URL` set".
+
+```
+ notify(input)                       (no channels in the input)
+   |
+   +--> channels = [in_app] + [email if mail.enabled && notifications.emailEnabled]
+   +--> persist notification + one delivery row per channel (always)
+   |
+   +--> NotificationDispatcher.dispatch(deliveries)
+          |
+          +-- REDIS_URL set ----> await queue.add(...) per delivery      (retries, as today)
+          |                       queue rejects -> NOTIFICATION_QUEUE_FAILED (caller tolerates)
+          |
+          +-- REDIS_URL unset --> void runInBackground(deliveries)       (notify() returns first)
+                                   each delivery: DeliveryRunner.run(id), once, no retries
+                                   failure -> row FAILED + error, logged, never thrown
+```
+
+- **`DeliveryRunner`** takes the body of today's `NotificationProcessor.process` (load rows, skip when already `SENT`, find the adapter, fail the delivery when the adapter is disabled, send, mark `SENT`, or mark `FAILED` and rethrow). The processor becomes a thin BullMQ wrapper around it, and the in-process path calls it directly and swallows the rethrow. Both paths share one definition of "delivered".
+- **Module wiring.** `NotificationModule` imports `BullModule` only when `REDIS_URL` is non-empty, which is the same import-time gate the module uses today, and always registers `ChannelRegistry`, all channel adapters, and the dispatcher. The dispatcher takes the queue as `@Optional()`, as `NotificationService` does today.
+- **SMS.** No code path creates an SMS delivery any more, so `NOTIFICATION_SMS_ENABLED` only guards `SmsChannel.isEnabled()`. `AppConfigService.notification` (which asserted the old flag) is replaced by a plain `notificationSmsEnabled` getter, and the env rules that tied SMS and Redis to `NOTIFICATION_ENABLED` are dropped.
+- **Callers.** `channels` leaves `notifyInputSchema`, and `MentionNotifier` and `ProjectNotifier` stop passing it. No plugin SDK API exposes `notify`.
+- **Runtime block.** `runtime.notificationsEnabled` becomes `runtime.notificationBackend: "redis" | "in-process"`.
+
+*Alternatives:*
+- Keep `NOTIFICATION_ENABLED` and add a "no Redis" mode behind it: two flags that must agree, and the default install would still show an empty bell.
+- Let callers keep choosing channels: mentions would never be emailed, and the email toggle would do nothing for them.
+- A `notifications.enabled` setting: in-app needs no infrastructure, so there is nothing for an admin to switch.
 
 ## Risks / Trade-offs
 
@@ -121,6 +153,9 @@ The notifications rule (needs env `NOTIFICATION_ENABLED` and `mail.enabled`) dep
 - [Decrypted secrets live in process memory] → Same exposure as the env vars they replace. They are never serialised into responses or logs, and the redacted shape is built without them.
 - [Lowering session TTLs does not shorten existing sessions] → Existing `expiresAt` values are kept. New logins and the next idle slide use the new values. The Authentication tab says so.
 - [Losing `SETTINGS_ENCRYPTION_KEY` makes secrets unreadable] → Reads keep working and report `unreadable`. The panel asks for re-entry. No data loss beyond the secret itself.
+- [In-process delivery has no retries, and a delivery in flight when the API stops stays `PENDING`] → Accepted: in-app notifications are stored before any delivery, so nothing is lost for the inbox. Email on an instance that needs retries and durability should set `REDIS_URL`. About shows which backend is active.
+- [An instance that sets `REDIS_URL` only for the realtime adapter now also starts the notification worker] → One more idle Redis connection. Accepted, because the alternative is a second flag that has to agree with `REDIS_URL`.
+- [Every mention and join can now trigger an email when email delivery is on, which an admin may not expect] → The toggle is off by default and sits on the Email tab next to the SMTP settings, with its dependency on mail stated.
 - [`add-update-check` is not archived yet] → This change modifies its `system-update-check` delta. Archive `add-update-check` first, then this change.
 
 ## Migration Plan
@@ -129,6 +164,7 @@ The notifications rule (needs env `NOTIFICATION_ENABLED` and `mail.enabled`) dep
 2. Ship the env schema change: the migrated keys are removed and `SETTINGS_ENCRYPTION_KEY` is added. Leftover variables are ignored by Zod's default stripping.
 3. Remove the variables from `.env.example`, Compose, and Swarm, add `SETTINGS_ENCRYPTION_KEY` (commented, with a generation hint), and copy the Compose and Swarm files into `abinest/docs`.
 4. Operators who used mail or a registry token set `SETTINGS_ENCRYPTION_KEY`, open Settings, and re-enter the values.
+5. Instances that ran with `NOTIFICATION_ENABLED=false` start storing and showing in-app notifications after the upgrade. Instances that ran with it `true` and `REDIS_URL` set keep the queue. Email stops until an admin enables mail and notification email in Settings.
 
 Rollback: redeploying the previous image restores env-based behaviour. The `system_settings` table is ignored by the old code and can stay. Dropping it is optional.
 

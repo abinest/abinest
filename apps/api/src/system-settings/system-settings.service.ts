@@ -155,23 +155,15 @@ export class SystemSettingsService implements OnModuleInit {
     return this.redacted(group);
   }
 
+  /** Notification email rides on mail, so it cannot be switched on while mail is off. */
   private assertNotificationsRule(group: SystemSettingGroup, patch: Record<string, unknown>): void {
-    if (group !== "notifications" || patch.emailEnabled !== true) {
+    if (group !== "notifications" || patch.emailEnabled !== true || this.get("mail").enabled) {
       return;
     }
-    const reasons: string[] = [];
-    if (!this.config.notificationEnabled) {
-      reasons.push("notifications are disabled on the server (NOTIFICATION_ENABLED)");
-    }
-    if (!this.get("mail").enabled) {
-      reasons.push("mail is disabled");
-    }
-    if (reasons.length > 0) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "Notification email cannot be enabled.",
-        errors: [{ path: "emailEnabled", message: `Requires: ${reasons.join("; ")}` }],
-      });
-    }
+    throw new AppException(ErrorCode.VALIDATION_FAILED, {
+      detail: "Notification email cannot be enabled.",
+      errors: [{ path: "emailEnabled", message: "Requires mail to be enabled" }],
+    });
   }
 
   private redacted<G extends SystemSettingGroup>(group: G): ResolvedSystemSettings<G> {

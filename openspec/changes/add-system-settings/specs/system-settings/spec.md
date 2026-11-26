@@ -96,19 +96,23 @@ A group without a stored row MUST resolve to its defaults. A stored row that lac
 - **WHEN** an admin patches `storage` with `presignExpiresSeconds` `700000`
 - **THEN** the system responds with `422` and `VALIDATION_FAILED`
 
-### Requirement: Notification email requires notifications and mail
-Setting `notifications.emailEnabled` to `true` MUST be rejected with `422` and `VALIDATION_FAILED` unless env `NOTIFICATION_ENABLED` is `true` and the resolved `mail.enabled` is `true`.
-
-#### Scenario: Notifications off in env
-- **WHEN** `NOTIFICATION_ENABLED` is `false` and an admin patches `notifications` with `emailEnabled` `true`
-- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+### Requirement: Notification email requires mail
+Setting `notifications.emailEnabled` to `true` MUST be rejected with `422` and `VALIDATION_FAILED` unless the resolved `mail.enabled` is `true`. Turning `mail.enabled` off while `notifications.emailEnabled` is `true` MUST be allowed, and notification email then stops until mail is enabled again.
 
 #### Scenario: Mail disabled
-- **WHEN** `NOTIFICATION_ENABLED` is `true`, `mail.enabled` is `false`, and an admin patches `emailEnabled` `true`
-- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+- **WHEN** `mail.enabled` is `false` and an admin patches `notifications` with `emailEnabled` `true`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and the row is unchanged
+
+#### Scenario: Mail enabled
+- **WHEN** `mail.enabled` is `true` and an admin patches `notifications` with `emailEnabled` `true`
+- **THEN** the system responds with `200` and `emailEnabled` is `true`
+
+#### Scenario: Mail switched off later
+- **WHEN** `notifications.emailEnabled` is `true` and an admin patches `mail` with `enabled` `false`
+- **THEN** the write succeeds and `notifications.emailEnabled` stays `true`
 
 ### Requirement: Stored values are the only source
-The API MUST resolve every group field from the stored row, falling back to the contract default. It MUST NOT read `SESSION_TTL_DAYS`, `SESSION_IDLE_HOURS`, any `MAIL_*` variable, `NOTIFICATION_EMAIL_ENABLED`, any `PLUGIN_REGISTRY_*` variable, `UPDATE_CHECK_ENABLED`, or `STORAGE_PRESIGN_EXPIRES_SECONDS`. A leftover variable MUST NOT fail boot and MUST NOT be logged.
+The API MUST resolve every group field from the stored row, falling back to the contract default. It MUST NOT read `SESSION_TTL_DAYS`, `SESSION_IDLE_HOURS`, any `MAIL_*` variable, `NOTIFICATION_ENABLED`, `NOTIFICATION_EMAIL_ENABLED`, any `PLUGIN_REGISTRY_*` variable, `UPDATE_CHECK_ENABLED`, or `STORAGE_PRESIGN_EXPIRES_SECONDS`. A leftover variable MUST NOT fail boot and MUST NOT be logged.
 
 #### Scenario: Leftover mail env after upgrade
 - **WHEN** the API starts with `MAIL_ENABLED=true` and `MAIL_HOST` set and no `mail` row exists
@@ -126,7 +130,7 @@ When a stored row cannot be parsed by its group schema, the API MUST resolve tha
 - **THEN** `GET /system/settings` succeeds and `auth` shows the defaults
 
 ### Requirement: Admins read all settings
-`GET /system/settings` MUST be available only to `ADMIN` callers. It MUST return every group's resolved values with secrets redacted, a `secretsWritable` boolean that is `true` only when `SETTINGS_ENCRYPTION_KEY` is configured, and a read-only `runtime` block with the core version, `NODE_ENV`, and whether storage, notifications, and realtime Redis are enabled.
+`GET /system/settings` MUST be available only to `ADMIN` callers. It MUST return every group's resolved values with secrets redacted, a `secretsWritable` boolean that is `true` only when `SETTINGS_ENCRYPTION_KEY` is configured, and a read-only `runtime` block with the core version, `NODE_ENV`, whether storage and realtime Redis are enabled, and the notification delivery backend (`redis` when `REDIS_URL` is set, otherwise `in-process`).
 
 #### Scenario: Non-admin
 - **WHEN** a signed-in `USER` requests `GET /system/settings`
@@ -139,6 +143,10 @@ When a stored row cannot be parsed by its group schema, the API MUST resolve tha
 #### Scenario: Runtime block
 - **WHEN** an admin requests `GET /system/settings` on an instance with `STORAGE_ENABLED=true`
 - **THEN** `runtime.storageEnabled` is `true`
+
+#### Scenario: Delivery backend without Redis
+- **WHEN** an admin requests `GET /system/settings` on an instance with no `REDIS_URL`
+- **THEN** `runtime.notificationBackend` is `in-process`
 
 ### Requirement: Admins patch one group at a time
 `PATCH /system/settings/:group` MUST be available only to `ADMIN` callers. The body MUST be a non-empty partial of the group's fields and MUST NOT contain unknown fields. The system MUST merge the body over the resolved group, validate the result, store it, record the caller as `updatedById`, and return the resolved group with secrets redacted. Omitted fields MUST stay unchanged.

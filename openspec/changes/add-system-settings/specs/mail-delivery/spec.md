@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the API sends email using the runtime `mail` settings group. It covers when mail counts as enabled, how SMTP changes take effect, how an admin tests delivery, and when the notification email channel delivers.
+Defines how the API sends email using the runtime `mail` settings group. It covers when mail counts as enabled, how SMTP changes take effect, and how an admin tests delivery.
 
 ## ADDED Requirements
 
@@ -60,14 +60,3 @@ Rendered email templates MUST use the resolved `general.appName` as the applicat
 #### Scenario: Non-admin
 - **WHEN** a signed-in `USER` calls the test endpoint
 - **THEN** the system responds `403` with `FORBIDDEN` and no email is sent
-
-### Requirement: The notification email channel follows settings
-The notification email channel MUST deliver only when env `NOTIFICATION_ENABLED` is `true`, the resolved `notifications.emailEnabled` is `true`, and the resolved `mail.enabled` is `true`. It MUST evaluate these when each delivery runs. If any of them is false, the email delivery MUST be skipped like any other disabled channel.
-
-#### Scenario: Mail switched off later
-- **WHEN** `notifications.emailEnabled` is `true` and an admin then sets `mail.enabled` to `false`
-- **THEN** later notifications create no email delivery attempt over SMTP
-
-#### Scenario: Enabled without restart
-- **WHEN** notifications are enabled in env and an admin enables mail and then `notifications.emailEnabled`
-- **THEN** the next notification is also delivered by email without a restart

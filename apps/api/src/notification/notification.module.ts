@@ -12,10 +12,6 @@ import { NotificationController } from "./notification.controller";
 import { NotificationProcessor } from "./notification.processor";
 import { NotificationService } from "./notification.service";
 
-/** Email channel needs MailService; only register when the email channel is on. */
-const emailChannelProviders: Provider[] =
-  process.env.NOTIFICATION_EMAIL_ENABLED === "true" ? [EmailChannel] : [];
-
 /**
  * BullMQ worker and channel adapters need Redis. They stay unwired when
  * `NOTIFICATION_ENABLED` is false so the process can boot without it.
@@ -37,7 +33,7 @@ const notificationRuntime =
           ChannelRegistry,
           InAppChannel,
           SmsChannel,
-          ...emailChannelProviders,
+          EmailChannel,
         ] satisfies Provider[],
       }
     : { imports: [], providers: [] satisfies Provider[] };

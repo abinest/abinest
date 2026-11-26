@@ -5,12 +5,14 @@ import { AppException } from "../../common/errors/app.exception";
 import { type MailTemplate, type MailTemplateId } from "../mail.types";
 
 import { notificationMailTemplate } from "./notification/notification.template";
+import { systemTestMailTemplate } from "./system-test/system-test.template";
 
 /** Lookup table for mail templates (one folder per template under `templates/`). */
 @Injectable()
 export class MailTemplateRegistry {
   private readonly templates = new Map<MailTemplateId, MailTemplate>([
     [notificationMailTemplate.id, notificationMailTemplate],
+    [systemTestMailTemplate.id, systemTestMailTemplate],
   ]);
 
   get(id: MailTemplateId): MailTemplate {

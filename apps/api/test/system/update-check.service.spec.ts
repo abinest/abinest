@@ -3,6 +3,7 @@ import { createCache } from "cache-manager";
 
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { UpdateCheckService } from "../../src/system/update-check.service";
+import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
 
 const RELEASE_URL = "https://api.github.com/repos/abinest/abinest/releases/latest";
 const HOUR_MS = 60 * 60 * 1000;
@@ -29,13 +30,18 @@ function release(tag: string, extra: Record<string, unknown> = {}): Response {
 
 function createService(options: Options = {}) {
   const fetchFn = jest.fn<Promise<Response>, [URL, RequestInit]>();
-  const config = {
-    updateCheckEnabled: options.enabled ?? true,
-    nodeEnv: options.nodeEnv ?? "production",
-    pluginRegistry: { token: options.pluginRegistryToken },
-  } as unknown as AppConfigService;
+  const config = { nodeEnv: options.nodeEnv ?? "production" } as unknown as AppConfigService;
+  const groups = {
+    updates: { checkEnabled: options.enabled ?? true },
+    plugins: { registryToken: options.pluginRegistryToken },
+  };
+  // Test double: the service reads groups by key; mutating `groups` simulates an admin write.
+  const settings = {
+    get: (group: keyof typeof groups) => groups[group],
+  } as unknown as SystemSettingsService;
   const service = new UpdateCheckService(
     config,
+    settings,
     fetchFn,
     options.current ?? "1.3.2",
     createCache(),
@@ -44,7 +50,7 @@ function createService(options: Options = {}) {
   const advance = (ms: number) => {
     jest.setSystemTime(Date.now() + ms);
   };
-  return { service, fetchFn, advance };
+  return { service, fetchFn, advance, groups };
 }
 
 describe("UpdateCheckService", () => {
@@ -116,7 +122,7 @@ describe("UpdateCheckService", () => {
 
   describe("skips", () => {
     it.each<[string, Options]>([
-      ["disabled by env", { enabled: false }],
+      ["disabled by setting", { enabled: false }],
       ["development", { nodeEnv: "development" }],
       ["a snapshot build", { current: "0.2.0-snapshot-20261125" }],
     ])("reports unknown without a request when %s", async (_label, options) => {
@@ -232,6 +238,21 @@ describe("UpdateCheckService", () => {
       advance(6 * 60 * 1000);
       await expect(service.getStatus()).resolves.toMatchObject({ latest: "1.4.0" });
       expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("setting changes", () => {
+    it("runs a lookup after the check is re-enabled, without a restart", async () => {
+      const { service, fetchFn, groups } = createService({ enabled: false });
+      fetchFn.mockResolvedValue(release("1.4.0"));
+
+      await expect(service.getStatus()).resolves.toMatchObject({ status: "unknown" });
+      expect(fetchFn).not.toHaveBeenCalled();
+
+      groups.updates.checkEnabled = true;
+
+      await expect(service.getStatus()).resolves.toMatchObject({ status: "available" });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
     });
   });
 

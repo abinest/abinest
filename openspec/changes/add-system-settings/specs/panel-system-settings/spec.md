@@ -62,15 +62,23 @@ The Email tab MUST offer a Send test email action that is enabled only when the 
 - **THEN** the panel confirms that a message was sent to the admin's address
 
 ### Requirement: Dependent controls explain why they are off
-The notification email toggle MUST be disabled when `runtime.notificationsEnabled` is `false` or the stored `mail.enabled` is `false`, and it MUST show which of the two is missing.
+The notification email toggle MUST be disabled while the stored `mail.enabled` is `false`, and it MUST say that mail has to be enabled first. In-app notifications MUST be described as always on and MUST NOT have a control.
 
-#### Scenario: Notifications off in env
-- **WHEN** `runtime.notificationsEnabled` is `false`
-- **THEN** the notification email toggle is disabled and says notifications are turned off on the server
+#### Scenario: Mail off
+- **WHEN** the stored `mail.enabled` is `false`
+- **THEN** the notification email toggle is disabled and says mail has to be enabled first
+
+#### Scenario: Mail on
+- **WHEN** the stored `mail.enabled` is `true`
+- **THEN** the notification email toggle can be changed
 
 ### Requirement: About tab is read-only
-The About tab MUST show the core version, the update status when known, `NODE_ENV`, and whether storage, notifications, and realtime Redis are enabled. It MUST NOT offer controls that change them.
+The About tab MUST show the core version, the update status when known, `NODE_ENV`, whether storage and realtime Redis are enabled, and the notification delivery backend (queue with retries when Redis is configured, in-process otherwise). It MUST NOT offer controls that change them.
 
 #### Scenario: Storage enabled
 - **WHEN** `runtime.storageEnabled` is `true`
 - **THEN** About shows storage as enabled and has no control to change it
+
+#### Scenario: Backend without Redis
+- **WHEN** `runtime.notificationBackend` is `in-process`
+- **THEN** About says notifications are delivered in the API process and shows no retry information

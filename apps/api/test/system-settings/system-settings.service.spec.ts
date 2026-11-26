@@ -196,11 +196,8 @@ describe("SystemSettingsService", () => {
     expect(result.password).toEqual({ state: "set" });
   });
 
-  it("rejects notification email while notifications are off in env", async () => {
-    const { service } = await loaded({
-      notificationEnabled: false,
-      rows: [{ key: "mail", value: { enabled: true, host: "smtp.example.com" } }],
-    });
+  it("rejects notification email while mail is disabled", async () => {
+    const { service, upsert } = await loaded({});
 
     const error = await expectAppError(
       service.patch("notifications", { emailEnabled: true }, admin),
@@ -208,27 +205,32 @@ describe("SystemSettingsService", () => {
       422,
     );
     expect(error.fieldErrors?.[0]?.path).toBe("emailEnabled");
+    expect(upsert).not.toHaveBeenCalled();
   });
 
-  it("rejects notification email while mail is disabled", async () => {
-    const { service } = await loaded({ notificationEnabled: true });
-
-    await expectAppError(
-      service.patch("notifications", { emailEnabled: true }, admin),
-      ErrorCode.VALIDATION_FAILED,
-      422,
-    );
-  });
-
-  it("allows notification email when both requirements hold", async () => {
+  it("allows notification email while mail is enabled, whatever the env says", async () => {
     const { service } = await loaded({
-      notificationEnabled: true,
+      notificationEnabled: false,
       rows: [{ key: "mail", value: { enabled: true, host: "smtp.example.com" } }],
     });
 
     await expect(service.patch("notifications", { emailEnabled: true }, admin)).resolves.toEqual({
       emailEnabled: true,
     });
+  });
+
+  it("keeps notification email set when mail is switched off later", async () => {
+    const { service } = await loaded({
+      rows: [
+        { key: "mail", value: { enabled: true, host: "smtp.example.com" } },
+        { key: "notifications", value: { emailEnabled: true } },
+      ],
+    });
+
+    await expect(service.patch("mail", { enabled: false }, admin)).resolves.toMatchObject({
+      enabled: false,
+    });
+    expect(service.get("notifications").emailEnabled).toBe(true);
   });
 
   it("does not echo a secret in validation errors", async () => {

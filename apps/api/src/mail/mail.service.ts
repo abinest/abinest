@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import mjml2html from "mjml";
 
 import { AppException } from "../common/errors/app.exception";
-import { AppConfigService } from "../config/app-config.service";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 import { MAIL_TRANSPORT } from "./mail.constants";
 import {
@@ -26,11 +26,20 @@ export class MailService {
   constructor(
     @Inject(MAIL_TRANSPORT) private readonly transport: MailTransport,
     private readonly templates: MailTemplateRegistry,
-    private readonly config: AppConfigService,
+    private readonly settings: SystemSettingsService,
   ) {}
+
+  get enabled(): boolean {
+    return this.settings.get("mail").enabled;
+  }
 
   /** Send a pre-rendered message through the configured transport. */
   async send(input: SendMailInput): Promise<void> {
+    if (!this.enabled) {
+      throw new AppException(ErrorCode.MAIL_DISABLED, {
+        detail: "Mail is disabled in the system settings.",
+      });
+    }
     await this.transport.send(input);
     this.logger.log(`Mail sent to=${normalizeRecipients(input.to)} subject="${input.subject}"`);
   }
@@ -38,7 +47,7 @@ export class MailService {
   /** Resolve a `.mjml` template, compile to HTML, and send. */
   async sendTemplate(input: SendTemplateMailInput): Promise<void> {
     const rendered = await this.renderTemplate(input.template, {
-      appName: this.config.mail.appName,
+      appName: this.settings.get("general").appName,
       ...input.vars,
     });
 

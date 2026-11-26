@@ -26,14 +26,6 @@ import { TimesheetModule } from "./timesheet/timesheet.module";
 import { UsersModule } from "./users/users.module";
 import { WorkspacesModule } from "./workspaces/workspaces.module";
 
-/**
- * Storage and mail stay opt-in via env flags (default false). Zod validates the
- * matching required vars; here we only gate Nest provider registration so
- * clients/transports are never constructed when disabled. Notifications always
- * load; `NotificationService` no-ops when `NOTIFICATION_ENABLED` is false.
- * Files ride with storage: no FilesModule when STORAGE_ENABLED is false.
- * ImageProcessModule is always loaded (CPU transform, no external credentials).
- */
 @Module({
   imports: [
     EventEmitterModule.forRoot({ wildcard: false }),
@@ -52,12 +44,12 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     MessagesModule,
     SearchModule,
     RealtimeModule,
+    MailModule,
     NotificationModule,
     PluginsModule,
     SystemModule,
     ImageProcessModule,
     ...(process.env.STORAGE_ENABLED === "true" ? [StorageModule, FilesModule] : []),
-    ...(process.env.MAIL_ENABLED === "true" ? [MailModule] : []),
   ],
   controllers: [AppController],
   providers: [AppService],
