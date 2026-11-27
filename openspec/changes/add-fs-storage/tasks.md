@@ -18,7 +18,7 @@
 
 ## 3. Consumers
 
-- [ ] 3.1 In `FilesService`, `AuthService` and `MessageFilesService`, inject `STORAGE_SERVICE` without `@Optional()`, and remove `requireStorage()`, the "storage is not available" branches and the `fileIds` rejection for disabled storage. Update the avatar controller comments that mention `STORAGE_ENABLED`. Update `auth.service.spec.ts`, `message-files.service.spec.ts`, `messages.service.spec.ts`, `messages.module.spec.ts` and the files tests to the trimmed contract, and drop the storage-disabled cases. Add a case where `fileIds` is accepted with no storage-related env set. Verify `pnpm exec turbo run test --filter @abinest/api` passes.
+- [x] 3.1 In `FilesService`, `AuthService` and `MessageFilesService`, inject `STORAGE_SERVICE` without `@Optional()`, and remove `requireStorage()`, the "storage is not available" branches and the `fileIds` rejection for disabled storage. Update the avatar controller comments that mention `STORAGE_ENABLED`. Update `auth.service.spec.ts`, `message-files.service.spec.ts`, `messages.service.spec.ts`, `messages.module.spec.ts` and the files tests to the trimmed contract, and drop the storage-disabled cases. Add a case where `fileIds` is accepted with no storage-related env set. Verify `pnpm exec turbo run test --filter @abinest/api` passes.
 
 ## 4. System settings runtime and panel
 

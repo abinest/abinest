@@ -268,15 +268,6 @@ describe("MessagesService", () => {
     createGuards,
     new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never),
   );
-  const serviceWithoutStorage = new MessagesService(
-    prisma as unknown as PrismaService,
-    realtime as never,
-    mentionNotifier as never,
-    new MessageFilesService(prisma as unknown as PrismaService, undefined),
-    pluginEvents as unknown as EventEmitter2,
-    createGuards,
-    new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never),
-  );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -1431,18 +1422,6 @@ describe("MessagesService", () => {
       service.create(asUser("user-a"), "room-chat", { body: "bak", fileIds: ["file-1"] }),
     ).rejects.toMatchObject({ code: ErrorCode.FILE_NOT_FOUND });
     expect(realtime.emitMessageCreated).not.toHaveBeenCalled();
-  });
-
-  it("rejects file ids when storage is disabled", async () => {
-    stubWorkspaceRoom();
-
-    await expect(
-      serviceWithoutStorage.create(asUser("user-a"), "room-chat", {
-        body: "bak",
-        fileIds: ["file-1"],
-      }),
-    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
-    expect(prisma.message.create).not.toHaveBeenCalled();
   });
 
   it("stores a file-only chat, quote, and reply without mention rows", async () => {

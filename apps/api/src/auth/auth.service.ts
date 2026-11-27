@@ -59,7 +59,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly imageProcess: ImageProcessService,
-    @Optional() @Inject(STORAGE_SERVICE) private readonly storage: StorageService | undefined,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -151,7 +151,6 @@ export class AuthService {
   }
 
   async uploadAvatar(userId: string, file: UploadedAvatarPart | undefined) {
-    const storage = this.requireStorage();
     this.assertAvatarPart(file);
     const part = file;
 
@@ -161,7 +160,7 @@ export class AuthService {
     try {
       for (const variant of variants) {
         const key = avatarStorageKey(userId, variant.name as AvatarSize);
-        await storage.putObject({
+        await this.storage.putObject({
           key,
           body: variant.buffer,
           contentType: variant.mimeType,
@@ -170,7 +169,9 @@ export class AuthService {
         writtenKeys.push(key);
       }
     } catch (error) {
-      await Promise.all(writtenKeys.map((key) => storage.deleteObject(key).catch(() => undefined)));
+      await Promise.all(
+        writtenKeys.map((key) => this.storage.deleteObject(key).catch(() => undefined)),
+      );
       throw error;
     }
 
@@ -182,7 +183,6 @@ export class AuthService {
   }
 
   async getAvatar(userId: string, size: AvatarSize): Promise<AvatarContentResult> {
-    const storage = this.requireStorage();
     const user = await this.requireUser(userId);
     if (user.avatarUpdatedAt === null) {
       throw this.avatarNotFound();
@@ -190,11 +190,11 @@ export class AuthService {
 
     const key = avatarStorageKey(userId, size);
     try {
-      const object = await storage.getObject(key);
+      const object = await this.storage.getObject(key);
       return {
         body: object.body,
         contentType: "image/webp",
-        byteSize: object.metadata.size,
+        byteSize: object.size,
         // Session cookie auth allows <img src>; version query invalidates on replace.
         cacheControl: "private, max-age=31536000, immutable",
         etag: `"${user.avatarUpdatedAt.toISOString()}"`,
@@ -223,7 +223,6 @@ export class AuthService {
   }
 
   async deleteAvatar(userId: string): Promise<void> {
-    const storage = this.requireStorage();
     const user = await this.requireUser(userId);
     if (user.avatarUpdatedAt === null) {
       throw this.avatarNotFound();
@@ -231,7 +230,7 @@ export class AuthService {
 
     await Promise.all(
       AVATAR_PROFILES.map((size) =>
-        storage.deleteObject(avatarStorageKey(userId, size)).catch(() => undefined),
+        this.storage.deleteObject(avatarStorageKey(userId, size)).catch(() => undefined),
       ),
     );
     await this.prisma.user.update({
@@ -246,13 +245,6 @@ export class AuthService {
       throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User no longer exists." });
     }
     return user;
-  }
-
-  private requireStorage(): StorageService {
-    if (!this.storage) {
-      throw new AppException(ErrorCode.NOT_FOUND, { detail: "Avatar storage is not available." });
-    }
-    return this.storage;
   }
 
   private assertAvatarPart(
