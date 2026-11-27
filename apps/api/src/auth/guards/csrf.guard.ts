@@ -1,11 +1,13 @@
 import { ErrorCode } from "@abinest/contracts";
 import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import { type Request } from "express";
 
 import { AppException } from "../../common/errors/app.exception";
 import { AppConfigService } from "../../config/app-config.service";
 import { CSRF_COOKIE } from "../auth-cookies";
 import { CSRF_HEADER, verifyCsrfPair } from "../csrf";
+import { SKIP_CSRF_KEY } from "../decorators/skip-csrf.decorator";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -15,12 +17,23 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  */
 @Injectable()
 export class CsrfGuard implements CanActivate {
-  constructor(private readonly config: AppConfigService) {}
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly reflector: Reflector,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     const method = req.method.toUpperCase();
     if (SAFE_METHODS.has(method)) {
+      return true;
+    }
+
+    const skip = this.reflector.getAllAndOverride<boolean>(SKIP_CSRF_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (skip) {
       return true;
     }
 

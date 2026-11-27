@@ -1,20 +1,23 @@
-import { type Message } from "@abinest/contracts";
+import { type Message, type RoomKind } from "@abinest/contracts";
 
 import { type MessageSystemEvent, type Prisma } from "../generated/prisma/client";
-import { toMessage } from "../messages/messages.mapper";
+import { messageCallSelect, toMessage } from "../messages/messages.mapper";
 
 import { messageAuthorSelect } from "./rooms.mapper";
 
 const systemMessageInclude = {
   author: { select: messageAuthorSelect },
   subjectUser: { select: messageAuthorSelect },
+  call: { select: messageCallSelect },
 } satisfies Prisma.MessageInclude;
 
 export interface SystemMessageInput {
   roomId: string;
+  roomKind: RoomKind;
   authorId: string;
   event: MessageSystemEvent;
   subjectUserId?: string | null;
+  callId?: string | null;
   body?: string;
 }
 
@@ -36,6 +39,7 @@ export async function writeSystemMessage(
       kind: "SYSTEM",
       systemEvent: input.event,
       subjectUserId: input.subjectUserId ?? null,
+      callId: input.callId ?? null,
       title: null,
       body: input.body ?? "",
       sequence: lastMessageSequence,
@@ -44,5 +48,5 @@ export async function writeSystemMessage(
     },
     include: systemMessageInclude,
   });
-  return toMessage(row, "GROUP");
+  return toMessage(row, input.roomKind);
 }

@@ -321,3 +321,55 @@ describe("validateEnv storage driver", () => {
     error.mockRestore();
   });
 });
+
+describe("validateEnv voice calls", () => {
+  const liveKit = {
+    LIVEKIT_URL: "http://livekit:7880",
+    LIVEKIT_PUBLIC_URL: "wss://chat.example.com/livekit",
+    LIVEKIT_API_KEY: "key",
+    LIVEKIT_API_SECRET: "secret",
+  };
+  const names = Object.keys(liveKit) as (keyof typeof liveKit)[];
+
+  it("accepts none of the variables, including empty strings", () => {
+    const unset = validateEnv(baseEnv);
+    const empty = validateEnv({
+      ...baseEnv,
+      ...Object.fromEntries(names.map((name) => [name, ""])),
+    });
+
+    for (const name of names) {
+      expect(unset[name]).toBeUndefined();
+      expect(empty[name]).toBeUndefined();
+    }
+  });
+
+  it("accepts all of the variables", () => {
+    expect(validateEnv({ ...baseEnv, ...liveKit })).toMatchObject(liveKit);
+  });
+
+  it.each(names)("names %s when it is the only one missing", (missing) => {
+    expect(() => validateEnv({ ...baseEnv, ...liveKit, [missing]: "" })).toThrow(
+      `${missing} is required when any LIVEKIT_* variable is set`,
+    );
+  });
+
+  it("names every other variable when only one is set", () => {
+    let message = "";
+    try {
+      validateEnv({ ...baseEnv, LIVEKIT_API_KEY: "key" });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    for (const name of ["LIVEKIT_URL", "LIVEKIT_PUBLIC_URL", "LIVEKIT_API_SECRET"]) {
+      expect(message).toContain(`${name} is required`);
+    }
+  });
+
+  it.each(["not a url", "livekit:7880"])("rejects %s as a LiveKit URL", (url) => {
+    for (const name of ["LIVEKIT_URL", "LIVEKIT_PUBLIC_URL"]) {
+      expect(() => validateEnv({ ...baseEnv, ...liveKit, [name]: url })).toThrow(name);
+    }
+  });
+});

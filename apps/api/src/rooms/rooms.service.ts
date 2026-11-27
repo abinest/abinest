@@ -351,6 +351,7 @@ export class RoomsService {
           });
           const createdMessage = await writeSystemMessage(tx, {
             roomId: created.id,
+            roomKind: "GROUP",
             authorId: userId,
             event: "GROUP_CREATED",
           });
@@ -395,6 +396,7 @@ export class RoomsService {
           });
           const message = await writeSystemMessage(tx, {
             roomId: room.id,
+            roomKind: "GROUP",
             authorId: userId,
             event: "GROUP_RENAMED",
             body: input.name ?? "",
@@ -466,6 +468,7 @@ export class RoomsService {
         }
         const message = await writeSystemMessage(tx, {
           roomId: room.id,
+          roomKind: "GROUP",
           authorId: userId,
           event: "PARTICIPANT_ADDED",
           subjectUserId: input.userId,
@@ -504,6 +507,7 @@ export class RoomsService {
       const nameAtLeave = groupDisplayName(locked.name, active, targetUserId);
       const message = await writeSystemMessage(tx, {
         roomId: room.id,
+        roomKind: "GROUP",
         authorId: userId,
         event: leaving ? "PARTICIPANT_LEFT" : "PARTICIPANT_REMOVED",
         subjectUserId: leaving ? null : targetUserId,

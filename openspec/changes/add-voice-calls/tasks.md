@@ -14,15 +14,15 @@
 
 ## 3. Database
 
-- [ ] 3.1 Add the `CallStatus`, `CallOutcome` and `CallParticipantState` enums, the `Call` and `CallParticipant` models, the `CALL` value on `MessageSystemEvent`, and `Message.callId` (nullable, unique, `onDelete: SetNull`) to `schema.prisma` exactly as the voice-calls and room-system-messages specs list them, with relations on `Room` and `User`. Verify `prisma-lint` passes through `pnpm exec turbo run lint --filter @abinest/api`
-- [ ] 3.2 Generate the migration with `pnpm --filter @abinest/api db:create-migration -- --name voice_calls` and regenerate the client with `pnpm --filter @abinest/api db:generate`. Verify the SQL creates both tables, all indexes, the unique `live_room_id`, `live_user_id` and `call_id` columns, and contains no backfill or hand edits
+- [x] 3.1 Add the `CallStatus`, `CallOutcome` and `CallParticipantState` enums, the `Call` and `CallParticipant` models, the `CALL` value on `MessageSystemEvent`, and `Message.callId` (nullable, unique, `onDelete: SetNull`) to `schema.prisma` exactly as the voice-calls and room-system-messages specs list them, with relations on `Room` and `User`. Verify `prisma-lint` passes through `pnpm exec turbo run lint --filter @abinest/api`
+- [x] 3.2 Generate the migration with `pnpm --filter @abinest/api db:create-migration -- --name voice_calls` and regenerate the client with `pnpm --filter @abinest/api db:generate`. Verify the SQL creates both tables, all indexes, the unique `liveRoomId`, `liveUserId` and `callId` columns, and contains no backfill or hand edits
 
 ## 4. API configuration and plumbing
 
-- [ ] 4.1 Add the four `LIVEKIT_*` variables to `env.schema.ts` with the all-or-none `superRefine` and URL validation, plus `callsEnabled` and LiveKit getters in `AppConfigService`. Verify with env schema unit tests for none, all, and partial sets
-- [ ] 4.2 Add the `@SkipCsrf()` decorator honored by `CsrfGuard`, and verify a guard unit test shows a decorated POST bypasses CSRF while undecorated routes still require it
-- [ ] 4.3 Register a raw body parser for `application/webhook+json` in `main.ts`, and verify with an HTTP test that a webhook-typed request reaches a handler as a `Buffer` while JSON routes still parse objects
-- [ ] 4.4 Extend `writeSystemMessage` with `callId` and the room kind (replacing the hard-coded `"GROUP"`), and have the message mapper return the `call` summary. Verify with updated `room-system-messages` and `messages.mapper` specs: group events are unchanged and `call` is null for non-call messages
+- [x] 4.1 Add the four `LIVEKIT_*` variables to `env.schema.ts` with the all-or-none `superRefine` and URL validation, plus `callsEnabled` and LiveKit getters in `AppConfigService`. Verify with env schema unit tests for none, all, and partial sets
+- [x] 4.2 Add the `@SkipCsrf()` decorator honored by `CsrfGuard`, and verify a guard unit test shows a decorated POST bypasses CSRF while undecorated routes still require it
+- [x] 4.3 Register a raw body parser for `application/webhook+json` in `main.ts`, and verify with an HTTP test that a webhook-typed request reaches a handler as a `Buffer` while JSON routes still parse objects
+- [x] 4.4 Extend `writeSystemMessage` with `callId` and the room kind (replacing the hard-coded `"GROUP"`), and have the message mapper return the `call` summary. Verify with updated `room-system-messages` and `messages.mapper` specs: group events are unchanged and `call` is null for non-call messages
 
 ## 5. Calls module: lifecycle
 

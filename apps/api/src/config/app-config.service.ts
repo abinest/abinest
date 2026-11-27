@@ -31,6 +31,13 @@ const S3_CONNECTION_VARS = [
   "STORAGE_SECRET_ACCESS_KEY",
 ] as const;
 
+export interface LiveKitConfig {
+  url: string;
+  publicUrl: string;
+  apiKey: string;
+  apiSecret: string;
+}
+
 /** Resolved limits applied to every plugin worker. */
 export interface PluginWorkerConfig {
   startTimeoutMs: number;
@@ -138,6 +145,21 @@ export class AppConfigService {
     this.assertEnabled(this.realtimeRedisEnabled, "Realtime Redis adapter");
     const url = this.config.get("REDIS_URL", { infer: true });
     return url!;
+  }
+
+  get callsEnabled(): boolean {
+    return Boolean(this.config.get("LIVEKIT_URL", { infer: true }));
+  }
+
+  get liveKit(): LiveKitConfig {
+    this.assertEnabled(this.callsEnabled, "Voice calls");
+    // Guaranteed by env schema: the LIVEKIT_* variables are set all together or not at all.
+    return {
+      url: this.config.get("LIVEKIT_URL", { infer: true })!,
+      publicUrl: this.config.get("LIVEKIT_PUBLIC_URL", { infer: true })!,
+      apiKey: this.config.get("LIVEKIT_API_KEY", { infer: true })!,
+      apiSecret: this.config.get("LIVEKIT_API_SECRET", { infer: true })!,
+    };
   }
 
   /**

@@ -7,6 +7,7 @@ import { ZodValidationPipe } from "nestjs-zod";
 
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
+import { registerWebhookBodyParser } from "./common/webhook-body-parser";
 import { AppConfigService } from "./config/app-config.service";
 
 async function bootstrap() {
@@ -22,6 +23,7 @@ async function bootstrap() {
   // Honor X-Forwarded-Proto so Secure cookies work behind nginx.
   app.set("trust proxy", 1);
   app.use(cookieParser());
+  registerWebhookBodyParser(app);
 
   const config = app.get(AppConfigService);
 
