@@ -21,6 +21,7 @@ import AppDirectory from "@/components/layout/AppDirectory.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import UpdateBanner from "@/components/layout/UpdateBanner.vue";
 import PersonProfileDialog from "@/components/person/PersonProfileDialog.vue";
+import { useCalls } from "@/composables/useCalls";
 import {
   DIRECTORY_SIDEBAR_MAX_WIDTH,
   DIRECTORY_SIDEBAR_MIN_WIDTH,
@@ -41,6 +42,7 @@ const { width: sidebarWidth, startResize, resetWidth } = useDirectorySidebarWidt
 const { open: searchOpen } = useShellSearch();
 useNotificationSound();
 useRealtimeRooms();
+useCalls();
 void loadPanelPluginsOnce();
 
 function roomViewKey(viewRoute: RouteLocationNormalizedLoaded): string | undefined {

@@ -320,11 +320,30 @@ While a connection holds a live call, the panel MUST show a call bar on every au
 - **THEN** the call bar stays and audio continues
 
 ### Requirement: The panel reconciles calls on reconnect
-After a realtime connection is established or re-established, the panel MUST reload `GET /calls/live`. A `RINGING` participation MUST show the incoming-call UI. A `JOINED` participation with no media connection on any tab of this page MUST be hung up by the panel.
+After a realtime connection is established or re-established, the panel MUST reload `GET /calls/live`. A `RINGING` participation MUST show the incoming-call UI. A `JOINED` participation for which this tab holds no media MUST NOT be hung up on that ground, because another tab or device may hold it.
+
+#### Scenario: Second device during a call
+- **WHEN** Ada is on a call on her laptop and opens the panel on her phone or in a second tab
+- **THEN** that panel sends no hang-up and the call continues
+
+#### Scenario: Reconnect with a ringing call
+- **WHEN** Bora's connection is re-established while Ada's call still rings
+- **THEN** the incoming-call UI is shown
+
+### Requirement: Only the tab that unloaded during a call hangs it up
+When a tab holding call media unloads, the panel MUST disconnect that media and record the call id in storage private to that tab. When the same tab next loads, or is restored, and that call is still live with the user `JOINED`, it MUST hang the call up. A tab that recorded nothing MUST NOT hang up on load.
 
 #### Scenario: Reload during a call
-- **WHEN** Ada reloads the page during an active call
-- **THEN** the panel hangs the call up and both sides see it ended
+- **WHEN** Ada reloads the tab that holds her active call
+- **THEN** that tab hangs the call up, unless the media server's report ended it first, and both sides see it ended
+
+#### Scenario: Reload of another tab
+- **WHEN** Ada reloads a second tab that holds no call media
+- **THEN** the call continues
+
+#### Scenario: Retry after a failed reload
+- **WHEN** the reloaded tab cannot reach the API at first
+- **THEN** it hangs the call up after a later connection succeeds
 
 ### Requirement: Calls deploy behind an opt-in profile
 `infra/docker/compose` MUST add a `livekit` service in profile `calls` using a pinned LiveKit server image and a committed `livekit.yaml`, publishing media TCP 7881 and UDP 7882. The `api` service MUST pass the four `LIVEKIT_*` variables defaulting to empty. The panel nginx template MUST proxy `/livekit/` WebSocket traffic to LiveKit.

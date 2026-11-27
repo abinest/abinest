@@ -43,8 +43,8 @@
 
 ## 7. Panel
 
-- [ ] 7.1 Add `api/calls.api.ts`, query keys, `stores/call.store.ts`, and `lib/call-media.ts` (dynamically imported `livekit-client` wrapper). Verify with store unit tests for deriving incoming, outgoing, in-call and call-waiting states from call views and the local connection
-- [ ] 7.2 Add the `useCalls` composable mounted in `AppLayout.vue` (handle `call.updated`, reload `GET /calls/live` on connect, hang up a `JOINED` call with no local media), and verify with composable unit tests for reconnect reconciliation and the reload hang-up
+- [x] 7.1 Add `api/calls.api.ts`, query keys, `stores/call.store.ts`, and `lib/call-media.ts` (dynamically imported `livekit-client` wrapper). Verify with store unit tests for deriving incoming, outgoing, in-call and call-waiting states from call views and the local connection
+- [x] 7.2 Add the `useCalls` composable mounted in `AppLayout.vue` (handle `call.updated`, reload `GET /calls/live` on connect, record the held call on `pagehide` and hang it up after the same tab reloads, never for other tabs or devices), and verify with composable unit tests for reconnect reconciliation, the reload hang-up, and a second tab leaving the call alone
 - [ ] 7.3 Add `RoomCallButton.vue` to the private room header (hidden when disabled, disabled during a live call, microphone obtained before start, `CALL_IN_PROGRESS` shows the existing call), and verify with component tests
 - [ ] 7.4 Add `IncomingCallDialog.vue` and the ringtone (silent in DND, closes when this user's participation leaves `RINGING`, microphone denied keeps ringing), and verify with component tests
 - [ ] 7.5 Add `CallBar.vue` and `CallWaitingNotice.vue` ("Calling…", elapsed timer, mute, hang-up, call waiting with End & accept sending `endActive: true`), and verify with component tests

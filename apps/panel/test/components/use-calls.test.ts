@@ -1,0 +1,306 @@
+import { type CallParticipantState, type CallStatus, type CallView } from "@abinest/contracts";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+
+import { UNLOADED_CALL_KEY, useCalls } from "@/composables/useCalls";
+import { useAuthStore } from "@/stores/auth.store";
+import { useCallStore } from "@/stores/call.store";
+
+const api = vi.hoisted(() => ({
+  config: vi.fn(),
+  live: vi.fn(),
+  start: vi.fn(),
+  accept: vi.fn(),
+  decline: vi.fn(),
+  hangUp: vi.fn(),
+}));
+const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
+const realtime = vi.hoisted(() => ({
+  events: new Set<(event: unknown) => void>(),
+  connects: new Set<() => void>(),
+}));
+
+vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/lib/call-media", () => media);
+vi.mock("@/composables/useRealtimeSocket", () => ({
+  onRealtimeEvent: (listener: (event: unknown) => void) => {
+    realtime.events.add(listener);
+    return () => realtime.events.delete(listener);
+  },
+  onRealtimeConnect: (listener: () => void) => {
+    realtime.connects.add(listener);
+    return () => realtime.connects.delete(listener);
+  },
+}));
+
+const stamp = "2026-05-01T10:00:00.000Z";
+
+function view(
+  id: string,
+  status: CallStatus,
+  states: Record<string, CallParticipantState>,
+): CallView {
+  return {
+    id,
+    roomId: `room-${id}`,
+    status,
+    outcome: status === "ENDED" ? "COMPLETED" : null,
+    callerId: Object.keys(states)[0]!,
+    ringExpiresAt: stamp,
+    answeredAt: null,
+    endedAt: null,
+    createdAt: stamp,
+    participants: Object.entries(states).map(([userId, state]) => ({
+      user: { id: userId, email: `${userId}@example.com`, name: userId, avatarUpdatedAt: null },
+      state,
+      joinedAt: null,
+      leftAt: null,
+    })),
+  };
+}
+
+const ringingMe = view("in", "RINGING", { bora: "JOINED", me: "RINGING" });
+const joined = view("c1", "ACTIVE", { bora: "JOINED", me: "JOINED" });
+const over = view("c1", "ENDED", { bora: "LEFT", me: "LEFT" });
+
+const Shell = defineComponent({
+  setup() {
+    useCalls();
+    return () => h("div");
+  },
+});
+
+function emit(event: unknown): void {
+  for (const listener of realtime.events) {
+    listener(event);
+  }
+}
+
+async function reconnect(): Promise<void> {
+  for (const listener of realtime.connects) {
+    listener();
+  }
+  await flushPromises();
+}
+
+describe("useCalls", () => {
+  const session = { setMuted: vi.fn(), disconnect: vi.fn() };
+  let wrapper: VueWrapper | undefined;
+
+  /** A fresh page load of this tab: new stores, same session storage. */
+  async function loadPage(): Promise<VueWrapper> {
+    wrapper?.unmount();
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useAuthStore().setUser({ id: "me" } as never);
+    wrapper = mount(Shell, { global: { plugins: [pinia] } });
+    await flushPromises();
+    return wrapper;
+  }
+
+  async function holdCall(): Promise<void> {
+    api.accept.mockResolvedValue({ call: joined, connection: { url: "ws://lk", token: "t" } });
+    await useCallStore().accept("c1");
+  }
+
+  function hidePage(): void {
+    globalThis.dispatchEvent(new Event("pagehide"));
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    sessionStorage.clear();
+    realtime.events.clear();
+    realtime.connects.clear();
+    api.live.mockResolvedValue({ calls: [] });
+    api.hangUp.mockResolvedValue(over);
+    media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
+    media.connectCallMedia.mockResolvedValue(session);
+    session.disconnect.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+    wrapper = undefined;
+    vi.restoreAllMocks();
+  });
+
+  describe("realtime", () => {
+    it("loads the live calls on mount and again on every connect", async () => {
+      await loadPage();
+      expect(api.live).toHaveBeenCalledTimes(1);
+
+      api.live.mockResolvedValue({ calls: [ringingMe] });
+      await reconnect();
+
+      expect(api.live).toHaveBeenCalledTimes(2);
+      expect(useCallStore().incoming?.id).toBe("in");
+    });
+
+    it("clears a call that ended while disconnected", async () => {
+      api.live.mockResolvedValueOnce({ calls: [ringingMe] });
+      await loadPage();
+      expect(useCallStore().incoming?.id).toBe("in");
+
+      await reconnect();
+
+      expect(useCallStore().incoming).toBeNull();
+    });
+
+    it("applies call.updated and ignores other events", async () => {
+      await loadPage();
+
+      emit({ type: "call.updated", call: ringingMe });
+      emit({ type: "directory.changed" });
+
+      expect(useCallStore().liveCalls).toEqual([ringingMe]);
+    });
+
+    it("stops listening once unmounted", async () => {
+      const shell = await loadPage();
+
+      shell.unmount();
+      wrapper = undefined;
+
+      expect(realtime.events.size).toBe(0);
+      expect(realtime.connects.size).toBe(0);
+    });
+  });
+
+  describe("another tab or device", () => {
+    it("never hangs up a joined call it holds no media for", async () => {
+      api.live.mockResolvedValue({ calls: [joined] });
+
+      await loadPage();
+      await reconnect();
+      emit({ type: "call.updated", call: joined });
+      await flushPromises();
+
+      expect(api.hangUp).not.toHaveBeenCalled();
+      expect(useCallStore().isBusy).toBe(true);
+    });
+
+    it("leaves the call alone when a tab without media reloads", async () => {
+      api.live.mockResolvedValue({ calls: [joined] });
+      await loadPage();
+
+      hidePage();
+      await loadPage();
+
+      expect(sessionStorage.getItem(UNLOADED_CALL_KEY)).toBeNull();
+      expect(api.hangUp).not.toHaveBeenCalled();
+    });
+
+    it("does not hang up its own call on a reconnect", async () => {
+      await loadPage();
+      await holdCall();
+      api.live.mockResolvedValue({ calls: [joined] });
+
+      await reconnect();
+
+      expect(api.hangUp).not.toHaveBeenCalled();
+      expect(useCallStore().localCallId).toBe("c1");
+    });
+  });
+
+  describe("reload during a call", () => {
+    async function reloadWithCall(): Promise<void> {
+      await loadPage();
+      await holdCall();
+      hidePage();
+    }
+
+    it("records the call and drops its media as the page unloads", async () => {
+      await reloadWithCall();
+
+      expect(sessionStorage.getItem(UNLOADED_CALL_KEY)).toBe("c1");
+      expect(session.disconnect).toHaveBeenCalled();
+      expect(api.hangUp).not.toHaveBeenCalled();
+    });
+
+    it("hangs the call up once the same tab loads again", async () => {
+      await reloadWithCall();
+      api.live.mockResolvedValue({ calls: [joined] });
+
+      await loadPage();
+
+      expect(api.hangUp.mock.calls).toEqual([["c1"]]);
+      expect(sessionStorage.getItem(UNLOADED_CALL_KEY)).toBeNull();
+    });
+
+    it("forgets a call that already ended before the reload finished", async () => {
+      await reloadWithCall();
+
+      await loadPage();
+
+      expect(api.hangUp).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(UNLOADED_CALL_KEY)).toBeNull();
+    });
+
+    it("keeps trying until the API can be reached", async () => {
+      await reloadWithCall();
+      api.live.mockRejectedValueOnce(new Error("offline"));
+      await loadPage();
+      expect(sessionStorage.getItem(UNLOADED_CALL_KEY)).toBe("c1");
+
+      api.live.mockResolvedValue({ calls: [joined] });
+      api.hangUp.mockRejectedValueOnce(new Error("offline"));
+      await reconnect();
+      expect(sessionStorage.getItem(UNLOADED_CALL_KEY)).toBe("c1");
+
+      await reconnect();
+      expect(api.hangUp).toHaveBeenCalledTimes(2);
+      expect(sessionStorage.getItem(UNLOADED_CALL_KEY)).toBeNull();
+    });
+
+    it("hangs up when restored from the back-forward cache", async () => {
+      await reloadWithCall();
+      api.live.mockResolvedValue({ calls: [joined] });
+
+      globalThis.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+      await flushPromises();
+
+      expect(api.hangUp.mock.calls).toEqual([["c1"]]);
+    });
+
+    it("still works when session storage is unavailable", async () => {
+      for (const method of ["getItem", "setItem", "removeItem"] as const) {
+        vi.spyOn(sessionStorage, method).mockImplementation(() => {
+          throw new Error("blocked");
+        });
+      }
+      api.live.mockResolvedValue({ calls: [joined] });
+      await loadPage();
+      await holdCall();
+
+      expect(hidePage).not.toThrow();
+      expect(session.disconnect).toHaveBeenCalled();
+    });
+  });
+
+  describe("leaving the shell", () => {
+    it("keeps the call when another layout replaces the shell", async () => {
+      const shell = await loadPage();
+      await holdCall();
+
+      shell.unmount();
+      wrapper = undefined;
+
+      expect(useCallStore().localCallId).toBe("c1");
+      expect(session.disconnect).not.toHaveBeenCalled();
+    });
+
+    it("releases the media on sign out", async () => {
+      await loadPage();
+      await holdCall();
+
+      useAuthStore().clearSession();
+      await flushPromises();
+
+      expect(session.disconnect).toHaveBeenCalled();
+      expect(useCallStore().liveCalls).toEqual([]);
+    });
+  });
+});

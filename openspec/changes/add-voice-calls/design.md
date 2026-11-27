@@ -19,7 +19,7 @@ See proposal.md for motivation and specs/ for the behavior contract. This sectio
 - The media path never goes through the NestJS process.
 
 **Non-Goals:**
-- Rejoining a call after a page reload. A reload ends a 1:1 call (spec: "The panel reconciles calls on reconnect").
+- Rejoining a call after a page reload. A reload ends a 1:1 call (spec: "Only the tab that unloaded during a call hangs it up").
 - Call quality metrics, TURN tuning beyond LiveKit's embedded defaults, and multi-node LiveKit.
 - A ringing timeout configurable by admins. It is a constant, 30 seconds.
 
@@ -135,6 +135,7 @@ sequenceDiagram
 ### D10. Panel structure
 - `stores/call.store.ts` (Pinia): live call views keyed by id, this tab's LiveKit `Room` instance, mute state, and a `localJoinedCallId`.
 - `composables/useCalls.ts`: listens to `call.updated`, reloads `GET /calls/live` through `onRealtimeConnect`, and drives the ringtone and call-waiting tone. It is mounted once in `AppLayout.vue`.
+- Reload: the server cannot tell a user's tabs or devices apart, so "joined here but no media" is not a reason to hang up; it would end the call running elsewhere. Instead, on `pagehide` the tab holding media writes the call id to `sessionStorage` (private to the tab) and disconnects. After the next load it hangs that call up if it is still live. `livekit-client`'s `disconnectOnPageLeave` is turned off, because it also acts on `beforeunload`, which fires first (the call would be forgotten before it is recorded) and can be cancelled. A crash records nothing; the webhook and the ghost sweep cover it. Alternatives: relying on the webhook alone leaves a call open if it is misconfigured; recording the joining session on the server needs a schema change and still cannot separate two tabs.
 - `lib/call-media.ts`: a thin wrapper over `livekit-client` (connect, publish mic, attach remote audio elements, disconnect). It is the only file that imports `livekit-client`, so the SDK stays swappable and the call store stays testable.
 - Components in `components/call/`: `IncomingCallDialog.vue`, `CallBar.vue`, `CallWaitingNotice.vue`, `RoomCallButton.vue`, and a `CALL` branch in the existing system-message row component.
 - The ringtone is a short looped asset under `public/sounds/`, played through the existing notification-sound helpers where they fit. DND comes from the auth store's own availability.
@@ -171,6 +172,7 @@ sequenceDiagram
 - Bora in a call with Cem: the call-waiting notice appears. End & accept switches calls.
 - Missed call on a hidden first-time room: the room appears with the missed-call row, and the bell shows a localized missed-call row.
 - Navigating rooms during a call keeps the call bar and audio. Reloading ends the call for both sides.
+- Opening a second tab or another device during a call, and reloading it, does not end the call.
 - Microphone permission denied: an error shows and the call keeps ringing.
 - Compose without `--profile calls`: the panel boots, and no call button appears.
 
