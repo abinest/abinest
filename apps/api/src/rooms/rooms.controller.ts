@@ -20,7 +20,6 @@ import { HideRoomDto } from "./dto/hide-room.dto";
 import { ListMentionCandidatesDto } from "./dto/list-mention-candidates.dto";
 import { MuteRoomDto } from "./dto/mute-room.dto";
 import { OpenPrivateRoomParamsDto } from "./dto/open-private-room.dto";
-import { PrivateUserSearchDto } from "./dto/private-user-search.dto";
 import { RoomsService } from "./rooms.service";
 
 @Controller()
@@ -30,11 +29,6 @@ export class RoomsController {
   @Get("directory")
   directory(@CurrentUser() user: AuthUser) {
     return this.rooms.directory(user.userId);
-  }
-
-  @Get("rooms/private")
-  searchPrivate(@CurrentUser() user: AuthUser, @Query() query: PrivateUserSearchDto) {
-    return this.rooms.searchPrivateUsers(user.userId, query);
   }
 
   @Put("rooms/private/:userId")

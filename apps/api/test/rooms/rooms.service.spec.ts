@@ -2,10 +2,7 @@ import {
   createGroupRoomSchema,
   ErrorCode,
   openPrivateRoomParamsSchema,
-  privateUserSearchQuerySchema,
-  privateUserSearchResponseSchema,
   roomParticipantSchema,
-  roomSchema,
 } from "@abinest/contracts";
 
 import { type PrismaService } from "../../src/prisma/prisma.service";
@@ -152,78 +149,6 @@ describe("private and group schemas", () => {
         role: "OWNER",
       }).success,
     ).toBe(false);
-  });
-
-  it("validates private-user search bounds and response shape", () => {
-    expect(privateUserSearchQuerySchema.safeParse({ search: "a" }).success).toBe(false);
-    expect(privateUserSearchQuerySchema.safeParse({ search: "  ad  " }).success).toBe(true);
-    expect(privateUserSearchQuerySchema.parse({ search: "  ad  " }).search).toBe("ad");
-    expect(privateUserSearchQuerySchema.safeParse({ search: "x".repeat(121) }).success).toBe(false);
-
-    const room = roomSchema.parse({
-      id: "priv-1",
-      name: "private",
-      slug: "private",
-      kind: "PRIVATE",
-      workspaceId: null,
-      projectSlug: null,
-      archivedAt: null,
-      hiddenAt: null,
-      lastReadAt: null,
-      unreadCount: 0,
-      lastReadSequence: 0,
-      lastMessageSequence: 0,
-      mutedAt: null,
-      otherUser: {
-        id: "user-b",
-        email: "user-b@example.com",
-        name: "user-b",
-        avatarUpdatedAt: null,
-      },
-      participants: [
-        {
-          userId: "user-a",
-          email: "user-a@example.com",
-          name: "user-a",
-          avatarUpdatedAt: null,
-          role: "MEMBER",
-        },
-        {
-          userId: "user-b",
-          email: "user-b@example.com",
-          name: "user-b",
-          avatarUpdatedAt: null,
-          role: "MEMBER",
-        },
-      ],
-      createdAt: "2026-01-02T00:00:00.000Z",
-      updatedAt: "2026-01-03T00:00:00.000Z",
-    });
-
-    expect(
-      privateUserSearchResponseSchema.safeParse({
-        data: [
-          {
-            user: {
-              id: "user-b",
-              email: "user-b@example.com",
-              name: "Ada",
-              avatarUpdatedAt: null,
-            },
-            room: null,
-          },
-          {
-            user: {
-              id: "user-c",
-              email: "user-c@example.com",
-              name: null,
-              avatarUpdatedAt: "2026-01-04T00:00:00.000Z",
-            },
-            room,
-          },
-        ],
-      }).success,
-    ).toBe(true);
   });
 
   it("requires two unique other user ids for a group", () => {
@@ -397,10 +322,10 @@ describe("RoomsService", () => {
     expect(directory.privateRooms.map((room) => room.id)).toEqual(["priv-new", "priv-old"]);
   });
 
-  it("exposes private search and put open routes", () => {
-    expect(Object.getOwnPropertyNames(RoomsController.prototype)).toEqual(
-      expect.arrayContaining(["searchPrivate", "openPrivate", "directory", "get"]),
-    );
+  it("exposes the put open route without a private search route", () => {
+    const routes = Object.getOwnPropertyNames(RoomsController.prototype);
+    expect(routes).toEqual(expect.arrayContaining(["openPrivate", "directory", "get"]));
+    expect(routes).not.toContain("searchPrivate");
   });
 
   it("locks private-pair users in canonical id order", async () => {
@@ -506,42 +431,6 @@ describe("RoomsService", () => {
       data: { hiddenAt: null },
     });
     expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith(["user-b"], "priv-1");
-  });
-
-  it("searches users without writing rooms", async () => {
-    prisma.user.findFirst.mockResolvedValue(null);
-    prisma.user.findMany.mockResolvedValue([user("user-b", "Ada")]);
-    prisma.roomParticipant.findMany.mockResolvedValue([]);
-
-    const result = await service.searchPrivateUsers("user-a", { search: "ada" });
-
-    expect(result.data).toEqual([
-      {
-        user: {
-          id: "user-b",
-          email: "user-b@example.com",
-          name: "Ada",
-          avatarUpdatedAt: null,
-        },
-        room: null,
-      },
-    ]);
-    expect(prisma.room.create).not.toHaveBeenCalled();
-    expect(prisma.roomParticipant.update).not.toHaveBeenCalled();
-  });
-
-  it("returns an exact id match with an existing private room", async () => {
-    prisma.user.findFirst.mockResolvedValue(user("user-b", "Ada"));
-    prisma.roomParticipant.findMany.mockResolvedValue([
-      { room: privateRoomRow(), userId: "user-a" },
-    ]);
-
-    const result = await service.searchPrivateUsers("user-a", { search: "user-b" });
-
-    expect(result.data).toHaveLength(1);
-    expect(result.data[0]?.user.id).toBe("user-b");
-    expect(result.data[0]?.room?.id).toBe("priv-1");
-    expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 
   it("rejects opening a private room with the caller", async () => {

@@ -2,13 +2,13 @@
 
 ## 1. Schema and contracts
 
-- [ ] 1.1 Update `schema.prisma` (nullable `Room.name`; drop `RoomParticipant.role` and `RoomParticipantRole`; add `MessageKind`, `MessageSystemEvent`, `Message.kind` default `USER`, `Message.systemEvent`, `Message.subjectUserId` with `SetNull` relation and index), generate the migration with `pnpm --filter @abinest/api db:create-migration -- --name group_chats`, run `db:generate`, and verify `prisma-lint` passes and the SQL has no backfill
+- [x] 1.1 Update `schema.prisma` (nullable `Room.name`; drop `RoomParticipant.role` and `RoomParticipantRole`; add `MessageKind`, `MessageSystemEvent`, `Message.kind` default `USER`, `Message.systemEvent`, `Message.subjectUserId` with `SetNull` relation and index), generate the migration with `pnpm --filter @abinest/api db:create-migration -- --name group_chats`, run `db:generate`, and verify `prisma-lint` passes and the SQL has no backfill
 - [x] 1.2 Update `@abinest/contracts` rooms schemas: optional `name` on `createGroupRoomSchema`, new `renameGroupRoomSchema`, `customName` on room and group items, `directRooms` discriminated union replacing `privateRooms`/`groupRooms`, roster items without `role`, remove `roomParticipantRoleSchema` and private-user search schemas; verify contracts unit tests cover blank-name normalization and union parsing
 - [x] 1.3 Add `kind`, `systemEvent`, `subject` to `messageSchema` with `messageKindSchema` and `messageSystemEventSchema`; add a people search query/response schema; add `ROOM_PARTICIPANT_NOT_FOUND` and remove `ROOM_LAST_OWNER` and `ROOM_INSUFFICIENT_ROLE` from `ErrorCode`; verify `pnpm --filter @abinest/contracts build` and its tests pass
 
 ## 2. People search API
 
-- [ ] 2.1 Add a `people` module with `GET /people?search=` (no `@Roles`), moving the user query out of `RoomsService.searchPrivateUsers`; verify with API tests for name match, exact id, caller exclusion, 20-result cap, `422` on short input, `401` without session, and public-only fields
+- [x] 2.1 Add a `people` module with `GET /people?search=` (no `@Roles`), moving the user query out of `RoomsService.searchPrivateUsers`; verify with API tests for name match, exact id, caller exclusion, 20-result cap, `422` on short input, `401` without session, and public-only fields
 - [ ] 2.2 Remove `GET /rooms/private` from the rooms controller and service; replace `bruno/rooms/search-private.bru` with `bruno/people/search.bru` and verify the request runs against a local API
 
 ## 3. Group membership API

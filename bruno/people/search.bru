@@ -1,0 +1,26 @@
+meta {
+  name: Search people
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/people?search={{searchQuery}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("returns public user fields", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.data).to.be.an("array");
+    body.data.forEach(function (person) {
+      expect(person).to.have.all.keys("id", "email", "name", "avatarUpdatedAt");
+    });
+  });
+}

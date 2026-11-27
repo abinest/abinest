@@ -10,8 +10,6 @@ import {
   type MuteRoomInput,
   type MentionCandidates,
   type MentionCandidatesQuery,
-  type PrivateUserSearchQuery,
-  type PrivateUserSearchResponse,
   type Room,
 } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
@@ -41,7 +39,6 @@ import {
 } from "./rooms.mapper";
 
 const MAX_SLUG_ATTEMPTS = 20;
-const PRIVATE_USER_SEARCH_LIMIT = 20;
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -211,54 +208,6 @@ export class RoomsService {
         avatarUpdatedAt: row.user.avatarUpdatedAt?.toISOString() ?? null,
       })),
     };
-  }
-
-  async searchPrivateUsers(
-    callerId: string,
-    query: PrivateUserSearchQuery,
-  ): Promise<PrivateUserSearchResponse> {
-    const search = query.search.trim();
-    const exact = await this.prisma.user.findFirst({
-      where: { id: search, NOT: { id: callerId } },
-      select: messageAuthorSelect,
-    });
-
-    const users = exact
-      ? [exact]
-      : await this.prisma.user.findMany({
-          where: {
-            id: { not: callerId },
-            OR: [
-              { name: { contains: search, mode: "insensitive" } },
-              { email: { contains: search, mode: "insensitive" } },
-            ],
-          },
-          select: messageAuthorSelect,
-          orderBy: [{ name: { sort: "asc", nulls: "last" } }, { email: "asc" }, { id: "asc" }],
-          take: PRIVATE_USER_SEARCH_LIMIT,
-        });
-
-    if (users.length === 0) {
-      return { data: [] };
-    }
-
-    const peerIds = users.map((user) => user.id);
-    const roomsByPeer = await this.loadPrivateRoomsForPeers(this.prisma, callerId, peerIds);
-    const data = await Promise.all(
-      users.map(async (user) => {
-        const room = roomsByPeer.get(user.id) ?? null;
-        return {
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            avatarUpdatedAt: user.avatarUpdatedAt?.toISOString() ?? null,
-          },
-          room: room ? await this.toMappedRoom(room, callerId) : null,
-        };
-      }),
-    );
-    return { data };
   }
 
   async openPrivate(callerId: string, targetUserId: string): Promise<Room> {

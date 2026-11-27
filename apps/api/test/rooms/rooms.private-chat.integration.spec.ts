@@ -6,6 +6,7 @@ import { type AppConfigService } from "../../src/config/app-config.service";
 import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesService } from "../../src/messages/messages.service";
+import { PeopleService } from "../../src/people/people.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
@@ -137,13 +138,11 @@ describeDb("private chat PostgreSQL flows", () => {
     expect(exact).toHaveLength(1);
   });
 
-  it("runs search → open → initiator-only empty room → first message → peer visibility", async () => {
-    const searchBefore = await rooms.searchPrivateUsers(userA.id, {
+  it("runs people search → open → initiator-only empty room → first message → peer visibility", async () => {
+    const searchBefore = await new PeopleService(prisma).search(userA.id, {
       search: `Cara ${suffix}`,
     });
-    const match = searchBefore.data.find((row) => row.user.id === userC.id);
-    expect(match).toBeDefined();
-    expect(match?.room).toBeNull();
+    expect(searchBefore.data.some((person) => person.id === userC.id)).toBe(true);
 
     const opened = await rooms.openPrivate(userA.id, userC.id);
     expect(opened.kind).toBe("PRIVATE");

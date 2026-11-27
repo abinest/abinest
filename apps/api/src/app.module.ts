@@ -11,6 +11,7 @@ import { LoggerAppModule } from "./logger/logger.module";
 import { MailModule } from "./mail/mail.module";
 import { MessagesModule } from "./messages/messages.module";
 import { NotificationModule } from "./notification/notification.module";
+import { PeopleModule } from "./people/people.module";
 import { PluginsModule } from "./plugins/plugins.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -37,6 +38,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     AuthModule,
     PreferencesModule,
     UsersModule,
+    PeopleModule,
     TimesheetModule,
     ProjectsModule,
     WorkspacesModule,
