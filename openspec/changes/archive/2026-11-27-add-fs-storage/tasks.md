@@ -36,9 +36,9 @@
 
 ## 6. Integration checks
 
-- [ ] 6.1 Run `pnpm exec turbo run lint typecheck test build --filter @abinest/api --filter @abinest/contracts --filter @abinest/panel` and verify all pass.
-- [ ] 6.2 Run `openspec validate add-fs-storage --strict` and verify it reports the change as valid.
+- [x] 6.1 Run `pnpm exec turbo run lint typecheck test build --filter @abinest/api --filter @abinest/contracts --filter @abinest/panel` and verify all pass.
+- [x] 6.2 Run `openspec validate add-fs-storage --strict` and verify it reports the change as valid.
 
 ## 7. Documentation
 
-- [ ] 7.1 Update `abinest/docs`, or list these pages in the PR description when the docs repo is not available: the self-hosting environment variable reference (`STORAGE_DRIVER`, `STORAGE_DIR`, the S3 block, the removed `STORAGE_ENABLED` and `STORAGE_PUBLIC_URL`), the upgrade notes (set `STORAGE_DRIVER=s3` to keep a bucket, and objects are not moved between drivers), scaling (more than one replica needs `s3` or a shared volume), backups (include the `api-data` volume), and fresh copies of `infra/docker/compose` and `infra/docker/swarm` in `public/self-hosting/`. Verify each page is changed or listed.
+- [x] 7.1 Update `abinest/docs`, or list these pages in the PR description when the docs repo is not available: the self-hosting environment variable reference (`STORAGE_DRIVER`, `STORAGE_DIR`, the S3 block, the removed `STORAGE_ENABLED` and `STORAGE_PUBLIC_URL`), the upgrade notes (set `STORAGE_DRIVER=s3` to keep a bucket, and objects are not moved between drivers), scaling (more than one replica needs `s3` or a shared volume), backups (include the `api-data` volume), and fresh copies of `infra/docker/compose` and `infra/docker/swarm` in `public/self-hosting/`. Verify each page is changed or listed.

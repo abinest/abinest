@@ -65,7 +65,7 @@ A signed-in caller MUST be able to update their own `name` through the API. The 
 - **THEN** the body includes `preferences` with `notificationSound`, `notificationSoundId`, and `mentionSoundId`
 
 ### Requirement: Caller uploads own avatar
-A signed-in caller MUST be able to upload one image as multipart bytes for their avatar. On success the system MUST decode the image, produce exactly the catalog profiles `thumb` and `sm` through the image-process capability, store those webp bytes under stable per-user object keys for those profiles, set `User.avatarUpdatedAt` to the current time, and return the public user. The system MUST NOT create a `File` row. An upload whose MIME type is not `image/jpeg`, `image/png`, `image/gif`, or `image/webp` MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change storage or `avatarUpdatedAt`. An upload larger than 5242880 bytes MUST be rejected with `422` and `VALIDATION_FAILED`. A request with no file part MUST be rejected with `422` and `VALIDATION_FAILED`. When image processing fails, the system MUST reject with `IMAGE_PROCESS_FAILED` and MUST NOT leave a partial avatar or update `avatarUpdatedAt`. A request without a valid session MUST be rejected with `401`. When storage is disabled, the avatar upload route MUST NOT be available.
+A signed-in caller MUST be able to upload one image as multipart bytes for their avatar. On success the system MUST decode the image, produce exactly the catalog profiles `thumb` and `sm` through the image-process capability, store those webp bytes under stable per-user object keys for those profiles, set `User.avatarUpdatedAt` to the current time, and return the public user. The system MUST NOT create a `File` row. An upload whose MIME type is not `image/jpeg`, `image/png`, `image/gif`, or `image/webp` MUST be rejected with `422` and `VALIDATION_FAILED` and MUST NOT change storage or `avatarUpdatedAt`. An upload larger than 5242880 bytes MUST be rejected with `422` and `VALIDATION_FAILED`. A request with no file part MUST be rejected with `422` and `VALIDATION_FAILED`. When image processing fails, the system MUST reject with `IMAGE_PROCESS_FAILED` and MUST NOT leave a partial avatar or update `avatarUpdatedAt`. A request without a valid session MUST be rejected with `401`. The avatar upload route MUST be available whichever storage driver is configured.
 
 #### Scenario: Avatar upload succeeds
 - **WHEN** a signed-in caller uploads a valid PNG under the size limit
@@ -83,8 +83,12 @@ A signed-in caller MUST be able to upload one image as multipart bytes for their
 - **WHEN** the uploaded bytes cannot be decoded as an image
 - **THEN** the system responds with `IMAGE_PROCESS_FAILED` and does not set a new avatar
 
+#### Scenario: Upload with the default driver
+- **WHEN** no storage variable is configured and a signed-in caller uploads a valid PNG
+- **THEN** `thumb` and `sm` objects are stored and `avatarUpdatedAt` is set
+
 ### Requirement: Caller reads and deletes own avatar
-A signed-in caller MUST be able to read their own avatar bytes for size `thumb` or `sm`. A successful read MUST stream `image/webp` with `Content-Length`, an `ETag` derived from `avatarUpdatedAt`, and a `Cache-Control` that is private (no shared/CDN cache) and may allow long-lived browser caching when the client cache-busts via a version query. The read MUST NOT require a `File` id. A missing avatar or unknown size MUST produce `404` and `AVATAR_NOT_FOUND`. A signed-in caller MUST be able to delete their own avatar: success MUST remove both stored profile objects, set `avatarUpdatedAt` to null, and respond with `204`. A later avatar read MUST return `AVATAR_NOT_FOUND`. A request without a valid session cookie MUST be rejected with `401`. When storage is disabled, avatar read and delete routes MUST NOT be available.
+A signed-in caller MUST be able to read their own avatar bytes for size `thumb` or `sm`. A successful read MUST stream `image/webp` with `Content-Length`, an `ETag` derived from `avatarUpdatedAt`, and a `Cache-Control` that is private (no shared/CDN cache) and may allow long-lived browser caching when the client cache-busts via a version query. The read MUST NOT require a `File` id. A missing avatar or unknown size MUST produce `404` and `AVATAR_NOT_FOUND`. A signed-in caller MUST be able to delete their own avatar: success MUST remove both stored profile objects, set `avatarUpdatedAt` to null, and respond with `204`. A later avatar read MUST return `AVATAR_NOT_FOUND`. A request without a valid session cookie MUST be rejected with `401`. Avatar read and delete routes MUST be available whichever storage driver is configured.
 
 #### Scenario: Self reads thumb
 - **WHEN** a signed-in caller with an avatar requests their avatar with size `thumb`
@@ -103,7 +107,7 @@ A signed-in caller MUST be able to read their own avatar bytes for size `thumb` 
 - **THEN** that read is specified by "Signed-in caller reads any user's avatar bytes" and is no longer forbidden here
 
 ### Requirement: Signed-in caller reads any user's avatar bytes
-A signed-in caller MUST be able to read stored avatar bytes for any user id and size `thumb` or `sm`. A successful read MUST stream `image/webp` with `Content-Length`, an `ETag` derived from that user's `avatarUpdatedAt`, and a `Cache-Control` that is private (no shared/CDN cache) and may allow long-lived browser caching when the client cache-busts via a version query. The read MUST NOT require a `File` id, a platform admin role, a shared project, or a shared room. JSON responses MUST NOT include avatar URLs or storage keys; the client MUST build the image URL. A missing user, a user with no avatar, a missing stored object, or an unknown size MUST produce `404` and `AVATAR_NOT_FOUND`. A request without a valid session cookie MUST be rejected with `401`. When storage is disabled, this read MUST NOT be available. Upload, replace, and delete MUST remain limited to the caller's own avatar.
+A signed-in caller MUST be able to read stored avatar bytes for any user id and size `thumb` or `sm`. A successful read MUST stream `image/webp` with `Content-Length`, an `ETag` derived from that user's `avatarUpdatedAt`, and a `Cache-Control` that is private (no shared/CDN cache) and may allow long-lived browser caching when the client cache-busts via a version query. The read MUST NOT require a `File` id, a platform admin role, a shared project, or a shared room. JSON responses MUST NOT include avatar URLs or storage keys; the client MUST build the image URL. A missing user, a user with no avatar, a missing stored object, or an unknown size MUST produce `404` and `AVATAR_NOT_FOUND`. A request without a valid session cookie MUST be rejected with `401`. This read MUST be available whichever storage driver is configured. Upload, replace, and delete MUST remain limited to the caller's own avatar.
 
 #### Scenario: Member reads another user's thumb
 - **WHEN** a signed-in non-admin whose session is valid requests `thumb` for a user who has an avatar
@@ -126,8 +130,12 @@ A signed-in caller MUST be able to read stored avatar bytes for any user id and 
 - **THEN** the system responds with `401`
 
 #### Scenario: Storage disabled
-- **WHEN** storage is disabled and a signed-in caller requests another user's avatar
-- **THEN** the read is not available
+- **WHEN** the API runs with a leftover `STORAGE_ENABLED=false` and a signed-in caller requests `thumb` for a user who has an avatar
+- **THEN** the response is `200` with `image/webp` body
+
+#### Scenario: Stored object missing after a driver switch
+- **WHEN** a user has `avatarUpdatedAt` set but no avatar object exists under the active driver
+- **THEN** the system responds with `404` and `AVATAR_NOT_FOUND`
 
 ### Requirement: Caller changes own password
 A signed-in caller MUST be able to change their password by sending `currentPassword` and `newPassword` (length 8–128). The request body MUST NOT include a `refreshToken` field. The system MUST identify the current session from the `sid` cookie. The system MUST verify `currentPassword` with the stored hash before updating. On success the system MUST store a new argon2 hash for `newPassword`, MUST revoke every other active session for that user, MUST leave the current session active, and MUST respond with `204`. A wrong `currentPassword` MUST be rejected with `401` and `AUTH_INVALID_CREDENTIALS` and MUST NOT change the hash or revoke sessions. A missing, invalid, or foreign session cookie MUST be rejected with `401` and MUST NOT change the hash. A request without a valid access session MUST be rejected with `401`. The update MUST NOT change email, name, or role.

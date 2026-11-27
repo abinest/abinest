@@ -47,3 +47,26 @@ The compact composer, the thread post form, and a thread reply composer MUST off
 #### Scenario: Attach control without a probe
 - **WHEN** a member opens a compact composer outside edit mode
 - **THEN** the attach control is offered and the panel has not requested a files availability route
+
+### Requirement: Room members stream attachment bytes through the message
+A signed-in caller who can currently see a message's room MUST be able to `GET /messages/:messageId/files/:fileId/content` and receive the stored bytes. The response MUST send the stored `Content-Type` and `Content-Length`, MUST send `Cache-Control` that is `private`, has a long `max-age`, and is `immutable`, and MUST send `Content-Disposition` `inline` when the stored MIME type starts with `image/` and `attachment` otherwise. The caller MUST NOT be required to be the uploader. A missing message, a `fileId` that is not attached to that message, or a storage object that is gone MUST produce `404` and `FILE_NOT_FOUND` when the caller can see the room. A caller who cannot see the room MUST receive `404` and `ROOM_NOT_FOUND` and MUST NOT receive the bytes. A request without a valid session MUST be rejected with `401`. `GET /files/:id` and `GET /files/:id/content` MUST remain successful only for the uploader. The response MUST NOT include a presigned URL, a bucket name, an object endpoint, or `storageKey`.
+
+#### Scenario: Room member reads image bytes
+- **WHEN** a project member who did not upload the file requests content for a file attached to a message in a room they can see
+- **THEN** the response is `200` with the stored bytes, `Content-Disposition` starting with `inline`, and private immutable caching
+
+#### Scenario: Room member downloads a PDF
+- **WHEN** a project member requests content for an attached `application/pdf`
+- **THEN** the response is `200` and `Content-Disposition` starts with `attachment`
+
+#### Scenario: Non-member cannot read
+- **WHEN** a signed-in user who cannot see the room requests that content
+- **THEN** the system responds with `404` and `ROOM_NOT_FOUND` and does not return the bytes
+
+#### Scenario: Uploader-only file route stays closed
+- **WHEN** a room member who is not the uploader requests `GET /files/:id/content` for that attached file
+- **THEN** the system responds with `404` and `FILE_NOT_FOUND`
+
+#### Scenario: Unattached id on a visible message
+- **WHEN** a project member requests content for a file id that is not attached to that message
+- **THEN** the system responds with `404` and `FILE_NOT_FOUND`
