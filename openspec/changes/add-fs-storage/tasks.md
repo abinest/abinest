@@ -29,10 +29,10 @@
 
 ## 5. Environment files and infra
 
-- [ ] 5.1 Update `apps/api/.env.example`: remove `STORAGE_ENABLED` and `STORAGE_PUBLIC_URL`, and document `STORAGE_DRIVER` (default `fs`), `STORAGE_DIR` and the S3 block required with `s3`, including the single-replica note for `fs`. Verify that `grep -rn "STORAGE_ENABLED\|STORAGE_PUBLIC_URL" apps packages infra` matches only the leftover-variable tests.
-- [ ] 5.2 Update `infra/docker/compose/docker-compose.yml`, `infra/docker/compose/.env.example`, `infra/docker/swarm/stack.yml` and `infra/docker/swarm/.env.example`: pass `STORAGE_DRIVER` (default `fs`) and `STORAGE_DIR`, and drop `STORAGE_ENABLED` and `STORAGE_PUBLIC_URL`. In the Swarm files, say that more than one API replica needs `s3` or a shared volume. Verify with `docker compose -f infra/docker/compose/docker-compose.yml config` using the example env.
-- [ ] 5.3 In `infra/docker/dev/docker-compose.yml`, remove the anonymous-read bucket policy from `rustfs-init` and update its comment. Keep bucket creation for local S3 testing. Verify with `docker compose -f infra/docker/dev/docker-compose.yml config`.
-- [ ] 5.4 Update `apps/api/README.md`, `AGENTS.md` (Cloud Agent section) and `.claude/rules/api.md` wherever they describe storage as opt-in or mention `STORAGE_ENABLED`. Verify with `grep -rn "STORAGE_ENABLED" README.md AGENTS.md CONTRIBUTING.md apps/api/README.md .claude/rules`, which should return nothing.
+- [x] 5.1 Update `apps/api/.env.example`: remove `STORAGE_ENABLED` and `STORAGE_PUBLIC_URL`, and document `STORAGE_DRIVER` (default `fs`), `STORAGE_DIR` and the S3 block required with `s3`, including the single-replica note for `fs`. Verify that `grep -rn "STORAGE_ENABLED\|STORAGE_PUBLIC_URL" apps packages infra` matches only the leftover-variable tests.
+- [x] 5.2 Update `infra/docker/compose/docker-compose.yml`, `infra/docker/compose/.env.example`, `infra/docker/swarm/stack.yml` and `infra/docker/swarm/.env.example`: pass `STORAGE_DRIVER` (default `fs`) and `STORAGE_DIR`, and drop `STORAGE_ENABLED` and `STORAGE_PUBLIC_URL`. In the Swarm files, say that more than one API replica needs `s3` or a shared volume. Verify with `docker compose -f infra/docker/compose/docker-compose.yml config` using the example env.
+- [x] 5.3 In `infra/docker/dev/docker-compose.yml`, remove the anonymous-read bucket policy from `rustfs-init` and update its comment. Keep bucket creation for local S3 testing. Verify with `docker compose -f infra/docker/dev/docker-compose.yml config`.
+- [x] 5.4 Update `apps/api/README.md`, `AGENTS.md` (Cloud Agent section) and `.claude/rules/api.md` wherever they describe storage as opt-in or mention `STORAGE_ENABLED`. Verify with `grep -rn "STORAGE_ENABLED" README.md AGENTS.md CONTRIBUTING.md apps/api/README.md .claude/rules`, which should return nothing.
 
 ## 6. Integration checks
 

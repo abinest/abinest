@@ -62,7 +62,7 @@ bruno/                  API collection
 | Panel         | Vue 3 SPA (Vite + Naive UI)                             |
 | Contracts     | Zod-first `@abinest/contracts` (single source of truth) |
 | Queue / cache | Redis + BullMQ                                          |
-| Storage       | S3-compatible (MinIO / AWS S3)                          |
+| Storage       | Local filesystem or S3-compatible (MinIO / AWS S3)      |
 | Mail          | SMTP + MJML                                             |
 | Logging       | Pino (`@abinest/logger`)                                |
 | CI / release  | GitHub Actions + Changesets + GHCR                      |

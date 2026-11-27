@@ -42,8 +42,8 @@ export class RegisterDto extends createZodDto(registerSchema) {}
   `AppModule` / feature modules may gate imports on `process.env`, either
   `process.env.*_ENABLED === "true"` or, in `NotificationModule`, a non-empty `REDIS_URL`, so
   providers are never constructed when a feature is off).
-- Storage is opt-in (`STORAGE_ENABLED`, default false). Feature env vars are required only when
-  enabled.
+- Storage is always on. `STORAGE_DRIVER` picks `fs` (default) or `s3`; the S3 connection vars are
+  required only with `s3`. Feature env vars are required only when the feature uses them.
 - Settings an admin changes at runtime are not env vars. They live in the system settings groups
   (registry in `@abinest/contracts`, read through `SystemSettingsService`, never cached by a
   consumer past a `system-settings.changed` event).

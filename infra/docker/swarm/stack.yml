@@ -43,15 +43,15 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      # Storage is opt-in (default false). When enabled, the API requires the matching vars.
-      STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
+      # fs (default) stores files in the api-data volume; s3 requires the S3 vars.
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-fs}
+      STORAGE_DIR: ${STORAGE_DIR:-}
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
       STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-}
       STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-}
       STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
-      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
       # Notifications are always on. Set REDIS_URL to deliver them through a queue with retries.
       REDIS_URL: ${REDIS_URL:-}
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
@@ -59,12 +59,14 @@ services:
       # Keep false while replicas=1. If you scale api, set true and migrate out-of-band.
       skip_migration: "false"
     volumes:
-      # Installed plugins (default PLUGINS_DIR=/app/data/plugins) survive redeploys.
+      # Keeps installed plugins and, with the fs driver, uploaded files across redeploys. The
+      # volume is node-local, and a STORAGE_DIR outside /app/data needs its own volume.
       - api-data:/app/data
     deploy:
       <<: *deploy_defaults
       # Runtime plugin installs assume one replica: each replica writes and launches only its own
-      # installs. Scaling api needs a shared plugin store and a reconcile step first.
+      # installs. Scaling api needs a shared plugin store and a reconcile step first, and
+      # STORAGE_DRIVER=s3 or a shared volume for uploaded files.
       replicas: 1
       resources:
         limits:
