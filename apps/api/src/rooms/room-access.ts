@@ -17,7 +17,6 @@ const visibleRoomInclude = {
 
 export interface VisibleRoomParticipant {
   id: string;
-  role: "OWNER" | "MEMBER";
   lastReadAt: Date | null;
   lastReadSequence: number;
   hiddenAt: Date | null;
@@ -63,7 +62,6 @@ export async function loadVisibleRoom(
       participant: participant
         ? {
             id: participant.id,
-            role: participant.role,
             lastReadAt: participant.lastReadAt,
             lastReadSequence: participant.lastReadSequence,
             hiddenAt: participant.hiddenAt,
@@ -83,7 +81,6 @@ export async function loadVisibleRoom(
     ...room,
     participant: {
       id: participant.id,
-      role: participant.role,
       lastReadAt: participant.lastReadAt,
       lastReadSequence: participant.lastReadSequence,
       hiddenAt: participant.hiddenAt,

@@ -17,6 +17,9 @@ function chatMessage(overrides: Partial<Message> = {}): Message {
     body: "<command:hello>",
     sequence: 1,
     lastActivityAt: "2026-01-02T00:00:00.000Z",
+    kind: "USER",
+    systemEvent: null,
+    subject: null,
     author: {
       id: "user-a",
       email: "user-a@example.com",

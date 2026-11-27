@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import { type Directory, type DirectoryPrivateRoom } from "@abinest/contracts";
 import { config as loadEnv } from "dotenv";
 
 import { type AppConfigService } from "../../src/config/app-config.service";
@@ -12,6 +13,12 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { type StorageService } from "../../src/storage/storage.types";
+
+function privateRoomsOf(directory: Directory): DirectoryPrivateRoom[] {
+  return directory.directRooms.filter(
+    (room): room is DirectoryPrivateRoom => room.kind === "PRIVATE",
+  );
+}
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -160,10 +167,10 @@ describeDb("private chat PostgreSQL flows", () => {
     const directoryA = await rooms.directory(userA.id);
     const directoryC = await rooms.directory(userC.id);
     expect(
-      directoryA.privateRooms.some((room) => room.id === opened.id && room.hiddenAt === null),
+      privateRoomsOf(directoryA).some((room) => room.id === opened.id && room.hiddenAt === null),
     ).toBe(true);
     expect(
-      directoryC.privateRooms.some((room) => room.id === opened.id && room.hiddenAt !== null),
+      privateRoomsOf(directoryC).some((room) => room.id === opened.id && room.hiddenAt !== null),
     ).toBe(true);
     expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith([userA.id], opened.id);
 
@@ -193,7 +200,9 @@ describeDb("private chat PostgreSQL flows", () => {
 
     const directoryCAfter = await rooms.directory(userC.id);
     expect(
-      directoryCAfter.privateRooms.some((room) => room.id === opened.id && room.hiddenAt === null),
+      privateRoomsOf(directoryCAfter).some(
+        (room) => room.id === opened.id && room.hiddenAt === null,
+      ),
     ).toBe(true);
 
     const reply = await messages.create({ userId: userC.id, role: "USER" }, opened.id, {

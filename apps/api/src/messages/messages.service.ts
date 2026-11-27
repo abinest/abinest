@@ -34,6 +34,7 @@ import { type MessageCreateAuthor, type MessageCreatedEvent } from "./messages.t
 
 const messageWithAuthor = {
   author: { select: messageAuthorSelect },
+  subjectUser: { select: messageAuthorSelect },
   parent: {
     include: {
       author: { select: messageAuthorSelect },

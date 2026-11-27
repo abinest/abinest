@@ -2,8 +2,7 @@ import {
   type AddRoomParticipantInput,
   type CreateGroupRoomInput,
   type Directory,
-  type DirectoryGroupRoom,
-  type DirectoryPrivateRoom,
+  type DirectoryDirectRoom,
   ErrorCode,
   type HideRoomInput,
   type MarkRoomReadInput,
@@ -39,6 +38,8 @@ import {
 } from "./rooms.mapper";
 
 const MAX_SLUG_ATTEMPTS = 20;
+
+const GROUP_SLUG_BASE = "group";
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -111,32 +112,27 @@ export class RoomsService {
     ];
     const unreadByRoom = await countUnreadByRoom(this.prisma, userId, unreadRooms);
 
-    const privateEntries: { room: DirectoryPrivateRoom; updatedAt: Date; id: string }[] = [];
-    const groupRooms: DirectoryGroupRoom[] = [];
+    const directEntries: { room: DirectoryDirectRoom; updatedAt: Date }[] = [];
     for (const row of participations) {
       const unreadCount = unreadByRoom.get(row.roomId) ?? 0;
-      if (row.room.kind === "PRIVATE") {
-        const mapped = toDirectoryPrivateRoom(row.room, row, userId, unreadCount);
-        if (mapped) {
-          privateEntries.push({
-            room: mapped,
-            updatedAt: row.room.updatedAt,
-            id: row.room.id,
-          });
-        }
-      } else if (row.room.kind === "GROUP") {
-        groupRooms.push(toDirectoryGroupRoom(row.room, row, unreadCount));
+      const mapped =
+        row.room.kind === "PRIVATE"
+          ? toDirectoryPrivateRoom(row.room, row, userId, unreadCount)
+          : row.room.kind === "GROUP"
+            ? toDirectoryGroupRoom(row.room, row, userId, unreadCount)
+            : null;
+      if (mapped) {
+        directEntries.push({ room: mapped, updatedAt: row.room.updatedAt });
       }
     }
 
-    privateEntries.sort((left, right) => {
+    directEntries.sort((left, right) => {
       const byUpdated = right.updatedAt.getTime() - left.updatedAt.getTime();
       if (byUpdated !== 0) {
         return byUpdated;
       }
-      return right.id.localeCompare(left.id);
+      return right.room.id.localeCompare(left.room.id);
     });
-    const privateRooms = privateEntries.map((entry) => entry.room);
 
     return toDirectory({
       projects: memberships.map((row) => ({
@@ -160,8 +156,7 @@ export class RoomsService {
           })),
         },
       })),
-      privateRooms,
-      groupRooms,
+      directRooms: directEntries.map((entry) => entry.room),
     });
   }
 
@@ -259,10 +254,9 @@ export class RoomsService {
               kind: "PRIVATE",
               participants: {
                 create: [
-                  { userId: callerId, role: "MEMBER", lastReadSequence: 0, hiddenAt: null },
+                  { userId: callerId, lastReadSequence: 0, hiddenAt: null },
                   {
                     userId: targetUserId,
-                    role: "MEMBER",
                     lastReadSequence: 0,
                     hiddenAt: now,
                   },
@@ -307,7 +301,7 @@ export class RoomsService {
             throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
           }
 
-          const slug = await this.claimIndependentSlug(tx, input.name, reserved);
+          const slug = await this.claimIndependentSlug(tx, input.name ?? GROUP_SLUG_BASE, reserved);
           return tx.room.create({
             data: {
               name: input.name,
@@ -315,10 +309,9 @@ export class RoomsService {
               kind: "GROUP",
               participants: {
                 create: [
-                  { userId, role: "OWNER", lastReadSequence: 0 },
+                  { userId, lastReadSequence: 0 },
                   ...input.userIds.map((memberId) => ({
                     userId: memberId,
-                    role: "MEMBER" as const,
                     lastReadSequence: 0,
                   })),
                 ],
@@ -346,11 +339,6 @@ export class RoomsService {
   ): Promise<Room> {
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
     this.assertGroup(room);
-    if (room.participant.role !== "OWNER") {
-      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
-        detail: "Group owner role is required.",
-      });
-    }
 
     const user = await this.prisma.user.findUnique({
       where: { id: input.userId },
@@ -365,7 +353,6 @@ export class RoomsService {
         data: {
           roomId: room.id,
           userId: input.userId,
-          role: "MEMBER",
           lastReadSequence: room.lastMessageSequence,
         },
       });
@@ -386,36 +373,12 @@ export class RoomsService {
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
     this.assertGroup(room);
 
-    const isSelf = targetUserId === userId;
-    if (!isSelf && room.participant.role !== "OWNER") {
-      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
-        detail: "Group owner role is required.",
-      });
-    }
-
     const target = await this.prisma.roomParticipant.findUnique({
       where: { roomId_userId: { roomId: room.id, userId: targetUserId } },
     });
     if (!target) {
       throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
     }
-    if (!isSelf && target.role !== "MEMBER") {
-      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
-        detail: "Group owner role is required.",
-      });
-    }
-
-    if (target.role === "OWNER") {
-      const owners = await this.prisma.roomParticipant.count({
-        where: { roomId: room.id, role: "OWNER" },
-      });
-      if (owners <= 1) {
-        throw new AppException(ErrorCode.ROOM_LAST_OWNER, {
-          detail: "The last group owner cannot be removed.",
-        });
-      }
-    }
-
     await this.prisma.roomParticipant.delete({ where: { id: target.id } });
   }
 
@@ -447,7 +410,6 @@ export class RoomsService {
         data: {
           roomId: room.id,
           userId,
-          role: "MEMBER",
           lastReadSequence: nextSequence,
           ...(isDirect ? { lastReadAt: now } : {}),
         },
@@ -492,7 +454,6 @@ export class RoomsService {
         data: {
           roomId: room.id,
           userId,
-          role: "MEMBER",
           mutedAt: next,
         },
       });
@@ -537,7 +498,6 @@ export class RoomsService {
     });
     return members.map((member) => ({
       userId: member.userId,
-      role: null,
       user: member.user,
     }));
   }
@@ -545,7 +505,7 @@ export class RoomsService {
   private async toMappedRoom(
     room: {
       id: string;
-      name: string;
+      name: string | null;
       slug: string;
       kind: Room["kind"];
       workspaceId: string | null;
@@ -556,7 +516,6 @@ export class RoomsService {
       workspace?: { project: { slug: string } } | null;
       participants: {
         userId: string;
-        role: "OWNER" | "MEMBER" | null;
         lastReadAt?: Date | null;
         lastReadSequence?: number;
         hiddenAt?: Date | null;

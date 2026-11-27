@@ -59,7 +59,6 @@ export async function createWorkspaceRoomParticipants(
     data: members.map((member) => ({
       roomId,
       userId: member.userId,
-      role: "MEMBER" as const,
       lastReadSequence,
     })),
     skipDuplicates: true,
@@ -85,7 +84,6 @@ export async function createWorkspaceParticipantsForMember(
     data: rooms.map((room) => ({
       roomId: room.id,
       userId,
-      role: "MEMBER" as const,
       lastReadSequence: room.lastMessageSequence,
     })),
     skipDuplicates: true,

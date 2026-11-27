@@ -96,6 +96,8 @@ describe("toMessage attachments", () => {
       createdAt,
       updatedAt: createdAt,
       editedAt: null,
+      kind: "USER" as const,
+      systemEvent: null,
       author: {
         id: "user-a",
         email: "a@example.com",
@@ -151,6 +153,8 @@ describe("toMessage replyTo preview", () => {
       createdAt: new Date("2026-01-02T00:00:00.000Z"),
       updatedAt: new Date("2026-01-02T00:00:00.000Z"),
       editedAt: null,
+      kind: "USER",
+      systemEvent: null,
       author: { id: "a", email: "a@example.com", name: "A", avatarUpdatedAt: null },
       parent: {
         id: "m1",
@@ -192,6 +196,8 @@ describe("toMessage embeds", () => {
       createdAt: at,
       updatedAt: at,
       editedAt: null,
+      kind: "USER",
+      systemEvent: null,
       author: { id: "a", email: "a@example.com", name: "A", avatarUpdatedAt: null },
       parent:
         parentBody === null
