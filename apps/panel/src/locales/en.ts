@@ -488,6 +488,8 @@ export default {
       updateAvailable: "abinest {latest} is available.",
       upToDate: "Up to date",
       storage: "File storage",
+      storageFs: "Local filesystem",
+      storageS3: "S3-compatible bucket",
       realtimeRedis: "Realtime Redis adapter",
       notificationDelivery: "Notification delivery",
       backendRedis: "Redis queue; failed deliveries are retried.",

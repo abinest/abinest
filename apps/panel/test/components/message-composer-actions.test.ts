@@ -5,10 +5,9 @@ import { h, nextTick, ref, type FunctionalComponent } from "vue";
 
 import { globalConfig } from "./helpers";
 
+import { http } from "@/api/http";
 import MessageComposer from "@/components/rooms/MessageComposer.vue";
 import { panelSlots, type SetupBundle } from "@/lib/panel-plugin-registry";
-
-vi.mock("@/api/files.api", () => ({ ensureFilesAvailable: () => Promise.resolve(false) }));
 
 type Handler = (activation: PanelComposerActivation) => void | Promise<void>;
 
@@ -69,6 +68,24 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
+});
+
+describe("MessageComposer attach control", () => {
+  it("is offered outside edit mode without asking the API about file routes", async () => {
+    const get = vi.spyOn(http, "get");
+    const { wrapper } = mountComposer();
+    await flushPromises();
+    expect(wrapper.find('[aria-label="Attach file"]').exists()).toBe(true);
+    expect(get).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("is hidden in edit mode", async () => {
+    const { wrapper } = mountComposer({ editingPreview: "old text" });
+    await flushPromises();
+    expect(wrapper.find('[aria-label="Attach file"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
 });
 
 describe("MessageComposer plugin actions", () => {

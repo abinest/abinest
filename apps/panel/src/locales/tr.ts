@@ -490,6 +490,8 @@ const tr: MessageSchema = {
       updateAvailable: "abinest {latest} yayımlandı.",
       upToDate: "Güncel",
       storage: "Dosya depolama",
+      storageFs: "Yerel dosya sistemi",
+      storageS3: "S3 uyumlu bucket",
       realtimeRedis: "Anlık iletişim Redis bağdaştırıcısı",
       notificationDelivery: "Bildirim teslimi",
       backendRedis: "Redis kuyruğu; başarısız teslimler yeniden denenir.",

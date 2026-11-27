@@ -22,10 +22,10 @@
 
 ## 4. System settings runtime and panel
 
-- [ ] 4.1 In `packages/contracts/src/system/settings.schema.ts`, replace `runtime.storageEnabled` with `runtime.storageDriver: z.enum(["fs", "s3"])`, and update `packages/contracts/test/system/settings.schema.spec.ts`. Verify the contracts tests and build pass.
-- [ ] 4.2 In `SystemSettingsService`, fill `runtime.storageDriver` from `AppConfigService.storageDriver`. Update `system-settings.service.spec.ts` and `test/system/system-settings.http.spec.ts` for the `fs` default and `s3`, and assert there is no `storageEnabled`. Verify they pass.
-- [ ] 4.3 In `AboutSettingsTab.vue`, show the storage driver as "Local filesystem" or "S3-compatible bucket" with new `systemSettings.about.*` keys in `en.ts` and `tr.ts`, and remove the storage on/off usage. Update `apps/panel/test/components/system-settings.test.ts`. Verify the panel tests pass.
-- [ ] 4.4 Remove `ensureFilesAvailable` and the `/files/availability-probe` call from `apps/panel/src/api/files.api.ts`, and make `MessageComposer.vue` and `ThreadComposer.vue` derive `attachmentsEnabled` from edit mode only. Update or add composer tests that show the attach control without a probe request. Verify the panel tests pass.
+- [x] 4.1 In `packages/contracts/src/system/settings.schema.ts`, replace `runtime.storageEnabled` with `runtime.storageDriver: z.enum(["fs", "s3"])`, and update `packages/contracts/test/system/settings.schema.spec.ts`. Verify the contracts tests and build pass.
+- [x] 4.2 In `SystemSettingsService`, fill `runtime.storageDriver` from `AppConfigService.storageDriver`. Update `system-settings.service.spec.ts` and `test/system/system-settings.http.spec.ts` for the `fs` default and `s3`, and assert there is no `storageEnabled`. Verify they pass.
+- [x] 4.3 In `AboutSettingsTab.vue`, show the storage driver as "Local filesystem" or "S3-compatible bucket" with new `systemSettings.about.*` keys in `en.ts` and `tr.ts`, and remove the storage on/off usage. Update `apps/panel/test/components/system-settings.test.ts`. Verify the panel tests pass.
+- [x] 4.4 Remove `ensureFilesAvailable` and the `/files/availability-probe` call from `apps/panel/src/api/files.api.ts`, and make `MessageComposer.vue` and `ThreadComposer.vue` derive `attachmentsEnabled` from edit mode only. Update or add composer tests that show the attach control without a probe request. Verify the panel tests pass.
 
 ## 5. Environment files and infra
 

@@ -185,7 +185,7 @@ export const systemSettingsRuntimeSchema = z
   .object({
     version: z.string().min(1),
     nodeEnv: z.enum(["development", "test", "production"]),
-    storageEnabled: z.boolean(),
+    storageDriver: z.enum(["fs", "s3"]),
     notificationBackend: notificationBackendSchema,
     realtimeRedisEnabled: z.boolean(),
   })

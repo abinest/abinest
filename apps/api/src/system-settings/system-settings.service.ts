@@ -93,7 +93,7 @@ export class SystemSettingsService implements OnModuleInit {
       runtime: {
         version,
         nodeEnv: this.config.nodeEnv,
-        storageEnabled: this.config.storageEnabled,
+        storageDriver: this.config.storageDriver,
         notificationBackend: this.config.redisUrl ? "redis" : "in-process",
         realtimeRedisEnabled: this.config.realtimeRedisEnabled,
       },

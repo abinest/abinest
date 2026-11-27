@@ -36,7 +36,7 @@ describe("system settings HTTP", () => {
     corsOrigins: [],
     settingsEncryptionKey: undefined,
     nodeEnv: "production",
-    storageEnabled: false,
+    storageDriver: "fs",
     redisUrl: undefined,
     realtimeRedisEnabled: false,
   };
@@ -120,13 +120,27 @@ describe("system settings HTTP", () => {
     const body = res.body as {
       settings: { mail: { password: unknown } };
       secretsWritable: boolean;
-      runtime: { version: string; notificationBackend: string };
+      runtime: { version: string; notificationBackend: string; storageDriver: string };
     };
     expect(body.settings.mail.password).toEqual({ state: "unset" });
     expect(body.secretsWritable).toBe(false);
     expect(body.runtime.version).toBe("1.2.3");
     expect(body.runtime.notificationBackend).toBe("in-process");
     expect(body.runtime).not.toHaveProperty("notificationsEnabled");
+    expect(body.runtime.storageDriver).toBe("fs");
+    expect(body.runtime).not.toHaveProperty("storageEnabled");
+  });
+
+  it("reports the s3 storage driver", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+    appConfig.storageDriver = "s3";
+
+    const res = await server().get("/api/v1/system/settings").set("Cookie", "sid=raw");
+    appConfig.storageDriver = "fs";
+
+    const body = res.body as { runtime: { storageDriver: string } };
+    expect(body.runtime.storageDriver).toBe("s3");
+    expect(body.runtime).not.toHaveProperty("storageEnabled");
   });
 
   it("reports the redis backend when REDIS_URL is set", async () => {
