@@ -78,7 +78,7 @@ Alternative considered: `writeFile` straight to the target path. Rejected becaus
 
 ### Reads and deletes
 
-- `getObject`: `stat` then `createReadStream`. `ENOENT` and `ENOTDIR` map to `STORAGE_OBJECT_NOT_FOUND`, and anything else maps to `STORAGE_OPERATION_FAILED`. The result is `{ body, size: stat.size }`.
+- `getObject`: opens one file handle, then takes both the size (`handle.stat`) and the stream from it, so a concurrent replace cannot pair one version's size with another's bytes. A path that is not a regular file is not found. `ENOENT` and `ENOTDIR` map to `STORAGE_OBJECT_NOT_FOUND`, and anything else maps to `STORAGE_OPERATION_FAILED`. The result is `{ body, size: stat.size }`.
 - `deleteObject`: `rm(path, { force: true })`, so a missing key succeeds. Empty parent directories are left in place.
 - `deleteObjects`: `Promise.all` over `deleteObject`. An empty list returns immediately, as S3 already does.
 

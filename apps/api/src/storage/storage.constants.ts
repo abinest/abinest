@@ -1,9 +1,5 @@
 /**
- * Injection token for the storage abstraction. Depend on this token + the
- * `StorageService` interface instead of a concrete class, so the backend
- * (MinIO, RustFS, AWS S3, ...) stays swappable.
- *
- * @example
- * constructor(@Inject(STORAGE_SERVICE) private readonly storage: StorageService) {}
+ * Injection token for the storage backend. Depend on it with the `StorageService` interface,
+ * never on a concrete class: the class is chosen at boot from `STORAGE_DRIVER`.
  */
 export const STORAGE_SERVICE = Symbol("STORAGE_SERVICE");
