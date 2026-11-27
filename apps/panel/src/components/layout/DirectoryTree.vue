@@ -8,28 +8,45 @@ import {
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  EllipsisIcon,
+  FolderPlusIcon,
   GripVerticalIcon,
   HashIcon,
   MessagesSquareIcon,
   PencilIcon,
+  UserPlusIcon,
   UsersIcon,
 } from "@lucide/vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
-import { NBadge, NButton, NEmpty, NFlex, NIcon, NSkeleton, NText, useMessage } from "naive-ui";
+import {
+  type DropdownOption,
+  NBadge,
+  NButton,
+  NDropdown,
+  NEmpty,
+  NFlex,
+  NIcon,
+  NSkeleton,
+  NText,
+  useMessage,
+} from "naive-ui";
 import Sortable, { type SortableEvent } from "sortablejs";
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { type Component, computed, h, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
 import { workspacesApi } from "@/api/workspaces.api";
 import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
+import DirectoryCreateDialog from "@/components/layout/DirectoryCreateDialog.vue";
 import DirectoryRenameDialog from "@/components/layout/DirectoryRenameDialog.vue";
 import DirectPrivateSearch from "@/components/layout/DirectPrivateSearch.vue";
 import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import ProjectInviteDialog from "@/components/projects/ProjectInviteDialog.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
@@ -53,6 +70,8 @@ const expanded = ref(new Set<string>());
 const seeded = ref(false);
 const editingProjectId = ref<string | null>(null);
 const reorderBusy = ref(false);
+const createWorkspaceSlug = ref<string | null>(null);
+const inviteSlug = ref<string | null>(null);
 
 const rename = ref<{
   mode: "workspace" | "room";
@@ -168,6 +187,38 @@ function isEditing(projectId: string): boolean {
 
 function toggleEdit(project: DirectoryProject): void {
   editingProjectId.value = editingProjectId.value === project.id ? null : project.id;
+}
+
+function menuIcon(icon: Component) {
+  return () => h(NIcon, null, { default: () => h(icon) });
+}
+
+function projectMenuOptions(project: DirectoryProject): DropdownOption[] {
+  const editing = isEditing(project.id);
+  return [
+    { key: "invite", label: t("directory.invite"), icon: menuIcon(UserPlusIcon) },
+    { key: "add-workspace", label: t("directory.addWorkspace"), icon: menuIcon(FolderPlusIcon) },
+    {
+      key: "edit",
+      label: editing ? t("directory.doneEditing") : t("directory.edit"),
+      icon: menuIcon(editing ? CheckIcon : PencilIcon),
+      disabled: reorderBusy.value,
+    },
+    { key: "members", label: t("directory.manageMembers"), icon: menuIcon(UsersIcon) },
+  ];
+}
+
+function onProjectAction(project: DirectoryProject, key: string): void {
+  if (key === "invite") {
+    inviteSlug.value = project.slug;
+  } else if (key === "add-workspace") {
+    createWorkspaceSlug.value = project.slug;
+  } else if (key === "edit") {
+    toggleEdit(project);
+  } else if (key === "members") {
+    void router.push({ name: "project-members", params: { slug: project.slug } });
+    emit("navigate");
+  }
 }
 
 function activeRooms(workspace: DirectoryWorkspace): WorkspaceRoom[] {
@@ -412,27 +463,47 @@ function roomCurrent(roomId: string): "page" | undefined {
               }}</span>
             </NFlex>
           </NButton>
-          <NFlex class="directory-row-actions" align="center" :size="0" :wrap="false">
+          <NFlex
+            v-if="project.membershipRole === 'ADMIN'"
+            class="directory-row-actions"
+            align="center"
+            :size="0"
+            :wrap="false"
+          >
             <NButton
-              v-if="project.membershipRole === 'ADMIN'"
+              v-if="isEditing(project.id)"
+              class="directory-tool directory-tool--on directory-project-done"
               quaternary
               circle
               size="tiny"
-              class="directory-tool"
-              :class="{ 'directory-tool--on': isEditing(project.id) }"
-              :title="isEditing(project.id) ? t('directory.doneEditing') : t('directory.edit')"
+              :aria-label="t('directory.doneEditing')"
+              :title="t('directory.doneEditing')"
               :disabled="reorderBusy"
               @click="toggleEdit(project)"
             >
               <template #icon>
-                <NIcon :size="14" :component="PencilIcon" />
+                <NIcon :size="14" :component="CheckIcon" />
               </template>
             </NButton>
-            <DirectoryCreate
-              v-if="project.membershipRole === 'ADMIN'"
-              mode="workspace"
-              :project-slug="project.slug"
-            />
+            <NDropdown
+              trigger="click"
+              placement="bottom-end"
+              :options="projectMenuOptions(project)"
+              @select="(key: string) => onProjectAction(project, key)"
+            >
+              <NButton
+                class="directory-tool directory-project-menu"
+                quaternary
+                circle
+                size="tiny"
+                :aria-label="t('directory.projectActions')"
+                :title="t('directory.projectActions')"
+              >
+                <template #icon>
+                  <NIcon :size="14" :component="EllipsisIcon" />
+                </template>
+              </NButton>
+            </NDropdown>
           </NFlex>
         </NFlex>
         <div
@@ -488,7 +559,6 @@ function roomCurrent(roomId: string): "page" | undefined {
                 </NButton>
                 <DirectoryCreate
                   v-if="project.membershipRole === 'ADMIN'"
-                  mode="room"
                   :project-slug="project.slug"
                   :workspace-slug="workspace.slug"
                 />
@@ -797,6 +867,16 @@ function roomCurrent(roomId: string): "page" | undefined {
       :room-slug="rename.roomSlug"
       :initial-name="rename.initialName"
       @update:show="(value) => !value && (rename = null)"
+    />
+    <DirectoryCreateDialog
+      :show="createWorkspaceSlug !== null"
+      :project-slug="createWorkspaceSlug ?? ''"
+      @update:show="(value) => !value && (createWorkspaceSlug = null)"
+    />
+    <ProjectInviteDialog
+      :show="inviteSlug !== null"
+      :project-slug="inviteSlug ?? ''"
+      @update:show="(value) => !value && (inviteSlug = null)"
     />
   </NFlex>
 </template>

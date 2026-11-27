@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   type JoinToken,
-  type JoinTokenDuration,
   type JoinTokenStatus,
   type MembershipRole,
   type ProjectMember,
@@ -12,10 +11,6 @@ import {
   NButton,
   NDataTable,
   NFlex,
-  NForm,
-  NFormItem,
-  NInput,
-  NInputGroup,
   NModal,
   NPopconfirm,
   NSelect,
@@ -30,16 +25,10 @@ import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
+import ProjectInviteDialog from "@/components/projects/ProjectInviteDialog.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
-
-const durations = [
-  "unlimited",
-  "30d",
-  "7d",
-  "1d",
-  "1h",
-] as const satisfies readonly JoinTokenDuration[];
+import { joinUrl } from "@/lib/join-url";
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -49,10 +38,8 @@ const message = useMessage();
 const { messageFor } = useErrorMessage();
 
 const slug = computed(() => String(route.params.slug));
-const duration = ref<JoinTokenDuration>("7d");
+const inviteOpen = ref(false);
 const invitesOpen = ref(false);
-const createdLink = ref<JoinToken | null>(null);
-const createError = ref<string | null>(null);
 const revokeError = ref<string | null>(null);
 const copyError = ref<string | null>(null);
 const roleError = ref<string | null>(null);
@@ -70,27 +57,6 @@ const tokensQuery = useQuery({
   queryKey: computed(() => queryKeys.projects.joinTokens(slug.value)),
   queryFn: () => projectsApi.listJoinTokens(slug.value),
   enabled: computed(() => membersQuery.isSuccess.value),
-});
-
-const durationOptions = computed(() =>
-  durations.map((value) => ({
-    value,
-    label: durationLabel(value),
-  })),
-);
-
-const createMutation = useMutation({
-  mutationFn: () => projectsApi.createJoinToken(slug.value, { duration: duration.value }),
-  onSuccess: async (token) => {
-    createError.value = null;
-    copyError.value = null;
-    createdLink.value = token;
-    message.success(t("projects.joinTokenCreated"));
-    await queryClient.invalidateQueries({ queryKey: queryKeys.projects.joinTokens(slug.value) });
-  },
-  onError: (error) => {
-    createError.value = messageFor(error);
-  },
 });
 
 const roleOptions = computed(() => [
@@ -137,22 +103,6 @@ const revokeMutation = useMutation({
   },
 });
 
-function durationLabel(value: JoinTokenDuration): string {
-  if (value === "unlimited") {
-    return t("projects.durationUnlimited");
-  }
-  if (value === "30d") {
-    return t("projects.duration30d");
-  }
-  if (value === "7d") {
-    return t("projects.duration7d");
-  }
-  if (value === "1d") {
-    return t("projects.duration1d");
-  }
-  return t("projects.duration1h");
-}
-
 function statusLabel(status: JoinTokenStatus): string {
   if (status === "active") {
     return t("projects.statusActive");
@@ -173,27 +123,14 @@ function formatExpiry(value: string | null): string {
   }).format(new Date(value));
 }
 
-function joinPath(token: string): string {
-  return router.resolve({ name: "project-join", params: { token } }).href;
-}
-
-function joinUrl(token: string): string {
-  return new URL(joinPath(token), globalThis.location.origin).href;
-}
-
 async function copyLink(token: string): Promise<void> {
   copyError.value = null;
   try {
-    await navigator.clipboard.writeText(joinUrl(token));
+    await navigator.clipboard.writeText(joinUrl(router, token));
     message.success(t("projects.copied"));
   } catch {
     copyError.value = t("errors.unknown");
   }
-}
-
-function closeCreatedLink(): void {
-  createdLink.value = null;
-  copyError.value = null;
 }
 
 function removeMember(userId: string): void {
@@ -274,7 +211,7 @@ const tokenColumns = computed<DataTableColumns<JoinToken>>(() => [
   {
     title: t("projects.joinUrl"),
     key: "token",
-    render: (row) => row.token,
+    render: (row) => joinUrl(router, row.token),
   },
   {
     title: t("projects.expiresAt"),
@@ -311,11 +248,6 @@ const tokenColumns = computed<DataTableColumns<JoinToken>>(() => [
       ]),
   },
 ]);
-
-function createToken(): void {
-  createError.value = null;
-  createMutation.mutate();
-}
 </script>
 
 <template>
@@ -331,42 +263,16 @@ function createToken(): void {
     </NText>
     <NText v-else-if="membersQuery.isPending.value" depth="3">{{ t("common.loading") }}</NText>
     <template v-else>
-      <NForm inline :show-feedback="false" @submit.prevent="createToken">
-        <NFormItem :label="t('projects.duration')">
-          <NSelect v-model:value="duration" class="duration-select" :options="durationOptions" />
-        </NFormItem>
-        <NFormItem label=" ">
-          <NButton attr-type="submit" type="primary" :loading="createMutation.isPending.value">
-            {{ t("projects.createJoinToken") }}
-          </NButton>
-        </NFormItem>
-        <NFormItem label=" ">
-          <NButton attr-type="button" @click="invitesOpen = true">
-            {{ t("projects.invites") }}
-          </NButton>
-        </NFormItem>
-      </NForm>
-      <NText v-if="createError" type="error">{{ createError }}</NText>
+      <NFlex>
+        <NButton type="primary" @click="inviteOpen = true">
+          {{ t("projects.createJoinToken") }}
+        </NButton>
+        <NButton @click="invitesOpen = true">
+          {{ t("projects.invites") }}
+        </NButton>
+      </NFlex>
 
-      <NModal
-        :show="createdLink !== null"
-        class="created-link-modal"
-        preset="card"
-        :title="t('projects.createdLink')"
-        @update:show="
-          (open: boolean) => {
-            if (!open) closeCreatedLink();
-          }
-        "
-      >
-        <NFlex v-if="createdLink" vertical>
-          <NInputGroup>
-            <NInput :value="joinUrl(createdLink.token)" readonly />
-            <NButton @click="void copyLink(createdLink.token)">{{ t("projects.copy") }}</NButton>
-          </NInputGroup>
-          <NText v-if="copyError" type="error">{{ copyError }}</NText>
-        </NFlex>
-      </NModal>
+      <ProjectInviteDialog v-model:show="inviteOpen" :project-slug="slug" />
 
       <NModal
         v-model:show="invitesOpen"
@@ -406,16 +312,8 @@ function createToken(): void {
 </template>
 
 <style scoped>
-.duration-select {
-  min-width: 12rem;
-}
-
 .member-role-select {
   min-width: 9rem;
-}
-
-:global(.created-link-modal) {
-  width: 32rem;
 }
 
 :global(.invites-modal) {
