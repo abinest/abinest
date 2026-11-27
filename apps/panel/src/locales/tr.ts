@@ -106,9 +106,19 @@ const tr: MessageSchema = {
     saved: "Tercihler kaydedildi.",
     theme: "Tema",
     language: "Dil",
-    families: {
+    tabs: {
       appearance: "Görünüm",
       notifications: "Bildirimler",
+    },
+    appearance: {
+      title: "Tema ve dil",
+      description:
+        "Panelin renkleri ve dili. Seçimin, hesabınla birlikte diğer cihazlara da taşınır.",
+    },
+    sounds: {
+      title: "Sesler",
+      description:
+        "Hangi mesajların ses çalacağını ve her birinin sesini seç. Dinle, seçili sesi çalar.",
     },
     locales: {
       en: "English",
