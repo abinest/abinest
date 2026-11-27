@@ -22,7 +22,7 @@ The panel MUST open a real-time connection only while it has a valid signed-in c
 - **THEN** the connection is rejected and no room or personal event is delivered
 
 ### Requirement: Caller subscribes only to a currently visible room
-An authenticated caller MUST be able to subscribe to one room they can currently see. The server MUST evaluate the same current visibility rules used by the room read before accepting each subscription. A caller who cannot see the room MUST receive a subscription rejection equivalent to `ROOM_NOT_FOUND` and MUST NOT receive that room's message payloads. A room channel membership MUST NOT itself grant access.
+An authenticated caller MUST be able to subscribe to one room they can currently see. The server MUST evaluate the same current visibility rules used by the room read before accepting each subscription, except that a former group participant, who may read retained history, MUST be rejected. A caller who cannot see the room MUST receive a subscription rejection equivalent to `ROOM_NOT_FOUND` and MUST NOT receive that room's message payloads. A room channel membership MUST NOT itself grant access.
 
 #### Scenario: Visible room subscription succeeds
 - **WHEN** a project member subscribes to a workspace room visible to that member
@@ -35,6 +35,10 @@ An authenticated caller MUST be able to subscribe to one room they can currently
 #### Scenario: Forged channel name grants nothing
 - **WHEN** a caller sends a project, workspace, room, or user channel name they are not authorized to use
 - **THEN** the server MUST NOT join that channel or disclose its events
+
+#### Scenario: Former participant cannot subscribe
+- **WHEN** a former group participant subscribes to that group
+- **THEN** the subscription is rejected with `ROOM_NOT_FOUND`
 
 ### Requirement: Active room receives idempotent message-created events
 After a message transaction commits, every currently authorized connection subscribed to that room MUST receive one `message.created` event containing the created message, its room id, its room sequence, its root thread id when it is an announcement reply, and the root's resulting last activity time. When the created message is a `CHAT`, `PRIVATE`, or `GROUP` message, including one whose `parentId` is set, `threadId` MUST be null and `threadLastActivityAt` MUST be null. The created message in the event MUST include `replyTo` and `attachments` in the same shape as a list item. The event MUST contain a stable message id so clients can ignore a duplicate HTTP response or repeated event. The system MUST NOT emit the event for a transaction that rolls back.
@@ -197,6 +201,7 @@ After every successful private-message creation, the system MUST emit `directory
 #### Scenario: Client reconnects after a missed private-room event
 - **WHEN** a client reconnects after missing a directory or message event
 - **THEN** refetching the directory and room messages restores the committed state without replay correctness depending on the missed event
+
 ### Requirement: Authenticated connection carries session occupancy
 A successful real-time handshake MUST store the authenticated `userId` and `sessionId` on that connection and MUST count the connection toward that user's presence occupancy. The connection MUST join the existing personal user channel for that `userId`. The client MUST NOT send a user id, session id, or occupancy claim in script. Occupancy across API replicas MUST use the same adapter already required for room events when more than one API replica is running.
 
@@ -207,6 +212,7 @@ A successful real-time handshake MUST store the authenticated `userId` and `sess
 #### Scenario: Client cannot claim occupancy
 - **WHEN** a caller supplies another user's id while connecting
 - **THEN** occupancy for the other user does not increase
+
 ### Requirement: Caller watches presence on the existing namespace
 An authenticated connection on the existing `/rooms` real-time namespace MUST be able to replace its presence watch set and MUST receive presence snapshot and `presence.updated` events through the same event envelope used for room events. Room subscribe and unsubscribe behavior MUST remain unchanged. A caller MUST NOT receive another user's personal events by watching that user.
 
@@ -217,3 +223,40 @@ An authenticated connection on the existing `/rooms` real-time namespace MUST be
 #### Scenario: Watching is not a personal-channel join
 - **WHEN** a caller watches another user
 - **THEN** that caller does not receive the other user's unread, read, or directory personal events
+
+### Requirement: Group lifecycle refreshes personal directories after commit
+After a group create, participant add, participant removal or leave, or rename commits, the system MUST emit `directory.changed` to every user who is an active participant after the write and to every user removed by it. A rejected or no-op write MUST NOT emit it. Later writes MUST NOT emit it to former participants.
+
+#### Scenario: Create refreshes everyone
+- **WHEN** Ada creates a group with Bora and Cem
+- **THEN** Ada, Bora, and Cem each receive `directory.changed` after commit
+
+#### Scenario: Removal refreshes the removed user
+- **WHEN** Bora removes Cem from a group with Ada
+- **THEN** Ada, Bora, and Cem each receive `directory.changed`
+
+#### Scenario: Rejected add emits nothing
+- **WHEN** an add is rejected with `ROOM_PARTICIPANT_EXISTS`
+- **THEN** no `directory.changed` is emitted
+
+#### Scenario: Former participant is left alone
+- **WHEN** Ada renames a group after Cem was removed
+- **THEN** Cem receives no event for that rename
+
+### Requirement: Group messages refresh participant directories after commit
+After every successful group message commit, including system messages, the system MUST emit `directory.changed` to every active group participant before the `message.created` and personal unread fan-out for that message, so `directRooms` order follows activity.
+
+#### Scenario: Group message reorders Direct
+- **WHEN** Bora posts in a group that is below a private room in Ada's Direct list
+- **THEN** Ada receives `directory.changed` and a directory reload lists that group first
+
+### Requirement: Removed participant stops receiving room events
+When a participant is removed from a group or leaves it, after commit the system MUST remove every connection of that user from that room's channel. That user MUST NOT receive later `message.created`, `message.updated`, or personal unread events for that room, and a later subscription attempt MUST be rejected with `ROOM_NOT_FOUND`.
+
+#### Scenario: Removed user is unsubscribed
+- **WHEN** Cem has the group open and Bora removes Cem
+- **THEN** Cem's connections leave the room channel and do not receive Bora's next message
+
+#### Scenario: Resubscribe is rejected
+- **WHEN** Cem tries to subscribe to that group again after removal
+- **THEN** the subscription is rejected with `ROOM_NOT_FOUND`
