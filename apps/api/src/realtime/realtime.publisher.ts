@@ -55,6 +55,11 @@ export class RealtimePublisher {
     }
   }
 
+  /** Room fan-out does not re-check access, so a lost participant must be removed server-side. */
+  removeUserFromRoom(userId: string, roomId: string): void {
+    this.server?.in(this.userChannel(userId)).socketsLeave(this.roomChannel(roomId));
+  }
+
   emitPresenceUpdated(event: PresenceUpdatedEvent): void {
     this.server?.to(this.presenceChannel(event.userId)).emit("event", event);
   }

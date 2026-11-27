@@ -23,9 +23,11 @@ describe("SearchService", () => {
   const findMany = jest.fn();
   const mentionFindMany = jest.fn();
   const embedFindMany = jest.fn();
+  const roomFindMany = jest.fn();
   const prisma = {
     $queryRaw,
     roomParticipant: { findMany },
+    room: { findMany: roomFindMany },
     messageMention: { findMany: mentionFindMany },
     pluginEmbed: { findMany: embedFindMany },
   } as unknown as PrismaService;
@@ -37,6 +39,103 @@ describe("SearchService", () => {
     findMany.mockResolvedValue([]);
     mentionFindMany.mockResolvedValue([]);
     embedFindMany.mockResolvedValue([]);
+    roomFindMany.mockResolvedValue([]);
+  });
+
+  function only(section: "messages" | "files") {
+    return globalSearchQuerySchema.parse({
+      q: "release",
+      peopleLimit: 0,
+      roomsLimit: 0,
+      messagesLimit: section === "messages" ? 8 : 0,
+      filesLimit: section === "files" ? 8 : 0,
+    });
+  }
+
+  function groupWith(...labels: string[]) {
+    return {
+      id: "group-1",
+      participants: ["Ada", ...labels].map((name, index) => ({
+        userId: index === 0 ? "caller" : `user-${name}`,
+        user: { id: name, email: `${name}@example.com`, name, avatarUpdatedAt: null },
+      })),
+    };
+  }
+
+  it("filters system messages out of the first and later message pages", async () => {
+    $queryRaw.mockResolvedValue([]);
+    const cursor = encodeSearchCursor(config.jwtAccessSecret, {
+      kind: "messages",
+      score: 0.5,
+      createdAt: "2026-03-01T00:00:00.000Z",
+      id: "m-1",
+      q: "release",
+    });
+
+    await service.search("caller", only("messages"));
+    await service.search("caller", { ...only("messages"), messagesCursor: cursor });
+
+    expect($queryRaw).toHaveBeenCalledTimes(2);
+    for (const [strings] of $queryRaw.mock.calls) {
+      expect(strings.join("?")).toContain(`WHERE m.kind = 'USER'::"MessageKind"`);
+    }
+  });
+
+  it("names an unnamed group for the caller in message results", async () => {
+    $queryRaw.mockResolvedValue([
+      {
+        id: "m-1",
+        roomId: "group-1",
+        parentId: null,
+        title: "",
+        body: "release notes",
+        createdAt: new Date("2026-03-01T00:00:00.000Z"),
+        score: 0.9,
+        roomName: null,
+        roomKind: "GROUP",
+        authorId: "user-Bora",
+        authorEmail: "bora@example.com",
+        authorName: "Bora",
+        authorAvatarUpdatedAt: null,
+      },
+    ]);
+    roomFindMany.mockResolvedValue([groupWith("Bora", "Cem")]);
+
+    const result = await service.search("caller", only("messages"));
+
+    expect(result.messages.items[0]?.room).toEqual({
+      id: "group-1",
+      name: "Bora, Cem",
+      kind: "GROUP",
+    });
+    expect(roomFindMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("names an unnamed group in file results and skips the lookup for named rooms", async () => {
+    const hit = {
+      id: "file-1",
+      originalName: "release.pdf",
+      messageId: "m-1",
+      body: "",
+      title: "",
+      parentId: null,
+      parentTitle: null,
+      roomId: "group-1",
+      roomKind: "GROUP",
+      score: 0.9,
+    };
+    $queryRaw.mockResolvedValueOnce([{ ...hit, roomName: null }]);
+    roomFindMany.mockResolvedValue([groupWith("Bora")]);
+
+    const unnamed = await service.search("caller", only("files"));
+    expect(unnamed.files.items[0]?.room.name).toBe("Bora");
+
+    roomFindMany.mockClear();
+    $queryRaw.mockResolvedValueOnce([{ ...hit, roomName: "Sprint" }]);
+
+    const named = await service.search("caller", only("files"));
+    expect(named.files.items[0]?.room.name).toBe("Sprint");
+    expect(roomFindMany).not.toHaveBeenCalled();
   });
 
   it("validates query bounds and response shape", () => {

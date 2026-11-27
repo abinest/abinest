@@ -22,7 +22,8 @@ body:json {
 }
 
 tests {
-  test("sets hiddenAt for the caller", function () {
+  // A group must be left first, otherwise the response is 409 ROOM_NOT_LEFT.
+  test("sets hiddenAt on a private room or a left group", function () {
     expect(res.getStatus()).to.equal(200);
     const body = res.getBody();
     expect(body.hiddenAt).to.not.equal(null);

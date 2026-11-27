@@ -19,15 +19,11 @@ export function mentionRoomLabel(directory: Directory, roomId: string): string |
     }
   }
 
-  const direct = directory.privateRooms.find((room) => room.id === roomId);
-  if (direct) {
-    return personLabel(direct.otherUser.name, direct.otherUser.email);
+  const direct = directory.directRooms.find((room) => room.id === roomId);
+  if (!direct) {
+    return null;
   }
-
-  const group = directory.groupRooms.find((room) => room.id === roomId);
-  if (group) {
-    return group.name;
-  }
-
-  return null;
+  return direct.kind === "GROUP"
+    ? direct.name
+    : personLabel(direct.otherUser.name, direct.otherUser.email);
 }

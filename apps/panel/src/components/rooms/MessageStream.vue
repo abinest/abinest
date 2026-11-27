@@ -5,6 +5,7 @@ import {
   type MessageMentionView,
   messagePreview,
   type MessageReplyTo,
+  type MessageSystemEvent,
   type RoomKind,
 } from "@abinest/contracts";
 import { PencilIcon, ReplyIcon } from "@lucide/vue";
@@ -27,6 +28,7 @@ import MessagePermalinkTime from "@/components/rooms/MessagePermalinkTime.vue";
 import MessageQuoteBar from "@/components/rooms/MessageQuoteBar.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
+import SystemMessageRow from "@/components/rooms/SystemMessageRow.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { applyMessageUpdated, useActiveRoomMarkRead } from "@/composables/useRealtimeRooms";
 import { type OutboxFileRef, toOutboxFileRef } from "@/lib/outbox-files";
@@ -349,6 +351,7 @@ interface StreamRow {
   errorCode: string | null;
   clientId: string | null;
   focused: boolean;
+  system: { event: MessageSystemEvent; subject: Message["subject"] } | null;
   lead: boolean;
   gapBefore: boolean;
 }
@@ -384,13 +387,28 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
     errorCode: null,
     clientId: null,
     focused: item.id === focusId.value,
+    system: item.systemEvent ? { event: item.systemEvent, subject: item.subject } : null,
   };
+}
+
+function leadsRun(
+  row: Pick<StreamRow, "system" | "quote" | "author">,
+  previous: Pick<StreamRow, "system" | "author"> | undefined,
+): boolean {
+  if (row.system) {
+    return false;
+  }
+  return (
+    row.quote != null ||
+    !previous ||
+    previous.system != null ||
+    previous.author.id !== row.author.id
+  );
 }
 
 function decorate(items: Omit<StreamRow, "lead" | "gapBefore">[]): StreamRow[] {
   return items.map((row, index, all) => {
-    const previous = all[index - 1];
-    const lead = row.quote != null || previous?.author.id !== row.author.id;
+    const lead = leadsRun(row, all[index - 1]);
     return {
       ...row,
       lead,
@@ -430,6 +448,7 @@ const tailRows = computed(() => {
       errorCode: item.errorCode,
       clientId: item.clientId,
       focused: false,
+      system: null,
     }));
   const lastAround = aroundRows.value.at(-1);
   const decorated = decorate([...live, ...pending]);
@@ -440,7 +459,7 @@ const tailRows = computed(() => {
   if (!first) {
     return decorated;
   }
-  const lead = first.quote != null || lastAround?.author.id !== first.author.id;
+  const lead = leadsRun(first, lastAround);
   return [{ ...first, lead, gapBefore: Boolean(lastAround) && lead }, ...rest];
 });
 
@@ -673,120 +692,131 @@ function openQuotePermalink(parentId: string): void {
               {{ t("rooms.loadOlder") }}
             </NButton>
             <NText v-if="empty" depth="3">{{ t("rooms.empty") }}</NText>
-            <NFlex
-              v-for="row in aroundRows"
-              :key="row.key"
-              align="start"
-              :size="10"
-              :wrap="false"
-              :data-message-id="row.messageId ?? undefined"
-              :class="[
-                'message-row',
-                {
-                  'message-row--separated': row.gapBefore,
-                  'message-row--focused': row.focused,
-                  'message-row--editing': row.editing,
-                },
-              ]"
-            >
-              <PersonHotspot v-if="row.lead" :person="row.author">
-                <PresenceIndicator :user-id="row.author.id">
-                  <PersonAvatar :person="row.author" />
-                </PresenceIndicator>
-              </PersonHotspot>
-              <div v-else class="message-avatar-placeholder" />
-              <NFlex class="message-body" vertical :size="2">
-                <NFlex
-                  v-if="row.lead"
-                  class="message-headline"
-                  justify="space-between"
-                  align="baseline"
-                  :wrap="false"
-                >
-                  <PersonHotspot :person="row.author">
-                    <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
-                  </PersonHotspot>
-                  <NFlex class="message-meta" align="center" :size="6" :wrap="false">
-                    <MessagePermalinkTime
-                      v-if="row.messageId"
-                      :room-id="roomId"
-                      :message-id="row.messageId"
-                      :label="row.time"
-                    />
-                    <NText v-else class="message-time" depth="3">{{ row.time }}</NText>
-                    <MessageDeliveryMark
-                      v-if="row.delivery"
-                      :status="row.delivery"
-                      :error-code="row.errorCode"
-                      @retry="onRetry(row.clientId)"
-                    />
-                  </NFlex>
-                </NFlex>
-                <MessageQuoteBar
-                  v-if="row.quote"
-                  :author-label="row.quote.authorLabel"
-                  :preview="row.quote.bodyPreview"
-                  @activate="openQuotePermalink(row.quote.id)"
-                />
-                <NFlex
-                  class="message-line"
-                  justify="space-between"
-                  align="baseline"
-                  :size="12"
-                  :wrap="false"
-                >
+            <template v-for="row in aroundRows" :key="row.key">
+              <SystemMessageRow
+                v-if="row.system"
+                :data-message-id="row.messageId ?? undefined"
+                :event="row.system.event"
+                :actor="row.author"
+                :subject="row.system.subject"
+                :body="row.body"
+                :time="row.time"
+                :focused="row.focused"
+              />
+              <NFlex
+                v-else
+                align="start"
+                :size="10"
+                :wrap="false"
+                :data-message-id="row.messageId ?? undefined"
+                :class="[
+                  'message-row',
+                  {
+                    'message-row--separated': row.gapBefore,
+                    'message-row--focused': row.focused,
+                    'message-row--editing': row.editing,
+                  },
+                ]"
+              >
+                <PersonHotspot v-if="row.lead" :person="row.author">
+                  <PresenceIndicator :user-id="row.author.id">
+                    <PersonAvatar :person="row.author" />
+                  </PresenceIndicator>
+                </PersonHotspot>
+                <div v-else class="message-avatar-placeholder" />
+                <NFlex class="message-body" vertical :size="2">
                   <NFlex
-                    v-if="row.body.trim().length > 0 || row.edited"
-                    class="message-content"
+                    v-if="row.lead"
+                    class="message-headline"
+                    justify="space-between"
                     align="baseline"
-                    :size="6"
                     :wrap="false"
                   >
-                    <MessageBody
-                      v-if="row.body.trim().length > 0"
-                      :body="row.body"
-                      :mentions="row.mentions"
-                      :embeds="row.embeds"
-                      :room-id="roomId"
-                    />
-                    <NText v-if="row.edited" class="message-edited" depth="3">
-                      {{ t("rooms.edited") }}
-                    </NText>
+                    <PersonHotspot :person="row.author">
+                      <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
+                    </PersonHotspot>
+                    <NFlex class="message-meta" align="center" :size="6" :wrap="false">
+                      <MessagePermalinkTime
+                        v-if="row.messageId"
+                        :room-id="roomId"
+                        :message-id="row.messageId"
+                        :label="row.time"
+                      />
+                      <NText v-else class="message-time" depth="3">{{ row.time }}</NText>
+                      <MessageDeliveryMark
+                        v-if="row.delivery"
+                        :status="row.delivery"
+                        :error-code="row.errorCode"
+                        @retry="onRetry(row.clientId)"
+                      />
+                    </NFlex>
                   </NFlex>
-                  <NFlex class="message-meta" align="center" :size="6" :wrap="false">
-                    <MessageDeliveryMark
-                      v-if="!row.lead && row.delivery"
-                      :status="row.delivery"
-                      :error-code="row.errorCode"
-                      @retry="onRetry(row.clientId)"
-                    />
-                    <NButton
-                      v-if="row.canReply"
-                      class="message-reply"
-                      quaternary
-                      circle
-                      size="tiny"
-                      :aria-label="t('rooms.replyToMessage')"
-                      @click="onReplyClick(row.messageId)"
+                  <MessageQuoteBar
+                    v-if="row.quote"
+                    :author-label="row.quote.authorLabel"
+                    :preview="row.quote.bodyPreview"
+                    @activate="openQuotePermalink(row.quote.id)"
+                  />
+                  <NFlex
+                    class="message-line"
+                    justify="space-between"
+                    align="baseline"
+                    :size="12"
+                    :wrap="false"
+                  >
+                    <NFlex
+                      v-if="row.body.trim().length > 0 || row.edited"
+                      class="message-content"
+                      align="baseline"
+                      :size="6"
+                      :wrap="false"
                     >
-                      <ReplyIcon :size="14" />
-                    </NButton>
-                    <NButton
-                      v-if="row.canEdit"
-                      class="message-edit"
-                      quaternary
-                      circle
-                      size="tiny"
-                      :aria-label="t('rooms.editMessage')"
-                      @click="onEditClick(row.messageId)"
-                    >
-                      <PencilIcon :size="14" />
-                    </NButton>
+                      <MessageBody
+                        v-if="row.body.trim().length > 0"
+                        :body="row.body"
+                        :mentions="row.mentions"
+                        :embeds="row.embeds"
+                        :room-id="roomId"
+                      />
+                      <NText v-if="row.edited" class="message-edited" depth="3">
+                        {{ t("rooms.edited") }}
+                      </NText>
+                    </NFlex>
+                    <NFlex class="message-meta" align="center" :size="6" :wrap="false">
+                      <MessageDeliveryMark
+                        v-if="!row.lead && row.delivery"
+                        :status="row.delivery"
+                        :error-code="row.errorCode"
+                        @retry="onRetry(row.clientId)"
+                      />
+                      <NButton
+                        v-if="row.canReply"
+                        class="message-reply"
+                        quaternary
+                        circle
+                        size="tiny"
+                        :aria-label="t('rooms.replyToMessage')"
+                        @click="onReplyClick(row.messageId)"
+                      >
+                        <ReplyIcon :size="14" />
+                      </NButton>
+                      <NButton
+                        v-if="row.canEdit"
+                        class="message-edit"
+                        quaternary
+                        circle
+                        size="tiny"
+                        :aria-label="t('rooms.editMessage')"
+                        @click="onEditClick(row.messageId)"
+                      >
+                        <PencilIcon :size="14" />
+                      </NButton>
+                    </NFlex>
                   </NFlex>
+                  <MessageAttachments :message-id="row.messageId" :files="row.attachments" />
                 </NFlex>
-                <MessageAttachments :message-id="row.messageId" :files="row.attachments" />
               </NFlex>
-            </NFlex>
+            </template>
             <NButton
               v-if="hasNewer"
               quaternary
@@ -796,119 +826,129 @@ function openQuotePermalink(parentId: string): void {
             >
               {{ t("rooms.loadNewer") }}
             </NButton>
-            <NFlex
-              v-for="row in tailRows"
-              :key="row.key"
-              align="start"
-              :size="10"
-              :wrap="false"
-              :data-message-id="row.messageId ?? undefined"
-              :class="[
-                'message-row',
-                {
-                  'message-row--separated': row.gapBefore,
-                  'message-row--editing': row.editing,
-                },
-              ]"
-            >
-              <PersonHotspot v-if="row.lead" :person="row.author">
-                <PresenceIndicator :user-id="row.author.id">
-                  <PersonAvatar :person="row.author" />
-                </PresenceIndicator>
-              </PersonHotspot>
-              <div v-else class="message-avatar-placeholder" />
-              <NFlex class="message-body" vertical :size="2">
-                <NFlex
-                  v-if="row.lead"
-                  class="message-headline"
-                  justify="space-between"
-                  align="baseline"
-                  :wrap="false"
-                >
-                  <PersonHotspot :person="row.author">
-                    <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
-                  </PersonHotspot>
-                  <NFlex class="message-meta" align="center" :size="6" :wrap="false">
-                    <MessagePermalinkTime
-                      v-if="row.messageId"
-                      :room-id="roomId"
-                      :message-id="row.messageId"
-                      :label="row.time"
-                    />
-                    <NText v-else class="message-time" depth="3">{{ row.time }}</NText>
-                    <MessageDeliveryMark
-                      v-if="row.delivery"
-                      :status="row.delivery"
-                      :error-code="row.errorCode"
-                      @retry="onRetry(row.clientId)"
-                    />
-                  </NFlex>
-                </NFlex>
-                <MessageQuoteBar
-                  v-if="row.quote"
-                  :author-label="row.quote.authorLabel"
-                  :preview="row.quote.bodyPreview"
-                  @activate="openQuotePermalink(row.quote.id)"
-                />
-                <NFlex
-                  class="message-line"
-                  justify="space-between"
-                  align="baseline"
-                  :size="12"
-                  :wrap="false"
-                >
+            <template v-for="row in tailRows" :key="row.key">
+              <SystemMessageRow
+                v-if="row.system"
+                :data-message-id="row.messageId ?? undefined"
+                :event="row.system.event"
+                :actor="row.author"
+                :subject="row.system.subject"
+                :body="row.body"
+                :time="row.time"
+              />
+              <NFlex
+                v-else
+                align="start"
+                :size="10"
+                :wrap="false"
+                :data-message-id="row.messageId ?? undefined"
+                :class="[
+                  'message-row',
+                  {
+                    'message-row--separated': row.gapBefore,
+                    'message-row--editing': row.editing,
+                  },
+                ]"
+              >
+                <PersonHotspot v-if="row.lead" :person="row.author">
+                  <PresenceIndicator :user-id="row.author.id">
+                    <PersonAvatar :person="row.author" />
+                  </PresenceIndicator>
+                </PersonHotspot>
+                <div v-else class="message-avatar-placeholder" />
+                <NFlex class="message-body" vertical :size="2">
                   <NFlex
-                    v-if="row.body.trim().length > 0 || row.edited"
-                    class="message-content"
+                    v-if="row.lead"
+                    class="message-headline"
+                    justify="space-between"
                     align="baseline"
-                    :size="6"
                     :wrap="false"
                   >
-                    <MessageBody
-                      v-if="row.body.trim().length > 0"
-                      :body="row.body"
-                      :mentions="row.mentions"
-                      :embeds="row.embeds"
-                      :room-id="roomId"
-                    />
-                    <NText v-if="row.edited" class="message-edited" depth="3">
-                      {{ t("rooms.edited") }}
-                    </NText>
+                    <PersonHotspot :person="row.author">
+                      <NText class="message-author" strong>{{ authorLabel(row.author) }}</NText>
+                    </PersonHotspot>
+                    <NFlex class="message-meta" align="center" :size="6" :wrap="false">
+                      <MessagePermalinkTime
+                        v-if="row.messageId"
+                        :room-id="roomId"
+                        :message-id="row.messageId"
+                        :label="row.time"
+                      />
+                      <NText v-else class="message-time" depth="3">{{ row.time }}</NText>
+                      <MessageDeliveryMark
+                        v-if="row.delivery"
+                        :status="row.delivery"
+                        :error-code="row.errorCode"
+                        @retry="onRetry(row.clientId)"
+                      />
+                    </NFlex>
                   </NFlex>
-                  <NFlex class="message-meta" align="center" :size="6" :wrap="false">
-                    <MessageDeliveryMark
-                      v-if="!row.lead && row.delivery"
-                      :status="row.delivery"
-                      :error-code="row.errorCode"
-                      @retry="onRetry(row.clientId)"
-                    />
-                    <NButton
-                      v-if="row.canReply"
-                      class="message-reply"
-                      quaternary
-                      circle
-                      size="tiny"
-                      :aria-label="t('rooms.replyToMessage')"
-                      @click="onReplyClick(row.messageId)"
+                  <MessageQuoteBar
+                    v-if="row.quote"
+                    :author-label="row.quote.authorLabel"
+                    :preview="row.quote.bodyPreview"
+                    @activate="openQuotePermalink(row.quote.id)"
+                  />
+                  <NFlex
+                    class="message-line"
+                    justify="space-between"
+                    align="baseline"
+                    :size="12"
+                    :wrap="false"
+                  >
+                    <NFlex
+                      v-if="row.body.trim().length > 0 || row.edited"
+                      class="message-content"
+                      align="baseline"
+                      :size="6"
+                      :wrap="false"
                     >
-                      <ReplyIcon :size="14" />
-                    </NButton>
-                    <NButton
-                      v-if="row.canEdit"
-                      class="message-edit"
-                      quaternary
-                      circle
-                      size="tiny"
-                      :aria-label="t('rooms.editMessage')"
-                      @click="onEditClick(row.messageId)"
-                    >
-                      <PencilIcon :size="14" />
-                    </NButton>
+                      <MessageBody
+                        v-if="row.body.trim().length > 0"
+                        :body="row.body"
+                        :mentions="row.mentions"
+                        :embeds="row.embeds"
+                        :room-id="roomId"
+                      />
+                      <NText v-if="row.edited" class="message-edited" depth="3">
+                        {{ t("rooms.edited") }}
+                      </NText>
+                    </NFlex>
+                    <NFlex class="message-meta" align="center" :size="6" :wrap="false">
+                      <MessageDeliveryMark
+                        v-if="!row.lead && row.delivery"
+                        :status="row.delivery"
+                        :error-code="row.errorCode"
+                        @retry="onRetry(row.clientId)"
+                      />
+                      <NButton
+                        v-if="row.canReply"
+                        class="message-reply"
+                        quaternary
+                        circle
+                        size="tiny"
+                        :aria-label="t('rooms.replyToMessage')"
+                        @click="onReplyClick(row.messageId)"
+                      >
+                        <ReplyIcon :size="14" />
+                      </NButton>
+                      <NButton
+                        v-if="row.canEdit"
+                        class="message-edit"
+                        quaternary
+                        circle
+                        size="tiny"
+                        :aria-label="t('rooms.editMessage')"
+                        @click="onEditClick(row.messageId)"
+                      >
+                        <PencilIcon :size="14" />
+                      </NButton>
+                    </NFlex>
                   </NFlex>
+                  <MessageAttachments :message-id="row.messageId" :files="row.attachments" />
                 </NFlex>
-                <MessageAttachments :message-id="row.messageId" :files="row.attachments" />
               </NFlex>
-            </NFlex>
+            </template>
           </template>
         </div>
       </div>

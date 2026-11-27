@@ -61,8 +61,6 @@ describe("defaultStatusForCode workspace codes", () => {
     expect(defaultStatusForCode(ErrorCode.WORKSPACE_NOT_FOUND)).toBe(404);
     expect(defaultStatusForCode(ErrorCode.ROOM_NOT_FOUND)).toBe(404);
     expect(defaultStatusForCode(ErrorCode.ROOM_KIND_INVALID)).toBe(409);
-    expect(defaultStatusForCode(ErrorCode.ROOM_INSUFFICIENT_ROLE)).toBe(403);
-    expect(defaultStatusForCode(ErrorCode.ROOM_LAST_OWNER)).toBe(409);
     expect(defaultStatusForCode(ErrorCode.ROOM_PARTICIPANT_EXISTS)).toBe(409);
     expect(defaultStatusForCode(ErrorCode.ROOM_ARCHIVED)).toBe(409);
     expect(defaultStatusForCode(ErrorCode.ROOM_NOT_ARCHIVED)).toBe(409);

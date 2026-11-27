@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  type DirectoryDirectRoom,
   type DirectoryProject,
   type DirectoryWorkspace,
   type WorkspaceRoom,
@@ -23,6 +24,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import {
   type DropdownOption,
+  NAvatar,
   NBadge,
   NButton,
   NDropdown,
@@ -39,6 +41,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
+import { roomsApi } from "@/api/rooms.api";
 import { workspacesApi } from "@/api/workspaces.api";
 import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
 import DirectoryCreateDialog from "@/components/layout/DirectoryCreateDialog.vue";
@@ -64,7 +67,7 @@ const router = useRouter();
 const message = useMessage();
 const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
-const directoryQuery = useDirectoryQuery();
+const directoryQuery = useDirectoryQuery(() => props.showArchived);
 
 const expanded = ref(new Set<string>());
 const seeded = ref(false);
@@ -87,19 +90,49 @@ const sortables: Sortable[] = [];
 
 const directory = computed(() => directoryQuery.data.value);
 
-const privateRooms = computed(() =>
-  (directory.value?.privateRooms ?? []).filter((room) => room.hiddenAt === null),
+const directRooms = computed(() =>
+  (directory.value?.directRooms ?? []).filter(
+    (room) => room.hiddenAt === null || (props.showArchived && room.kind === "GROUP"),
+  ),
 );
-const groupRooms = computed(() =>
-  (directory.value?.groupRooms ?? []).filter((room) => room.hiddenAt === null),
-);
+
+const hideError = ref<string | null>(null);
+
+const hideMutation = useMutation({
+  mutationFn: (input: { roomId: string; hidden: boolean }) =>
+    roomsApi.markHidden(input.roomId, { hidden: input.hidden }),
+  onSuccess: async (room, input) => {
+    queryClient.setQueryData(queryKeys.rooms.detail(room.id), room);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.directory });
+    message.success(t(input.hidden ? "directory.groupArchived" : "directory.groupRestored"));
+  },
+  onError: (error: unknown) => {
+    hideError.value = messageFor(error);
+  },
+});
+
+function isHiding(roomId: string): boolean {
+  return hideMutation.isPending.value && hideMutation.variables.value?.roomId === roomId;
+}
+
+function toggleArchived(room: DirectoryDirectRoom): void {
+  if (hideMutation.isPending.value) {
+    return;
+  }
+  hideError.value = null;
+  hideMutation.mutate({ roomId: room.id, hidden: room.hiddenAt === null });
+}
+
+function archiveLabel(room: DirectoryDirectRoom): string {
+  const key = room.hiddenAt === null ? "directory.archiveGroup" : "directory.restoreGroup";
+  return t(key, { name: directLabel(room) });
+}
 
 const showProjectsEmptyHint = computed(
   () =>
     directoryQuery.isSuccess.value &&
     (directory.value?.projects.length ?? 0) === 0 &&
-    privateRooms.value.length === 0 &&
-    groupRooms.value.length === 0,
+    directRooms.value.length === 0,
 );
 
 const activeRoomId = computed(() => {
@@ -164,12 +197,12 @@ function toggle(key: string): void {
   expanded.value = next;
 }
 
-function personLabel(person: { name: string | null; email: string }): string {
-  const name = person.name?.trim() ?? "";
-  if (name.length > 0) {
-    return name;
+function directLabel(room: DirectoryDirectRoom): string {
+  if (room.kind === "GROUP") {
+    return room.name;
   }
-  return person.email;
+  const name = room.otherUser.name?.trim() ?? "";
+  return name.length > 0 ? name : room.otherUser.email;
 }
 
 function openRoom(roomId: string): void {
@@ -769,16 +802,26 @@ function roomCurrent(roomId: string): "page" | undefined {
         </NFlex>
         <div class="directory-private-list">
           <div
-            v-for="room in privateRooms"
+            v-for="room in directRooms"
             :key="room.id"
             class="directory-private-entry"
-            :class="{ 'directory-leaf--active': isActive(room.id) }"
+            :class="{
+              'directory-leaf--active': isActive(room.id),
+              'directory-private-entry--archived': room.hiddenAt !== null,
+            }"
           >
-            <PersonHotspot :person="room.otherUser" class="directory-private-face">
+            <PersonHotspot
+              v-if="room.kind === 'PRIVATE'"
+              :person="room.otherUser"
+              class="directory-private-face"
+            >
               <PresenceIndicator :user-id="room.otherUser.id">
                 <PersonAvatar :person="room.otherUser" :size="24" />
               </PresenceIndicator>
             </PersonHotspot>
+            <NAvatar v-else class="directory-private-face" round :size="24" aria-hidden="true">
+              <NIcon :size="14" :component="UsersIcon" />
+            </NAvatar>
             <NButton
               quaternary
               block
@@ -796,9 +839,9 @@ function roomCurrent(roomId: string): "page" | undefined {
                 <span
                   class="directory-label directory-label--room"
                   :class="{ 'directory-label--unread': room.unreadCount > 0 }"
-                  :title="personLabel(room.otherUser)"
+                  :title="directLabel(room)"
                 >
-                  {{ personLabel(room.otherUser) }}
+                  {{ directLabel(room) }}
                 </span>
                 <NBadge
                   type="success"
@@ -808,53 +851,28 @@ function roomCurrent(roomId: string): "page" | undefined {
                 />
               </NFlex>
             </NButton>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="groupRooms.length > 0" class="directory-section directory-groups">
-        <NText class="directory-section-label" depth="3">{{ t("directory.groups") }}</NText>
-        <div class="directory-groups-list">
-          <div
-            v-for="room in groupRooms"
-            :key="room.id"
-            class="directory-groups-item"
-            :class="{ 'directory-leaf--active': isActive(room.id) }"
-          >
             <NButton
+              v-if="room.leftAt !== null"
               quaternary
-              block
-              size="small"
-              class="directory-groups-button"
-              :aria-current="roomCurrent(room.id)"
-              @click="openRoom(room.id)"
+              circle
+              size="tiny"
+              class="directory-group-archive"
+              :title="archiveLabel(room)"
+              :aria-label="archiveLabel(room)"
+              :loading="isHiding(room.id)"
+              :disabled="hideMutation.isPending.value"
+              @click="toggleArchived(room)"
             >
-              <NFlex
-                justify="space-between"
-                align="center"
-                :wrap="false"
-                class="directory-groups-row"
-              >
-                <NFlex align="center" :size="8" :wrap="false" class="directory-room-main">
-                  <UsersIcon class="directory-kind-icon" :size="16" aria-hidden="true" />
-                  <span
-                    class="directory-label directory-label--room"
-                    :class="{ 'directory-label--unread': room.unreadCount > 0 }"
-                    :title="room.name"
-                  >
-                    {{ room.name }}
-                  </span>
-                </NFlex>
-                <NBadge
-                  type="success"
-                  :value="room.unreadCount"
-                  :max="99"
-                  :show="room.unreadCount > 0"
+              <template #icon>
+                <NIcon
+                  :size="14"
+                  :component="room.hiddenAt === null ? ArchiveIcon : ArchiveRestoreIcon"
                 />
-              </NFlex>
+              </template>
             </NButton>
           </div>
         </div>
+        <NText v-if="hideError" class="directory-hide-error" type="error">{{ hideError }}</NText>
       </section>
     </template>
 
@@ -1038,8 +1056,7 @@ function roomCurrent(roomId: string): "page" | undefined {
 
 .directory-branch-button,
 .directory-room-button,
-.directory-private-button,
-.directory-groups-button {
+.directory-private-button {
   height: 36px;
   padding: 0 8px;
   justify-content: flex-start;
@@ -1098,17 +1115,11 @@ function roomCurrent(roomId: string): "page" | undefined {
   line-height: 1.3;
 }
 
-.directory-private-list,
-.directory-groups-list {
+.directory-private-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-}
-
-.directory-groups-item {
-  min-width: 0;
-  border-radius: 3px;
 }
 
 .directory-private-entry {
@@ -1120,13 +1131,27 @@ function roomCurrent(roomId: string): "page" | undefined {
   border-radius: 3px;
 }
 
+.directory-private-entry--archived > .directory-private-face,
+.directory-private-entry--archived > .directory-private-button {
+  opacity: 0.65;
+}
+
+.directory-group-archive {
+  flex: 0 0 auto;
+  margin-inline-end: 4px;
+}
+
+.directory-hide-error {
+  padding-inline: 12px;
+  font-size: 12px;
+}
+
 .directory-private-face {
   flex: 0 0 auto;
   margin-inline-start: 4px;
 }
 
-.directory-private-button,
-.directory-groups-button {
+.directory-private-button {
   width: 100%;
   min-width: 0;
 }
@@ -1136,7 +1161,6 @@ function roomCurrent(roomId: string): "page" | undefined {
 }
 
 .directory-private-row,
-.directory-groups-row,
 .directory-room-row {
   width: 100%;
   min-width: 0;

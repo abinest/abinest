@@ -27,6 +27,9 @@ function event(fileIds: string[]): MessageCreatedEvent {
       body: "",
       sequence: 1,
       lastActivityAt: "2026-01-02T00:00:00.000Z",
+      kind: "USER",
+      systemEvent: null,
+      subject: null,
       author: {
         id: "user-a",
         email: "a@example.com",
@@ -93,5 +96,26 @@ describe("outbox file ids", () => {
     assert.equal(matchesInFlight(left, event(["file-a"]), "user-a"), true);
     assert.equal(matchesInFlight(right, event(["file-a"]), "user-a"), false);
     assert.equal(sameFileIds(["file-a"], ["file-a", "file-b"]), false);
+  });
+
+  it("does not settle an in-flight send with a system message", () => {
+    const item = {
+      status: "sending" as const,
+      roomId: "room-1",
+      kind: "chat" as const,
+      threadId: null,
+      parentId: null,
+      title: null,
+      body: "Release",
+      fileIds: [],
+    };
+    const sent = event([]);
+    sent.message.body = "Release";
+    const renamed: MessageCreatedEvent = {
+      ...sent,
+      message: { ...sent.message, kind: "SYSTEM", systemEvent: "GROUP_RENAMED" },
+    };
+    assert.equal(matchesInFlight(item, sent, "user-a"), true);
+    assert.equal(matchesInFlight(item, renamed, "user-a"), false);
   });
 });

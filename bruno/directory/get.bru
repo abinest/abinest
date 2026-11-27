@@ -12,11 +12,13 @@ get {
 
 
 tests {
-  test("returns nested projects, private rooms, and group rooms", function () {
+  test("returns projects and direct rooms without hidden ones", function () {
     expect(res.getStatus()).to.equal(200);
     const body = res.getBody();
     expect(body).to.have.property("projects");
-    expect(body).to.have.property("privateRooms");
-    expect(body).to.have.property("groupRooms");
+    expect(body.directRooms).to.be.an("array");
+    body.directRooms.forEach(function (room) {
+      expect(room.hiddenAt).to.equal(null);
+    });
   });
 }

@@ -1,14 +1,20 @@
 import {
+  derivedGroupName,
   type Directory,
+  type DirectoryDirectRoom,
   type DirectoryGroupRoom,
   type DirectoryPrivateRoom,
+  ErrorCode,
   type MessageAuthor,
   type Room,
   type RoomParticipant,
   type WorkspaceRoom,
 } from "@abinest/contracts";
 
+import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
+
+import { type Departure } from "./room-access";
 
 export const messageAuthorSelect = {
   id: true,
@@ -17,10 +23,18 @@ export const messageAuthorSelect = {
   avatarUpdatedAt: true,
 } satisfies Prisma.UserSelect;
 
+export const activeParticipantsInclude = {
+  where: { leftAt: null },
+  include: { user: { select: messageAuthorSelect } },
+} satisfies Prisma.Room$participantsArgs;
+
 export const roomDetailInclude = {
   workspace: { include: { project: { select: { slug: true } } } },
-  participants: { include: { user: { select: messageAuthorSelect } } },
+  participants: activeParticipantsInclude,
 } satisfies Prisma.RoomInclude;
+
+/** A frozen view must not follow later renames, and the slug is derived from the name. */
+const DEPARTED_GROUP_SLUG = "group";
 
 export type RoomDetail = Prisma.RoomGetPayload<{ include: typeof roomDetailInclude }>;
 
@@ -33,7 +47,6 @@ interface AuthorRow {
 
 interface ParticipantRow {
   userId: string;
-  role: "OWNER" | "MEMBER" | null;
   lastReadAt?: Date | null;
   lastReadSequence?: number;
   hiddenAt?: Date | null;
@@ -50,20 +63,43 @@ export function toMessageAuthor(user: AuthorRow): MessageAuthor {
   };
 }
 
+export function groupDisplayName(
+  storedName: string | null,
+  participants: ParticipantRow[],
+  callerId: string,
+): string {
+  return (
+    storedName ??
+    derivedGroupName(
+      participants.map((row) => ({ id: row.userId, email: row.user.email, name: row.user.name })),
+      callerId,
+    )
+  );
+}
+
+/** Only GROUP rooms may store a null name. */
+export function storedRoomName(room: { id: string; name: string | null }): string {
+  if (room.name === null) {
+    throw new AppException(ErrorCode.INTERNAL_ERROR, {
+      detail: `Room ${room.id} has no name.`,
+    });
+  }
+  return room.name;
+}
+
 export function toRoomParticipant(row: ParticipantRow): RoomParticipant {
   return {
     userId: row.userId,
     email: row.user.email,
     name: row.user.name,
     avatarUpdatedAt: row.user.avatarUpdatedAt?.toISOString() ?? null,
-    role: row.role,
   };
 }
 
 export function toDirectoryWorkspaceRoom(
   row: {
     id: string;
-    name: string;
+    name: string | null;
     slug: string;
     kind: "ANNOUNCEMENT" | "CHAT";
     position: number | null;
@@ -75,7 +111,7 @@ export function toDirectoryWorkspaceRoom(
 ): WorkspaceRoom {
   return {
     id: row.id,
-    name: row.name,
+    name: storedRoomName(row),
     slug: row.slug,
     kind: row.kind,
     position: row.position,
@@ -91,7 +127,7 @@ export function toDirectoryWorkspaceRoom(
 export function toRoom(
   room: {
     id: string;
-    name: string;
+    name: string | null;
     slug: string;
     kind: Room["kind"];
     workspaceId: string | null;
@@ -114,9 +150,12 @@ export function toRoom(
   const isDirect = room.kind === "PRIVATE" || room.kind === "GROUP";
   const other = room.participants.find((row) => row.userId !== callerId);
 
+  const isGroup = room.kind === "GROUP";
+
   return {
     id: room.id,
-    name: room.name,
+    name: isGroup ? groupDisplayName(room.name, room.participants, callerId) : storedRoomName(room),
+    customName: isGroup ? room.name : null,
     slug: room.slug,
     kind: room.kind,
     workspaceId: room.workspaceId,
@@ -128,6 +167,7 @@ export function toRoom(
     lastReadSequence: cursor.lastReadSequence,
     lastMessageSequence: room.lastMessageSequence,
     mutedAt: cursor.mutedAt?.toISOString() ?? null,
+    leftAt: null,
     otherUser: room.kind === "PRIVATE" && other ? toMessageAuthor(other.user) : null,
     participants: room.participants.map(toRoomParticipant),
     createdAt: room.createdAt.toISOString(),
@@ -159,24 +199,27 @@ export function toDirectoryPrivateRoom(
     unreadCount,
     lastReadSequence: mine.lastReadSequence,
     mutedAt: mine.mutedAt?.toISOString() ?? null,
+    leftAt: null,
     otherUser: toMessageAuthor(other.user),
     participants: room.participants.map((row) => toMessageAuthor(row.user)),
   };
 }
 
 export function toDirectoryGroupRoom(
-  room: { id: string; name: string; slug: string; participants: ParticipantRow[] },
+  room: { id: string; name: string | null; slug: string; participants: ParticipantRow[] },
   mine: {
     hiddenAt: Date | null;
     lastReadAt: Date | null;
     lastReadSequence: number;
     mutedAt?: Date | null;
   },
+  callerId: string,
   unreadCount: number,
 ): DirectoryGroupRoom {
   return {
     id: room.id,
-    name: room.name,
+    name: groupDisplayName(room.name, room.participants, callerId),
+    customName: room.name,
     slug: room.slug,
     kind: "GROUP",
     hiddenAt: mine.hiddenAt?.toISOString() ?? null,
@@ -184,7 +227,65 @@ export function toDirectoryGroupRoom(
     unreadCount,
     lastReadSequence: mine.lastReadSequence,
     mutedAt: mine.mutedAt?.toISOString() ?? null,
+    leftAt: null,
     participants: room.participants.map((row) => toMessageAuthor(row.user)),
+  };
+}
+
+interface DepartedCursor {
+  hiddenAt: Date | null;
+  lastReadAt: Date | null;
+  mutedAt: Date | null;
+}
+
+export function toDepartedDirectoryRoom(
+  roomId: string,
+  mine: DepartedCursor,
+  departure: Departure,
+): DirectoryGroupRoom {
+  return {
+    id: roomId,
+    name: departure.nameAtLeave,
+    customName: null,
+    slug: DEPARTED_GROUP_SLUG,
+    kind: "GROUP",
+    hiddenAt: mine.hiddenAt?.toISOString() ?? null,
+    lastReadAt: mine.lastReadAt?.toISOString() ?? null,
+    unreadCount: 0,
+    lastReadSequence: departure.leftSequence,
+    mutedAt: mine.mutedAt?.toISOString() ?? null,
+    leftAt: departure.leftAt.toISOString(),
+    participants: [],
+  };
+}
+
+export function toDepartedRoom(
+  room: { id: string; createdAt: Date },
+  mine: DepartedCursor,
+  departure: Departure,
+): Room {
+  const { name, customName, slug, kind, hiddenAt, lastReadAt, mutedAt, leftAt } =
+    toDepartedDirectoryRoom(room.id, mine, departure);
+  return {
+    id: room.id,
+    name,
+    customName,
+    slug,
+    kind,
+    workspaceId: null,
+    projectSlug: null,
+    archivedAt: null,
+    hiddenAt,
+    lastReadAt,
+    unreadCount: 0,
+    lastReadSequence: departure.leftSequence,
+    lastMessageSequence: departure.leftSequence,
+    mutedAt,
+    leftAt,
+    otherUser: null,
+    participants: [],
+    createdAt: room.createdAt.toISOString(),
+    updatedAt: departure.leftAt.toISOString(),
   };
 }
 
@@ -204,8 +305,7 @@ export function toDirectory(input: {
       }[];
     };
   }[];
-  privateRooms: DirectoryPrivateRoom[];
-  groupRooms: DirectoryGroupRoom[];
+  directRooms: DirectoryDirectRoom[];
 }): Directory {
   return {
     projects: input.projects.map((row) => ({
@@ -221,7 +321,6 @@ export function toDirectory(input: {
         rooms: workspace.rooms,
       })),
     })),
-    privateRooms: input.privateRooms,
-    groupRooms: input.groupRooms,
+    directRooms: input.directRooms,
   };
 }

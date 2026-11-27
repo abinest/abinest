@@ -41,7 +41,7 @@ export async function loadRoomParticipantUserIds(
   roomId: string,
 ): Promise<Set<string>> {
   const rows = await tx.roomParticipant.findMany({
-    where: { roomId },
+    where: { roomId, leftAt: null },
     select: { userId: true },
   });
   return new Set(rows.map((row) => row.userId));

@@ -17,6 +17,7 @@ import {
   unsubscribeRoom,
   useRealtimeSocket,
 } from "@/composables/useRealtimeSocket";
+import { patchDirectories } from "@/lib/directory-cache";
 import { embedData } from "@/lib/embed-data-store";
 import {
   patchReplyToForParent,
@@ -94,8 +95,7 @@ export function applyDirectoryEvent(directory: Directory, event: RealtimeEvent):
         rooms: workspace.rooms.map(patchRoom),
       })),
     })),
-    privateRooms: directory.privateRooms.map(patchRoom),
-    groupRooms: directory.groupRooms.map(patchRoom),
+    directRooms: directory.directRooms.map(patchRoom),
   };
 }
 
@@ -116,15 +116,13 @@ function clearDirectoryUnread(
   roomId: string,
   lastReadSequence: number,
 ): void {
-  queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
-    current
-      ? applyDirectoryEvent(current, {
-          type: "room.read.updated",
-          roomId,
-          lastReadSequence,
-          unreadCount: 0,
-        })
-      : current,
+  patchDirectories(queryClient, (current) =>
+    applyDirectoryEvent(current, {
+      type: "room.read.updated",
+      roomId,
+      lastReadSequence,
+      unreadCount: 0,
+    }),
   );
 }
 
@@ -171,12 +169,19 @@ export function useRealtimeRooms(): void {
 
       if (event.type === "directory.changed") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.directory });
+        const activeRoomId = routeActiveRoomId(route);
+        if (activeRoomId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.rooms.detail(activeRoomId),
+            exact: true,
+          });
+        }
         return;
       }
 
       if (event.type === "room.mute.updated") {
-        queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
-          current ? applyRoomMute(current, event.roomId, event.mutedAt) : current,
+        patchDirectories(queryClient, (current) =>
+          applyRoomMute(current, event.roomId, event.mutedAt),
         );
         queryClient.setQueryData<Room>(queryKeys.rooms.detail(event.roomId), (current) =>
           current ? { ...current, mutedAt: event.mutedAt } : current,
@@ -191,9 +196,7 @@ export function useRealtimeRooms(): void {
       }
 
       if (event.type === "room.read.updated" || event.type === "room.unread.updated") {
-        queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
-          current ? applyDirectoryEvent(current, event) : current,
-        );
+        patchDirectories(queryClient, (current) => applyDirectoryEvent(current, event));
         return;
       }
 
@@ -307,15 +310,13 @@ export function useActiveRoomMarkRead(roomId: () => string, highestSequence: () 
           }
           lastSent = Math.max(lastSent, room.lastReadSequence);
           queryClient.setQueryData(queryKeys.rooms.detail(targetRoomId), room);
-          queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
-            current
-              ? applyDirectoryEvent(current, {
-                  type: "room.read.updated",
-                  roomId: room.id,
-                  lastReadSequence: room.lastReadSequence,
-                  unreadCount: room.unreadCount,
-                })
-              : current,
+          patchDirectories(queryClient, (current) =>
+            applyDirectoryEvent(current, {
+              type: "room.read.updated",
+              roomId: room.id,
+              lastReadSequence: room.lastReadSequence,
+              unreadCount: room.unreadCount,
+            }),
           );
         })
         .catch(() => undefined);
@@ -366,15 +367,13 @@ export function useActiveRoomMarkRead(roomId: () => string, highestSequence: () 
         }
         lastSent = Math.max(lastSent, room.lastReadSequence);
         queryClient.setQueryData(queryKeys.rooms.detail(id), room);
-        queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
-          current
-            ? applyDirectoryEvent(current, {
-                type: "room.read.updated",
-                roomId: room.id,
-                lastReadSequence: room.lastReadSequence,
-                unreadCount: room.unreadCount,
-              })
-            : current,
+        patchDirectories(queryClient, (current) =>
+          applyDirectoryEvent(current, {
+            type: "room.read.updated",
+            roomId: room.id,
+            lastReadSequence: room.lastReadSequence,
+            unreadCount: room.unreadCount,
+          }),
         );
       })
       .catch(() => undefined);

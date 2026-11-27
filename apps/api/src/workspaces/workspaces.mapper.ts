@@ -1,5 +1,7 @@
 import { type Workspace, type WorkspaceRoom } from "@abinest/contracts";
 
+import { storedRoomName } from "../rooms/rooms.mapper";
+
 export function toWorkspace(row: {
   id: string;
   name: string;
@@ -23,7 +25,7 @@ export function toWorkspace(row: {
 export function toWorkspaceRoom(
   row: {
     id: string;
-    name: string;
+    name: string | null;
     slug: string;
     kind: "ANNOUNCEMENT" | "CHAT";
     position: number | null;
@@ -39,7 +41,7 @@ export function toWorkspaceRoom(
 ): WorkspaceRoom {
   return {
     id: row.id,
-    name: row.name,
+    name: storedRoomName(row),
     slug: row.slug,
     kind: row.kind,
     position: row.position,

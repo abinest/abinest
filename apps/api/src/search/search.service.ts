@@ -15,6 +15,7 @@ import { type RoomKind } from "../generated/prisma/client";
 import { mentionLabel } from "../messages/messages.mapper";
 import { embedKindMap, PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { activeParticipantsInclude, groupDisplayName } from "../rooms/rooms.mapper";
 
 import {
   decodeSearchCursor,
@@ -44,6 +45,12 @@ interface RoomRow {
   score: number;
 }
 
+interface RoomContextRow {
+  roomId: string;
+  roomName: string | null;
+  roomKind: RoomKind;
+}
+
 interface FileRow {
   id: string;
   originalName: string;
@@ -53,7 +60,7 @@ interface FileRow {
   parentId: string | null;
   parentTitle: string | null;
   roomId: string;
-  roomName: string;
+  roomName: string | null;
   roomKind: RoomKind;
   score: number;
 }
@@ -66,7 +73,7 @@ interface MessageRow {
   body: string;
   createdAt: Date;
   score: number;
-  roomName: string;
+  roomName: string | null;
   roomKind: RoomKind;
   authorId: string;
   authorEmail: string;
@@ -234,17 +241,18 @@ export class SearchService {
       ? await this.prisma.$queryRaw<RoomRow[]>`
           SELECT
             r.id,
-            r.name,
+            COALESCE(me."nameAtLeave", r.name) AS name,
             r.kind,
             r."archivedAt",
-            similarity(r.name, ${q}) AS score
+            similarity(COALESCE(me."nameAtLeave", r.name), ${q}) AS score
           FROM "rooms" r
+          LEFT JOIN "room_participants" me ON me."roomId" = r.id AND me."userId" = ${callerId}
           WHERE r.kind IN (
               'ANNOUNCEMENT'::"RoomKind",
               'CHAT'::"RoomKind",
               'GROUP'::"RoomKind"
             )
-            AND similarity(r.name, ${q}) > ${MIN_SIMILARITY}
+            AND similarity(COALESCE(me."nameAtLeave", r.name), ${q}) > ${MIN_SIMILARITY}
             AND (
               (
                 r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
@@ -266,9 +274,9 @@ export class SearchService {
               )
             )
             AND (
-              similarity(r.name, ${q}) < ${cursor.score}
+              similarity(COALESCE(me."nameAtLeave", r.name), ${q}) < ${cursor.score}
               OR (
-                similarity(r.name, ${q}) = ${cursor.score}
+                similarity(COALESCE(me."nameAtLeave", r.name), ${q}) = ${cursor.score}
                 AND r.id > ${cursor.id}
               )
             )
@@ -278,17 +286,18 @@ export class SearchService {
       : await this.prisma.$queryRaw<RoomRow[]>`
           SELECT
             r.id,
-            r.name,
+            COALESCE(me."nameAtLeave", r.name) AS name,
             r.kind,
             r."archivedAt",
-            similarity(r.name, ${q}) AS score
+            similarity(COALESCE(me."nameAtLeave", r.name), ${q}) AS score
           FROM "rooms" r
+          LEFT JOIN "room_participants" me ON me."roomId" = r.id AND me."userId" = ${callerId}
           WHERE r.kind IN (
               'ANNOUNCEMENT'::"RoomKind",
               'CHAT'::"RoomKind",
               'GROUP'::"RoomKind"
             )
-            AND similarity(r.name, ${q}) > ${MIN_SIMILARITY}
+            AND similarity(COALESCE(me."nameAtLeave", r.name), ${q}) > ${MIN_SIMILARITY}
             AND (
               (
                 r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
@@ -379,7 +388,8 @@ export class SearchService {
           FROM "messages" m
           INNER JOIN "rooms" r ON r.id = m."roomId"
           INNER JOIN "users" a ON a.id = m."authorId"
-          WHERE GREATEST(
+          WHERE m.kind = 'USER'::"MessageKind"
+            AND GREATEST(
               similarity(COALESCE(m.title, ''), ${q}),
               similarity(m.body, ${q})
             ) > ${MIN_SIMILARITY}
@@ -400,6 +410,7 @@ export class SearchService {
                   SELECT 1
                   FROM "room_participants" rp
                   WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                    AND (rp."leftSequence" IS NULL OR m.sequence <= rp."leftSequence")
                 )
               )
             )
@@ -448,7 +459,8 @@ export class SearchService {
           FROM "messages" m
           INNER JOIN "rooms" r ON r.id = m."roomId"
           INNER JOIN "users" a ON a.id = m."authorId"
-          WHERE GREATEST(
+          WHERE m.kind = 'USER'::"MessageKind"
+            AND GREATEST(
               similarity(COALESCE(m.title, ''), ${q}),
               similarity(m.body, ${q})
             ) > ${MIN_SIMILARITY}
@@ -469,6 +481,7 @@ export class SearchService {
                   SELECT 1
                   FROM "room_participants" rp
                   WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                    AND (rp."leftSequence" IS NULL OR m.sequence <= rp."leftSequence")
                 )
               )
             )
@@ -492,6 +505,7 @@ export class SearchService {
 
     const labels = await this.mentionLabelsByMessage(page.map((row) => row.id));
     const embedKinds = await this.embedKindsByMessage(page);
+    const roomName = await this.roomNameResolver(callerId, page);
     const items: SearchMessageItem[] = page.map((row) => ({
       id: row.id,
       roomId: row.roomId,
@@ -501,7 +515,7 @@ export class SearchService {
       createdAt: row.createdAt.toISOString(),
       room: {
         id: row.roomId,
-        name: row.roomName,
+        name: roomName(row),
         kind: row.roomKind,
       },
       author: {
@@ -574,6 +588,7 @@ export class SearchService {
                   SELECT 1
                   FROM "room_participants" rp
                   WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                    AND (rp."leftSequence" IS NULL OR m.sequence <= rp."leftSequence")
                 )
               )
             )
@@ -623,6 +638,7 @@ export class SearchService {
                   SELECT 1
                   FROM "room_participants" rp
                   WHERE rp."roomId" = r.id AND rp."userId" = ${callerId}
+                    AND (rp."leftSequence" IS NULL OR m.sequence <= rp."leftSequence")
                 )
               )
             )
@@ -647,6 +663,7 @@ export class SearchService {
     const embedKinds = await this.embedKindsByMessage(
       page.map((row) => ({ id: row.messageId, roomId: row.roomId, body: row.body })),
     );
+    const roomName = await this.roomNameResolver(callerId, page);
     const items: SearchFileItem[] = page.map((row) => ({
       id: row.id,
       originalName: row.originalName,
@@ -654,7 +671,7 @@ export class SearchService {
       preview: filePreview(row, labels.get(row.messageId), embedKinds.get(row.messageId)),
       room: {
         id: row.roomId,
-        name: row.roomName,
+        name: roomName(row),
         kind: row.roomKind,
       },
     }));
@@ -714,6 +731,40 @@ export class SearchService {
       ids.set(peerId, room.id);
     }
     return ids;
+  }
+
+  private async roomNameResolver(
+    callerId: string,
+    rows: readonly RoomContextRow[],
+  ): Promise<(row: RoomContextRow) => string> {
+    const groupRows = rows.filter((row) => row.roomKind === "GROUP");
+    const groupIds = [...new Set(groupRows.map((row) => row.roomId))];
+    const departed =
+      groupIds.length === 0
+        ? []
+        : await this.prisma.roomParticipant.findMany({
+            where: { userId: callerId, roomId: { in: groupIds }, leftAt: { not: null } },
+            select: { roomId: true, nameAtLeave: true },
+          });
+    const retained = new Map(departed.map((row) => [row.roomId, row.nameAtLeave] as const));
+    const unnamedIds = [
+      ...new Set(
+        groupRows
+          .filter((row) => row.roomName === null && !retained.has(row.roomId))
+          .map((row) => row.roomId),
+      ),
+    ];
+    const groups =
+      unnamedIds.length === 0
+        ? []
+        : await this.prisma.room.findMany({
+            where: { id: { in: unnamedIds } },
+            select: { id: true, participants: activeParticipantsInclude },
+          });
+    const derived = new Map(
+      groups.map((group) => [group.id, groupDisplayName(null, group.participants, callerId)]),
+    );
+    return (row) => retained.get(row.roomId) ?? row.roomName ?? derived.get(row.roomId) ?? "";
   }
 
   /** Kinds of the cards each message references, so previews read `[poll]`, not a token. */

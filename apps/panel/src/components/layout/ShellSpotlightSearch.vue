@@ -216,16 +216,6 @@ async function restorePrivateInBackground(userId: string): Promise<void> {
   }
 }
 
-async function unhideGroupInBackground(roomId: string): Promise<void> {
-  try {
-    await roomsApi.markHidden(roomId, { hidden: false });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.directory });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
-  } catch (error) {
-    message.error(messageFor(error));
-  }
-}
-
 async function loadMorePeople(): Promise<void> {
   const cursor = peopleNextCursor.value;
   if (!cursor || loadingMorePeople.value) {
@@ -408,9 +398,6 @@ async function activateRow(row: SpotlightRow): Promise<void> {
   if (row.kind === "room") {
     searchOpen.value = false;
     await router.push({ name: "rooms", params: { roomId: row.item.id } });
-    if (row.item.kind === "GROUP") {
-      void unhideGroupInBackground(row.item.id);
-    }
     return;
   }
   if (row.kind === "file") {

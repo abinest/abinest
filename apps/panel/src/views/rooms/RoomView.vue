@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Directory, type MessageAuthor } from "@abinest/contracts";
+import { type MessageAuthor } from "@abinest/contracts";
 import { BellIcon, BellOffIcon } from "@lucide/vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NIcon, NPopconfirm, NText, useMessage } from "naive-ui";
@@ -19,6 +19,9 @@ import ThreadDetail from "@/components/rooms/ThreadDetail.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
+import { subscribeRoom, unsubscribeRoom } from "@/composables/useRealtimeSocket";
+import { patchDirectories } from "@/lib/directory-cache";
+import { normalizeError } from "@/lib/problem-detail";
 import { applyRoomMute } from "@/lib/room-mute";
 import PluginSlot from "@/plugins/panel-plugins/PluginSlot.vue";
 
@@ -60,37 +63,69 @@ watch(
   },
 );
 
+const roomLost = computed(
+  () => roomQuery.isError.value && normalizeError(roomQuery.error.value).code === "ROOM_NOT_FOUND",
+);
+
+// The cached room survives other refetch failures, but not the loss of access.
+const room = computed(() => (roomLost.value ? null : (roomQuery.data.value ?? null)));
+
+watch(
+  roomLost,
+  (lost) => {
+    if (lost) {
+      void unsubscribeRoom(roomId.value);
+    }
+  },
+  { immediate: true },
+);
+
+const isLeft = computed(() => room.value?.leftAt != null);
+
+watch(
+  () => (room.value ? { id: room.value.id, left: isLeft.value } : null),
+  (current, previous) => {
+    if (!current || previous?.id !== current.id || previous.left === current.left) {
+      return;
+    }
+    void (current.left ? unsubscribeRoom(current.id) : subscribeRoom(current.id));
+    // The departure message, or everything posted while away, never arrived live.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.messages(current.id) });
+    void queryClient.invalidateQueries({ queryKey: ["messages"] });
+  },
+);
+
 const headerTitle = computed(() => {
-  const room = roomQuery.data.value;
-  if (!room) {
+  const current = room.value;
+  if (!current) {
     return "";
   }
-  if (room.kind === "PRIVATE") {
-    return personLabel(room.otherUser);
+  if (current.kind === "PRIVATE") {
+    return personLabel(current.otherUser);
   }
-  return room.name;
+  return current.name;
 });
 
 const isStream = computed(() => {
-  const kind = roomQuery.data.value?.kind;
+  const kind = room.value?.kind;
   return kind === "CHAT" || kind === "PRIVATE" || kind === "GROUP";
 });
 
-const mentionsEnabled = computed(() => roomQuery.data.value?.kind !== "PRIVATE");
+const mentionsEnabled = computed(() => room.value?.kind !== "PRIVATE");
 
 const commandsEnabled = computed(() => {
-  const kind = roomQuery.data.value?.kind;
+  const kind = room.value?.kind;
   return kind === "CHAT" || kind === "GROUP";
 });
 
-const isThreadRoom = computed(() => roomQuery.data.value?.kind === "ANNOUNCEMENT");
+const isThreadRoom = computed(() => room.value?.kind === "ANNOUNCEMENT");
 
-const isArchived = computed(() => roomQuery.data.value?.archivedAt != null);
+const isArchived = computed(() => room.value?.archivedAt != null);
 
 const pagePending = computed(() => roomQuery.isPending.value);
 
 const pageError = computed(() => {
-  if (roomQuery.isError.value) {
+  if (roomLost.value || (roomQuery.isError.value && !room.value)) {
     return messageFor(roomQuery.error.value);
   }
   return null;
@@ -105,7 +140,6 @@ const focusError = computed(() => {
 
 const showRoom = computed(() => !pagePending.value && pageError.value == null);
 
-const room = computed(() => roomQuery.data.value ?? null);
 const muteError = ref<string | null>(null);
 const rosterOpen = ref(false);
 
@@ -114,9 +148,7 @@ const muteRoom = useMutation({
   onSuccess: (next) => {
     muteError.value = null;
     queryClient.setQueryData(queryKeys.rooms.detail(next.id), next);
-    queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
-      current ? applyRoomMute(current, next.id, next.mutedAt) : current,
-    );
+    patchDirectories(queryClient, (current) => applyRoomMute(current, next.id, next.mutedAt));
     message.success(next.mutedAt ? t("rooms.muted") : t("rooms.unmuted"));
   },
   onError: (error: unknown) => {
@@ -134,6 +166,9 @@ function toggleMute(): boolean {
   return true;
 }
 const showsRoster = computed(() => {
+  if (isLeft.value) {
+    return false;
+  }
   const kind = room.value?.kind;
   return kind === "GROUP" || kind === "ANNOUNCEMENT" || kind === "CHAT";
 });
@@ -157,7 +192,7 @@ function personLabel(person: MessageAuthor | null): string {
 <template>
   <div class="room-view">
     <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true">
-      <template #actions>
+      <template v-if="!isLeft" #actions>
         <NFlex align="center" :size="8" :wrap="false">
           <PluginSlot
             name="room.header.actions"
@@ -202,7 +237,7 @@ function personLabel(person: MessageAuthor | null): string {
       v-if="showRoom && isStream && !focusError"
       class="room-view-stream"
       :room-id="roomId"
-      :read-only="isArchived"
+      :read-only="isArchived || isLeft"
       :focus-message-id="focusMessageId"
       :mentions-enabled="mentionsEnabled"
       :commands-enabled="commandsEnabled"

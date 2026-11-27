@@ -89,12 +89,18 @@ const kindIcon = computed<Component | null>(() => {
   }
 });
 
-const archived = computed(() => props.room.archivedAt != null);
+const archived = computed(
+  () =>
+    props.room.archivedAt != null || (props.room.kind === "GROUP" && props.room.hiddenAt != null),
+);
 const isPrivate = computed(() => props.room.kind === "PRIVATE");
 const isGroup = computed(() => props.room.kind === "GROUP");
 const showsRoster = computed(
   () =>
-    props.room.kind === "GROUP" || props.room.kind === "ANNOUNCEMENT" || props.room.kind === "CHAT",
+    props.room.leftAt == null &&
+    (props.room.kind === "GROUP" ||
+      props.room.kind === "ANNOUNCEMENT" ||
+      props.room.kind === "CHAT"),
 );
 const memberCountLabel = computed(() =>
   t("rooms.memberCount", { count: props.room.participants.length }),

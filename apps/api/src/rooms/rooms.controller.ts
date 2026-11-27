@@ -16,11 +16,12 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
 import { AddRoomParticipantDto } from "./dto/add-room-participant.dto";
 import { CreateGroupRoomDto } from "./dto/create-group-room.dto";
+import { DirectoryQueryDto } from "./dto/directory-query.dto";
 import { HideRoomDto } from "./dto/hide-room.dto";
 import { ListMentionCandidatesDto } from "./dto/list-mention-candidates.dto";
 import { MuteRoomDto } from "./dto/mute-room.dto";
 import { OpenPrivateRoomParamsDto } from "./dto/open-private-room.dto";
-import { PrivateUserSearchDto } from "./dto/private-user-search.dto";
+import { RenameGroupRoomDto } from "./dto/rename-group-room.dto";
 import { RoomsService } from "./rooms.service";
 
 @Controller()
@@ -28,13 +29,8 @@ export class RoomsController {
   constructor(private readonly rooms: RoomsService) {}
 
   @Get("directory")
-  directory(@CurrentUser() user: AuthUser) {
-    return this.rooms.directory(user.userId);
-  }
-
-  @Get("rooms/private")
-  searchPrivate(@CurrentUser() user: AuthUser, @Query() query: PrivateUserSearchDto) {
-    return this.rooms.searchPrivateUsers(user.userId, query);
+  directory(@CurrentUser() user: AuthUser, @Query() query: DirectoryQueryDto) {
+    return this.rooms.directory(user.userId, query);
   }
 
   @Put("rooms/private/:userId")
@@ -45,6 +41,15 @@ export class RoomsController {
   @Post("rooms/group")
   createGroup(@CurrentUser() user: AuthUser, @Body() dto: CreateGroupRoomDto) {
     return this.rooms.createGroup(user.userId, dto);
+  }
+
+  @Patch("rooms/:id")
+  renameGroup(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() dto: RenameGroupRoomDto,
+  ) {
+    return this.rooms.renameGroup(user.userId, id, dto);
   }
 
   @Get("rooms/:id")

@@ -8,10 +8,6 @@ export const workspaceRoomKindSchema = z.enum(["ANNOUNCEMENT", "CHAT"]);
 
 export type WorkspaceRoomKind = z.infer<typeof workspaceRoomKindSchema>;
 
-export const roomParticipantRoleSchema = z.enum(["OWNER", "MEMBER"]);
-
-export type RoomParticipantRole = z.infer<typeof roomParticipantRoleSchema>;
-
 export const messageAuthorSchema = z.object({
   id: z.string(),
   email: z.email(),
@@ -28,8 +24,6 @@ export const roomParticipantSchema = z.object({
   name: z.string().nullable(),
   /** Null when the person has no avatar; ISO datetime or Date when set. */
   avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
-  /** Null when the roster comes from project membership, not a room role. */
-  role: roomParticipantRoleSchema.nullable(),
 });
 
 export type RoomParticipant = z.infer<typeof roomParticipantSchema>;
@@ -88,28 +82,16 @@ export const openPrivateRoomParamsSchema = z
 
 export type OpenPrivateRoomParams = z.infer<typeof openPrivateRoomParamsSchema>;
 
-/** Query for `GET /rooms/private?search=` — trimmed, 2–120 characters. */
-export const privateUserSearchQuerySchema = z
-  .object({
-    search: z.string().trim().min(2).max(120),
-  })
-  .strict();
-
-export type PrivateUserSearchQuery = z.infer<typeof privateUserSearchQuerySchema>;
-
-/** Public user fields returned next to optional private-room context. */
-export const privateUserSearchUserSchema = z.object({
-  id: z.string(),
-  email: z.email(),
-  name: z.string().nullable(),
-  avatarUpdatedAt: z.union([z.string(), z.date()]).nullable(),
-});
-
-export type PrivateUserSearchUser = z.infer<typeof privateUserSearchUserSchema>;
+const groupRoomNameSchema = z
+  .string()
+  .trim()
+  .max(120)
+  .transform((value) => (value.length > 0 ? value : null))
+  .nullable();
 
 export const createGroupRoomSchema = z
   .object({
-    name: z.string().trim().min(1).max(120),
+    name: groupRoomNameSchema.optional().transform((value) => value ?? null),
     userIds: z.array(z.string().min(1)).min(2),
   })
   .strict()
@@ -119,6 +101,16 @@ export const createGroupRoomSchema = z
   });
 
 export type CreateGroupRoomInput = z.infer<typeof createGroupRoomSchema>;
+
+export type CreateGroupRoomBody = z.input<typeof createGroupRoomSchema>;
+
+export const renameGroupRoomSchema = z
+  .object({
+    name: groupRoomNameSchema,
+  })
+  .strict();
+
+export type RenameGroupRoomInput = z.infer<typeof renameGroupRoomSchema>;
 
 export const addRoomParticipantSchema = z
   .object({
@@ -152,6 +144,17 @@ export const markRoomReadSchema = z
 
 export type MarkRoomReadInput = z.infer<typeof markRoomReadSchema>;
 
+export const directoryQuerySchema = z
+  .object({
+    includeHidden: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+  })
+  .strict();
+
+export type DirectoryQuery = z.infer<typeof directoryQuerySchema>;
+
 export const directoryWorkspaceSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -180,6 +183,7 @@ export const directoryPrivateRoomSchema = z.object({
   unreadCount: z.number().int().nonnegative(),
   lastReadSequence: z.number().int().nonnegative(),
   mutedAt: z.string().datetime().nullable(),
+  leftAt: z.string().datetime().nullable(),
   otherUser: messageAuthorSchema,
   participants: z.array(messageAuthorSchema),
 });
@@ -189,6 +193,7 @@ export type DirectoryPrivateRoom = z.infer<typeof directoryPrivateRoomSchema>;
 export const directoryGroupRoomSchema = z.object({
   id: z.string(),
   name: z.string(),
+  customName: z.string().nullable(),
   slug: z.string(),
   kind: z.literal("GROUP"),
   hiddenAt: z.string().datetime().nullable(),
@@ -196,15 +201,22 @@ export const directoryGroupRoomSchema = z.object({
   unreadCount: z.number().int().nonnegative(),
   lastReadSequence: z.number().int().nonnegative(),
   mutedAt: z.string().datetime().nullable(),
+  leftAt: z.string().datetime().nullable(),
   participants: z.array(messageAuthorSchema),
 });
 
 export type DirectoryGroupRoom = z.infer<typeof directoryGroupRoomSchema>;
 
+export const directoryDirectRoomSchema = z.discriminatedUnion("kind", [
+  directoryPrivateRoomSchema,
+  directoryGroupRoomSchema,
+]);
+
+export type DirectoryDirectRoom = z.infer<typeof directoryDirectRoomSchema>;
+
 export const directorySchema = z.object({
   projects: z.array(directoryProjectSchema),
-  privateRooms: z.array(directoryPrivateRoomSchema),
-  groupRooms: z.array(directoryGroupRoomSchema),
+  directRooms: z.array(directoryDirectRoomSchema),
 });
 
 export type Directory = z.infer<typeof directorySchema>;
@@ -212,6 +224,7 @@ export type Directory = z.infer<typeof directorySchema>;
 export const roomSchema = z.object({
   id: z.string(),
   name: z.string(),
+  customName: z.string().nullable(),
   slug: z.string(),
   kind: roomKindSchema,
   workspaceId: z.string().nullable(),
@@ -223,6 +236,7 @@ export const roomSchema = z.object({
   lastReadSequence: z.number().int().nonnegative(),
   lastMessageSequence: z.number().int().nonnegative(),
   mutedAt: z.string().datetime().nullable(),
+  leftAt: z.string().datetime().nullable(),
   otherUser: messageAuthorSchema.nullable(),
   participants: z.array(roomParticipantSchema),
   createdAt: z.string().datetime(),
@@ -230,16 +244,3 @@ export const roomSchema = z.object({
 });
 
 export type Room = z.infer<typeof roomSchema>;
-
-export const privateUserSearchItemSchema = z.object({
-  user: privateUserSearchUserSchema,
-  room: roomSchema.nullable(),
-});
-
-export type PrivateUserSearchItem = z.infer<typeof privateUserSearchItemSchema>;
-
-export const privateUserSearchResponseSchema = z.object({
-  data: z.array(privateUserSearchItemSchema),
-});
-
-export type PrivateUserSearchResponse = z.infer<typeof privateUserSearchResponseSchema>;

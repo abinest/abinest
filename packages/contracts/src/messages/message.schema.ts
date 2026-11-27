@@ -7,6 +7,20 @@ import { messageAuthorSchema } from "../rooms/room.schema";
 
 import { messageMentionViewSchema } from "./mention.schema";
 
+export const messageKindSchema = z.enum(["USER", "SYSTEM"]);
+
+export type MessageKind = z.infer<typeof messageKindSchema>;
+
+export const messageSystemEventSchema = z.enum([
+  "GROUP_CREATED",
+  "PARTICIPANT_ADDED",
+  "PARTICIPANT_REMOVED",
+  "PARTICIPANT_LEFT",
+  "GROUP_RENAMED",
+]);
+
+export type MessageSystemEvent = z.infer<typeof messageSystemEventSchema>;
+
 export const MESSAGE_SORTABLE_FIELDS = ["createdAt", "lastActivityAt"] as const;
 
 export type MessageSortField = (typeof MESSAGE_SORTABLE_FIELDS)[number];
@@ -95,7 +109,10 @@ export const messageSchema = z.object({
   body: z.string(),
   sequence: z.number().int().positive(),
   lastActivityAt: z.string().datetime(),
+  kind: messageKindSchema,
+  systemEvent: messageSystemEventSchema.nullable(),
   author: messageAuthorSchema,
+  subject: messageAuthorSchema.nullable(),
   mentions: z.array(messageMentionViewSchema),
   replyTo: messageReplyToSchema.nullable(),
   attachments: z.array(fileSchema),

@@ -37,5 +37,6 @@ tests {
     const body = res.getBody();
     expect(body.kind).to.equal("GROUP");
     expect(body.name).to.equal("Sprint");
+    expect(body.customName).to.equal("Sprint");
   });
 }

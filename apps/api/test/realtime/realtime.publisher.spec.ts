@@ -30,3 +30,21 @@ describe("RealtimePublisher.emitPluginEmbedUpdated", () => {
     expect(() => new RealtimePublisher().emitPluginEmbedUpdated(event)).not.toThrow();
   });
 });
+
+describe("RealtimePublisher.removeUserFromRoom", () => {
+  it("removes every connection of that user from the room channel", () => {
+    const socketsLeave = jest.fn();
+    const inRoom = jest.fn().mockReturnValue({ socketsLeave });
+    const publisher = new RealtimePublisher();
+    publisher.bind({ in: inRoom } as unknown as Server);
+
+    publisher.removeUserFromRoom("u1", "r1");
+
+    expect(inRoom).toHaveBeenCalledWith("user:u1");
+    expect(socketsLeave).toHaveBeenCalledWith("room:r1");
+  });
+
+  it("does nothing before a server is bound", () => {
+    expect(() => new RealtimePublisher().removeUserFromRoom("u1", "r1")).not.toThrow();
+  });
+});

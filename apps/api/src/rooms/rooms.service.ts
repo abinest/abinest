@@ -2,16 +2,16 @@ import {
   type AddRoomParticipantInput,
   type CreateGroupRoomInput,
   type Directory,
-  type DirectoryGroupRoom,
-  type DirectoryPrivateRoom,
+  type DirectoryDirectRoom,
+  type DirectoryQuery,
   ErrorCode,
   type HideRoomInput,
   type MarkRoomReadInput,
   type MuteRoomInput,
   type MentionCandidates,
   type MentionCandidatesQuery,
-  type PrivateUserSearchQuery,
-  type PrivateUserSearchResponse,
+  type Message,
+  type RenameGroupRoomInput,
   type Room,
 } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
@@ -19,20 +19,29 @@ import { Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { allocateSlug, isUniqueViolation, slugifyName } from "../common/slug";
 import { type Prisma } from "../generated/prisma/client";
+import { MessageFilesService } from "../messages/message-files.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 
 import {
+  departureOf,
+  loadReadableRoom,
   loadVisibleRoom,
+  loadWritableRoom,
   PARTICIPANT_ROOM_KINDS,
   PRIVATE_ROOM_NAME,
   type VisibleRoom,
   WORKSPACE_ROOM_KINDS,
 } from "./room-access";
+import { writeSystemMessage } from "./room-system-messages";
 import { countUnreadByRoom } from "./room-unread";
 import {
+  activeParticipantsInclude,
+  groupDisplayName,
   messageAuthorSelect,
   roomDetailInclude,
+  toDepartedDirectoryRoom,
+  toDepartedRoom,
   toDirectory,
   toDirectoryGroupRoom,
   toDirectoryPrivateRoom,
@@ -41,7 +50,8 @@ import {
 } from "./rooms.mapper";
 
 const MAX_SLUG_ATTEMPTS = 20;
-const PRIVATE_USER_SEARCH_LIMIT = 20;
+
+const GROUP_SLUG_BASE = "group";
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -52,9 +62,13 @@ export class RoomsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimePublisher,
+    private readonly messageFiles: MessageFilesService,
   ) {}
 
-  async directory(userId: string): Promise<Directory> {
+  async directory(
+    userId: string,
+    query: DirectoryQuery = { includeHidden: false },
+  ): Promise<Directory> {
     const memberships = await this.prisma.membership.findMany({
       where: { userId },
       orderBy: { project: { name: "asc" } },
@@ -75,16 +89,18 @@ export class RoomsService {
       },
     });
 
-    const participations = await this.prisma.roomParticipant.findMany({
+    const allParticipations = await this.prisma.roomParticipant.findMany({
       where: { userId, room: { kind: { in: PARTICIPANT_ROOM_KINDS } } },
       include: {
         room: {
-          include: {
-            participants: { include: { user: { select: messageAuthorSelect } } },
-          },
+          include: { participants: activeParticipantsInclude },
         },
       },
     });
+    // A hidden private room may be one the peer opened and never wrote in, so it is never listed.
+    const participations = allParticipations.filter(
+      (row) => !row.hiddenAt || (query.includeHidden && row.room.kind === "GROUP"),
+    );
 
     const workspaceRooms = memberships.flatMap((row) =>
       row.project.workspaces.flatMap((workspace) =>
@@ -107,39 +123,44 @@ export class RoomsService {
         roomId: room.id,
         lastReadSequence: cursorByRoom.get(room.id)?.lastReadSequence ?? 0,
       })),
-      ...participations.map((row) => ({
-        roomId: row.roomId,
-        lastReadSequence: row.lastReadSequence,
-      })),
+      ...participations
+        .filter((row) => !row.leftAt)
+        .map((row) => ({
+          roomId: row.roomId,
+          lastReadSequence: row.lastReadSequence,
+        })),
     ];
     const unreadByRoom = await countUnreadByRoom(this.prisma, userId, unreadRooms);
 
-    const privateEntries: { room: DirectoryPrivateRoom; updatedAt: Date; id: string }[] = [];
-    const groupRooms: DirectoryGroupRoom[] = [];
+    const directEntries: { room: DirectoryDirectRoom; activityAt: Date }[] = [];
     for (const row of participations) {
+      const departure = departureOf(row);
+      if (departure) {
+        directEntries.push({
+          room: toDepartedDirectoryRoom(row.roomId, row, departure),
+          activityAt: departure.leftAt,
+        });
+        continue;
+      }
       const unreadCount = unreadByRoom.get(row.roomId) ?? 0;
-      if (row.room.kind === "PRIVATE") {
-        const mapped = toDirectoryPrivateRoom(row.room, row, userId, unreadCount);
-        if (mapped) {
-          privateEntries.push({
-            room: mapped,
-            updatedAt: row.room.updatedAt,
-            id: row.room.id,
-          });
-        }
-      } else if (row.room.kind === "GROUP") {
-        groupRooms.push(toDirectoryGroupRoom(row.room, row, unreadCount));
+      const mapped =
+        row.room.kind === "PRIVATE"
+          ? toDirectoryPrivateRoom(row.room, row, userId, unreadCount)
+          : row.room.kind === "GROUP"
+            ? toDirectoryGroupRoom(row.room, row, userId, unreadCount)
+            : null;
+      if (mapped) {
+        directEntries.push({ room: mapped, activityAt: row.room.updatedAt });
       }
     }
 
-    privateEntries.sort((left, right) => {
-      const byUpdated = right.updatedAt.getTime() - left.updatedAt.getTime();
-      if (byUpdated !== 0) {
-        return byUpdated;
+    directEntries.sort((left, right) => {
+      const byActivity = right.activityAt.getTime() - left.activityAt.getTime();
+      if (byActivity !== 0) {
+        return byActivity;
       }
-      return right.id.localeCompare(left.id);
+      return right.room.id.localeCompare(left.room.id);
     });
-    const privateRooms = privateEntries.map((entry) => entry.room);
 
     return toDirectory({
       projects: memberships.map((row) => ({
@@ -163,13 +184,16 @@ export class RoomsService {
           })),
         },
       })),
-      privateRooms,
-      groupRooms,
+      directRooms: directEntries.map((entry) => entry.room),
     });
   }
 
   async get(userId: string, roomId: string): Promise<Room> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadReadableRoom(this.prisma, userId, roomId);
+    const departure = departureOf(room.participant);
+    if (departure && room.participant) {
+      return toDepartedRoom(room, room.participant, departure);
+    }
     return this.toVisibleRoom(room, userId);
   }
 
@@ -185,6 +209,7 @@ export class RoomsService {
     const where: Prisma.RoomParticipantWhereInput = {
       roomId,
       userId: { not: userId },
+      leftAt: null,
       ...(filter.length > 0
         ? {
             OR: [
@@ -211,54 +236,6 @@ export class RoomsService {
         avatarUpdatedAt: row.user.avatarUpdatedAt?.toISOString() ?? null,
       })),
     };
-  }
-
-  async searchPrivateUsers(
-    callerId: string,
-    query: PrivateUserSearchQuery,
-  ): Promise<PrivateUserSearchResponse> {
-    const search = query.search.trim();
-    const exact = await this.prisma.user.findFirst({
-      where: { id: search, NOT: { id: callerId } },
-      select: messageAuthorSelect,
-    });
-
-    const users = exact
-      ? [exact]
-      : await this.prisma.user.findMany({
-          where: {
-            id: { not: callerId },
-            OR: [
-              { name: { contains: search, mode: "insensitive" } },
-              { email: { contains: search, mode: "insensitive" } },
-            ],
-          },
-          select: messageAuthorSelect,
-          orderBy: [{ name: { sort: "asc", nulls: "last" } }, { email: "asc" }, { id: "asc" }],
-          take: PRIVATE_USER_SEARCH_LIMIT,
-        });
-
-    if (users.length === 0) {
-      return { data: [] };
-    }
-
-    const peerIds = users.map((user) => user.id);
-    const roomsByPeer = await this.loadPrivateRoomsForPeers(this.prisma, callerId, peerIds);
-    const data = await Promise.all(
-      users.map(async (user) => {
-        const room = roomsByPeer.get(user.id) ?? null;
-        return {
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            avatarUpdatedAt: user.avatarUpdatedAt?.toISOString() ?? null,
-          },
-          room: room ? await this.toMappedRoom(room, callerId) : null,
-        };
-      }),
-    );
-    return { data };
   }
 
   async openPrivate(callerId: string, targetUserId: string): Promise<Room> {
@@ -310,10 +287,9 @@ export class RoomsService {
               kind: "PRIVATE",
               participants: {
                 create: [
-                  { userId: callerId, role: "MEMBER", lastReadSequence: 0, hiddenAt: null },
+                  { userId: callerId, lastReadSequence: 0, hiddenAt: null },
                   {
                     userId: targetUserId,
-                    role: "MEMBER",
                     lastReadSequence: 0,
                     hiddenAt: now,
                   },
@@ -349,7 +325,7 @@ export class RoomsService {
     const reserved = new Set<string>();
     for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
       try {
-        const row = await this.prisma.$transaction(async (tx) => {
+        const { row, message } = await this.prisma.$transaction(async (tx) => {
           const users = await tx.user.findMany({
             where: { id: { in: input.userIds } },
             select: { id: true },
@@ -358,28 +334,78 @@ export class RoomsService {
             throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
           }
 
-          const slug = await this.claimIndependentSlug(tx, input.name, reserved);
-          return tx.room.create({
+          const slug = await this.claimIndependentSlug(tx, input.name ?? GROUP_SLUG_BASE, reserved);
+          const created = await tx.room.create({
             data: {
               name: input.name,
               slug,
               kind: "GROUP",
               participants: {
-                create: [
-                  { userId, role: "OWNER", lastReadSequence: 0 },
-                  ...input.userIds.map((memberId) => ({
-                    userId: memberId,
-                    role: "MEMBER" as const,
-                    lastReadSequence: 0,
-                  })),
-                ],
+                create: [userId, ...input.userIds].map((participantId) => ({
+                  userId: participantId,
+                  lastReadSequence: 0,
+                })),
               },
             },
+            select: { id: true },
+          });
+          const createdMessage = await writeSystemMessage(tx, {
+            roomId: created.id,
+            authorId: userId,
+            event: "GROUP_CREATED",
+          });
+          const detail = await tx.room.findUniqueOrThrow({
+            where: { id: created.id },
             include: roomDetailInclude,
           });
+          return { row: detail, message: createdMessage };
         });
         this.realtime.emitDirectoryChanged([userId, ...input.userIds], row.id);
+        await this.emitSystemMessage(row.id, message);
         return this.toMappedRoom(row, userId);
+      } catch (error) {
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+      }
+    }
+
+    throw new AppException(ErrorCode.INTERNAL_ERROR, { detail: "Could not allocate a room slug." });
+  }
+
+  async renameGroup(userId: string, roomId: string, input: RenameGroupRoomInput): Promise<Room> {
+    const room = await loadWritableRoom(this.prisma, userId, roomId);
+    this.assertGroup(room);
+    if (room.name === input.name) {
+      return this.get(userId, room.id);
+    }
+
+    const reserved = new Set<string>();
+    for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
+      try {
+        const result = await this.prisma.$transaction(async (tx) => {
+          const locked = await this.lockGroup(tx, room.id, userId);
+          if (locked.name === input.name) {
+            return null;
+          }
+          const slug = await this.claimIndependentSlug(tx, input.name ?? GROUP_SLUG_BASE, reserved);
+          await tx.room.update({
+            where: { id: room.id },
+            data: { name: input.name, slug },
+          });
+          const message = await writeSystemMessage(tx, {
+            roomId: room.id,
+            authorId: userId,
+            event: "GROUP_RENAMED",
+            body: input.name ?? "",
+          });
+          return { message, participantIds: await this.participantIds(tx, room.id) };
+        });
+        if (result) {
+          this.realtime.emitDirectoryChanged(result.participantIds, room.id);
+          await this.emitSystemMessage(room.id, result.message);
+        }
+        return this.get(userId, room.id);
       } catch (error) {
         if (!isUniqueViolation(error)) {
           throw error;
@@ -395,13 +421,8 @@ export class RoomsService {
     roomId: string,
     input: AddRoomParticipantInput,
   ): Promise<Room> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadWritableRoom(this.prisma, userId, roomId);
     this.assertGroup(room);
-    if (room.participant.role !== "OWNER") {
-      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
-        detail: "Group owner role is required.",
-      });
-    }
 
     const user = await this.prisma.user.findUnique({
       where: { id: input.userId },
@@ -411,67 +432,106 @@ export class RoomsService {
       throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
     }
 
+    let result: { message: Message; participantIds: string[] };
     try {
-      await this.prisma.roomParticipant.create({
-        data: {
+      result = await this.prisma.$transaction(async (tx) => {
+        const locked = await this.lockGroup(tx, room.id, userId);
+        const existing = await tx.roomParticipant.findUnique({
+          where: { roomId_userId: { roomId: room.id, userId: input.userId } },
+          select: { id: true, leftAt: true },
+        });
+        if (existing && !existing.leftAt) {
+          throw this.participantExists();
+        }
+        if (existing) {
+          await tx.roomParticipant.update({
+            where: { id: existing.id },
+            data: {
+              leftAt: null,
+              leftSequence: null,
+              nameAtLeave: null,
+              hiddenAt: null,
+              mutedAt: null,
+              lastReadSequence: locked.lastMessageSequence,
+            },
+          });
+        } else {
+          await tx.roomParticipant.create({
+            data: {
+              roomId: room.id,
+              userId: input.userId,
+              lastReadSequence: locked.lastMessageSequence,
+            },
+          });
+        }
+        const message = await writeSystemMessage(tx, {
           roomId: room.id,
-          userId: input.userId,
-          role: "MEMBER",
-          lastReadSequence: room.lastMessageSequence,
-        },
+          authorId: userId,
+          event: "PARTICIPANT_ADDED",
+          subjectUserId: input.userId,
+        });
+        return { message, participantIds: await this.participantIds(tx, room.id) };
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new AppException(ErrorCode.ROOM_PARTICIPANT_EXISTS, {
-          detail: "User is already a participant.",
-        });
+        throw this.participantExists();
       }
       throw error;
     }
 
-    this.realtime.emitDirectoryChanged([input.userId], room.id);
+    this.realtime.emitDirectoryChanged(result.participantIds, room.id);
+    await this.emitSystemMessage(room.id, result.message);
     return this.get(userId, room.id);
   }
 
   async removeParticipant(userId: string, roomId: string, targetUserId: string): Promise<void> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadWritableRoom(this.prisma, userId, roomId);
     this.assertGroup(room);
+    const leaving = targetUserId === userId;
 
-    const isSelf = targetUserId === userId;
-    if (!isSelf && room.participant.role !== "OWNER") {
-      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
-        detail: "Group owner role is required.",
+    const result = await this.prisma.$transaction(async (tx) => {
+      const locked = await this.lockGroup(tx, room.id, userId);
+      const active = await tx.roomParticipant.findMany({
+        where: { roomId: room.id, leftAt: null },
+        include: { user: { select: messageAuthorSelect } },
       });
-    }
-
-    const target = await this.prisma.roomParticipant.findUnique({
-      where: { roomId_userId: { roomId: room.id, userId: targetUserId } },
-    });
-    if (!target) {
-      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
-    }
-    if (!isSelf && target.role !== "MEMBER") {
-      throw new AppException(ErrorCode.ROOM_INSUFFICIENT_ROLE, {
-        detail: "Group owner role is required.",
-      });
-    }
-
-    if (target.role === "OWNER") {
-      const owners = await this.prisma.roomParticipant.count({
-        where: { roomId: room.id, role: "OWNER" },
-      });
-      if (owners <= 1) {
-        throw new AppException(ErrorCode.ROOM_LAST_OWNER, {
-          detail: "The last group owner cannot be removed.",
+      const target = active.find((row) => row.userId === targetUserId);
+      if (!target) {
+        throw new AppException(ErrorCode.ROOM_PARTICIPANT_NOT_FOUND, {
+          detail: "Participant not found.",
         });
       }
-    }
+      const nameAtLeave = groupDisplayName(locked.name, active, targetUserId);
+      const message = await writeSystemMessage(tx, {
+        roomId: room.id,
+        authorId: userId,
+        event: leaving ? "PARTICIPANT_LEFT" : "PARTICIPANT_REMOVED",
+        subjectUserId: leaving ? null : targetUserId,
+      });
+      await tx.roomParticipant.update({
+        where: { id: target.id },
+        data: {
+          leftAt: new Date(),
+          leftSequence: message.sequence,
+          lastReadSequence: message.sequence,
+          nameAtLeave,
+          hiddenAt: null,
+        },
+      });
+      return { message, participantIds: await this.participantIds(tx, room.id) };
+    });
 
-    await this.prisma.roomParticipant.delete({ where: { id: target.id } });
+    // Before the fan-out, so the departed user does not receive their own departure live.
+    this.realtime.removeUserFromRoom(targetUserId, room.id);
+    this.realtime.emitDirectoryChanged([...result.participantIds, targetUserId], room.id);
+    await this.emitSystemMessage(room.id, result.message);
   }
 
   async markRead(userId: string, roomId: string, input: MarkRoomReadInput = {}): Promise<Room> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadReadableRoom(this.prisma, userId, roomId);
+    if (departureOf(room.participant)) {
+      return this.get(userId, room.id);
+    }
     const throughSequence = input.throughSequence ?? room.lastMessageSequence;
 
     if (throughSequence > room.lastMessageSequence) {
@@ -498,7 +558,6 @@ export class RoomsService {
         data: {
           roomId: room.id,
           userId,
-          role: "MEMBER",
           lastReadSequence: nextSequence,
           ...(isDirect ? { lastReadAt: now } : {}),
         },
@@ -516,8 +575,13 @@ export class RoomsService {
   }
 
   async markHidden(userId: string, roomId: string, input: HideRoomInput): Promise<Room> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadReadableRoom(this.prisma, userId, roomId);
     this.assertDirect(room);
+    if (room.kind === "GROUP" && input.hidden && !departureOf(room.participant)) {
+      throw new AppException(ErrorCode.ROOM_NOT_LEFT, {
+        detail: "Only a group you have left can be archived.",
+      });
+    }
     await this.prisma.roomParticipant.update({
       where: { id: room.participant.id },
       data: { hiddenAt: input.hidden ? new Date() : null },
@@ -526,7 +590,7 @@ export class RoomsService {
   }
 
   async mute(userId: string, roomId: string, input: MuteRoomInput): Promise<Room> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadReadableRoom(this.prisma, userId, roomId);
     const current = room.participant?.mutedAt ?? null;
     const next = input.muted ? (current ?? new Date()) : null;
     const changed = (current?.getTime() ?? null) !== (next?.getTime() ?? null);
@@ -543,7 +607,6 @@ export class RoomsService {
         data: {
           roomId: room.id,
           userId,
-          role: "MEMBER",
           mutedAt: next,
         },
       });
@@ -573,7 +636,7 @@ export class RoomsService {
     ];
     if (room.kind === "PRIVATE" || room.kind === "GROUP") {
       return this.prisma.roomParticipant.findMany({
-        where: { roomId: room.id },
+        where: { roomId: room.id, leftAt: null },
         include: { user: { select: messageAuthorSelect } },
         orderBy,
       });
@@ -588,7 +651,6 @@ export class RoomsService {
     });
     return members.map((member) => ({
       userId: member.userId,
-      role: null,
       user: member.user,
     }));
   }
@@ -596,7 +658,7 @@ export class RoomsService {
   private async toMappedRoom(
     room: {
       id: string;
-      name: string;
+      name: string | null;
       slug: string;
       kind: Room["kind"];
       workspaceId: string | null;
@@ -607,7 +669,6 @@ export class RoomsService {
       workspace?: { project: { slug: string } } | null;
       participants: {
         userId: string;
-        role: "OWNER" | "MEMBER" | null;
         lastReadAt?: Date | null;
         lastReadSequence?: number;
         hiddenAt?: Date | null;
@@ -732,6 +793,74 @@ export class RoomsService {
         detail: "This action applies only to private and group rooms.",
       });
     }
+  }
+
+  /** Updating the room row takes its row lock, so writes to one group run one at a time. */
+  private async lockGroup(
+    tx: Prisma.TransactionClient,
+    roomId: string,
+    callerId: string,
+  ): Promise<{ name: string | null; lastMessageSequence: number }> {
+    const { count } = await tx.room.updateMany({
+      where: { id: roomId },
+      data: { updatedAt: new Date() },
+    });
+    const caller =
+      count === 0
+        ? null
+        : await tx.roomParticipant.findUnique({
+            where: { roomId_userId: { roomId, userId: callerId } },
+            select: { leftAt: true, room: { select: { name: true, lastMessageSequence: true } } },
+          });
+    if (!caller) {
+      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+    }
+    if (caller.leftAt) {
+      throw new AppException(ErrorCode.ROOM_LEFT, { detail: "You have left this group." });
+    }
+    return caller.room;
+  }
+
+  private async participantIds(tx: Prisma.TransactionClient, roomId: string): Promise<string[]> {
+    const rows = await tx.roomParticipant.findMany({
+      where: { roomId, leftAt: null },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
+  }
+
+  private participantExists(): AppException {
+    return new AppException(ErrorCode.ROOM_PARTICIPANT_EXISTS, {
+      detail: "User is already a participant.",
+    });
+  }
+
+  private async emitSystemMessage(roomId: string, message: Message): Promise<void> {
+    this.realtime.emitMessageCreated({
+      type: "message.created",
+      roomId,
+      message,
+      threadId: null,
+      threadLastActivityAt: null,
+    });
+    const recipients = await this.prisma.roomParticipant.findMany({
+      where: { roomId, userId: { not: message.author.id }, leftAt: null },
+      select: { userId: true, lastReadSequence: true },
+    });
+    await Promise.all(
+      recipients.map(async (row) => {
+        const unreadByRoom = await countUnreadByRoom(this.prisma, row.userId, [
+          { roomId, lastReadSequence: row.lastReadSequence },
+        ]);
+        this.realtime.emitToUser(row.userId, {
+          type: "room.unread.updated",
+          roomId,
+          unreadCount: unreadByRoom.get(roomId) ?? 0,
+          lastMessageSequence: message.sequence,
+          mentioned: false,
+        });
+      }),
+    );
   }
 
   private assertGroup(

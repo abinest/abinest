@@ -5,9 +5,13 @@ import { type PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.
 import { PluginRouteAccess } from "../../src/plugins/plugin-route-access";
 import { type RegisteredPluginRoute } from "../../src/plugins/plugin-route-registry";
 import { type PrismaService } from "../../src/prisma/prisma.service";
-import { loadVisibleRoom } from "../../src/rooms/room-access";
+import { loadReadableRoom, loadVisibleRoom } from "../../src/rooms/room-access";
 
-jest.mock("../../src/rooms/room-access", () => ({ loadVisibleRoom: jest.fn() }));
+jest.mock("../../src/rooms/room-access", () => ({
+  ...jest.requireActual<object>("../../src/rooms/room-access"),
+  loadVisibleRoom: jest.fn(),
+  loadReadableRoom: jest.fn(),
+}));
 
 describe("PluginRouteAccess", () => {
   const prisma = {};
@@ -17,6 +21,7 @@ describe("PluginRouteAccess", () => {
     embeds as unknown as PluginEmbedsService,
   );
   const loadRoom = jest.mocked(loadVisibleRoom);
+  const readRoom = jest.mocked(loadReadableRoom);
   const user: AuthUser = { userId: "u1", email: "a@example.com", role: "USER" };
 
   function route(overrides: Partial<RegisteredPluginRoute>): RegisteredPluginRoute {
@@ -36,6 +41,7 @@ describe("PluginRouteAccess", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     loadRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: null } as never);
+    readRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: null } as never);
   });
 
   it("returns nulls for an unscoped route without touching the database", async () => {
@@ -114,7 +120,7 @@ describe("PluginRouteAccess", () => {
         embed: { id: "e1", kind: "poll", ref: "p1" },
       });
       expect(embeds.getForPlugin).toHaveBeenCalledWith("hello", "e1");
-      expect(loadRoom).toHaveBeenCalledWith(prisma, "u1", "r1");
+      expect(readRoom).toHaveBeenCalledWith(prisma, "u1", "r1");
     });
 
     it("rejects a missing embedId with 422", async () => {
@@ -129,18 +135,18 @@ describe("PluginRouteAccess", () => {
       await expect(access.resolve(scoped, user, post({ embedId: "nope" }))).rejects.toMatchObject({
         code: ErrorCode.EMBED_NOT_FOUND,
       });
-      expect(loadRoom).not.toHaveBeenCalled();
+      expect(readRoom).not.toHaveBeenCalled();
     });
 
     it("hides an embed whose room the caller cannot see", async () => {
-      loadRoom.mockRejectedValue(new AppException(ErrorCode.ROOM_NOT_FOUND));
+      readRoom.mockRejectedValue(new AppException(ErrorCode.ROOM_NOT_FOUND));
       await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).rejects.toMatchObject({
         code: ErrorCode.ROOM_NOT_FOUND,
       });
     });
 
     it("rejects a write when the embed's room is archived", async () => {
-      loadRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: new Date() } as never);
+      readRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: new Date() } as never);
       await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).rejects.toMatchObject({
         code: ErrorCode.ROOM_ARCHIVED,
       });

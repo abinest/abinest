@@ -184,7 +184,10 @@ describe("message body schemas", () => {
       body: "hi",
       sequence: 1,
       lastActivityAt: "2026-01-02T00:00:00.000Z",
+      kind: "USER",
+      systemEvent: null,
       author: { id: "u", email: "u@example.com", name: "U", avatarUpdatedAt: null },
+      subject: null,
       mentions: [],
       replyTo: null,
       attachments: [],
@@ -291,13 +294,12 @@ describe("MessagesService", () => {
     });
   }
 
-  function stubPrivate(participant: { id: string; role: "OWNER" | "MEMBER" } | null) {
+  function stubPrivate(participant: { id: string } | null) {
     prisma.room.findUnique.mockResolvedValue(privateRoom());
     prisma.roomParticipant.findUnique.mockResolvedValue(
       participant
         ? {
             id: participant.id,
-            role: participant.role,
             lastReadAt: null,
             lastReadSequence: 0,
             hiddenAt: null,
@@ -952,7 +954,7 @@ describe("MessagesService", () => {
   });
 
   it("lets a private participant post a chat message", async () => {
-    stubPrivate({ id: "part-a", role: "MEMBER" });
+    stubPrivate({ id: "part-a" });
     const row = messageRow({ roomId: "priv-1", body: "selam" });
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
@@ -1009,6 +1011,10 @@ describe("MessagesService", () => {
       lastReadSequence: 0,
       hiddenAt: null,
     });
+    prisma.roomParticipant.findMany.mockResolvedValue([
+      { userId: "user-a", lastReadSequence: 0 },
+      { userId: "user-b", lastReadSequence: 0 },
+    ]);
     const row = messageRow({ roomId: "group-1", body: "selam" });
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
@@ -1016,11 +1022,11 @@ describe("MessagesService", () => {
     await service.create(asUser("user-a"), "group-1", { body: "selam" });
 
     expect(prisma.roomParticipant.updateMany).not.toHaveBeenCalled();
-    expect(realtime.emitDirectoryChanged).not.toHaveBeenCalled();
+    expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith(["user-a", "user-b"], "group-1");
   });
 
   it("keeps private hidden state when message create fails", async () => {
-    stubPrivate({ id: "part-a", role: "MEMBER" });
+    stubPrivate({ id: "part-a" });
     prisma.message.create.mockRejectedValue(new Error("write failed"));
 
     await expect(service.create(asUser("user-a"), "priv-1", { body: "selam" })).rejects.toThrow(
@@ -1472,7 +1478,7 @@ describe("MessagesService", () => {
   });
 
   it("clears private hiddenAt for a file-only message", async () => {
-    stubPrivate({ id: "part-a", role: "MEMBER" });
+    stubPrivate({ id: "part-a" });
     const row = messageRow({ roomId: "priv-1", body: "" });
     prisma.file.findMany.mockResolvedValue([ownedFile("file-1")]);
     prisma.messageAttachment.createMany.mockResolvedValue({ count: 1 });

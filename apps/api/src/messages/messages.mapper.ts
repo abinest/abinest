@@ -4,7 +4,9 @@ import {
   type MessageAuthor,
   type MessageEmbed,
   type MessageMentionView,
+  type MessageKind,
   type MessageReplyTo,
+  type MessageSystemEvent,
   messagePreview,
   type RoomKind,
 } from "@abinest/contracts";
@@ -148,7 +150,10 @@ export function toMessage(
     createdAt: Date;
     updatedAt: Date;
     editedAt: Date | null;
+    kind: MessageKind;
+    systemEvent: MessageSystemEvent | null;
     author: MessageAuthor;
+    subjectUser?: MessageAuthor | ParentAuthorRow | null;
     mentions?: MentionRow[];
     parent?: ParentRow | null;
     attachments?: AttachmentRow[];
@@ -164,7 +169,10 @@ export function toMessage(
     body: row.body,
     sequence: row.sequence,
     lastActivityAt: row.lastActivityAt.toISOString(),
+    kind: row.kind,
+    systemEvent: row.systemEvent,
     author: toAuthor(row.author),
+    subject: row.subjectUser ? toAuthor(row.subjectUser) : null,
     mentions: toMessageMentions(row.mentions),
     replyTo: toReplyTo(row.parent, roomKind, row.parent ? (embeds.get(row.parent.id) ?? []) : []),
     attachments: toAttachments(row.attachments),

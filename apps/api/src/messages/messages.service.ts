@@ -16,7 +16,13 @@ import { type Prisma } from "../generated/prisma/client";
 import { PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
-import { loadVisibleRoom, type VisibleRoom } from "../rooms/room-access";
+import {
+  departureOf,
+  loadReadableRoom,
+  loadVisibleRoom,
+  loadWritableRoom,
+  type VisibleRoom,
+} from "../rooms/room-access";
 import { countUnreadByRoom } from "../rooms/room-unread";
 import { messageAuthorSelect } from "../rooms/rooms.mapper";
 
@@ -34,6 +40,7 @@ import { type MessageCreateAuthor, type MessageCreatedEvent } from "./messages.t
 
 const messageWithAuthor = {
   author: { select: messageAuthorSelect },
+  subjectUser: { select: messageAuthorSelect },
   parent: {
     include: {
       author: { select: messageAuthorSelect },
@@ -63,9 +70,11 @@ export class MessagesService {
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadReadableRoom(this.prisma, userId, roomId);
+    const departure = departureOf(room.participant);
     const where: Prisma.MessageWhereInput = {
       roomId: room.id,
+      ...(departure ? { sequence: { lte: departure.leftSequence } } : {}),
       ...(room.kind === "ANNOUNCEMENT" ? { parentId: null } : {}),
     };
     const rows = await this.prisma.message.findMany({
@@ -89,7 +98,7 @@ export class MessagesService {
     roomId: string,
     input: CreateMessageInput,
   ): Promise<Message> {
-    const room = await loadVisibleRoom(this.prisma, author.userId, roomId);
+    const room = await loadWritableRoom(this.prisma, author.userId, roomId);
     if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, {
         detail: "Archived rooms do not accept new messages.",
@@ -157,14 +166,19 @@ export class MessagesService {
         },
       });
       await this.persistMentionRows(tx, created.id, mentionRows);
+      const groupParticipantUserIds =
+        room.kind === "GROUP" ? await this.participantUserIds(tx, room.id) : null;
       const row = await tx.message.findUniqueOrThrow({
         where: { id: created.id },
         include: messageWithAuthor,
       });
-      return { row, mentionRows };
+      return { row, mentionRows, groupParticipantUserIds };
     });
 
     const message = toMessage(committed.row, room.kind, await this.embedsFor([committed.row]));
+    if (committed.groupParticipantUserIds) {
+      this.realtime.emitDirectoryChanged(committed.groupParticipantUserIds, room.id);
+    }
     await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
@@ -178,7 +192,11 @@ export class MessagesService {
     if (!row) {
       throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
     }
-    const room = await loadVisibleRoom(this.prisma, userId, row.roomId);
+    const room = await loadReadableRoom(this.prisma, userId, row.roomId);
+    const departure = departureOf(room.participant);
+    if (departure && row.sequence > departure.leftSequence) {
+      throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
+    }
     return toMessage(row, room.kind, await this.embedsFor([row]));
   }
 
@@ -200,13 +218,13 @@ export class MessagesService {
       throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
     }
 
-    const room = await loadVisibleRoom(this.prisma, userId, existing.roomId);
+    const room = await loadWritableRoom(this.prisma, userId, existing.roomId);
     if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, {
         detail: "Archived rooms do not accept message edits.",
       });
     }
-    if (existing.authorId !== userId) {
+    if (existing.authorId !== userId || existing.kind === "SYSTEM") {
       throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
     }
 
@@ -320,6 +338,11 @@ export class MessagesService {
         if (!parent) {
           throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
         }
+        if (parent.kind === "SYSTEM") {
+          throw new AppException(ErrorCode.VALIDATION_FAILED, {
+            detail: "System messages cannot be quoted.",
+          });
+        }
         parentId = parent.id;
       }
 
@@ -342,29 +365,27 @@ export class MessagesService {
       await this.messageFiles.attach(tx, created.id, fileIds);
       await this.persistMentionRows(tx, created.id, mentionRows);
 
-      let privateParticipantUserIds: string[] | null = null;
+      const directParticipantUserIds =
+        room.kind === "PRIVATE" || room.kind === "GROUP"
+          ? await this.participantUserIds(tx, room.id)
+          : null;
       if (room.kind === "PRIVATE") {
-        const participants = await tx.roomParticipant.findMany({
-          where: { roomId: room.id },
-          select: { userId: true },
-        });
         await tx.roomParticipant.updateMany({
           where: { roomId: room.id },
           data: { hiddenAt: null },
         });
-        privateParticipantUserIds = participants.map((row) => row.userId);
       }
 
       const row = await tx.message.findUniqueOrThrow({
         where: { id: created.id },
         include: messageWithAuthor,
       });
-      return { row, mentionRows, privateParticipantUserIds };
+      return { row, mentionRows, directParticipantUserIds };
     });
 
     const message = toMessage(committed.row, room.kind, await this.embedsFor([committed.row]));
-    if (committed.privateParticipantUserIds) {
-      this.realtime.emitDirectoryChanged(committed.privateParticipantUserIds, room.id);
+    if (committed.directParticipantUserIds) {
+      this.realtime.emitDirectoryChanged(committed.directParticipantUserIds, room.id);
     }
     await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
@@ -484,6 +505,17 @@ export class MessagesService {
     await this.emitAfterCommit(author, room, message, null, null, committed.mentionRows);
     await this.notifyMentions(message, committed.mentionRows);
     return message;
+  }
+
+  private async participantUserIds(
+    tx: Prisma.TransactionClient,
+    roomId: string,
+  ): Promise<string[]> {
+    const rows = await tx.roomParticipant.findMany({
+      where: { roomId, leftAt: null },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
   }
 
   /** Cards for these messages and for the parents their quote banners preview, in one query. */
@@ -656,7 +688,7 @@ export class MessagesService {
       });
     }
     return this.prisma.roomParticipant.findMany({
-      where: { roomId: room.id },
+      where: { roomId: room.id, leftAt: null },
       select: { userId: true, lastReadSequence: true },
     });
   }

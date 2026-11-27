@@ -32,8 +32,7 @@ export function applyRoomMute(
         rooms: workspace.rooms.map((room) => patchMuted(room, roomId, mutedAt)),
       })),
     })),
-    privateRooms: directory.privateRooms.map((room) => patchMuted(room, roomId, mutedAt)),
-    groupRooms: directory.groupRooms.map((room) => patchMuted(room, roomId, mutedAt)),
+    directRooms: directory.directRooms.map((room) => patchMuted(room, roomId, mutedAt)),
   };
 }
 
@@ -42,8 +41,7 @@ export function findDirectoryRoom(directory: Directory, roomId: string): MuteRoo
     directory.projects.flatMap((project) =>
       project.workspaces.flatMap((workspace) => workspace.rooms),
     ),
-    directory.privateRooms,
-    directory.groupRooms,
+    directory.directRooms,
   ];
   for (const list of lists) {
     const found = list.find((room) => room.id === roomId);

@@ -5,7 +5,12 @@ import { Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { loadVisibleRoom } from "../rooms/room-access";
+import {
+  departureOf,
+  loadReadableRoom,
+  loadVisibleRoom,
+  type VisibleRoom,
+} from "../rooms/room-access";
 
 import { type RegisteredPluginRoute } from "./plugin-route-registry";
 
@@ -37,32 +42,51 @@ export class PluginRouteAccess {
     request: PluginRouteRequest,
   ): Promise<PluginRouteTarget> {
     if (route.scope === "room") {
-      const room = await this.authorizeRoom(
-        route,
-        user,
-        readTargetId(route, request, "roomId"),
-        request,
-      );
-      return { room, embed: null };
+      const roomId = readTargetId(route, request, "roomId");
+      const room = await loadVisibleRoom(this.prisma, user.userId, roomId);
+      return { room: this.admit(route, room, request), embed: null };
     }
     if (route.scope === "embed") {
       const embed = await this.embeds.getForPlugin(
         route.pluginId,
         readTargetId(route, request, "embedId"),
       );
-      const room = await this.authorizeRoom(route, user, embed.roomId, request);
-      return { room, embed: { id: embed.id, kind: embed.kind, ref: embed.ref } };
+      const room = await loadReadableRoom(this.prisma, user.userId, embed.roomId);
+      const departure = departureOf(room.participant);
+      if (departure) {
+        await this.assertRetainedRead(embed, departure.leftSequence, request);
+      }
+      return {
+        room: this.admit(route, room, request),
+        embed: { id: embed.id, kind: embed.kind, ref: embed.ref },
+      };
     }
     return { room: null, embed: null };
   }
 
-  private async authorizeRoom(
-    route: RegisteredPluginRoute,
-    user: AuthUser,
-    roomId: string,
+  /**
+   * A departed participant may only read cards from their history. The history check comes first,
+   * so a write against a later card does not confirm that it exists.
+   */
+  private async assertRetainedRead(
+    embed: { id: string; roomId: string },
+    leftSequence: number,
     request: PluginRouteRequest,
-  ): Promise<PluginReqRoom> {
-    const room = await loadVisibleRoom(this.prisma, user.userId, roomId);
+  ): Promise<void> {
+    if (!(await this.embeds.isReferencedUpTo(embed.roomId, embed.id, leftSequence))) {
+      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+    }
+    // Same assumption as for archived rooms: a plugin's GET handler does not write.
+    if (request.method !== "GET") {
+      throw new AppException(ErrorCode.ROOM_LEFT, { detail: "You have left this group." });
+    }
+  }
+
+  private admit(
+    route: RegisteredPluginRoute,
+    room: VisibleRoom,
+    request: PluginRouteRequest,
+  ): PluginReqRoom {
     if (route.roomKinds && !route.roomKinds.includes(room.kind)) {
       throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
         detail: "This action is not available in this kind of room.",

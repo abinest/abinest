@@ -24,7 +24,8 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
 const { navError } = useNotificationNavError();
-const directoryQuery = useDirectoryQuery();
+// A mention may come from a group that was archived afterwards.
+const directoryQuery = useDirectoryQuery(true);
 
 const open = ref(false);
 const markingId = ref<string | null>(null);

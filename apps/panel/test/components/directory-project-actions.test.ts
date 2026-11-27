@@ -44,7 +44,7 @@ async function settle(): Promise<void> {
 const body = () => new DOMWrapper(document.body);
 
 async function mountTree(projects: DirectoryProject[]): Promise<VueWrapper> {
-  const directory: Directory = { projects, privateRooms: [], groupRooms: [] };
+  const directory: Directory = { projects, directRooms: [] };
   rooms.directory.mockResolvedValue(directory);
   const empty = { render: () => null };
   router = createRouter({

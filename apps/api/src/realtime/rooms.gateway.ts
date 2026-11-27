@@ -152,16 +152,16 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     }
 
     const input = roomSubscribeSchema.parse(body);
-    try {
-      await loadVisibleRoom(this.prisma, userId, input.roomId);
-    } catch (error) {
-      if (error instanceof AppException && error.code === ErrorCode.ROOM_NOT_FOUND) {
-        return roomSubscribeErrorSchema.parse({ roomId: input.roomId, code: "ROOM_NOT_FOUND" });
-      }
-      throw error;
+    if (!(await this.canSee(userId, input.roomId))) {
+      return roomSubscribeErrorSchema.parse({ roomId: input.roomId, code: "ROOM_NOT_FOUND" });
     }
 
     await client.join(this.publisher.roomChannel(input.roomId));
+    // A removal committed between the check and the join would otherwise leave the socket subscribed.
+    if (!(await this.canSee(userId, input.roomId))) {
+      await client.leave(this.publisher.roomChannel(input.roomId));
+      return roomSubscribeErrorSchema.parse({ roomId: input.roomId, code: "ROOM_NOT_FOUND" });
+    }
     return roomSubscribeAckSchema.parse({ roomId: input.roomId, ok: true });
   }
 
@@ -173,6 +173,18 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     const input = roomUnsubscribeSchema.parse(body);
     await client.leave(this.publisher.roomChannel(input.roomId));
     return { roomId: input.roomId, ok: true };
+  }
+
+  private async canSee(userId: string, roomId: string): Promise<boolean> {
+    try {
+      await loadVisibleRoom(this.prisma, userId, roomId);
+      return true;
+    } catch (error) {
+      if (error instanceof AppException && error.code === ErrorCode.ROOM_NOT_FOUND) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /** Periodic no-slide re-check so a quiet tab cannot keep an idle-dead session. */

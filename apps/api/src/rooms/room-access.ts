@@ -17,11 +17,13 @@ const visibleRoomInclude = {
 
 export interface VisibleRoomParticipant {
   id: string;
-  role: "OWNER" | "MEMBER";
   lastReadAt: Date | null;
   lastReadSequence: number;
   hiddenAt: Date | null;
   mutedAt: Date | null;
+  leftAt: Date | null;
+  leftSequence: number | null;
+  nameAtLeave: string | null;
 }
 
 export type VisibleRoom = Prisma.RoomGetPayload<{ include: typeof visibleRoomInclude }> & {
@@ -31,7 +33,59 @@ export type VisibleRoom = Prisma.RoomGetPayload<{ include: typeof visibleRoomInc
 
 type Db = Prisma.TransactionClient | PrismaService;
 
+export interface Departure {
+  leftAt: Date;
+  leftSequence: number;
+  nameAtLeave: string;
+}
+
+export function departureOf(
+  participant:
+    | { leftAt?: Date | null; leftSequence?: number | null; nameAtLeave?: string | null }
+    | null
+    | undefined,
+): Departure | null {
+  if (!participant?.leftAt) {
+    return null;
+  }
+  const { leftAt, leftSequence, nameAtLeave } = participant;
+  if (leftSequence == null || nameAtLeave == null) {
+    throw new AppException(ErrorCode.INTERNAL_ERROR, { detail: "Departure data is incomplete." });
+  }
+  return { leftAt, leftSequence, nameAtLeave };
+}
+
+/** Rooms the caller takes part in now. Departed group participants are treated as outsiders. */
 export async function loadVisibleRoom(
+  db: Db,
+  userId: string,
+  roomId: string,
+): Promise<VisibleRoom> {
+  const room = await loadReadableRoom(db, userId, roomId);
+  if (departureOf(room.participant)) {
+    throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+  }
+  return room;
+}
+
+/** Same access as loadVisibleRoom, but a departed participant is told the group was left. */
+export async function loadWritableRoom(
+  db: Db,
+  userId: string,
+  roomId: string,
+): Promise<VisibleRoom> {
+  const room = await loadReadableRoom(db, userId, roomId);
+  if (departureOf(room.participant)) {
+    throw new AppException(ErrorCode.ROOM_LEFT, { detail: "You have left this group." });
+  }
+  return room;
+}
+
+/**
+ * Also admits departed group participants, so callers MUST limit what they return to
+ * departureOf(room.participant). Only read paths and personal settings may use it.
+ */
+export async function loadReadableRoom(
   db: Db,
   userId: string,
   roomId: string,
@@ -63,11 +117,13 @@ export async function loadVisibleRoom(
       participant: participant
         ? {
             id: participant.id,
-            role: participant.role,
             lastReadAt: participant.lastReadAt,
             lastReadSequence: participant.lastReadSequence,
             hiddenAt: participant.hiddenAt,
             mutedAt: participant.mutedAt,
+            leftAt: participant.leftAt,
+            leftSequence: participant.leftSequence,
+            nameAtLeave: participant.nameAtLeave,
           }
         : undefined,
     };
@@ -83,11 +139,13 @@ export async function loadVisibleRoom(
     ...room,
     participant: {
       id: participant.id,
-      role: participant.role,
       lastReadAt: participant.lastReadAt,
       lastReadSequence: participant.lastReadSequence,
       hiddenAt: participant.hiddenAt,
       mutedAt: participant.mutedAt,
+      leftAt: participant.leftAt,
+      leftSequence: participant.leftSequence,
+      nameAtLeave: participant.nameAtLeave,
     },
   };
 }
