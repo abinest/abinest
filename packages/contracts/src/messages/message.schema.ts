@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { messageCallSchema } from "../calls/calls.schema";
 import { fileSchema } from "../files/file.schema";
 import { createCursorPageSchema, createCursorQuerySchema } from "../pagination/pagination.schema";
 import { PLUGIN_ID_PATTERN } from "../plugins/manifest.schema";
@@ -17,6 +18,7 @@ export const messageSystemEventSchema = z.enum([
   "PARTICIPANT_REMOVED",
   "PARTICIPANT_LEFT",
   "GROUP_RENAMED",
+  "CALL",
 ]);
 
 export type MessageSystemEvent = z.infer<typeof messageSystemEventSchema>;
@@ -113,6 +115,7 @@ export const messageSchema = z.object({
   systemEvent: messageSystemEventSchema.nullable(),
   author: messageAuthorSchema,
   subject: messageAuthorSchema.nullable(),
+  call: messageCallSchema.nullable(),
   mentions: z.array(messageMentionViewSchema),
   replyTo: messageReplyToSchema.nullable(),
   attachments: z.array(fileSchema),

@@ -7,10 +7,10 @@
 
 ## 2. Contracts
 
-- [ ] 2.1 Add `packages/contracts/src/calls/calls.schema.ts` (call status, outcome and participant-state enums, `callViewSchema`, `callConnectionSchema`, start/accept responses, the strict accept body with optional `endActive`, `callsConfigSchema`, `callLiveListSchema`, `CALL_MISSED_NOTIFICATION_TYPE`, and the `call.missed` data schema), export it from the contracts index, and verify with unit tests that parse valid and invalid payloads
-- [ ] 2.2 Add `callUpdatedEventSchema` to `realtimeEventSchema`, add `CALL` to the message system event schema, add the nullable `call` summary to `messageSchema`, and verify contract tests and `pnpm --filter @abinest/contracts build` pass
-- [ ] 2.3 Add error codes `CALLS_DISABLED`, `CALL_NOT_FOUND`, `CALL_IN_PROGRESS`, `CALL_BUSY`, `CALL_NOT_RINGING`, `CALL_NOT_JOINED` to `ErrorCode`, and verify the contracts typecheck
-- [ ] 2.4 Add a changeset for the contracts changes and verify `pnpm changeset status` lists it
+- [x] 2.1 Add `packages/contracts/src/calls/calls.schema.ts` (call status, outcome and participant-state enums, `callViewSchema`, `callConnectionSchema`, start/accept responses, the strict accept body with optional `endActive`, `callsConfigSchema`, `callLiveListSchema`, `CALL_MISSED_NOTIFICATION_TYPE`, and the `call.missed` data schema), export it from the contracts index, and verify with unit tests that parse valid and invalid payloads
+- [x] 2.2 Add `callUpdatedEventSchema` to `realtimeEventSchema`, add `CALL` to the message system event schema, add the nullable `call` summary to `messageSchema`, and verify contract tests and `pnpm --filter @abinest/contracts build` pass
+- [x] 2.3 Add error codes `CALLS_DISABLED`, `CALL_NOT_FOUND`, `CALL_IN_PROGRESS`, `CALL_BUSY`, `CALL_NOT_RINGING`, `CALL_NOT_JOINED` to `ErrorCode`, and verify the contracts typecheck
+- [x] 2.4 Add a changeset for the contracts changes and verify `pnpm changeset status` lists it
 
 ## 3. Database
 

@@ -18,6 +18,7 @@ const systemMessage = {
   systemEvent: "PARTICIPANT_ADDED",
   author: ada,
   subject: cem,
+  call: null,
   mentions: [],
   replyTo: null,
   attachments: [],
@@ -42,6 +43,24 @@ describe("messageSchema kind", () => {
       messageSchema.safeParse({ ...systemMessage, systemEvent: "GROUP_DELETED" }).success,
       false,
     );
+  });
+
+  it("accepts a call message with and without its call summary", () => {
+    const callMessage = { ...systemMessage, systemEvent: "CALL", subject: null };
+    const call = {
+      id: "c1",
+      outcome: "COMPLETED",
+      callerId: "u1",
+      answeredAt: "2026-01-02T00:00:05.000Z",
+      endedAt: "2026-01-02T00:04:17.000Z",
+    };
+    assert.deepEqual(messageSchema.parse({ ...callMessage, call }).call, call);
+    assert.equal(messageSchema.safeParse(callMessage).success, true);
+  });
+
+  it("requires the call key", () => {
+    const { call: _call, ...rest } = systemMessage;
+    assert.equal(messageSchema.safeParse(rest).success, false);
   });
 
   it("requires kind, systemEvent and subject keys", () => {

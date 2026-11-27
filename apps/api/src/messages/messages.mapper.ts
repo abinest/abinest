@@ -173,6 +173,7 @@ export function toMessage(
     systemEvent: row.systemEvent,
     author: toAuthor(row.author),
     subject: row.subjectUser ? toAuthor(row.subjectUser) : null,
+    call: null,
     mentions: toMessageMentions(row.mentions),
     replyTo: toReplyTo(row.parent, roomKind, row.parent ? (embeds.get(row.parent.id) ?? []) : []),
     attachments: toAttachments(row.attachments),

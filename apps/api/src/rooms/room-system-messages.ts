@@ -1,6 +1,6 @@
-import { type Message, type MessageSystemEvent } from "@abinest/contracts";
+import { type Message } from "@abinest/contracts";
 
-import { type Prisma } from "../generated/prisma/client";
+import { type MessageSystemEvent, type Prisma } from "../generated/prisma/client";
 import { toMessage } from "../messages/messages.mapper";
 
 import { messageAuthorSelect } from "./rooms.mapper";

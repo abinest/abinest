@@ -106,6 +106,7 @@ function message(sequence: number, overrides: Partial<Message> = {}): Message {
     systemEvent: null,
     author: bora,
     subject: null,
+    call: null,
     mentions: [],
     replyTo: null,
     attachments: [],

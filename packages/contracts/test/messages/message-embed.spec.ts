@@ -33,6 +33,7 @@ const message = {
   systemEvent: null,
   author: { id: "u", email: "u@example.com", name: "U", avatarUpdatedAt: null },
   subject: null,
+  call: null,
   mentions: [],
   replyTo: null,
   attachments: [],
