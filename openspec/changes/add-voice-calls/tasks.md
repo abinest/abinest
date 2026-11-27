@@ -37,9 +37,9 @@
 
 ## 6. Calls module: webhooks and sweeps
 
-- [ ] 6.1 Implement `POST /calls/livekit/webhook` (`@Public()`, `@SkipCsrf()`, signature verification, `participant_left` and `room_finished` handling, unknown rooms ignored, `404` when disabled). Verify with HTTP tests that send bodies signed by the SDK with the real content type, plus forged and duplicate events, and add a `bruno/calls/livekit-webhook.bru` example
-- [ ] 6.2 Implement the ringing timeout (local timer plus a 2-second DB sweep on `(status, ringExpiresAt)`), and verify with integration tests using fake timers: a call ends `MISSED` within 5 seconds of expiry, after a simulated restart, and not when an accept wins the race
-- [ ] 6.3 Implement the 60-second ghost-call reconciliation against `listRooms`, skipping a run when LiveKit is unreachable. Verify with unit tests using a stubbed client for room-gone and LiveKit-down cases
+- [x] 6.1 Implement `POST /calls/livekit/webhook` (`@Public()`, `@SkipCsrf()`, signature verification, `participant_left` and `room_finished` handling, unknown rooms ignored, `404` when disabled). Verify with HTTP tests that send bodies signed by the SDK with the real content type, plus forged and duplicate events, and add a `bruno/calls/livekit-webhook.bru` example
+- [x] 6.2 Implement the ringing timeout (local timer plus a 2-second DB sweep on `(status, ringExpiresAt)`), and verify with integration tests using fake timers: a call ends `MISSED` within 5 seconds of expiry, after a simulated restart, and not when an accept wins the race
+- [x] 6.3 Implement the 60-second ghost-call reconciliation against `listRooms`, skipping a run when LiveKit is unreachable. Verify with unit tests using a stubbed client for room-gone and LiveKit-down cases
 
 ## 7. Panel
 

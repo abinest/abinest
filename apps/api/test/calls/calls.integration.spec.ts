@@ -9,11 +9,13 @@ import {
   notifyInputSchema,
   startCallResponseSchema,
 } from "@abinest/contracts";
+import { type INestApplication } from "@nestjs/common";
 import { config as loadEnv } from "dotenv";
 import { TokenVerifier } from "livekit-server-sdk";
 
+import { CallSweeperService } from "../../src/calls/call-sweeper.service";
 import { CallsService } from "../../src/calls/calls.service";
-import { LiveKitServerClient } from "../../src/calls/livekit.client";
+import { type LiveKitClient, LiveKitServerClient } from "../../src/calls/livekit.client";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { type CallParticipantState, type CallStatus } from "../../src/generated/prisma/client";
 import { MessageFilesService } from "../../src/messages/message-files.service";
@@ -22,6 +24,9 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { type StorageService } from "../../src/storage/storage.types";
+
+import { createWebhookApp } from "./calls-webhook.app";
+import { participantLeft, postWebhook, roomFinished, signWebhook } from "./livekit-webhook.fixture";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -142,6 +147,14 @@ describeDb("calls PostgreSQL flows", () => {
 
   function rejection(code: ErrorCode) {
     return expect.objectContaining({ code }) as Error;
+  }
+
+  /** Moves a ringing call's expiry into the past, standing in for 30 seconds of waiting. */
+  async function expire(callId: string): Promise<void> {
+    await prisma.call.update({
+      where: { id: callId },
+      data: { ringExpiresAt: new Date(Date.now() - 1) },
+    });
   }
 
   describe("start", () => {
@@ -702,19 +715,10 @@ describeDb("calls PostgreSQL flows", () => {
     });
 
     it("notifies the callee of a missed call", async () => {
-      const { ada, bora, room, callId } = await ringing("missed");
-      const ref = { id: callId, roomId: room, callerId: ada };
+      const { bora, callId } = await ringing("missed");
 
-      // No public method reaches MISSED until the ringing timeout exists, so this drives the same
-      // private transition. The assertion is safe: both members are declared on CallsService.
-      const internals = calls as unknown as {
-        endCall(tx: unknown, call: typeof ref, from: string, outcome: string): Promise<unknown>;
-        publishEnded(ended: unknown): Promise<void>;
-      };
-      const ended = await prisma.$transaction((tx) =>
-        internals.endCall(tx, ref, "RINGING", "MISSED"),
-      );
-      await internals.publishEnded(ended);
+      await expire(callId);
+      await calls.timeout(callId);
 
       expect(notify).toHaveBeenCalledTimes(1);
       expect(notify).toHaveBeenCalledWith(
@@ -819,6 +823,266 @@ describeDb("calls PostgreSQL flows", () => {
       const { ada, bora } = await ringing("events-only");
 
       expect(updates()[0]!.participants.map((item) => item.user.id)).toEqual([ada, bora]);
+    });
+  });
+
+  describe("media room gone", () => {
+    it("completes an active call and leaves a ringing one alone", async () => {
+      const answered = await ringing("gone-active");
+      await calls.accept(answered.bora, answered.callId, {});
+      const unanswered = await ringing("gone-ringing");
+
+      await calls.mediaRoomGone(answered.callId);
+      await calls.mediaRoomGone(answered.callId);
+      await calls.mediaRoomGone(unanswered.callId);
+      await calls.mediaRoomGone("missing-call");
+
+      expect(await snapshot(answered.callId)).toMatchObject({
+        status: "ENDED",
+        outcome: "COMPLETED",
+      });
+      expect(await prisma.message.count({ where: { callId: answered.callId } })).toBe(1);
+      expect((await snapshot(unanswered.callId)).status).toBe("RINGING");
+    });
+  });
+
+  describe("media webhooks", () => {
+    let app: INestApplication;
+
+    beforeAll(async () => {
+      app = await createWebhookApp(calls, {
+        ...config,
+        isProduction: true,
+        jwtAccessSecret: "x".repeat(32),
+        corsOrigins: [],
+      });
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    async function deliver(body: string): Promise<void> {
+      const signature = await signWebhook(body, liveKit.apiKey, liveKit.apiSecret);
+      await postWebhook(app.getHttpServer(), body, signature).expect(200);
+    }
+
+    async function active(prefix: string) {
+      const pair = await ringing(prefix);
+      await calls.accept(pair.bora, pair.callId, {});
+      emitted.length = 0;
+      return pair;
+    }
+
+    it("completes an active call when a participant's media leaves, once", async () => {
+      const { ada, bora, callId } = await active("wh-left");
+      const body = participantLeft(callId, bora);
+
+      await deliver(body);
+      await deliver(body);
+      await deliver(participantLeft(callId, ada));
+      await deliver(roomFinished(callId));
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+      expect(await prisma.message.count({ where: { callId } })).toBe(1);
+      expect(emitted.filter(([name]) => name === "call.updated")).toHaveLength(1);
+    });
+
+    it("cancels a ringing call when the caller's media leaves", async () => {
+      const { ada, bora, callId } = await ringing("wh-cancel");
+
+      await deliver(participantLeft(callId, ada));
+
+      expect(await snapshot(callId)).toMatchObject({
+        status: "ENDED",
+        outcome: "CANCELLED",
+        participants: { [bora]: ["MISSED", null] },
+      });
+      expect(notify).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["ringing", "active"] as const)(
+      "ends a %s call when its room finishes",
+      async (state) => {
+        const pair = await (state === "active" ? active : ringing)(`wh-finish-${state}`);
+
+        await deliver(roomFinished(pair.callId));
+
+        expect(await snapshot(pair.callId)).toMatchObject({
+          status: "ENDED",
+          outcome: state === "active" ? "COMPLETED" : "CANCELLED",
+        });
+      },
+    );
+
+    it("ignores unknown rooms, other people and events that end nothing", async () => {
+      const { bora, callId } = await ringing("wh-ignore");
+      const stranger = await user("wh-ignore-stranger");
+      const before = await snapshot(callId);
+      emitted.length = 0;
+
+      for (const body of [
+        participantLeft(callId, bora),
+        participantLeft(callId, stranger),
+        participantLeft("missing-call", bora),
+        roomFinished("missing-call"),
+        JSON.stringify({ event: "room_finished", room: { name: callId } }),
+        JSON.stringify({ event: "participant_joined", room: { name: `call_${callId}` } }),
+        JSON.stringify({ event: "egress_started" }),
+      ]) {
+        await deliver(body);
+      }
+
+      expect(await snapshot(callId)).toEqual(before);
+      expect(emitted).toEqual([]);
+    });
+
+    it("changes nothing for a forged event", async () => {
+      const { callId } = await active("wh-forged");
+      const body = roomFinished(callId);
+
+      await postWebhook(
+        app.getHttpServer(),
+        body,
+        await signWebhook(body, liveKit.apiKey, "z".repeat(32)),
+      ).expect(401);
+
+      expect((await snapshot(callId)).status).toBe("ACTIVE");
+    });
+  });
+
+  describe("ringing timeout", () => {
+    let sweeper: CallSweeperService;
+
+    beforeEach(async () => {
+      // Earlier tests leave calls ringing, which the sweep would otherwise work through first.
+      await prisma.call.deleteMany({ where: { roomId: { in: roomIds } } });
+      jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    });
+
+    afterEach(() => {
+      sweeper.onModuleDestroy();
+      jest.useRealTimers();
+    });
+
+    function bootSweeper(): CallSweeperService {
+      // An unreachable media server, so these tests can never end an active call in the database.
+      sweeper = new CallSweeperService(
+        calls,
+        prisma,
+        config as unknown as AppConfigService,
+        {
+          listRoomNames: () => Promise.reject(new Error("unreachable")),
+        } as unknown as LiveKitClient,
+      );
+      sweeper.onApplicationBootstrap();
+      return sweeper;
+    }
+
+    // The database answers on real I/O, which fake timers do not advance.
+    async function waitForStatus(callId: string, status: CallStatus): Promise<void> {
+      for (let attempt = 0; attempt < 500; attempt += 1) {
+        if ((await snapshot(callId)).status === status) {
+          return;
+        }
+      }
+      throw new Error(`call never became ${status}`);
+    }
+
+    async function endedWithinMs(callId: string): Promise<number> {
+      const row = await prisma.call.findUniqueOrThrow({ where: { id: callId } });
+      return row.endedAt!.getTime() - row.ringExpiresAt.getTime();
+    }
+
+    it("misses an unanswered call within 5 seconds of its expiry, not before", async () => {
+      bootSweeper();
+      const { ada, bora, callId } = await ringing("timer");
+
+      jest.advanceTimersByTime(29_000);
+      for (let read = 0; read < 20; read += 1) {
+        expect((await snapshot(callId)).status).toBe("RINGING");
+      }
+
+      jest.advanceTimersByTime(1_000);
+      await waitForStatus(callId, "ENDED");
+
+      expect(await snapshot(callId)).toEqual({
+        status: "ENDED",
+        outcome: "MISSED",
+        liveRoomId: null,
+        participants: { [ada]: ["LEFT", null], [bora]: ["MISSED", null] },
+      });
+      const late = await endedWithinMs(callId);
+      expect(late).toBeGreaterThanOrEqual(0);
+      expect(late).toBeLessThanOrEqual(5_000);
+    });
+
+    it("misses a call left ringing by a restarted API, which has no timer for it", async () => {
+      // No sweeper is listening while this starts, as if another process had started it.
+      const { callId } = await ringing("restart");
+      jest.advanceTimersByTime(31_000);
+      expect((await snapshot(callId)).status).toBe("RINGING");
+
+      bootSweeper();
+      jest.advanceTimersByTime(2_000);
+      await waitForStatus(callId, "ENDED");
+
+      expect((await snapshot(callId)).outcome).toBe("MISSED");
+      expect(await endedWithinMs(callId)).toBeLessThanOrEqual(5_000);
+    });
+
+    it("leaves an accepted call alone when its ring time passes", async () => {
+      bootSweeper();
+      const { bora, callId } = await ringing("answered");
+      await calls.accept(bora, callId, {});
+      emitted.length = 0;
+
+      jest.advanceTimersByTime(40_000);
+      await sweeper.sweepExpiredRings();
+      await calls.timeout(callId);
+
+      expect((await snapshot(callId)).status).toBe("ACTIVE");
+      expect(emitted).toEqual([]);
+    });
+
+    it("does nothing before expiry or for a missing call", async () => {
+      bootSweeper();
+      const { callId } = await ringing("early");
+
+      await calls.timeout(callId);
+      await calls.timeout("missing-call");
+
+      expect((await snapshot(callId)).status).toBe("RINGING");
+    });
+
+    it("settles an accept that races the timeout one way or the other", async () => {
+      bootSweeper();
+      for (let round = 0; round < 8; round += 1) {
+        const { bora, callId } = await ringing(`photo${round}`);
+        await expire(callId);
+
+        const [accepted, timedOut] = await Promise.allSettled([
+          calls.accept(bora, callId, {}),
+          calls.timeout(callId),
+        ]);
+
+        expect(timedOut.status).toBe("fulfilled");
+        const state = await snapshot(callId);
+        expect([state.status, state.outcome]).toEqual(
+          accepted.status === "fulfilled" ? ["ACTIVE", null] : ["ENDED", "MISSED"],
+        );
+        expect(await prisma.message.count({ where: { callId } })).toBe(
+          accepted.status === "fulfilled" ? 0 : 1,
+        );
+      }
+    });
+
+    it("starts no timers while calls are disabled", () => {
+      config.callsEnabled = false;
+      bootSweeper();
+      config.callsEnabled = true;
+
+      expect(jest.getTimerCount()).toBe(0);
     });
   });
 

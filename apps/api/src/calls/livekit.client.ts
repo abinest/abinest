@@ -12,6 +12,12 @@ export function mediaRoomName(callId: string): string {
   return `${MEDIA_ROOM_PREFIX}${callId}`;
 }
 
+export function callIdFromMediaRoom(roomName: string): string | null {
+  return roomName.startsWith(MEDIA_ROOM_PREFIX)
+    ? roomName.slice(MEDIA_ROOM_PREFIX.length) || null
+    : null;
+}
+
 export type MediaWebhookEvent = Awaited<ReturnType<WebhookReceiver["receive"]>>;
 
 export interface LiveKitClient {

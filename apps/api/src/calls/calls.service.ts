@@ -23,7 +23,12 @@ import { loadVisibleRoom } from "../rooms/room-access";
 import { publishSystemMessage, writeSystemMessage } from "../rooms/room-system-messages";
 
 import { callViewInclude, type CallViewRow, toCallView } from "./calls.mapper";
-import { LIVEKIT_CLIENT, type LiveKitClient } from "./livekit.client";
+import {
+  callIdFromMediaRoom,
+  LIVEKIT_CLIENT,
+  type LiveKitClient,
+  type MediaWebhookEvent,
+} from "./livekit.client";
 
 export const CALL_RING_TIMEOUT_MS = 30_000;
 
@@ -33,15 +38,17 @@ interface CallRef {
   callerId: string;
 }
 
-/** What a committed end still has to announce. */
 interface EndedCall {
   row: CallViewRow;
   message: Message;
 }
 
+type RingStartedListener = (callId: string, ringExpiresAt: Date) => void;
+
 @Injectable()
 export class CallsService {
   private readonly logger = new Logger(CallsService.name);
+  private readonly ringStartedListeners = new Set<RingStartedListener>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -53,6 +60,13 @@ export class CallsService {
 
   getConfig(): CallsConfig {
     return { enabled: this.config.callsEnabled };
+  }
+
+  onRingStarted(listener: RingStartedListener): () => void {
+    this.ringStartedListeners.add(listener);
+    return () => {
+      this.ringStartedListeners.delete(listener);
+    };
   }
 
   async listLive(userId: string): Promise<CallLiveList> {
@@ -89,6 +103,9 @@ export class CallsService {
     }
 
     const row = await this.createRingingCall(roomId, userId, other.userId);
+    for (const listener of this.ringStartedListeners) {
+      listener(row.id, row.ringExpiresAt);
+    }
     const view = toCallView(row);
     this.realtime.emitCallUpdated(view);
     return {
@@ -179,6 +196,72 @@ export class CallsService {
     });
     await this.publishEnded(ended);
     return toCallView(row);
+  }
+
+  async timeout(callId: string): Promise<void> {
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { id: true, roomId: true, callerId: true, ringExpiresAt: true },
+    });
+    if (!call || call.ringExpiresAt.getTime() > Date.now()) {
+      return;
+    }
+    const ended = await this.prisma.$transaction((tx) =>
+      this.endCall(tx, call, "RINGING", "MISSED"),
+    );
+    await this.publishEnded(ended);
+  }
+
+  /** Only an active call: a ringing one may not have a media room yet. */
+  async mediaRoomGone(callId: string): Promise<void> {
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { id: true, roomId: true, callerId: true },
+    });
+    if (!call) {
+      return;
+    }
+    const ended = await this.prisma.$transaction((tx) =>
+      this.endCall(tx, call, "ACTIVE", "COMPLETED"),
+    );
+    await this.publishEnded(ended);
+  }
+
+  async handleMediaEvent(event: MediaWebhookEvent): Promise<void> {
+    const callId = callIdFromMediaRoom(event.room?.name ?? "");
+    if (!callId) {
+      return;
+    }
+    if (event.event === "participant_left" && event.participant) {
+      await this.mediaLeft(callId, event.participant.identity);
+    } else if (event.event === "room_finished") {
+      await this.mediaRoomFinished(callId);
+    }
+  }
+
+  private async mediaLeft(callId: string, userId: string): Promise<void> {
+    const participant = await this.prisma.callParticipant.findUnique({
+      where: { callId_userId: { callId, userId } },
+      select: { state: true, call: { select: { id: true, roomId: true, callerId: true } } },
+    });
+    if (participant?.state === "JOINED") {
+      await this.hangUpCall(participant.call);
+    }
+  }
+
+  private async mediaRoomFinished(callId: string): Promise<void> {
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { id: true, roomId: true, callerId: true },
+    });
+    if (call) {
+      await this.hangUpCall(call);
+    }
+  }
+
+  private async hangUpCall(call: CallRef): Promise<void> {
+    const ended = await this.prisma.$transaction((tx) => this.endByHangUp(tx, call));
+    await this.publishEnded(ended);
   }
 
   // Unique live columns, not a prior read, hold both "one call" rules across replicas.
