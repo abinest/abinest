@@ -228,17 +228,41 @@ The authenticated shell MUST render the active route inside `NLayoutContent`. Th
 
 ### Requirement: Project admins add a workspace or a room from the directory
 
-A project row whose membership role is `ADMIN` MUST show a separate control that creates a workspace on that project from a name. A workspace row in that project MUST show a separate control that creates a room on that workspace from a name and a kind of `ANNOUNCEMENT` or `CHAT`. The panel MUST label `ANNOUNCEMENT` as a thread. Those controls MUST NOT toggle the branch. A `MEMBER` MUST NOT see them. The control MUST stay busy until the write settles. On failure, the form MUST show the active-locale message for that error code. On success, the directory MUST include the new row and the panel MUST show a short-lived acknowledgement that names the create.
+A project admin MUST be able to create a workspace on that project from a name by choosing Add workspace in the project row's actions menu, which MUST open a dialog with the name form. A workspace row in that project MUST show a separate control that creates a room on that workspace from a name and a kind of `ANNOUNCEMENT` or `CHAT`. The panel MUST label `ANNOUNCEMENT` as a thread. Those controls MUST NOT toggle the branch. A `MEMBER` MUST NOT see them. The control MUST stay busy until the write settles. On failure, the form MUST show the active-locale message for that error code. On success, the directory MUST include the new row, the workspace dialog MUST close, and the panel MUST show a short-lived acknowledgement that names the create.
 
 #### Scenario: Admin adds a workspace
 
-- **WHEN** a project admin submits a workspace name from that project's directory row
-- **THEN** the directory shows the new workspace and the route stays unchanged
+- **WHEN** a project admin chooses Add workspace from that project's actions menu and submits a workspace name
+- **THEN** the dialog closes, the directory shows the new workspace, and the route stays unchanged
 
 #### Scenario: Member does not see the add control
 
 - **WHEN** a project member views that project in the directory
-- **THEN** the project and workspace rows have no add control
+- **THEN** the project row has no actions menu and the workspace rows have no add control
+
+### Requirement: Project row offers an admin actions menu
+
+A project row whose membership role is `ADMIN` MUST show one actions menu trigger and MUST NOT show separate edit or add-workspace controls. A `MEMBER` MUST NOT see the trigger. Opening the menu MUST NOT toggle the branch or change the route. The menu MUST list, in order, Invite people, Add workspace, Edit (Done editing while that project's edit mode is on), and Manage members. Manage members MUST open `/projects/:slug/members`.
+
+#### Scenario: Admin opens the menu
+
+- **WHEN** a project admin activates the actions menu trigger on a project row
+- **THEN** the menu lists Invite people, Add workspace, Edit, and Manage members, the branch does not toggle, and the route stays unchanged
+
+#### Scenario: Member has no menu
+
+- **WHEN** a `MEMBER` views a project row
+- **THEN** that row shows no actions menu trigger, no edit control, and no add-workspace control
+
+#### Scenario: Manage members opens the members screen
+
+- **WHEN** a project admin chooses Manage members from the project's actions menu
+- **THEN** the panel opens `/projects/:slug/members` for that project
+
+#### Scenario: Edit item reflects edit mode
+
+- **WHEN** a project admin opens the actions menu while that project's edit mode is on
+- **THEN** the edit item reads Done editing
 
 ### Requirement: Chat, private, and group rooms share one stream
 Opening `/rooms/:roomId` for a `CHAT`, `PRIVATE`, or `GROUP` room MUST show that room's messages as one stream. The page title MUST be the room name for `CHAT` and `GROUP`, and the other participant's name for `PRIVATE`. Messages on screen MUST read oldest at the top and newest at the bottom. The first view MUST show the newest page. When more older messages exist, the user MUST be able to load them, and those messages MUST appear above the messages already shown. Each message MUST show its author label, a time label, its body, and its attachments below the body under the `message-attachments` capability. The author label MUST be the author's name when present, and the author's email otherwise. The first message in a run from the same author MUST show one avatar. That avatar and the author label MUST be person-profile hotspots. Later messages in that run MUST NOT repeat the avatar. The stream MUST fill the remaining page height. When the `CHAT` room is not archived, the composer MUST stay at the bottom of the page. The message field and the send control MUST sit on one row and MUST align with each other vertically. The composer MUST accept a body and pending files. It MUST NOT offer a title. A blank body MUST NOT be sent unless at least one pending file is in the rail. Submitting a valid payload MUST show that body and pending files at the bottom of the stream before the write settles and MUST leave the composer empty and editable. The send control MUST NOT show a busy state for that send and MUST stay able to submit another valid payload. A draft typed after the submit MUST remain when that send settles. When the write succeeds, the server message MUST appear once at the bottom of the stream. The panel MUST NOT show a short-lived acknowledgement for that send. A failed send MUST keep the outgoing row in the stream with the active-locale error code and a retry control, and MUST NOT show that error in the composer. A room the caller cannot see MUST show the active-locale message for `ROOM_NOT_FOUND` on that screen and MUST NOT show a composer. An archived `CHAT` room MUST show the same stream and MUST NOT show a composer.
@@ -354,21 +378,26 @@ The directory column MUST show one archive control above the scrolling tree and 
 
 ### Requirement: Each project has its own edit mode
 
-A project row whose membership role is `ADMIN` MUST show a separate edit control. A `MEMBER` MUST NOT see that control on that project. The control MUST NOT toggle the branch and MUST NOT change the route. Activating it MUST turn on edit mode for that project only. Activating it again MUST turn edit mode off. Activating the edit control of another project MUST turn the previous project's edit mode off. While edit mode is on, workspace rows of that project MUST be reorderable among themselves, and active room rows MUST be reorderable among the active rooms of their own workspace. A drop MUST NOT move a room into another workspace or another project. A successful drop MUST persist that sibling order, keep the control busy until the write settles, show a short-lived acknowledgement, and keep edit mode on. A failed drop MUST restore the previous order and show the active-locale message for that error code. While one project's edit mode is on, another project's rows MUST NOT be reorderable.
+A project admin MUST be able to turn edit mode on for one project by choosing Edit in that project's actions menu. A `MEMBER` MUST NOT be able to. Choosing it MUST NOT toggle the branch and MUST NOT change the route. While edit mode is on, the project row MUST show a visible Done control, and choosing Done there or Done editing in the menu MUST turn edit mode off. Turning on another project's edit mode MUST turn the previous project's edit mode off. While edit mode is on, workspace rows of that project MUST be reorderable among themselves, and active room rows MUST be reorderable among the active rooms of their own workspace. A drop MUST NOT move a room into another workspace or another project. A successful drop MUST persist that sibling order, keep the control busy until the write settles, show a short-lived acknowledgement, and keep edit mode on. A failed drop MUST restore the previous order and show the active-locale message for that error code. While one project's edit mode is on, another project's rows MUST NOT be reorderable.
 
 #### Scenario: Admin starts edit mode
 
-- **WHEN** a project admin activates that project's edit control
-- **THEN** that project's workspaces and active rooms can be reordered and the route stays unchanged
+- **WHEN** a project admin chooses Edit from that project's actions menu
+- **THEN** that project's workspaces and active rooms can be reordered, the project row shows a Done control, and the route stays unchanged
+
+#### Scenario: Admin leaves edit mode from the row
+
+- **WHEN** a project admin activates the Done control on a project row whose edit mode is on
+- **THEN** edit mode turns off and the Done control disappears
 
 #### Scenario: Member has no edit control
 
 - **WHEN** a `MEMBER` views a project row
-- **THEN** that row has no edit control
+- **THEN** that row has no edit control and no actions menu
 
 #### Scenario: A second project replaces the first
 
-- **WHEN** a user who is admin of two projects activates the second project's edit control while the first is in edit mode
+- **WHEN** a user who is admin of two projects chooses Edit on the second project while the first is in edit mode
 - **THEN** only the second project stays in edit mode
 
 ### Requirement: Edit mode archives, restores, and renames
