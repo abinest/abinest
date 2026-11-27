@@ -1011,6 +1011,10 @@ describe("MessagesService", () => {
       lastReadSequence: 0,
       hiddenAt: null,
     });
+    prisma.roomParticipant.findMany.mockResolvedValue([
+      { userId: "user-a", lastReadSequence: 0 },
+      { userId: "user-b", lastReadSequence: 0 },
+    ]);
     const row = messageRow({ roomId: "group-1", body: "selam" });
     prisma.message.create.mockResolvedValue(row);
     prisma.message.findUniqueOrThrow.mockResolvedValue(row);
@@ -1018,7 +1022,7 @@ describe("MessagesService", () => {
     await service.create(asUser("user-a"), "group-1", { body: "selam" });
 
     expect(prisma.roomParticipant.updateMany).not.toHaveBeenCalled();
-    expect(realtime.emitDirectoryChanged).not.toHaveBeenCalled();
+    expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith(["user-a", "user-b"], "group-1");
   });
 
   it("keeps private hidden state when message create fails", async () => {

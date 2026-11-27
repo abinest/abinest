@@ -4,6 +4,7 @@ import {
   createGroupRoomSchema,
   type Directory,
   ErrorCode,
+  globalSearchQuerySchema,
   messageListQuerySchema,
   renameGroupRoomSchema,
 } from "@abinest/contracts";
@@ -17,6 +18,7 @@ import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.servi
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
+import { SearchService } from "../../src/search/search.service";
 import { type StorageService } from "../../src/storage/storage.types";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
@@ -38,6 +40,7 @@ describeDb("group chat PostgreSQL flows", () => {
   const storage = { deleteObjects: jest.fn().mockResolvedValue(undefined) };
   const realtime = {
     emitDirectoryChanged: jest.fn(),
+    removeUserFromRoom: jest.fn(),
     emitMessageCreated: jest.fn(),
     emitMessageUpdated: jest.fn(),
     emitToUser: jest.fn(),
@@ -296,6 +299,120 @@ describeDb("group chat PostgreSQL flows", () => {
 
       expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
       expect(await prisma.room.findUnique({ where: { id: room.id } })).toBeNull();
+    });
+  });
+
+  describe("system messages", () => {
+    async function systemMessageOf(readerId: string, roomId: string, event: string) {
+      const page = await messages.list(
+        readerId,
+        roomId,
+        messageListQuerySchema.parse({ limit: 50 }),
+      );
+      const found = page.data.find((row) => row.systemEvent === event);
+      if (!found) {
+        throw new Error(`No ${event} message`);
+      }
+      return found;
+    }
+
+    it("exposes kind, event, and subject in list and single reads", async () => {
+      const room = await createGroup(ada, { userIds: [bora, cem] });
+      await rooms.addParticipant(ada, room.id, { userId: deniz });
+      await post(bora, room.id, "hello");
+
+      const added = await systemMessageOf(bora, room.id, "PARTICIPANT_ADDED");
+      expect(added).toMatchObject({ kind: "SYSTEM", author: { id: ada }, subject: { id: deniz } });
+      expect(await messages.get(bora, added.id)).toMatchObject({
+        kind: "SYSTEM",
+        systemEvent: "PARTICIPANT_ADDED",
+        subject: { id: deniz },
+      });
+      const page = await messages.list(bora, room.id, messageListQuerySchema.parse({ limit: 50 }));
+      expect(page.data.find((row) => row.body === "hello")).toMatchObject({
+        kind: "USER",
+        systemEvent: null,
+        subject: null,
+      });
+    });
+
+    it("keeps the message with a null subject after the subject user is deleted", async () => {
+      const gone = await createUser("Gone");
+      const room = await createGroup(ada, { userIds: [bora, gone] });
+      await rooms.removeParticipant(ada, room.id, gone);
+
+      await prisma.user.delete({ where: { id: gone } });
+
+      expect(await systemMessageOf(ada, room.id, "PARTICIPANT_REMOVED")).toMatchObject({
+        subject: null,
+      });
+    });
+
+    it("rejects a patch, including by its author, and leaves the row unchanged", async () => {
+      const room = await createGroup(ada, { userIds: [bora, cem] });
+      const created = await systemMessageOf(ada, room.id, "GROUP_CREATED");
+      realtime.emitMessageUpdated.mockClear();
+
+      await expect(messages.update(ada, created.id, { body: "edited" })).rejects.toMatchObject({
+        code: ErrorCode.MESSAGE_NOT_FOUND,
+      });
+
+      const stored = await prisma.message.findUniqueOrThrow({ where: { id: created.id } });
+      expect(stored).toMatchObject({ body: "", editedAt: null });
+      expect(realtime.emitMessageUpdated).not.toHaveBeenCalled();
+    });
+
+    it("rejects quoting a system message without advancing the sequence", async () => {
+      const room = await createGroup(ada, { userIds: [bora, cem] });
+      const created = await systemMessageOf(bora, room.id, "GROUP_CREATED");
+      const before = await prisma.room.findUniqueOrThrow({ where: { id: room.id } });
+
+      await expect(
+        messages.create({ userId: bora, role: "USER" }, room.id, {
+          body: "quoting",
+          parentId: created.id,
+        }),
+      ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+
+      const after = await prisma.room.findUniqueOrThrow({ where: { id: room.id } });
+      expect(after.lastMessageSequence).toBe(before.lastMessageSequence);
+      expect(await prisma.message.count({ where: { roomId: room.id } })).toBe(1);
+    });
+  });
+
+  describe("global search", () => {
+    function search(callerId: string, q: string) {
+      const service = new SearchService(
+        prisma,
+        { jwtAccessSecret: "integration-search-secret" } as AppConfigService,
+        new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+      );
+      return service.search(callerId, globalSearchQuerySchema.parse({ q }));
+    }
+
+    it("does not match a rename body", async () => {
+      const word = `zyxrename${suffix.replace(/[^a-z0-9]/g, "")}`;
+      const room = await createGroup(ada, { userIds: [bora, cem] });
+      await rooms.renameGroup(ada, room.id, renameGroupRoomSchema.parse({ name: word }));
+
+      const result = await search(bora, word);
+
+      expect(result.messages.items.filter((item) => item.roomId === room.id)).toEqual([]);
+      expect(result.rooms.items.map((item) => item.id)).toContain(room.id);
+    });
+
+    it("gives an unnamed group its derived name and omits it from room results", async () => {
+      const word = `qwvunnamed${suffix.replace(/[^a-z0-9]/g, "")}`;
+      const room = await createGroup(ada, { userIds: [bora, cem] });
+      await post(ada, room.id, word);
+
+      const result = await search(bora, word);
+
+      expect(result.messages.items.find((item) => item.roomId === room.id)?.room.name).toBe(
+        `Ada ${suffix}, Cem ${suffix}`,
+      );
+      const byParticipant = await search(bora, `Cem ${suffix}`);
+      expect(byParticipant.rooms.items.map((item) => item.id)).not.toContain(room.id);
     });
   });
 

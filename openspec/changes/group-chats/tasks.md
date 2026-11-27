@@ -22,9 +22,9 @@
 
 ## 4. Messages, search, and realtime API
 
-- [ ] 4.1 Include `kind`, `systemEvent`, and `subject` in message list, read, create, patch, and realtime mappings; reject patches of system messages with `MESSAGE_NOT_FOUND` and quotes of system messages with `VALIDATION_FAILED`; exclude system messages from mention candidates; verify message API tests for each case
-- [ ] 4.2 Exclude `kind = 'SYSTEM'` from global message search and fill the room context name of unnamed groups with the derived name; verify `search.service.spec.ts` cases for a matching rename body and an unnamed group's message
-- [ ] 4.3 Emit `directory.changed` after commit for group create, add, remove, leave, rename, last-leave deletion, and every group message; add a publisher call that removes a user's sockets from a room channel and invoke it after remove and leave; verify realtime tests that recipients are correct, rejected writes emit nothing, and a removed user stops receiving `message.created`
+- [x] 4.1 Include `kind`, `systemEvent`, and `subject` in message list, read, create, patch, and realtime mappings; reject patches of system messages with `MESSAGE_NOT_FOUND` and quotes of system messages with `VALIDATION_FAILED`; exclude system messages from mention candidates; verify message API tests for each case
+- [x] 4.2 Exclude `kind = 'SYSTEM'` from global message search and fill the room context name of unnamed groups with the derived name; verify `search.service.spec.ts` cases for a matching rename body and an unnamed group's message
+- [x] 4.3 Emit `directory.changed` after commit for group create, add, remove, leave, rename, last-leave deletion, and every group message; add a publisher call that removes a user's sockets from a room channel and invoke it after remove and leave; verify realtime tests that recipients are correct, rejected writes emit nothing, and a removed user stops receiving `message.created`
 
 ## 5. Panel
 

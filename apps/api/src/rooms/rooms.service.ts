@@ -477,6 +477,7 @@ export class RoomsService {
       return { deletedFiles: null, message, participantIds };
     });
 
+    this.realtime.removeUserFromRoom(targetUserId, room.id);
     if (result.deletedFiles) {
       await this.messageFiles.deleteStoredObjects(result.deletedFiles);
       this.realtime.emitDirectoryChanged([userId], room.id);
