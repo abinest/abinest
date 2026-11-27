@@ -28,11 +28,11 @@
 
 ## 5. Panel
 
-- [ ] 5.1 Update `rooms.api.ts` and add a people API client; switch `useRealtimeRooms.ts`, `room-mute.ts`, and `mention-room-label.ts` to `directRooms`; invalidate the active room detail on `directory.changed`; verify `pnpm --filter @abinest/panel typecheck` and existing panel unit tests pass
-- [ ] 5.2 Render `directRooms` in the Direct section in response order with a group icon for groups and remove the Groups section from `DirectoryTree.vue`; verify by panel unit test or manual check that a group appears between private rooms with no separate heading
-- [ ] 5.3 Extract a `PeoplePicker.vue` on `GET /people` (two-character rule, stale-response guard, chips) and use it in the Direct add surface; add the New group action and `NewGroupDialog.vue` with optional name, derived placeholder, two-person gate, busy create, success navigation, and in-dialog `errors.<code>`; verify manually and with i18n keys present in `en` and `tr`
-- [ ] 5.4 Extend `RoomRosterDrawer.vue` for groups with add, remove (confirm), leave (confirm, navigate away), and rename (clearable), removing the owner label; keep announcement drawers read-only; verify manually and that `RoomHeader.vue` shows the derived name after clearing
-- [ ] 5.5 Add `SystemMessageRow.vue` for `kind === "SYSTEM"` with locale sentences per event, current author and subject labels, a former-member fallback, no avatar or hover controls, and author-run breaking; verify manually and with `en`/`tr` locale keys; remove unused `ROOM_LAST_OWNER` and `ROOM_INSUFFICIENT_ROLE` locale entries
+- [x] 5.1 Update `rooms.api.ts` and add a people API client; switch `useRealtimeRooms.ts`, `room-mute.ts`, and `mention-room-label.ts` to `directRooms`; invalidate the active room detail on `directory.changed`; verify `pnpm --filter @abinest/panel typecheck` and existing panel unit tests pass
+- [x] 5.2 Render `directRooms` in the Direct section in response order with a group icon for groups and remove the Groups section from `DirectoryTree.vue`; verify by panel unit test or manual check that a group appears between private rooms with no separate heading
+- [x] 5.3 Extract a `PeoplePicker.vue` on `GET /people` (two-character rule, stale-response guard, chips) and use it in the Direct add surface; add the New group action and `NewGroupDialog.vue` with optional name, derived placeholder, two-person gate, busy create, success navigation, and in-dialog `errors.<code>`; verify manually and with i18n keys present in `en` and `tr`
+- [x] 5.4 Extend `RoomRosterDrawer.vue` for groups with add, remove (confirm), leave (confirm, navigate away), and rename (clearable), removing the owner label; keep announcement drawers read-only; verify manually and that `RoomHeader.vue` shows the derived name after clearing
+- [x] 5.5 Add `SystemMessageRow.vue` for `kind === "SYSTEM"` with locale sentences per event, current author and subject labels, a former-member fallback, no avatar or hover controls, and author-run breaking; verify manually and with `en`/`tr` locale keys; remove unused `ROOM_LAST_OWNER` and `ROOM_INSUFFICIENT_ROLE` locale entries
 
 ## 6. Integration and docs
 

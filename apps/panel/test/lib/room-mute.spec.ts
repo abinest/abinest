@@ -38,7 +38,7 @@ function directory(): Directory {
         ],
       },
     ],
-    privateRooms: [
+    directRooms: [
       {
         id: "priv-1",
         kind: "PRIVATE",
@@ -56,7 +56,6 @@ function directory(): Directory {
         participants: [],
       },
     ],
-    groupRooms: [],
   };
 }
 
@@ -66,11 +65,11 @@ describe("applyRoomMute", () => {
     const room = next.projects[0]?.workspaces[0]?.rooms[0];
     assert.equal(room?.mutedAt, "2026-05-01T00:00:00.000Z");
     assert.equal(room.unreadCount, 2);
-    assert.equal(next.privateRooms[0]?.hiddenAt, null);
-    assert.equal(next.privateRooms[0].mutedAt, null);
+    assert.equal(next.directRooms[0]?.hiddenAt, null);
+    assert.equal(next.directRooms[0].mutedAt, null);
 
     const cleared = applyRoomMute(next, "priv-1", null);
-    assert.equal(cleared.privateRooms[0]?.mutedAt, null);
+    assert.equal(cleared.directRooms[0]?.mutedAt, null);
     assert.equal(cleared.projects[0]?.workspaces[0]?.rooms[0]?.mutedAt, "2026-05-01T00:00:00.000Z");
   });
 });

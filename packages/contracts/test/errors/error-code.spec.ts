@@ -43,6 +43,11 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.ROOM_PARTICIPANT_NOT_FOUND), 404);
   });
 
+  it("maps departure codes to 409", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.ROOM_LEFT), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.ROOM_NOT_LEFT), 409);
+  });
+
   it("has no room role codes", () => {
     assert.equal("ROOM_LAST_OWNER" in ErrorCode, false);
     assert.equal("ROOM_INSUFFICIENT_ROLE" in ErrorCode, false);

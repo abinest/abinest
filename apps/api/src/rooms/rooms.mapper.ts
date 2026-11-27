@@ -1,4 +1,5 @@
 import {
+  derivedGroupName,
   type Directory,
   type DirectoryDirectRoom,
   type DirectoryGroupRoom,
@@ -12,8 +13,6 @@ import {
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
-
-const GROUP_NAME_VISIBLE_PARTICIPANTS = 3;
 
 export const messageAuthorSelect = {
   id: true,
@@ -54,45 +53,18 @@ export function toMessageAuthor(user: AuthorRow): MessageAuthor {
   };
 }
 
-function personLabel(user: AuthorRow): string {
-  const name = user.name?.trim() ?? "";
-  return name.length > 0 ? name : user.email;
-}
-
-function compareRosterOrder(left: ParticipantRow, right: ParticipantRow): number {
-  const leftName = left.user.name;
-  const rightName = right.user.name;
-  if (leftName !== rightName) {
-    if (leftName === null) {
-      return 1;
-    }
-    if (rightName === null) {
-      return -1;
-    }
-    return leftName.localeCompare(rightName);
-  }
-  return left.user.email.localeCompare(right.user.email) || left.userId.localeCompare(right.userId);
-}
-
 export function groupDisplayName(
   storedName: string | null,
   participants: ParticipantRow[],
   callerId: string,
 ): string {
-  if (storedName !== null) {
-    return storedName;
-  }
-  const ordered = [...participants].sort(compareRosterOrder);
-  const others = ordered.filter((row) => row.userId !== callerId);
-  if (others.length === 0) {
-    const self = ordered.find((row) => row.userId === callerId);
-    return self ? personLabel(self.user) : "";
-  }
-  const shown = others
-    .slice(0, GROUP_NAME_VISIBLE_PARTICIPANTS)
-    .map((row) => personLabel(row.user));
-  const hidden = others.length - shown.length;
-  return hidden > 0 ? `${shown.join(", ")} +${hidden}` : shown.join(", ");
+  return (
+    storedName ??
+    derivedGroupName(
+      participants.map((row) => ({ id: row.userId, email: row.user.email, name: row.user.name })),
+      callerId,
+    )
+  );
 }
 
 /** Only GROUP rooms may store a null name. */

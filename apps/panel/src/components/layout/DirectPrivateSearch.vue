@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { type PrivateUserSearchItem } from "@abinest/contracts";
-import { PlusIcon } from "@lucide/vue";
+import { type Person } from "@abinest/contracts";
+import { PlusIcon, UsersIcon } from "@lucide/vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
-import { NButton, NFlex, NIcon, NInput, NPopover, NSpin, NText, useMessage } from "naive-ui";
-import { computed, ref, watch } from "vue";
+import { NButton, NFlex, NIcon, NPopover, NText, useMessage } from "naive-ui";
+import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
-import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
-import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import NewGroupDialog from "@/components/layout/NewGroupDialog.vue";
+import PeoplePicker from "@/components/people/PeoplePicker.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const emit = defineEmits<{ navigate: [] }>();
@@ -22,62 +22,12 @@ const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
 
 const open = ref(false);
-const search = ref("");
-const results = ref<PrivateUserSearchItem[]>([]);
-const pending = ref(false);
-const searchError = ref<string | null>(null);
-const requestToken = ref(0);
+const groupDialogOpen = ref(false);
+const openError = ref<string | null>(null);
 
-const trimmed = computed(() => search.value.trim());
-const canSearch = computed(() => trimmed.value.length >= 2);
-
-watch(open, (value) => {
-  if (value) {
-    return;
-  }
-  search.value = "";
-  results.value = [];
-  searchError.value = null;
-  pending.value = false;
-  requestToken.value += 1;
+watch(open, () => {
+  openError.value = null;
 });
-
-watch(trimmed, (value) => {
-  if (!open.value) {
-    return;
-  }
-  if (value.length < 2) {
-    requestToken.value += 1;
-    pending.value = false;
-    results.value = [];
-    searchError.value = null;
-    return;
-  }
-  void runSearch(value);
-});
-
-async function runSearch(value: string): Promise<void> {
-  const token = ++requestToken.value;
-  pending.value = true;
-  searchError.value = null;
-  try {
-    const response = await roomsApi.searchPrivateUsers(value);
-    if (token !== requestToken.value) {
-      return;
-    }
-    results.value = response.data;
-  } catch (error) {
-    if (token !== requestToken.value) {
-      return;
-    }
-    results.value = [];
-    searchError.value = messageFor(error);
-  } finally {
-    if (token === requestToken.value) {
-      pending.value = false;
-    }
-  }
-}
 
 const openMutation = useMutation({
   mutationFn: (userId: string) => roomsApi.openPrivate(userId),
@@ -90,30 +40,21 @@ const openMutation = useMutation({
     await router.push({ name: "rooms", params: { roomId: room.id } });
   },
   onError: (error: unknown) => {
-    message.error(messageFor(error));
+    openError.value = messageFor(error);
   },
 });
 
-function personLabel(item: PrivateUserSearchItem): string {
-  const name = item.user.name?.trim() ?? "";
-  if (name.length > 0) {
-    return name;
-  }
-  return item.user.email;
-}
-
-function onSelect(item: PrivateUserSearchItem): void {
+function onSelect(person: Person): void {
   if (openMutation.isPending.value) {
     return;
   }
-  openMutation.mutate(item.user.id);
+  openError.value = null;
+  openMutation.mutate(person.id);
 }
 
-function retrySearch(): void {
-  if (!canSearch.value) {
-    return;
-  }
-  void runSearch(trimmed.value);
+function startGroup(): void {
+  open.value = false;
+  groupDialogOpen.value = true;
 }
 </script>
 
@@ -124,72 +65,41 @@ function retrySearch(): void {
         quaternary
         circle
         size="tiny"
-        :title="t('directory.addPrivate')"
-        :aria-label="t('directory.addPrivate')"
+        :title="t('directory.addDirect')"
+        :aria-label="t('directory.addDirect')"
       >
         <template #icon>
           <NIcon :size="14" :component="PlusIcon" />
         </template>
       </NButton>
     </template>
-    <NFlex vertical :size="8" class="direct-private-search">
-      <NInput
-        v-model:value="search"
+    <NFlex vertical :size="8" class="direct-add">
+      <NButton
+        class="direct-add-group"
+        secondary
+        block
         size="small"
-        clearable
-        :placeholder="t('directory.privateSearchPlaceholder')"
         :disabled="openMutation.isPending.value"
+        @click="startGroup"
+      >
+        <template #icon>
+          <NIcon :component="UsersIcon" />
+        </template>
+        {{ t("groups.newGroup") }}
+      </NButton>
+      <PeoplePicker
+        :busy-id="openMutation.isPending.value ? (openMutation.variables.value ?? null) : null"
+        :disabled="openMutation.isPending.value"
+        @select="onSelect"
       />
-      <NText v-if="!canSearch" depth="3">{{ t("directory.privateSearchHint") }}</NText>
-      <NSpin v-else-if="pending" :size="18" />
-      <NFlex v-else-if="searchError" vertical :size="6">
-        <NText type="error">{{ searchError }}</NText>
-        <NButton size="tiny" secondary @click="retrySearch">
-          {{ t("directory.privateSearchRetry") }}
-        </NButton>
-      </NFlex>
-      <NText v-else-if="results.length === 0" depth="3">
-        {{ t("directory.privateSearchEmpty") }}
-      </NText>
-      <NFlex v-else vertical :size="4">
-        <NButton
-          v-for="item in results"
-          :key="item.user.id"
-          quaternary
-          block
-          size="small"
-          class="direct-private-result"
-          :disabled="openMutation.isPending.value"
-          :loading="openMutation.isPending.value && openMutation.variables.value === item.user.id"
-          @click="onSelect(item)"
-        >
-          <NFlex align="center" :size="8" :wrap="false">
-            <PresenceIndicator :user-id="item.user.id">
-              <PersonAvatar :person="item.user" :size="24" />
-            </PresenceIndicator>
-            <NFlex vertical :size="0" align="start">
-              <span>{{ personLabel(item) }}</span>
-              <NText depth="3" class="direct-private-email">{{ item.user.email }}</NText>
-            </NFlex>
-          </NFlex>
-        </NButton>
-      </NFlex>
+      <NText v-if="openError" type="error">{{ openError }}</NText>
     </NFlex>
   </NPopover>
+  <NewGroupDialog v-model:show="groupDialogOpen" @navigate="emit('navigate')" />
 </template>
 
 <style scoped>
-.direct-private-search {
+.direct-add {
   padding: 4px;
-}
-
-.direct-private-result {
-  justify-content: flex-start;
-  height: auto;
-  padding-block: 6px;
-}
-
-.direct-private-email {
-  font-size: 12px;
 }
 </style>

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   createGroupRoomSchema,
+  directoryQuerySchema,
   directorySchema,
   renameGroupRoomSchema,
   roomParticipantSchema,
@@ -16,6 +17,7 @@ const cursor = {
   unreadCount: 0,
   lastReadSequence: 0,
   mutedAt: null,
+  leftAt: null,
 };
 
 describe("createGroupRoomSchema", () => {
@@ -107,6 +109,40 @@ describe("directorySchema", () => {
       projects: [],
       directRooms: [
         { id: "r2", kind: "GROUP", name: "Sprint", slug: "sprint", ...cursor, participants: [] },
+      ],
+    });
+    assert.equal(result.success, false);
+  });
+});
+
+describe("directoryQuerySchema", () => {
+  it("defaults to excluding hidden rooms", () => {
+    assert.deepEqual(directoryQuerySchema.parse({}), { includeHidden: false });
+    assert.deepEqual(directoryQuerySchema.parse({ includeHidden: "false" }), {
+      includeHidden: false,
+    });
+  });
+
+  it("reads true", () => {
+    assert.deepEqual(directoryQuerySchema.parse({ includeHidden: "true" }), {
+      includeHidden: true,
+    });
+  });
+
+  it("rejects any other value", () => {
+    for (const includeHidden of ["1", "yes", ""]) {
+      assert.equal(directoryQuerySchema.safeParse({ includeHidden }).success, false);
+    }
+  });
+});
+
+describe("directory room leftAt", () => {
+  it("is required on direct room items", () => {
+    const { leftAt: _leftAt, ...withoutLeftAt } = cursor;
+    const result = directorySchema.safeParse({
+      projects: [],
+      directRooms: [
+        { id: "r1", kind: "PRIVATE", ...withoutLeftAt, otherUser: person, participants: [person] },
       ],
     });
     assert.equal(result.success, false);

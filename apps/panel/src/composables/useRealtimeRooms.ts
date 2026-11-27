@@ -94,8 +94,7 @@ export function applyDirectoryEvent(directory: Directory, event: RealtimeEvent):
         rooms: workspace.rooms.map(patchRoom),
       })),
     })),
-    privateRooms: directory.privateRooms.map(patchRoom),
-    groupRooms: directory.groupRooms.map(patchRoom),
+    directRooms: directory.directRooms.map(patchRoom),
   };
 }
 
@@ -171,6 +170,13 @@ export function useRealtimeRooms(): void {
 
       if (event.type === "directory.changed") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.directory });
+        const activeRoomId = routeActiveRoomId(route);
+        if (activeRoomId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.rooms.detail(activeRoomId),
+            exact: true,
+          });
+        }
         return;
       }
 

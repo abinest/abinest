@@ -1,15 +1,15 @@
 import {
   type CommandCandidates,
   commandCandidatesSchema,
+  type CreateGroupRoomBody,
   type Directory,
   type HideRoomInput,
   type MentionCandidates,
   type MuteRoomInput,
-  type PrivateUserSearchResponse,
+  type RenameGroupRoomInput,
   type Room,
   directorySchema,
   mentionCandidatesSchema,
-  privateUserSearchResponseSchema,
   roomSchema,
 } from "@abinest/contracts";
 
@@ -27,16 +27,32 @@ export const roomsApi = {
     return roomSchema.parse(data);
   },
 
-  async searchPrivateUsers(search: string): Promise<PrivateUserSearchResponse> {
-    const { data } = await http.get<unknown>("/rooms/private", {
-      params: { search },
-    });
-    return privateUserSearchResponseSchema.parse(data);
-  },
-
   async openPrivate(userId: string): Promise<Room> {
     const { data } = await http.put<unknown>(`/rooms/private/${encodeURIComponent(userId)}`);
     return roomSchema.parse(data);
+  },
+
+  async createGroup(body: CreateGroupRoomBody): Promise<Room> {
+    const { data } = await http.post<unknown>("/rooms/group", body);
+    return roomSchema.parse(data);
+  },
+
+  async renameGroup(id: string, input: RenameGroupRoomInput): Promise<Room> {
+    const { data } = await http.patch<unknown>(`/rooms/${encodeURIComponent(id)}`, input);
+    return roomSchema.parse(data);
+  },
+
+  async addParticipant(id: string, userId: string): Promise<Room> {
+    const { data } = await http.post<unknown>(`/rooms/${encodeURIComponent(id)}/participants`, {
+      userId,
+    });
+    return roomSchema.parse(data);
+  },
+
+  async removeParticipant(id: string, userId: string): Promise<void> {
+    await http.delete(
+      `/rooms/${encodeURIComponent(id)}/participants/${encodeURIComponent(userId)}`,
+    );
   },
 
   async markHidden(id: string, input: HideRoomInput): Promise<Room> {

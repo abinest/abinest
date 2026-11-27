@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  type DirectoryDirectRoom,
   type DirectoryProject,
   type DirectoryWorkspace,
   type WorkspaceRoom,
@@ -23,6 +24,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import {
   type DropdownOption,
+  NAvatar,
   NBadge,
   NButton,
   NDropdown,
@@ -87,19 +89,15 @@ const sortables: Sortable[] = [];
 
 const directory = computed(() => directoryQuery.data.value);
 
-const privateRooms = computed(() =>
-  (directory.value?.privateRooms ?? []).filter((room) => room.hiddenAt === null),
-);
-const groupRooms = computed(() =>
-  (directory.value?.groupRooms ?? []).filter((room) => room.hiddenAt === null),
+const directRooms = computed(() =>
+  (directory.value?.directRooms ?? []).filter((room) => room.hiddenAt === null),
 );
 
 const showProjectsEmptyHint = computed(
   () =>
     directoryQuery.isSuccess.value &&
     (directory.value?.projects.length ?? 0) === 0 &&
-    privateRooms.value.length === 0 &&
-    groupRooms.value.length === 0,
+    directRooms.value.length === 0,
 );
 
 const activeRoomId = computed(() => {
@@ -164,12 +162,12 @@ function toggle(key: string): void {
   expanded.value = next;
 }
 
-function personLabel(person: { name: string | null; email: string }): string {
-  const name = person.name?.trim() ?? "";
-  if (name.length > 0) {
-    return name;
+function directLabel(room: DirectoryDirectRoom): string {
+  if (room.kind === "GROUP") {
+    return room.name;
   }
-  return person.email;
+  const name = room.otherUser.name?.trim() ?? "";
+  return name.length > 0 ? name : room.otherUser.email;
 }
 
 function openRoom(roomId: string): void {
@@ -769,16 +767,23 @@ function roomCurrent(roomId: string): "page" | undefined {
         </NFlex>
         <div class="directory-private-list">
           <div
-            v-for="room in privateRooms"
+            v-for="room in directRooms"
             :key="room.id"
             class="directory-private-entry"
             :class="{ 'directory-leaf--active': isActive(room.id) }"
           >
-            <PersonHotspot :person="room.otherUser" class="directory-private-face">
+            <PersonHotspot
+              v-if="room.kind === 'PRIVATE'"
+              :person="room.otherUser"
+              class="directory-private-face"
+            >
               <PresenceIndicator :user-id="room.otherUser.id">
                 <PersonAvatar :person="room.otherUser" :size="24" />
               </PresenceIndicator>
             </PersonHotspot>
+            <NAvatar v-else class="directory-private-face" round :size="24" aria-hidden="true">
+              <NIcon :size="14" :component="UsersIcon" />
+            </NAvatar>
             <NButton
               quaternary
               block
@@ -796,55 +801,10 @@ function roomCurrent(roomId: string): "page" | undefined {
                 <span
                   class="directory-label directory-label--room"
                   :class="{ 'directory-label--unread': room.unreadCount > 0 }"
-                  :title="personLabel(room.otherUser)"
+                  :title="directLabel(room)"
                 >
-                  {{ personLabel(room.otherUser) }}
+                  {{ directLabel(room) }}
                 </span>
-                <NBadge
-                  type="success"
-                  :value="room.unreadCount"
-                  :max="99"
-                  :show="room.unreadCount > 0"
-                />
-              </NFlex>
-            </NButton>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="groupRooms.length > 0" class="directory-section directory-groups">
-        <NText class="directory-section-label" depth="3">{{ t("directory.groups") }}</NText>
-        <div class="directory-groups-list">
-          <div
-            v-for="room in groupRooms"
-            :key="room.id"
-            class="directory-groups-item"
-            :class="{ 'directory-leaf--active': isActive(room.id) }"
-          >
-            <NButton
-              quaternary
-              block
-              size="small"
-              class="directory-groups-button"
-              :aria-current="roomCurrent(room.id)"
-              @click="openRoom(room.id)"
-            >
-              <NFlex
-                justify="space-between"
-                align="center"
-                :wrap="false"
-                class="directory-groups-row"
-              >
-                <NFlex align="center" :size="8" :wrap="false" class="directory-room-main">
-                  <UsersIcon class="directory-kind-icon" :size="16" aria-hidden="true" />
-                  <span
-                    class="directory-label directory-label--room"
-                    :class="{ 'directory-label--unread': room.unreadCount > 0 }"
-                    :title="room.name"
-                  >
-                    {{ room.name }}
-                  </span>
-                </NFlex>
                 <NBadge
                   type="success"
                   :value="room.unreadCount"
@@ -1038,8 +998,7 @@ function roomCurrent(roomId: string): "page" | undefined {
 
 .directory-branch-button,
 .directory-room-button,
-.directory-private-button,
-.directory-groups-button {
+.directory-private-button {
   height: 36px;
   padding: 0 8px;
   justify-content: flex-start;
@@ -1098,17 +1057,11 @@ function roomCurrent(roomId: string): "page" | undefined {
   line-height: 1.3;
 }
 
-.directory-private-list,
-.directory-groups-list {
+.directory-private-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-}
-
-.directory-groups-item {
-  min-width: 0;
-  border-radius: 3px;
 }
 
 .directory-private-entry {
@@ -1125,8 +1078,7 @@ function roomCurrent(roomId: string): "page" | undefined {
   margin-inline-start: 4px;
 }
 
-.directory-private-button,
-.directory-groups-button {
+.directory-private-button {
   width: 100%;
   min-width: 0;
 }
@@ -1136,7 +1088,6 @@ function roomCurrent(roomId: string): "page" | undefined {
 }
 
 .directory-private-row,
-.directory-groups-row,
 .directory-room-row {
   width: 100%;
   min-width: 0;

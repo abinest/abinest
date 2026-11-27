@@ -24,7 +24,11 @@ export function matchesInFlight(
   if (item.status !== "sending") {
     return false;
   }
-  if (item.roomId !== event.roomId || event.message.author.id !== callerId) {
+  if (
+    item.roomId !== event.roomId ||
+    event.message.author.id !== callerId ||
+    event.message.kind !== "USER"
+  ) {
     return false;
   }
   if (event.message.body !== item.body) {

@@ -19,6 +19,8 @@ import ThreadDetail from "@/components/rooms/ThreadDetail.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
+import { unsubscribeRoom } from "@/composables/useRealtimeSocket";
+import { normalizeError } from "@/lib/problem-detail";
 import { applyRoomMute } from "@/lib/room-mute";
 import PluginSlot from "@/plugins/panel-plugins/PluginSlot.vue";
 
@@ -60,37 +62,54 @@ watch(
   },
 );
 
+const roomLost = computed(
+  () => roomQuery.isError.value && normalizeError(roomQuery.error.value).code === "ROOM_NOT_FOUND",
+);
+
+// The cached room survives other refetch failures, but not the loss of access.
+const room = computed(() => (roomLost.value ? null : (roomQuery.data.value ?? null)));
+
+watch(
+  roomLost,
+  (lost) => {
+    if (lost) {
+      void unsubscribeRoom(roomId.value);
+    }
+  },
+  { immediate: true },
+);
+
 const headerTitle = computed(() => {
-  const room = roomQuery.data.value;
-  if (!room) {
+  const current = room.value;
+  if (!current) {
     return "";
   }
-  if (room.kind === "PRIVATE") {
-    return personLabel(room.otherUser);
+  if (current.kind === "PRIVATE") {
+    return personLabel(current.otherUser);
   }
-  return room.name;
+  return current.name;
 });
 
 const isStream = computed(() => {
-  const kind = roomQuery.data.value?.kind;
+  const kind = room.value?.kind;
   return kind === "CHAT" || kind === "PRIVATE" || kind === "GROUP";
 });
 
-const mentionsEnabled = computed(() => roomQuery.data.value?.kind !== "PRIVATE");
+const mentionsEnabled = computed(() => room.value?.kind !== "PRIVATE");
 
 const commandsEnabled = computed(() => {
-  const kind = roomQuery.data.value?.kind;
+  const kind = room.value?.kind;
   return kind === "CHAT" || kind === "GROUP";
 });
 
-const isThreadRoom = computed(() => roomQuery.data.value?.kind === "ANNOUNCEMENT");
+const isThreadRoom = computed(() => room.value?.kind === "ANNOUNCEMENT");
 
-const isArchived = computed(() => roomQuery.data.value?.archivedAt != null);
+const isArchived = computed(() => room.value?.archivedAt != null);
 
 const pagePending = computed(() => roomQuery.isPending.value);
 
 const pageError = computed(() => {
-  if (roomQuery.isError.value) {
+  if (roomLost.value || (roomQuery.isError.value && !room.value)) {
     return messageFor(roomQuery.error.value);
   }
   return null;
@@ -105,7 +124,6 @@ const focusError = computed(() => {
 
 const showRoom = computed(() => !pagePending.value && pageError.value == null);
 
-const room = computed(() => roomQuery.data.value ?? null);
 const muteError = ref<string | null>(null);
 const rosterOpen = ref(false);
 
