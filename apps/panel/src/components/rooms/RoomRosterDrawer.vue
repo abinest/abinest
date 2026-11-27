@@ -15,7 +15,6 @@ import {
 } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
@@ -35,7 +34,6 @@ const props = defineProps<{
 const open = defineModel<boolean>("show", { required: true });
 
 const { t } = useI18n();
-const router = useRouter();
 const message = useMessage();
 const queryClient = useQueryClient();
 const auth = useAuthStore();
@@ -65,10 +63,6 @@ const people = computed(() =>
 
 const memberCountLabel = computed(() => t("rooms.memberCount", { count: people.value.length }));
 
-const leaveConfirm = computed(() =>
-  people.value.length === 1 ? t("rooms.leaveGroupLastConfirm") : t("rooms.leaveGroupConfirm"),
-);
-
 const remove = useMutation({
   mutationFn: (input: { roomId: string; userId: string; leaving: boolean }) =>
     roomsApi.removeParticipant(input.roomId, input.userId),
@@ -76,17 +70,12 @@ const remove = useMutation({
     writeError.value = null;
     if (input.leaving) {
       open.value = false;
-      message.success(t("rooms.leftGroup"));
-      await router.replace({ name: "dashboard" });
-      // Only after leaving the route, so the departed room is not refetched while on screen.
-      queryClient.removeQueries({ queryKey: queryKeys.rooms.detail(input.roomId) });
-    } else {
-      message.success(t("rooms.participantRemoved"));
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.rooms.detail(input.roomId),
-        exact: true,
-      });
     }
+    message.success(input.leaving ? t("rooms.leftGroup") : t("rooms.participantRemoved"));
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.rooms.detail(input.roomId),
+      exact: true,
+    });
     await queryClient.invalidateQueries({ queryKey: queryKeys.directory });
   },
   onError: (error: unknown) => {
@@ -192,7 +181,7 @@ function confirmRemove(userId: string, leaving: boolean): boolean {
             <span class="room-roster-confirm">
               {{
                 person.self
-                  ? leaveConfirm
+                  ? t("rooms.leaveGroupConfirm")
                   : t("rooms.removeParticipantConfirm", { name: person.label })
               }}
             </span>

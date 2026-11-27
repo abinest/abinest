@@ -7,7 +7,7 @@ import { AppException } from "../common/errors/app.exception";
 import { isUniqueViolation } from "../common/slug";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import { loadVisibleRoom } from "../rooms/room-access";
+import { departureOf, loadReadableRoom } from "../rooms/room-access";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
 
@@ -93,12 +93,16 @@ export class MessageFilesService {
   ): Promise<AttachmentContentResult> {
     const message = await this.prisma.message.findUnique({
       where: { id: messageId },
-      select: { id: true, roomId: true },
+      select: { id: true, roomId: true, sequence: true },
     });
     if (!message) {
       throw this.notFound();
     }
-    await loadVisibleRoom(this.prisma, userId, message.roomId);
+    const room = await loadReadableRoom(this.prisma, userId, message.roomId);
+    const departure = departureOf(room.participant);
+    if (departure && message.sequence > departure.leftSequence) {
+      throw this.notFound();
+    }
     const join = await this.prisma.messageAttachment.findUnique({
       where: { fileId },
       include: { file: true },
@@ -123,11 +127,8 @@ export class MessageFilesService {
     }
   }
 
-  async listStoredForRoom(
-    roomId: string,
-    db: ClaimDb | PrismaService = this.prisma,
-  ): Promise<StoredFileRef[]> {
-    const rows = await db.messageAttachment.findMany({
+  async listStoredForRoom(roomId: string): Promise<StoredFileRef[]> {
+    const rows = await this.prisma.messageAttachment.findMany({
       where: { message: { roomId } },
       select: { file: { select: { id: true, storageKey: true } } },
     });
@@ -143,23 +144,12 @@ export class MessageFilesService {
   }
 
   async purgeStored(files: StoredFileRef[]): Promise<void> {
-    await this.deleteStoredRows(this.prisma, files);
-    await this.deleteStoredObjects(files);
-  }
-
-  async deleteStoredRows(db: ClaimDb | PrismaService, files: StoredFileRef[]): Promise<void> {
     if (files.length === 0) {
       return;
     }
-    await db.file.deleteMany({
+    await this.prisma.file.deleteMany({
       where: { id: { in: files.map((file) => file.id) } },
     });
-  }
-
-  async deleteStoredObjects(files: StoredFileRef[]): Promise<void> {
-    if (files.length === 0) {
-      return;
-    }
     await this.storage.deleteObjects(files.map((file) => file.storageKey)).catch(() => undefined);
   }
 

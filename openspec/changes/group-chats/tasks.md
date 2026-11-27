@@ -9,7 +9,7 @@
 ## 2. People search API
 
 - [x] 2.1 Add a `people` module with `GET /people?search=` (no `@Roles`), moving the user query out of `RoomsService.searchPrivateUsers`; verify with API tests for name match, exact id, caller exclusion, 20-result cap, `422` on short input, `401` without session, and public-only fields
-- [ ] 2.2 Remove `GET /rooms/private` from the rooms controller and service; replace `bruno/rooms/search-private.bru` with `bruno/people/search.bru` and verify the request runs against a local API
+- [x] 2.2 Remove `GET /rooms/private` from the rooms controller and service; replace `bruno/rooms/search-private.bru` with `bruno/people/search.bru` and verify the request runs against a local API
 
 ## 3. Group membership API
 
@@ -34,8 +34,23 @@
 - [x] 5.4 Extend `RoomRosterDrawer.vue` for groups with add, remove (confirm), leave (confirm, navigate away), and rename (clearable), removing the owner label; keep announcement drawers read-only; verify manually and that `RoomHeader.vue` shows the derived name after clearing
 - [x] 5.5 Add `SystemMessageRow.vue` for `kind === "SYSTEM"` with locale sentences per event, current author and subject labels, a former-member fallback, no avatar or hover controls, and author-run breaking; verify manually and with `en`/`tr` locale keys; remove unused `ROOM_LAST_OWNER` and `ROOM_INSUFFICIENT_ROLE` locale entries
 
-## 6. Integration and docs
+## 6. Keep history after leaving
 
-- [ ] 6.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` and verify all pass
-- [ ] 6.2 Walk through the end-to-end flow manually (create unnamed group, rename, add, remove while the removed user has the room open, leave until deletion) and verify each step matches the specs
-- [ ] 6.3 List the `abinest/docs` pages for rooms and groups that need updates (optional names, equal participants, leave, last-leave deletion, system messages) in the PR description, or update them if the docs repo is available
+These tasks supersede the last-leave deletion in 3.4 and 4.3 and the navigate-away leave in 5.4.
+
+- [x] 6.1 Add nullable `RoomParticipant.leftAt`, `leftSequence`, and `nameAtLeave`, generate a second migration with `pnpm --filter @abinest/api db:create-migration --name group_departures` (ask the user to run it if the CLI needs a terminal), run `db:generate`, and verify `prisma-lint` passes, the SQL only adds nullable columns, and the earlier migration is unchanged
+- [x] 6.2 Update contracts: `leftAt` on room and direct room items, a directory query schema with `includeHidden` (`true` or `false` only), and `ROOM_LEFT` and `ROOM_NOT_LEFT` error codes with status 409; verify contracts tests, and add the `errors.<code>` text in `en` and `tr`
+- [x] 6.3 Mark departures instead of deleting rows (cutoff, `lastReadSequence`, `nameAtLeave`, cleared `hiddenAt`), revive the row on re-add, and remove last-leave deletion and the file helpers only it used; verify integration tests for leave, removal, unnamed-name capture, rejoin seeing the gap with unread 1, last leave keeping room and files, and concurrent last leaves with distinct cutoffs
+- [x] 6.4 Add the read loader that admits departed participants and keep `loadVisibleRoom` closed to them; apply the cutoff to message list, single read, replies, and attachment content, return the frozen room view, and make mark read a no-op; verify integration tests for each cutoff scenario, the frozen payload after a later rename and add, and `ROOM_NOT_FOUND` for a person with no row
+- [x] 6.5 Exclude departed participants from directory events, unread recipients, roster, derived name, mention validation and candidates, `@everyone` expansion, command search, plugin room routes, and socket subscription; return `ROOM_LEFT` from post, patch, rename, add, and remove; verify tests for each, including no notification from `@everyone` and no live event after departure
+- [x] 6.6 Apply the cutoff to message and file search, use `nameAtLeave` for room context, and match left groups in room results by `nameAtLeave` only; verify unit and database tests for later text, earlier text, a later rename, and finding a left group
+- [x] 6.7 Add `includeHidden` to `GET /directory`, order left groups by `leftAt`, and reject `hidden` true from active group participants with `ROOM_NOT_LEFT`; update the private-chat integration spec and Bruno directory and hide requests; verify tests that a hidden private room is never returned and an invalid `includeHidden` is `422`
+- [x] 6.8 Panel read-only view: hide composer, row controls, roster, mute, and header plugin actions for a left group, stay on the group after leaving, reload messages and unsubscribe or resubscribe when `leftAt` changes, and remove the last-member deletion warning; verify component tests for leaving, removal while viewing, and being added back while viewing
+- [x] 6.9 Panel archive: request `includeHidden=true` while the archive control is on and patch both directory variants, show archived groups dimmed with restore, offer archive on left group rows with no "left" label, show the archived header tag, stop Spotlight unhiding groups, and load mention labels with hidden groups; verify component tests for each, with `en` and `tr` keys
+- [x] 6.10 Narrow the plugin route part of 6.5: admit departed participants on `GET` `embed` routes for cards referenced by a message at or below `leftSequence`, answer `ROOM_LEFT` for other methods on such a card and `ROOM_NOT_FOUND` for every method on other cards, keep `room` routes closed; verify database tests that a retained card loads, a card referenced only later does not, a vote returns `ROOM_LEFT` without running the handler, a `room` route stays closed, and active participants are unaffected
+
+## 7. Integration and docs
+
+- [x] 7.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` and verify all pass
+- [x] 7.2 Walk through the end-to-end flow manually (create unnamed group, rename, add, remove while the removed user has the room open, check the removed user's read-only history, load a poll card in it and see a vote rejected, archive and restore it, add them back, leave as the last member) and verify each step matches the specs
+- [x] 7.3 List the `abinest/docs` pages for rooms and groups that need updates (optional names, equal participants, leaving with retained history, archiving, system messages, `includeHidden`) and the plugin developer pages on route scopes (former group members on `embed` and `room` routes) in the PR description, or update them if the docs repo is available

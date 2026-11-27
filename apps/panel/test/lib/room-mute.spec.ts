@@ -47,6 +47,7 @@ function directory(): Directory {
         unreadCount: 1,
         lastReadSequence: 0,
         mutedAt: null,
+        leftAt: null,
         otherUser: {
           id: "u2",
           email: "b@example.com",

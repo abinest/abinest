@@ -173,9 +173,9 @@ describeDb("private chat PostgreSQL flows", () => {
     expect(
       privateRoomsOf(directoryA).some((room) => room.id === opened.id && room.hiddenAt === null),
     ).toBe(true);
-    expect(
-      privateRoomsOf(directoryC).some((room) => room.id === opened.id && room.hiddenAt !== null),
-    ).toBe(true);
+    expect(privateRoomsOf(directoryC).some((room) => room.id === opened.id)).toBe(false);
+    const withHidden = await rooms.directory(userC.id, { includeHidden: true });
+    expect(privateRoomsOf(withHidden).some((room) => room.id === opened.id)).toBe(false);
     expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith([userA.id], opened.id);
 
     realtime.emitDirectoryChanged.mockClear();

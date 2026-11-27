@@ -89,7 +89,7 @@ export class MentionNotifier {
     const hasEveryone = mentionRows.some((row) => row.kind === "EVERYONE");
     if (hasEveryone) {
       const participants = await this.prisma.roomParticipant.findMany({
-        where: { roomId },
+        where: { roomId, leftAt: null },
         select: { userId: true },
       });
       for (const row of participants) {

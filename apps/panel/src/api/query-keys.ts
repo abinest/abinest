@@ -49,6 +49,8 @@ export const queryKeys = {
     room: (roomId: string) => ["commands", roomId] as const,
   },
   directory: ["directory"] as const,
+  /** Prefixed by `directory`, so invalidating or patching that key reaches both variants. */
+  directoryWithHidden: ["directory", "with-hidden"] as const,
   search: {
     grouped: (q: string) => ["search", "grouped", q] as const,
   },

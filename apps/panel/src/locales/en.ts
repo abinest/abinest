@@ -304,6 +304,10 @@ export default {
     empty: "No rooms yet.",
     direct: "Direct",
     addDirect: "New chat",
+    archiveGroup: "Archive {name}",
+    restoreGroup: "Restore {name}",
+    groupArchived: "Group archived.",
+    groupRestored: "Group restored.",
     privateOpened: "Private chat opened.",
     addWorkspace: "Add workspace",
     addRoom: "Add room",
@@ -364,8 +368,6 @@ export default {
     participantRemoved: "Person removed.",
     leaveGroup: "Leave group",
     leaveGroupConfirm: "Leave this group?",
-    leaveGroupLastConfirm:
-      "You are the last member. Leaving deletes this group, its messages, and its files.",
     leftGroup: "You left the group.",
     system: {
       GROUP_CREATED: "{actor} created the group",

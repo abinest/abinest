@@ -41,6 +41,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
+import { roomsApi } from "@/api/rooms.api";
 import { workspacesApi } from "@/api/workspaces.api";
 import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
 import DirectoryCreateDialog from "@/components/layout/DirectoryCreateDialog.vue";
@@ -66,7 +67,7 @@ const router = useRouter();
 const message = useMessage();
 const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
-const directoryQuery = useDirectoryQuery();
+const directoryQuery = useDirectoryQuery(() => props.showArchived);
 
 const expanded = ref(new Set<string>());
 const seeded = ref(false);
@@ -90,8 +91,42 @@ const sortables: Sortable[] = [];
 const directory = computed(() => directoryQuery.data.value);
 
 const directRooms = computed(() =>
-  (directory.value?.directRooms ?? []).filter((room) => room.hiddenAt === null),
+  (directory.value?.directRooms ?? []).filter(
+    (room) => room.hiddenAt === null || (props.showArchived && room.kind === "GROUP"),
+  ),
 );
+
+const hideError = ref<string | null>(null);
+
+const hideMutation = useMutation({
+  mutationFn: (input: { roomId: string; hidden: boolean }) =>
+    roomsApi.markHidden(input.roomId, { hidden: input.hidden }),
+  onSuccess: async (room, input) => {
+    queryClient.setQueryData(queryKeys.rooms.detail(room.id), room);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.directory });
+    message.success(t(input.hidden ? "directory.groupArchived" : "directory.groupRestored"));
+  },
+  onError: (error: unknown) => {
+    hideError.value = messageFor(error);
+  },
+});
+
+function isHiding(roomId: string): boolean {
+  return hideMutation.isPending.value && hideMutation.variables.value?.roomId === roomId;
+}
+
+function toggleArchived(room: DirectoryDirectRoom): void {
+  if (hideMutation.isPending.value) {
+    return;
+  }
+  hideError.value = null;
+  hideMutation.mutate({ roomId: room.id, hidden: room.hiddenAt === null });
+}
+
+function archiveLabel(room: DirectoryDirectRoom): string {
+  const key = room.hiddenAt === null ? "directory.archiveGroup" : "directory.restoreGroup";
+  return t(key, { name: directLabel(room) });
+}
 
 const showProjectsEmptyHint = computed(
   () =>
@@ -770,7 +805,10 @@ function roomCurrent(roomId: string): "page" | undefined {
             v-for="room in directRooms"
             :key="room.id"
             class="directory-private-entry"
-            :class="{ 'directory-leaf--active': isActive(room.id) }"
+            :class="{
+              'directory-leaf--active': isActive(room.id),
+              'directory-private-entry--archived': room.hiddenAt !== null,
+            }"
           >
             <PersonHotspot
               v-if="room.kind === 'PRIVATE'"
@@ -813,8 +851,28 @@ function roomCurrent(roomId: string): "page" | undefined {
                 />
               </NFlex>
             </NButton>
+            <NButton
+              v-if="room.leftAt !== null"
+              quaternary
+              circle
+              size="tiny"
+              class="directory-group-archive"
+              :title="archiveLabel(room)"
+              :aria-label="archiveLabel(room)"
+              :loading="isHiding(room.id)"
+              :disabled="hideMutation.isPending.value"
+              @click="toggleArchived(room)"
+            >
+              <template #icon>
+                <NIcon
+                  :size="14"
+                  :component="room.hiddenAt === null ? ArchiveIcon : ArchiveRestoreIcon"
+                />
+              </template>
+            </NButton>
           </div>
         </div>
+        <NText v-if="hideError" class="directory-hide-error" type="error">{{ hideError }}</NText>
       </section>
     </template>
 
@@ -1071,6 +1129,21 @@ function roomCurrent(roomId: string): "page" | undefined {
   min-width: 0;
   padding-inline: 4px 0;
   border-radius: 3px;
+}
+
+.directory-private-entry--archived > .directory-private-face,
+.directory-private-entry--archived > .directory-private-button {
+  opacity: 0.65;
+}
+
+.directory-group-archive {
+  flex: 0 0 auto;
+  margin-inline-end: 4px;
+}
+
+.directory-hide-error {
+  padding-inline: 12px;
+  font-size: 12px;
 }
 
 .directory-private-face {

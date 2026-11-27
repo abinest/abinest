@@ -16,7 +16,13 @@ import { type Prisma } from "../generated/prisma/client";
 import { PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
-import { loadVisibleRoom, type VisibleRoom } from "../rooms/room-access";
+import {
+  departureOf,
+  loadReadableRoom,
+  loadVisibleRoom,
+  loadWritableRoom,
+  type VisibleRoom,
+} from "../rooms/room-access";
 import { countUnreadByRoom } from "../rooms/room-unread";
 import { messageAuthorSelect } from "../rooms/rooms.mapper";
 
@@ -64,9 +70,11 @@ export class MessagesService {
   ) {}
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
-    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    const room = await loadReadableRoom(this.prisma, userId, roomId);
+    const departure = departureOf(room.participant);
     const where: Prisma.MessageWhereInput = {
       roomId: room.id,
+      ...(departure ? { sequence: { lte: departure.leftSequence } } : {}),
       ...(room.kind === "ANNOUNCEMENT" ? { parentId: null } : {}),
     };
     const rows = await this.prisma.message.findMany({
@@ -90,7 +98,7 @@ export class MessagesService {
     roomId: string,
     input: CreateMessageInput,
   ): Promise<Message> {
-    const room = await loadVisibleRoom(this.prisma, author.userId, roomId);
+    const room = await loadWritableRoom(this.prisma, author.userId, roomId);
     if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, {
         detail: "Archived rooms do not accept new messages.",
@@ -184,7 +192,11 @@ export class MessagesService {
     if (!row) {
       throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
     }
-    const room = await loadVisibleRoom(this.prisma, userId, row.roomId);
+    const room = await loadReadableRoom(this.prisma, userId, row.roomId);
+    const departure = departureOf(room.participant);
+    if (departure && row.sequence > departure.leftSequence) {
+      throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
+    }
     return toMessage(row, room.kind, await this.embedsFor([row]));
   }
 
@@ -206,7 +218,7 @@ export class MessagesService {
       throw new AppException(ErrorCode.MESSAGE_NOT_FOUND, { detail: "Message not found." });
     }
 
-    const room = await loadVisibleRoom(this.prisma, userId, existing.roomId);
+    const room = await loadWritableRoom(this.prisma, userId, existing.roomId);
     if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, {
         detail: "Archived rooms do not accept message edits.",
@@ -500,7 +512,7 @@ export class MessagesService {
     roomId: string,
   ): Promise<string[]> {
     const rows = await tx.roomParticipant.findMany({
-      where: { roomId },
+      where: { roomId, leftAt: null },
       select: { userId: true },
     });
     return rows.map((row) => row.userId);
@@ -676,7 +688,7 @@ export class MessagesService {
       });
     }
     return this.prisma.roomParticipant.findMany({
-      where: { roomId: room.id },
+      where: { roomId: room.id, leftAt: null },
       select: { userId: true, lastReadSequence: true },
     });
   }

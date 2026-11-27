@@ -5,6 +5,7 @@ import {
   ErrorCode,
   extractInlineTokens,
   type MessageEmbed,
+  serializeInlineToken,
 } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
@@ -107,6 +108,20 @@ export class PluginEmbedsService {
       throw new AppException(ErrorCode.EMBED_NOT_FOUND, { detail: "Embed not found." });
     }
     return { id: embed.id, kind: embed.kind, ref: embed.ref, roomId: embed.roomId };
+  }
+
+  async isReferencedUpTo(roomId: string, embedId: string, maxSequence: number): Promise<boolean> {
+    const candidates = await this.prisma.message.findMany({
+      where: {
+        roomId,
+        // A rename message keeps the new name as its body, and tokens there never become cards.
+        kind: "USER",
+        sequence: { lte: maxSequence },
+        body: { contains: serializeInlineToken("plugin", embedId) },
+      },
+      select: { body: true },
+    });
+    return candidates.some((message) => pluginEmbedIds(message.body).includes(embedId));
   }
 
   /**

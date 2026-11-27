@@ -1,0 +1,22 @@
+meta {
+  name: Get with hidden groups
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/directory?includeHidden=true
+  body: none
+  auth: none
+}
+
+tests {
+  test("adds hidden groups but never a hidden private room", function () {
+    expect(res.getStatus()).to.equal(200);
+    res.getBody().directRooms.forEach(function (room) {
+      if (room.kind === "PRIVATE") {
+        expect(room.hiddenAt).to.equal(null);
+      }
+    });
+  });
+}

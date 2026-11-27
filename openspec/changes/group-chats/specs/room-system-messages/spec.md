@@ -60,12 +60,12 @@ A `GROUP_RENAMED` message MUST store the new stored name in `body`, or an empty 
 - **WHEN** Ada clears the name of group `Sprint`
 - **THEN** the `GROUP_RENAMED` message body is empty
 
-### Requirement: The last leave writes no system message
-When the last remaining participant leaves a group, the group is deleted and the system MUST NOT write a `PARTICIPANT_LEFT` message for that leave.
+### Requirement: The last leave also writes a system message
+When the last active participant leaves a group, the system MUST write the `PARTICIPANT_LEFT` message like any other leave, so that person's history ends with their own departure.
 
 #### Scenario: Last person leaves
-- **WHEN** the only remaining participant leaves a group
-- **THEN** the room and its messages are deleted and no new message is written
+- **WHEN** the only active participant leaves a group
+- **THEN** a `PARTICIPANT_LEFT` message is written and the room remains
 
 ### Requirement: System messages count toward unread and do not notify
 System messages MUST follow the existing unread rule: they count for every participant except their author. They MUST emit the existing `message.created` and personal unread events after commit. They MUST NOT create a `Notification` row, a mention, or an email.

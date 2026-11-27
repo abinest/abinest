@@ -17,8 +17,10 @@ import { http } from "./http";
 
 /** Room directory and room detail. Responses are checked against the shared contracts. */
 export const roomsApi = {
-  async directory(): Promise<Directory> {
-    const { data } = await http.get<unknown>("/directory");
+  async directory(includeHidden = false): Promise<Directory> {
+    const { data } = await http.get<unknown>("/directory", {
+      params: includeHidden ? { includeHidden: "true" } : undefined,
+    });
     return directorySchema.parse(data);
   },
 

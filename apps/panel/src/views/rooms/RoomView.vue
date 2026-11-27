@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Directory, type MessageAuthor } from "@abinest/contracts";
+import { type MessageAuthor } from "@abinest/contracts";
 import { BellIcon, BellOffIcon } from "@lucide/vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NIcon, NPopconfirm, NText, useMessage } from "naive-ui";
@@ -19,7 +19,8 @@ import ThreadDetail from "@/components/rooms/ThreadDetail.vue";
 import ThreadList from "@/components/rooms/ThreadList.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
-import { unsubscribeRoom } from "@/composables/useRealtimeSocket";
+import { subscribeRoom, unsubscribeRoom } from "@/composables/useRealtimeSocket";
+import { patchDirectories } from "@/lib/directory-cache";
 import { normalizeError } from "@/lib/problem-detail";
 import { applyRoomMute } from "@/lib/room-mute";
 import PluginSlot from "@/plugins/panel-plugins/PluginSlot.vue";
@@ -79,6 +80,21 @@ watch(
   { immediate: true },
 );
 
+const isLeft = computed(() => room.value?.leftAt != null);
+
+watch(
+  () => (room.value ? { id: room.value.id, left: isLeft.value } : null),
+  (current, previous) => {
+    if (!current || previous?.id !== current.id || previous.left === current.left) {
+      return;
+    }
+    void (current.left ? unsubscribeRoom(current.id) : subscribeRoom(current.id));
+    // The departure message, or everything posted while away, never arrived live.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.messages(current.id) });
+    void queryClient.invalidateQueries({ queryKey: ["messages"] });
+  },
+);
+
 const headerTitle = computed(() => {
   const current = room.value;
   if (!current) {
@@ -132,9 +148,7 @@ const muteRoom = useMutation({
   onSuccess: (next) => {
     muteError.value = null;
     queryClient.setQueryData(queryKeys.rooms.detail(next.id), next);
-    queryClient.setQueryData<Directory>(queryKeys.directory, (current) =>
-      current ? applyRoomMute(current, next.id, next.mutedAt) : current,
-    );
+    patchDirectories(queryClient, (current) => applyRoomMute(current, next.id, next.mutedAt));
     message.success(next.mutedAt ? t("rooms.muted") : t("rooms.unmuted"));
   },
   onError: (error: unknown) => {
@@ -152,6 +166,9 @@ function toggleMute(): boolean {
   return true;
 }
 const showsRoster = computed(() => {
+  if (isLeft.value) {
+    return false;
+  }
   const kind = room.value?.kind;
   return kind === "GROUP" || kind === "ANNOUNCEMENT" || kind === "CHAT";
 });
@@ -175,7 +192,7 @@ function personLabel(person: MessageAuthor | null): string {
 <template>
   <div class="room-view">
     <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true">
-      <template #actions>
+      <template v-if="!isLeft" #actions>
         <NFlex align="center" :size="8" :wrap="false">
           <PluginSlot
             name="room.header.actions"
@@ -220,7 +237,7 @@ function personLabel(person: MessageAuthor | null): string {
       v-if="showRoom && isStream && !focusError"
       class="room-view-stream"
       :room-id="roomId"
-      :read-only="isArchived"
+      :read-only="isArchived || isLeft"
       :focus-message-id="focusMessageId"
       :mentions-enabled="mentionsEnabled"
       :commands-enabled="commandsEnabled"

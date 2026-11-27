@@ -306,6 +306,10 @@ const tr: MessageSchema = {
     empty: "Henüz oda yok.",
     direct: "Direkt",
     addDirect: "Yeni sohbet",
+    archiveGroup: "{name} grubunu arşivle",
+    restoreGroup: "{name} grubunu arşivden çıkar",
+    groupArchived: "Grup arşivlendi.",
+    groupRestored: "Grup arşivden çıkarıldı.",
     privateOpened: "Özel sohbet açıldı.",
     addWorkspace: "Çalışma alanı ekle",
     addRoom: "Oda ekle",
@@ -366,7 +370,6 @@ const tr: MessageSchema = {
     participantRemoved: "Kişi çıkarıldı.",
     leaveGroup: "Gruptan ayrıl",
     leaveGroupConfirm: "Bu gruptan ayrılmak istiyor musun?",
-    leaveGroupLastConfirm: "Son üye sensin. Ayrılırsan grup, mesajları ve dosyaları silinir.",
     leftGroup: "Gruptan ayrıldın.",
     system: {
       GROUP_CREATED: "{actor} grubu oluşturdu",

@@ -16,6 +16,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
 import { AddRoomParticipantDto } from "./dto/add-room-participant.dto";
 import { CreateGroupRoomDto } from "./dto/create-group-room.dto";
+import { DirectoryQueryDto } from "./dto/directory-query.dto";
 import { HideRoomDto } from "./dto/hide-room.dto";
 import { ListMentionCandidatesDto } from "./dto/list-mention-candidates.dto";
 import { MuteRoomDto } from "./dto/mute-room.dto";
@@ -28,8 +29,8 @@ export class RoomsController {
   constructor(private readonly rooms: RoomsService) {}
 
   @Get("directory")
-  directory(@CurrentUser() user: AuthUser) {
-    return this.rooms.directory(user.userId);
+  directory(@CurrentUser() user: AuthUser, @Query() query: DirectoryQueryDto) {
+    return this.rooms.directory(user.userId, query);
   }
 
   @Put("rooms/private/:userId")

@@ -8,15 +8,20 @@ import { type Component, defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
+import MentionInbox from "@/components/layout/MentionInbox.vue";
 import NewGroupDialog from "@/components/layout/NewGroupDialog.vue";
+import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
 import RoomRosterDrawer from "@/components/rooms/RoomRosterDrawer.vue";
 import SystemMessageRow from "@/components/rooms/SystemMessageRow.vue";
+import { useShellSearch } from "@/composables/useShellSearch";
+import { patchDirectories } from "@/lib/directory-cache";
+import { applyRoomMute } from "@/lib/room-mute";
 import { i18n } from "@/plugins/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import RoomView from "@/views/rooms/RoomView.vue";
 
-const socket = vi.hoisted(() => ({ unsubscribeRoom: vi.fn() }));
+const socket = vi.hoisted(() => ({ subscribeRoom: vi.fn(), unsubscribeRoom: vi.fn() }));
 const rooms = vi.hoisted(() => ({
   get: vi.fn(),
   directory: vi.fn(),
@@ -25,7 +30,10 @@ const rooms = vi.hoisted(() => ({
   addParticipant: vi.fn(),
   removeParticipant: vi.fn(),
   markRead: vi.fn(),
+  markHidden: vi.fn(),
 }));
+const inbox = vi.hoisted(() => ({ list: vi.fn() }));
+const search = vi.hoisted(() => ({ search: vi.fn() }));
 const messages = vi.hoisted(() => ({ list: vi.fn() }));
 const people = vi.hoisted(() => ({ search: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -40,6 +48,8 @@ vi.mock("@/composables/useNotificationNavError", () => ({
 }));
 vi.mock("@/api/messages.api", () => ({ messagesApi: messages }));
 vi.mock("@/api/people.api", () => ({ peopleApi: people }));
+vi.mock("@/api/notifications.api", () => ({ notificationsApi: inbox }));
+vi.mock("@/api/search.api", () => ({ searchApi: search }));
 vi.mock("@/router", () => ({ isRoomRouteName: () => false }));
 vi.mock("naive-ui", async (original) => ({
   ...(await original<object>()),
@@ -74,6 +84,7 @@ function groupRoom(overrides: Partial<Room> = {}): Room {
     lastReadSequence: 0,
     lastMessageSequence: 0,
     mutedAt: null,
+    leftAt: null,
     otherUser: null,
     participants: [ada, bora, cem].map(({ id, ...person }) => ({ userId: id, ...person })),
     createdAt: stamp,
@@ -186,6 +197,7 @@ describe("Direct section", () => {
       unreadCount: 0,
       lastReadSequence: 0,
       mutedAt: null,
+      leftAt: null,
     };
     const directory: Directory = {
       projects: [],
@@ -328,7 +340,7 @@ describe("group roster drawer", () => {
     expect(rooms.addParticipant).toHaveBeenCalledWith("group-1", "deniz");
   });
 
-  it("leaves after confirmation and navigates away", async () => {
+  it("leaves after confirmation and stays on the group", async () => {
     rooms.removeParticipant.mockResolvedValue(undefined);
     await mountInApp(RoomRosterDrawer, { room: groupRoom(), show: true });
 
@@ -337,18 +349,8 @@ describe("group roster drawer", () => {
     await confirm();
 
     expect(rooms.removeParticipant).toHaveBeenCalledWith("group-1", "ada");
-    expect(router.currentRoute.value.name).toBe("dashboard");
-  });
-
-  it("warns the last participant that leaving deletes the group", async () => {
-    await mountInApp(RoomRosterDrawer, {
-      room: groupRoom({ participants: [{ userId: "ada", ...author("ada", "Ada") }] }),
-      show: true,
-    });
-
-    await click(".room-roster-leave");
-
-    expect(body().text()).toContain(t("rooms.leaveGroupLastConfirm"));
+    expect(router.currentRoute.value.fullPath).toBe("/rooms/group-1");
+    expect(toast.success).toHaveBeenCalledWith(t("rooms.leftGroup"));
   });
 
   it("clears a custom name with null", async () => {
@@ -475,5 +477,211 @@ describe("open room after a refetch", () => {
     expect(view.text()).toContain("Sprint");
     expect(view.find("message-stream-stub").exists()).toBe(true);
     expect(socket.unsubscribeRoom).not.toHaveBeenCalled();
+  });
+});
+
+describe("a group the caller has left", () => {
+  const leftRoom = () =>
+    groupRoom({ name: "Sprint", leftAt: stamp, participants: [], lastReadSequence: 4 });
+
+  const roomStubs = { MessageStream: true, PluginSlot: true, RoomRosterDrawer: true };
+
+  async function openRoom(first: Room): Promise<VueWrapper> {
+    rooms.get.mockResolvedValueOnce(first);
+    return mountInApp(RoomView, {}, roomStubs);
+  }
+
+  async function becomes(next: Room): Promise<void> {
+    rooms.get.mockResolvedValue(next);
+    await queryClient.invalidateQueries({ queryKey: ["rooms", "group-1"], exact: true });
+    await settle();
+  }
+
+  const readOnly = (view: VueWrapper) =>
+    view.get("message-stream-stub").attributes("readonly") === "true";
+
+  it("opens read-only without room controls", async () => {
+    const view = await openRoom(leftRoom());
+
+    expect(readOnly(view)).toBe(true);
+    expect(view.find(".room-header-people").exists()).toBe(false);
+    expect(view.find(`button[aria-label="${t("rooms.mute")}"]`).exists()).toBe(false);
+    expect(view.find("plugin-slot-stub").exists()).toBe(false);
+    expect(view.text()).not.toContain(t("rooms.archived"));
+  });
+
+  it("shows the archived tag once the left group is archived", async () => {
+    const view = await openRoom({ ...leftRoom(), hiddenAt: stamp });
+
+    expect(view.get(".room-header").text()).toContain(t("rooms.archived"));
+  });
+
+  it("turns read-only and reloads messages when removed while viewing", async () => {
+    const view = await openRoom(groupRoom({ name: "Sprint" }));
+    expect(readOnly(view)).toBe(false);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    await becomes(leftRoom());
+
+    expect(readOnly(view)).toBe(true);
+    expect(socket.unsubscribeRoom).toHaveBeenCalledWith("group-1");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["rooms", "group-1", "messages"] });
+  });
+
+  it("restores the composer and resubscribes when added back", async () => {
+    const view = await openRoom(leftRoom());
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    await becomes(groupRoom({ name: "Sprint" }));
+
+    expect(readOnly(view)).toBe(false);
+    expect(socket.subscribeRoom).toHaveBeenCalledWith("group-1");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["rooms", "group-1", "messages"] });
+  });
+});
+
+describe("archiving left groups", () => {
+  const cursor = {
+    lastReadAt: null,
+    unreadCount: 0,
+    lastReadSequence: 0,
+    mutedAt: null,
+    participants: [],
+  };
+
+  function group(id: string, name: string, leftAt: string | null, hiddenAt: string | null = null) {
+    return {
+      id,
+      kind: "GROUP" as const,
+      name,
+      customName: leftAt ? null : name,
+      slug: "group",
+      ...cursor,
+      leftAt,
+      hiddenAt,
+    };
+  }
+
+  const directory: Directory = {
+    projects: [],
+    directRooms: [
+      group("g-active", "Active", null),
+      group("g-left", "Left", stamp),
+      group("g-archived", "Old", stamp, stamp),
+    ],
+  };
+
+  async function tree(showArchived: boolean): Promise<VueWrapper> {
+    rooms.directory.mockResolvedValue(directory);
+    return mountInApp(DirectoryTree, { showArchived }, { DirectPrivateSearch: true });
+  }
+
+  const rows = (view: VueWrapper) => view.findAll(".directory-private-entry");
+
+  it("hides archived groups and does not ask for them while the control is off", async () => {
+    const view = await tree(false);
+
+    expect(rooms.directory).toHaveBeenCalledWith(false);
+    expect(rows(view).map((row) => row.text())).toEqual(["Active", "Left"]);
+  });
+
+  it("asks for hidden groups and dims them while the control is on", async () => {
+    const view = await tree(true);
+
+    expect(rooms.directory).toHaveBeenCalledWith(true);
+    expect(rows(view).map((row) => row.text())).toEqual(["Active", "Left", "Old"]);
+    expect(rows(view)[2]?.classes()).toContain("directory-private-entry--archived");
+    expect(rows(view)[1]?.classes()).not.toContain("directory-private-entry--archived");
+  });
+
+  it("offers archive or restore on left groups only", async () => {
+    const view = await tree(true);
+
+    const labels = rows(view).map((row) => {
+      const control = row.find(".directory-group-archive");
+      return control.exists() ? control.attributes("aria-label") : null;
+    });
+
+    expect(labels).toEqual([
+      null,
+      t("directory.archiveGroup", { name: "Left" }),
+      t("directory.restoreGroup", { name: "Old" }),
+    ]);
+  });
+
+  it("sends the new hidden state", async () => {
+    rooms.markHidden.mockResolvedValue(groupRoom({ id: "g-left" }));
+    const view = await tree(true);
+
+    await rows(view)[1]?.get(".directory-group-archive").trigger("click");
+    await settle();
+    await rows(view)[2]?.get(".directory-group-archive").trigger("click");
+    await settle();
+
+    expect(rooms.markHidden.mock.calls).toEqual([
+      ["g-left", { hidden: true }],
+      ["g-archived", { hidden: false }],
+    ]);
+  });
+
+  it("keeps a failed write in the page flow", async () => {
+    rooms.markHidden.mockRejectedValue(new Error("down"));
+    const view = await tree(false);
+
+    await rows(view)[1]?.get(".directory-group-archive").trigger("click");
+    await settle();
+
+    expect(view.get(".directory-hide-error").text()).toBe(t("errors.unknown"));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("patches both cached directory variants", () => {
+    const client = new QueryClient();
+    client.setQueryData(["directory"], directory);
+    client.setQueryData(["directory", "with-hidden"], directory);
+
+    patchDirectories(client, (current) => applyRoomMute(current, "g-left", stamp));
+
+    for (const key of [["directory"], ["directory", "with-hidden"]]) {
+      const cached = client.getQueryData<Directory>(key);
+      expect(cached?.directRooms.find((room) => room.id === "g-left")?.mutedAt).toBe(stamp);
+    }
+  });
+
+  it("loads mention room labels with hidden groups", async () => {
+    inbox.list.mockResolvedValue({ data: [], nextCursor: null, hasMore: false });
+
+    await mountInApp(MentionInbox, {});
+
+    expect(rooms.directory).toHaveBeenCalledWith(true);
+  });
+
+  it("opens an archived group from search without unhiding it", async () => {
+    const empty = { items: [], nextCursor: null };
+    search.search.mockResolvedValue({
+      people: empty,
+      rooms: {
+        items: [{ id: "g-archived", name: "Archived hit", kind: "GROUP", archivedAt: null }],
+        nextCursor: null,
+      },
+      messages: empty,
+      files: empty,
+    });
+    await mountInApp(ShellSpotlightSearch, {});
+    useShellSearch().setOpen(true);
+    await settle();
+    await body().get(".shell-spotlight input").setValue("Archived");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await settle();
+
+    const row = body()
+      .findAll(".shell-spotlight button")
+      .find((node) => node.text().includes("Archived hit"));
+    await row?.trigger("click");
+    await settle();
+
+    expect(router.currentRoute.value.params.roomId).toBe("g-archived");
+    expect(rooms.markHidden).not.toHaveBeenCalled();
+    useShellSearch().setOpen(false);
   });
 });

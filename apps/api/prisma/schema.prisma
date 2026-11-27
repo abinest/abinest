@@ -324,6 +324,11 @@ model RoomParticipant {
   lastReadSequence Int       @default(0)
   hiddenAt         DateTime?
   mutedAt          DateTime?
+  /// Set with leftSequence and nameAtLeave once a group participant leaves or is removed.
+  leftAt           DateTime?
+  /// Last message sequence the departed participant may read.
+  leftSequence     Int?
+  nameAtLeave      String?
   createdAt        DateTime  @default(now())
 
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)

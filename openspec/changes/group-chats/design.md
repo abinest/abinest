@@ -15,14 +15,18 @@ See proposal.md for motivation. Current state that shapes the approach:
 
 **Goals:**
 - One transactional path for every group membership change that also writes its system message.
-- A group display name computed per caller from live participant data, never stored.
+- A group display name computed per caller from live participant data; it is stored only as the frozen `nameAtLeave` of a departed participant.
 - System messages reuse the message timeline, sequence, unread, and realtime machinery without new event types.
+- A departed participant's access fails closed: a code path that does not opt in treats them as outside the group.
 
 **Non-Goals:**
 - Notifications, emails, or mentions for system messages.
 - System messages for workspace or private rooms.
 - Converting a private room into a group.
 - Pagination of very large rosters; the roster stays one list.
+- Message version history. A former participant sees the current content of earlier messages and plugin cards on reload.
+- Deleting groups, removing a left group from one's list, or hiding the gap from a re-added participant.
+- Archiving active groups.
 
 ## Decisions
 
@@ -38,29 +42,57 @@ A separate table would need its own sequence, cursor pagination merge, unread co
 Every group write (create, add, remove, leave, rename) runs in one interactive Prisma transaction that first updates the `Room` row (`updatedAt`, and `lastMessageSequence` when a message follows). That update takes Postgres's row lock through the client API, so concurrent writes to the same group are serialized without `$queryRaw ... FOR UPDATE`.
 
 ```
- leave(caller, room)
+ leave or remove(actor, target)
    tx begin
      UPDATE room SET updatedAt = now()            <- row lock, serializes per room
-     DELETE participant(caller)
-     remaining = COUNT participants(room)
-     if remaining == 0:
-         collect File ids of room messages
-         DELETE room                              <- cascades messages, participants
-         tx commit
-         purge stored objects for collected files (after commit)
-         emit directory.changed -> [caller]
-     else:
-         seq = ++room.lastMessageSequence
-         INSERT message(kind=SYSTEM, PARTICIPANT_LEFT, author=caller, seq)
-         tx commit
-         socketsLeave(user:caller -> room channel)
-         emit directory.changed -> [remaining participants, caller]
-         emit message.created + unread (existing fan-out)
+     require actor active, target active
+     name = display name target sees right now
+     seq = ++room.lastMessageSequence
+     INSERT message(kind=SYSTEM, LEFT | REMOVED, author=actor, seq)
+     UPDATE participant(target)
+        SET leftAt=now(), leftSequence=seq, lastReadSequence=seq,
+            nameAtLeave=name, hiddenAt=null
+   tx commit
+   socketsLeave(user:target -> room channel)      <- before fan-out
+   emit directory.changed -> [active participants, target]
+   emit message.created + unread -> active only
 ```
 
-Add follows the same shape: lock, insert the participant with `lastReadSequence = room.lastMessageSequence` (read under the lock), increment, insert `PARTICIPANT_ADDED`. Reading the sequence under the lock is what guarantees the new participant's unread is exactly 1.
+The target is removed from the channel before the fan-out, so their client does not receive the departure message live. It reloads messages when it sees `leftAt` change.
 
-Alternative considered: a unique partial index or a counter column to stop the last two leaves racing. The row lock already serializes them, and adds no schema.
+Add follows the same shape: lock, read `lastMessageSequence`, then either insert a row or revive a departed one (clear `leftAt`, `leftSequence`, `nameAtLeave`, `hiddenAt`, `mutedAt`) with that value as `lastReadSequence`, and insert `PARTICIPANT_ADDED`. Reading the sequence under the lock is what guarantees the added participant's unread is exactly 1.
+
+Nothing deletes a group, so the last two concurrent leaves need no special case beyond the lock, which gives them distinct cutoffs.
+
+### A departure marks the row instead of deleting it
+`RoomParticipant` gains `leftAt`, `leftSequence`, and `nameAtLeave`. Alternatives: a separate history table (duplicates the unique `(roomId, userId)` relationship and every join), or membership periods (needed only to hide the gap from a re-added person, which is not wanted).
+
+The cutoff is a sequence, not a timestamp: sequences are strictly ordered per room and assigned under the same lock as the departure. `leftAt` orders the former participant's directory entry.
+
+`nameAtLeave` exists because an unnamed group's name is derived from current participants and a stored name can be changed. Without it, either would reveal later activity. It cannot be rebuilt from history: `GROUP_CREATED` records neither the initial members nor the initial name. The slug follows the name, so frozen payloads return base `group`.
+
+### Two access loaders, closed by default
+Today `loadVisibleRoom` answers one question and has many callers. It keeps its signature and now rejects a departed participant. A second loader, used only by read paths (room read, message list and read, replies, attachment content, `GET` plugin embed routes, mark read, hide, mute), also admits a departed participant and returns their `leftSequence`. A caller that was not updated therefore denies access instead of leaking.
+
+Write endpoints translate the departed case into `ROOM_LEFT`; mention and command search, room-scoped plugin routes, and socket subscription keep answering not-found.
+
+Queries that read `RoomParticipant` directly must add `leftAt: null` where they mean active: directory events, unread recipients, roster, derived name, mention validation and candidates, and `@everyone` notification expansion. The search SQL adds `m.sequence <= rp."leftSequence"` for departed rows.
+
+### Departed participants load retained cards through `GET` embed routes
+A message carries only the card token; the card then fetches its data from an `embed` route. Closing every plugin route to departed participants therefore leaves the cards in their history empty. The host admits them on `embed` routes under the rule already used for archived rooms: `GET` passes, other methods are rejected.
+
+The embed belonging to the group is not enough: someone holding the id of a card posted later could read it. The host requires a message with sequence at most `leftSequence` whose body references the card, using the same token rule that decides which embeds a message exposes. The order is retained check first, then method, so a write against a later card answers not-found and does not confirm the card exists. `room` routes name no message, so no cutoff can be applied and they stay closed.
+
+The host trusts a plugin's `GET` handler not to write, as it already does for archived rooms.
+
+Alternatives: pass the departure to the plugin so it can filter (changes the SDK and every plugin, and an unaware plugin still returns everything), or do not load cards at all (no leak, but history loses its cards).
+
+### Archive reuses `hiddenAt`, filtered by the API
+`hiddenAt` is already per participant with an endpoint. It has a second meaning for private rooms: a room opened by one side stays hidden from the other until a message or their own open. So the directory omits hidden direct rooms by default, `includeHidden=true` adds groups only, and a hidden private room never reaches the client. Alternative: a separate `archivedAt` participant column, rejected as a duplicate of an existing field.
+
+Only departed participants may hide a group. This keeps an archived group read-only and avoids messages accumulating in a group the user cannot see.
+
+The panel therefore holds two directory variants. Cache patches for unread, read, and mute apply to both.
 
 ### Display name is derived in the API mapper, per caller
 Alternatives: store a generated name at create, or compute only in the panel.
@@ -84,7 +116,9 @@ The `directRooms` order follows `Room.updatedAt`, which every message bumps. Pri
 - `DirectPrivateSearch.vue` becomes the Direct add surface: people search plus a New group action that opens `NewGroupDialog.vue`.
 - A shared `PeoplePicker.vue` (search, debounce-free stale-response guard, chips) is used by the dialog and the roster add control.
 - `RoomRosterDrawer.vue` gains add, remove, leave, and rename for `GROUP`.
-- The `directory.changed` handler also invalidates the active room's detail query, so a removed participant's room read returns `ROOM_NOT_FOUND` and the existing not-found state renders.
+- The `directory.changed` handler also invalidates the active room's detail query. When `leftAt` changes, the room view reloads messages, toggles read-only, and unsubscribes or resubscribes.
+- Direct rows of left groups carry the archive or restore action; no text marks them as left.
+- Spotlight no longer calls the hidden endpoint. The mention list asks for the directory with `includeHidden=true`.
 - The message stream renders `SystemMessageRow.vue` for `kind === "SYSTEM"`, with locale keys per `systemEvent`.
 - The dialog placeholder applies the same derivation as the API to the selected people, so the name the user sees before creating matches the one they get.
 
@@ -94,12 +128,17 @@ The `directRooms` order follows `Room.updatedAt`, which every message bumps. Pri
 - [A message consumer misses the `SYSTEM` filter] → Each exclusion is a spec scenario with an API test; search SQL adds `m.kind = 'USER'` next to the existing visibility filter.
 - [Directory event volume in large, busy groups] → Same pattern as private rooms; in-flight refetches are shared. Revisit with an order-only event if it shows up in practice.
 - [Concurrent add of the same user] → The `(roomId, userId)` unique constraint still rejects the second insert with `ROOM_PARTICIPANT_EXISTS`, and the lock makes the second request see the first's row.
-- [Deleting the last participant's group purges files outside the transaction] → Same approach as workspace deletion: rows go in the transaction, stored objects are removed after commit, and a failed object delete is logged.
+- [A query forgets `leftAt: null` and leaks activity to a departed participant] → Loaders fail closed; every direct participant query is covered by a spec rule with a test, `@everyone` notification expansion included.
+- [Groups, messages, and files are retained indefinitely, including groups with no active participant] → Accepted product decision. Nobody can be added to such a group, so it stays read-only.
+- [Earlier messages edited later, and plugin cards, show current content to a departed participant] → Accepted; no live events are sent.
+- [A retained card exposes later activity, for example a voter list naming someone added after the departure] → Accepted. The data lives in the plugin and the host does not filter it.
+- [A departed participant still sees a card's write controls] → The host rejects the call with `ROOM_LEFT` and the plugin shows its own error. A read-only hint to renderers would change the panel SDK and is out of scope.
 
 ## Migration Plan
 
 1. Change `schema.prisma`: nullable `Room.name`; drop `RoomParticipant.role` and `RoomParticipantRole`; add `MessageKind`, `MessageSystemEvent`, `Message.kind`, `Message.systemEvent`, `Message.subjectUserId` with relation and index.
 2. Generate one migration with `pnpm --filter @abinest/api db:create-migration -- --name group_chats`. No hand edits and no backfill; existing messages get `USER` from the default.
-3. Ship API, contracts, and panel together: the directory, roster, room, and message contracts change shape.
-4. Rollback means reverting the release and restoring from backup; the dropped `role` column cannot be rebuilt from data.
-5. Update Bruno requests and list the `abinest/docs` pages that need changes in the PR description.
+3. Add nullable `RoomParticipant.leftAt`, `leftSequence`, and `nameAtLeave`, and generate a second migration with the create-only script (`--name group_departures`). The first migration is already applied locally and is not edited. No backfill: existing rows are active.
+4. Ship API, contracts, and panel together: the directory, roster, room, and message contracts change shape.
+5. Rollback means reverting the release and restoring from backup; the dropped `role` column cannot be rebuilt from data.
+6. Update Bruno requests and list the `abinest/docs` pages that need changes in the PR description.

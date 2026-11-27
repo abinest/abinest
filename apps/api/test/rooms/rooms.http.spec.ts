@@ -17,11 +17,11 @@ jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
 }));
 
-describe("rooms HTTP: rename group", () => {
+describe("rooms HTTP", () => {
   let app: INestApplication;
 
   const sessions = { authenticate: jest.fn() };
-  const rooms = { renameGroup: jest.fn() };
+  const rooms = { renameGroup: jest.fn(), directory: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -66,6 +66,33 @@ describe("rooms HTTP: rename group", () => {
       .set("Cookie", "sid=raw")
       .send(body);
   }
+
+  function directory(query: string) {
+    return request(app.getHttpServer() as never)
+      .get(`/api/v1/directory${query}`)
+      .set("Cookie", "sid=raw");
+  }
+
+  it.each([
+    ["", false],
+    ["?includeHidden=false", false],
+    ["?includeHidden=true", true],
+  ])("reads the directory query %j", async (query, includeHidden) => {
+    rooms.directory.mockResolvedValue({ projects: [], directRooms: [] });
+
+    const res = await directory(query);
+
+    expect(res.status).toBe(200);
+    expect(rooms.directory).toHaveBeenCalledWith("u1", { includeHidden });
+  });
+
+  it("rejects an invalid includeHidden with 422", async () => {
+    const res = await directory("?includeHidden=yes");
+
+    expect(res.status).toBe(422);
+    expect((res.body as { code?: string }).code).toBe(ErrorCode.VALIDATION_FAILED);
+    expect(rooms.directory).not.toHaveBeenCalled();
+  });
 
   it("passes the normalized name to the service", async () => {
     const res = await rename({ name: "  " });
