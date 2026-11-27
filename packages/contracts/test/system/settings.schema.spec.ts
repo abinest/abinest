@@ -152,7 +152,7 @@ describe("system settings response runtime", () => {
   const runtime = {
     version: "1.2.3",
     nodeEnv: "production",
-    storageEnabled: false,
+    storageDriver: "fs",
     notificationBackend: "in-process",
     realtimeRedisEnabled: false,
   };
@@ -160,6 +160,27 @@ describe("system settings response runtime", () => {
     settings,
     secretsWritable: false,
     runtime: { ...runtime, ...overrides },
+  });
+
+  it("accepts both storage drivers and nothing else", () => {
+    for (const storageDriver of ["fs", "s3"]) {
+      assert.equal(
+        systemSettingsResponseSchema.safeParse(response({ storageDriver })).success,
+        true,
+        storageDriver,
+      );
+    }
+    for (const overrides of [
+      { storageDriver: "gcs" },
+      { storageDriver: undefined },
+      { storageEnabled: true },
+    ]) {
+      assert.equal(
+        systemSettingsResponseSchema.safeParse(response(overrides)).success,
+        false,
+        JSON.stringify(overrides),
+      );
+    }
   });
 
   it("accepts both notification backends", () => {

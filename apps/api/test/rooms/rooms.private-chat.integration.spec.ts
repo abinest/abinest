@@ -10,6 +10,7 @@ import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.servi
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
+import { type StorageService } from "../../src/storage/storage.types";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -55,7 +56,7 @@ describeDb("private chat PostgreSQL flows", () => {
       {
         messageMentioned: jest.fn().mockResolvedValue(undefined),
       } as never,
-      new MessageFilesService(prisma),
+      new MessageFilesService(prisma, {} as StorageService),
       { emit() {} } as never,
       new MessageCreateGuards(),
       new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),

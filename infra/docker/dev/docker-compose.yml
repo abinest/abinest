@@ -8,6 +8,7 @@
 # Matching apps/api/.env values:
 #   DATABASE_URL="postgresql://abinest:abinest@localhost:5432/abinest?schema=public"
 #   REDIS_URL="redis://localhost:6379"
+#   STORAGE_DRIVER="s3"  (leave unset to store files on the local filesystem)
 #   STORAGE_ENDPOINT="http://localhost:9000"  STORAGE_ACCESS_KEY_ID / SECRET = rustfsadmin
 #   STORAGE_BUCKET="app-uploads"
 #   Mail has no env values: in the panel, Settings > Email, use host localhost and port 1025.
@@ -64,7 +65,7 @@ services:
     volumes:
       - ../../../.data/rustfs:/data
 
-  # Creates the bucket with anonymous read so STORAGE_PUBLIC_URL links work locally, then exits.
+  # Creates the bucket for STORAGE_DRIVER=s3, then exits.
   rustfs-init:
     image: amazon/aws-cli:latest
     depends_on:
@@ -81,7 +82,6 @@ services:
       - |
         until aws s3api list-buckets > /dev/null 2>&1; do sleep 1; done
         aws s3api head-bucket --bucket app-uploads 2> /dev/null || aws s3api create-bucket --bucket app-uploads
-        aws s3api put-bucket-policy --bucket app-uploads --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::app-uploads/*"]}]}'
 
   mailpit:
     image: axllent/mailpit:latest

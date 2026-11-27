@@ -2,11 +2,10 @@
 import { createAnnouncementRootSchema as createThreadRootSchema } from "@abinest/contracts";
 import { XIcon } from "@lucide/vue";
 import { type FormInst, NButton, NForm, NFormItem, NInput, NText } from "naive-ui";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { z } from "zod";
 
-import { ensureFilesAvailable } from "@/api/files.api";
 import AttachmentRail from "@/components/rooms/AttachmentRail.vue";
 import MessageEditBanner from "@/components/rooms/MessageEditBanner.vue";
 import RichMessageField from "@/components/rooms/RichMessageField.vue";
@@ -47,7 +46,6 @@ const optionalBodySchema = z.string().trim().max(4000);
 const { t } = useI18n();
 const formRef = ref<FormInst | null>(null);
 const showValidation = ref(false);
-const filesAvailable = ref(false);
 const pending = usePendingFiles();
 const rules = {
   title: useZodFieldRule(createThreadRootSchema.shape.title, "threadTitle"),
@@ -55,7 +53,7 @@ const rules = {
 };
 
 const isEditing = computed(() => props.editingPreview != null);
-const attachmentsEnabled = computed(() => filesAvailable.value && !isEditing.value);
+const attachmentsEnabled = computed(() => !isEditing.value);
 const uploading = computed(() => pending.files.value.some((file) => file.uploading));
 const canSubmit = computed(() => {
   if (props.busy) {
@@ -85,12 +83,6 @@ const shownError = computed(() => {
   return props.error;
 });
 
-onMounted(() => {
-  void ensureFilesAvailable().then((available) => {
-    filesAvailable.value = available;
-  });
-});
-
 watch(
   () => props.roomId,
   () => {
@@ -102,15 +94,6 @@ watch(
 watch([title, body], () => {
   showValidation.value = false;
 });
-
-watch(
-  () => pending.errorCode.value,
-  (code) => {
-    if (code === "NOT_FOUND") {
-      filesAvailable.value = false;
-    }
-  },
-);
 
 function onFiles(files: File[]): void {
   if (!attachmentsEnabled.value || props.busy || uploading.value) {

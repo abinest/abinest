@@ -35,7 +35,10 @@ const environment = computed(() => [
   {
     key: "storage",
     label: t("systemSettings.about.storage"),
-    value: onOff(props.runtime.storageEnabled),
+    value:
+      props.runtime.storageDriver === "s3"
+        ? t("systemSettings.about.storageS3")
+        : t("systemSettings.about.storageFs"),
   },
   {
     key: "realtime",

@@ -5,7 +5,8 @@
 #   docker compose --env-file infra/docker/compose/.env \
 #     -f infra/docker/compose/docker-compose.yml up -d
 #
-# Optional services. Redis also needs REDIS_URL and MinIO the STORAGE_* vars in .env;
+# Optional services. Redis also needs REDIS_URL, and MinIO needs STORAGE_DRIVER=s3 and the
+# S3 STORAGE_* vars in .env;
 # Mailpit is configured in the panel under Settings > Email (host mailpit, port 1025):
 #   docker compose ... --profile redis --profile minio --profile mail up -d
 #
@@ -44,20 +45,21 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
-      STORAGE_ENABLED: ${STORAGE_ENABLED:-false}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-fs}
+      STORAGE_DIR: ${STORAGE_DIR:-}
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
       STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-}
       STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-}
       STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
-      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
       # Notifications are always on. Set REDIS_URL to deliver them through a queue with retries.
       REDIS_URL: ${REDIS_URL:-}
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
       NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
     volumes:
-      # Registry-installed plugins (default PLUGINS_DIR=/app/data/plugins) survive recreates.
+      # Keeps installed plugins and, with the fs driver, uploaded files across recreates.
+      # A STORAGE_DIR outside /app/data needs its own volume.
       - api-data:/app/data
 
   panel:

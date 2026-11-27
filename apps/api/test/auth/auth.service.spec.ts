@@ -79,7 +79,7 @@ describe("AuthService profile", () => {
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
     );
-    storage.putObject.mockResolvedValue({ key: "k" });
+    storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
   });
 
@@ -336,7 +336,7 @@ describe("AuthService avatar", () => {
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
     );
-    storage.putObject.mockResolvedValue({ key: "k" });
+    storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
     imageProcess.process.mockResolvedValue([
       {
@@ -400,11 +400,7 @@ describe("AuthService avatar", () => {
     });
     storage.getObject.mockResolvedValue({
       body: Readable.from([Buffer.from("webp")]),
-      metadata: {
-        key: "users/user-1/avatar-sm.webp",
-        size: 4,
-        metadata: {},
-      },
+      size: 4,
     });
 
     const result = await service.getAvatar("user-1", "sm");
@@ -432,11 +428,7 @@ describe("AuthService avatar", () => {
     });
     storage.getObject.mockResolvedValue({
       body: Readable.from([Buffer.from("webp")]),
-      metadata: {
-        key: "users/user-2/avatar-thumb.webp",
-        size: 4,
-        metadata: {},
-      },
+      size: 4,
     });
 
     const result = await service.getUserAvatar("user-2", "thumb");
@@ -452,11 +444,7 @@ describe("AuthService avatar", () => {
     });
     storage.getObject.mockResolvedValue({
       body: Readable.from([Buffer.from("webp")]),
-      metadata: {
-        key: "users/user-1/avatar-sm.webp",
-        size: 4,
-        metadata: {},
-      },
+      size: 4,
     });
 
     const result = await service.getUserAvatar("user-1", "sm");
@@ -478,19 +466,6 @@ describe("AuthService avatar", () => {
 
     await expect(service.getUserAvatar("missing", "thumb")).rejects.toMatchObject({
       code: ErrorCode.AVATAR_NOT_FOUND,
-    });
-  });
-
-  it("getUserAvatar fails when storage is unavailable", async () => {
-    const withoutStorage = new AuthService(
-      prisma as unknown as PrismaService,
-      sessions,
-      imageProcess as unknown as ImageProcessService,
-      undefined,
-    );
-
-    await expect(withoutStorage.getUserAvatar("user-1", "thumb")).rejects.toMatchObject({
-      code: ErrorCode.NOT_FOUND,
     });
   });
 

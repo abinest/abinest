@@ -7,7 +7,6 @@ import { AvatarSizeQueryDto } from "../auth/dto/avatar-size-query.dto";
 /**
  * Cookie-authenticated avatar bytes for any user id.
  * Not admin-gated — keep off UsersController (@Roles ADMIN).
- * Available only when STORAGE_ENABLED wires AuthService storage.
  */
 @Controller("users")
 export class UsersAvatarController {

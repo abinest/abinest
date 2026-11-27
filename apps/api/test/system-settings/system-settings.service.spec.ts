@@ -18,11 +18,17 @@ interface Row {
   value: unknown;
 }
 
-function setup(options: { rows?: Row[]; key?: string; redisUrl?: string; upsertError?: Error }) {
+function setup(options: {
+  rows?: Row[];
+  key?: string;
+  redisUrl?: string;
+  storageDriver?: "fs" | "s3";
+  upsertError?: Error;
+}) {
   const config = {
     settingsEncryptionKey: options.key,
     nodeEnv: "production",
-    storageEnabled: true,
+    storageDriver: options.storageDriver ?? "fs",
     redisUrl: options.redisUrl,
     realtimeRedisEnabled: false,
   };
@@ -76,10 +82,16 @@ describe("SystemSettingsService", () => {
     expect(body.runtime).toEqual({
       version: "1.2.3",
       nodeEnv: "production",
-      storageEnabled: true,
+      storageDriver: "fs",
       notificationBackend: "in-process",
       realtimeRedisEnabled: false,
     });
+  });
+
+  it("reports the s3 storage driver", async () => {
+    const { service } = await loaded({ storageDriver: "s3" });
+
+    expect(service.read("1.2.3").runtime.storageDriver).toBe("s3");
   });
 
   it("reports the redis backend when REDIS_URL is set", async () => {

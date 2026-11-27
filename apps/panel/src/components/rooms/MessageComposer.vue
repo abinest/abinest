@@ -2,10 +2,9 @@
 import { createChatMessageSchema, type RoomKind } from "@abinest/contracts";
 import { type PanelComposerActivation } from "@abinest/plugin-sdk-panel";
 import { type FormInst, NButton, NForm, NFormItem, NText } from "naive-ui";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { ensureFilesAvailable } from "@/api/files.api";
 import AttachmentRail from "@/components/rooms/AttachmentRail.vue";
 import MessageEditBanner from "@/components/rooms/MessageEditBanner.vue";
 import { isEmbedTokenId } from "@/components/rooms/messagePluginEmbed";
@@ -65,7 +64,6 @@ const body = defineModel<string>("body", { required: true });
 const { t } = useI18n();
 const formRef = ref<FormInst | null>(null);
 const showValidation = ref(false);
-const filesAvailable = ref(false);
 const pending = usePendingFiles();
 const rules = {
   body: useZodFieldRule(createChatMessageSchema.shape.body, "message"),
@@ -97,7 +95,7 @@ const actionControls = computed<ComposerActionControl[]>(() =>
   })),
 );
 
-const attachmentsEnabled = computed(() => filesAvailable.value && !isEditing.value);
+const attachmentsEnabled = computed(() => !isEditing.value);
 const uploading = computed(() => pending.files.value.some((file) => file.uploading));
 const hasPendingFiles = computed(() => pending.files.value.length > 0);
 
@@ -128,12 +126,6 @@ const shownError = computed(() => {
   return props.error;
 });
 
-onMounted(() => {
-  void ensureFilesAvailable().then((available) => {
-    filesAvailable.value = available;
-  });
-});
-
 watch(
   () => props.roomId,
   () => {
@@ -146,15 +138,6 @@ watch(
 watch([body, () => pending.files.value.length], () => {
   showValidation.value = false;
 });
-
-watch(
-  () => pending.errorCode.value,
-  (code) => {
-    if (code === "NOT_FOUND") {
-      filesAvailable.value = false;
-    }
-  },
-);
 
 function actionKey(entry: ActionEntry): string {
   return `${entry.pluginId}/${entry.action.id}`;

@@ -1,7 +1,7 @@
 import { type Readable } from "node:stream";
 
 import { ErrorCode } from "@abinest/contracts";
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
 import { isUniqueViolation } from "../common/slug";
@@ -32,10 +32,9 @@ type ClaimDb = Prisma.TransactionClient;
 export class MessageFilesService {
   constructor(
     private readonly prisma: PrismaService,
-    @Optional() @Inject(STORAGE_SERVICE) private readonly storage?: StorageService,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
   ) {}
 
-  /** Rejects duplicates and file claims when storage is off. Empty means no attachments. */
   prepareFileIds(fileIds: string[] | undefined): string[] {
     const ids = fileIds ?? [];
     if (ids.length === 0) {
@@ -44,11 +43,6 @@ export class MessageFilesService {
     if (new Set(ids).size !== ids.length) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "Duplicate file ids.",
-      });
-    }
-    if (!this.storage) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "File attachments are unavailable.",
       });
     }
     return ids;
@@ -97,9 +91,6 @@ export class MessageFilesService {
     messageId: string,
     fileId: string,
   ): Promise<AttachmentContentResult> {
-    if (!this.storage) {
-      throw new AppException(ErrorCode.NOT_FOUND, { detail: "File storage is not available." });
-    }
     const message = await this.prisma.message.findUnique({
       where: { id: messageId },
       select: { id: true, roomId: true },
@@ -155,9 +146,6 @@ export class MessageFilesService {
     await this.prisma.file.deleteMany({
       where: { id: { in: files.map((file) => file.id) } },
     });
-    if (!this.storage) {
-      return;
-    }
     await this.storage.deleteObjects(files.map((file) => file.storageKey)).catch(() => undefined);
   }
 

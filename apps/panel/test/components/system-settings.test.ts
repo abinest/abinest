@@ -60,7 +60,7 @@ function response(
     runtime: {
       version: "0.2.0",
       nodeEnv: "production",
-      storageEnabled: true,
+      storageDriver: "fs",
       notificationBackend: "redis",
       realtimeRedisEnabled: false,
       ...extra.runtime,
@@ -499,15 +499,26 @@ describe("notifications to email link", () => {
 
 describe("about tab", () => {
   it("shows the environment read-only, with no inputs or switches", async () => {
-    await open("about", response({}, { runtime: { storageEnabled: true } }));
+    await open("about");
 
     const about = find(".settings-about");
     expect(about.text()).toContain("0.2.0");
     expect(about.text()).toContain("production");
-    expect(about.text()).toContain("Enabled");
+    expect(about.text()).toContain("Disabled");
     expect(about.text()).toContain("Redis queue; failed deliveries are retried.");
     expect(about.findAll("input, textarea, select, [role='switch'], .n-switch")).toHaveLength(0);
     expect(about.text()).not.toContain("Updates");
+  });
+
+  it.each([
+    ["fs", "Local filesystem", "S3-compatible bucket"],
+    ["s3", "S3-compatible bucket", "Local filesystem"],
+  ] as const)("names the %s storage driver", async (storageDriver, shown, hidden) => {
+    await open("about", response({}, { runtime: { storageDriver } }));
+
+    const about = find(".settings-about");
+    expect(about.text()).toContain(shown);
+    expect(about.text()).not.toContain(hidden);
   });
 
   it("describes in-process delivery without mentioning retries", async () => {

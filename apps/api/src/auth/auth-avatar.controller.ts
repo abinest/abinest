@@ -18,7 +18,6 @@ import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
 import { AvatarSizeQueryDto } from "./dto/avatar-size-query.dto";
 
-/** Avatar routes — registered only when STORAGE_ENABLED is true. */
 @Controller("auth/me/avatar")
 export class AuthAvatarController {
   constructor(private readonly auth: AuthService) {}

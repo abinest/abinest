@@ -4,14 +4,27 @@ import { defineComponent, h, ref, type FunctionalComponent } from "vue";
 
 import { globalConfig } from "./helpers";
 
+import { http } from "@/api/http";
 import ThreadComposer from "@/components/rooms/ThreadComposer.vue";
 import { panelSlots } from "@/lib/panel-plugin-registry";
-
-vi.mock("@/api/files.api", () => ({ ensureFilesAvailable: () => Promise.resolve(false) }));
 
 const Icon: FunctionalComponent = () => h("i");
 
 describe("ThreadComposer", () => {
+  it("offers the attach control without asking the API about file routes", async () => {
+    const get = vi.spyOn(http, "get");
+    const wrapper = mount(ThreadComposer, {
+      props: { title: "", body: "", roomId: "r1" },
+      global: globalConfig(),
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(wrapper.find('[aria-label="Attach file"]').exists()).toBe(true);
+    expect(get).not.toHaveBeenCalled();
+    wrapper.unmount();
+    get.mockRestore();
+  });
+
   it("renders no plugin action controls while an action is registered for every room kind", async () => {
     panelSlots.commit(
       "poll",

@@ -57,3 +57,64 @@ describe("AppConfigService.pluginsWatch", () => {
     expect(configWith({ NODE_ENV: "production", PLUGINS_WATCH: "true" }).pluginsWatch).toBe(true);
   });
 });
+
+describe("AppConfigService.storage", () => {
+  const apiRoot = join(__dirname, "../..");
+
+  it("defaults the fs root to data/storage under the api package root", () => {
+    expect(configWith({ STORAGE_DRIVER: "fs" }).storage).toEqual({
+      driver: "fs",
+      dir: join(apiRoot, "data", "storage"),
+    });
+  });
+
+  it("resolves a relative STORAGE_DIR against the working directory", () => {
+    expect(configWith({ STORAGE_DRIVER: "fs", STORAGE_DIR: "files" }).storage).toEqual({
+      driver: "fs",
+      dir: join(process.cwd(), "files"),
+    });
+  });
+
+  it("keeps an absolute STORAGE_DIR", () => {
+    expect(configWith({ STORAGE_DRIVER: "fs", STORAGE_DIR: "/mnt/uploads" }).storage).toEqual({
+      driver: "fs",
+      dir: "/mnt/uploads",
+    });
+  });
+
+  it("returns the connection settings for s3", () => {
+    const config = configWith({
+      STORAGE_DRIVER: "s3",
+      STORAGE_ENDPOINT: "http://localhost:9000",
+      STORAGE_REGION: "eu-central-1",
+      STORAGE_ACCESS_KEY_ID: "access",
+      STORAGE_SECRET_ACCESS_KEY: "secret",
+      STORAGE_BUCKET: "uploads",
+      STORAGE_FORCE_PATH_STYLE: false,
+      STORAGE_DIR: "/ignored",
+    });
+
+    expect(config.storageDriver).toBe("s3");
+    expect(config.storage).toEqual({
+      driver: "s3",
+      endpoint: "http://localhost:9000",
+      region: "eu-central-1",
+      accessKeyId: "access",
+      secretAccessKey: "secret",
+      bucket: "uploads",
+      forcePathStyle: false,
+    });
+  });
+
+  it("lists the names of the set S3 connection variables without their values", () => {
+    expect(configWith({}).setS3VariableNames).toEqual([]);
+    expect(
+      configWith({
+        STORAGE_BUCKET: "uploads",
+        STORAGE_SECRET_ACCESS_KEY: "secret",
+        STORAGE_REGION: "us-east-1",
+        STORAGE_FORCE_PATH_STYLE: true,
+      }).setS3VariableNames,
+    ).toEqual(["STORAGE_BUCKET", "STORAGE_SECRET_ACCESS_KEY"]);
+  });
+});

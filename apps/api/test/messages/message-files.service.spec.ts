@@ -49,7 +49,6 @@ describe("MessageFilesService content", () => {
     prisma as unknown as PrismaService,
     storage as unknown as StorageService,
   );
-  const withoutStorage = new MessageFilesService(prisma as unknown as PrismaService, undefined);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -72,7 +71,7 @@ describe("MessageFilesService content", () => {
     });
     storage.getObject.mockResolvedValue({
       body: Readable.from([Buffer.from("png")]),
-      metadata: { key: "files/file-1", size: 4, contentType: "image/png", metadata: {} },
+      size: 4,
     });
 
     const content = await service.openContent("user-b", "msg-1", "file-1");
@@ -97,7 +96,7 @@ describe("MessageFilesService content", () => {
     });
     storage.getObject.mockResolvedValue({
       body: Readable.from([Buffer.from("pdf")]),
-      metadata: { key: "files/file-2", size: 9, contentType: "application/pdf", metadata: {} },
+      size: 9,
     });
 
     const content = await service.openContent("user-b", "msg-1", "file-2");
@@ -134,13 +133,6 @@ describe("MessageFilesService content", () => {
     await expect(service.openContent("user-b", "msg-1", "file-1")).rejects.toMatchObject({
       code: ErrorCode.FILE_NOT_FOUND,
     });
-  });
-
-  it("returns NOT_FOUND when storage is disabled", async () => {
-    await expect(withoutStorage.openContent("user-b", "msg-1", "file-1")).rejects.toMatchObject({
-      code: ErrorCode.NOT_FOUND,
-    });
-    expect(prisma.message.findUnique).not.toHaveBeenCalled();
   });
 
   it("maps a missing object to FILE_NOT_FOUND", async () => {

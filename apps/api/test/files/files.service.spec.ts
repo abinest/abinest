@@ -71,7 +71,7 @@ describe("FilesService", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    storage.putObject.mockResolvedValue({ key: "files/x" });
+    storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
     prisma.messageAttachment.findUnique.mockResolvedValue(null);
   });
@@ -125,7 +125,7 @@ describe("FilesService", () => {
     prisma.file.findUnique.mockResolvedValue(fileRow());
     storage.getObject.mockResolvedValue({
       body: Readable.from([Buffer.from("png-bytes")]),
-      metadata: { key: "files/file-1", size: 9, contentType: "image/png", metadata: {} },
+      size: 9,
     });
 
     const meta = await service.getMetadata("user-a", "file-1");
