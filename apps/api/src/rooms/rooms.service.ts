@@ -33,7 +33,7 @@ import {
   type VisibleRoom,
   WORKSPACE_ROOM_KINDS,
 } from "./room-access";
-import { writeSystemMessage } from "./room-system-messages";
+import { publishSystemMessage, writeSystemMessage } from "./room-system-messages";
 import { countUnreadByRoom } from "./room-unread";
 import {
   activeParticipantsInclude,
@@ -362,7 +362,7 @@ export class RoomsService {
           return { row: detail, message: createdMessage };
         });
         this.realtime.emitDirectoryChanged([userId, ...input.userIds], row.id);
-        await this.emitSystemMessage(row.id, message);
+        await publishSystemMessage(this.prisma, this.realtime, message);
         return this.toMappedRoom(row, userId);
       } catch (error) {
         if (!isUniqueViolation(error)) {
@@ -405,7 +405,7 @@ export class RoomsService {
         });
         if (result) {
           this.realtime.emitDirectoryChanged(result.participantIds, room.id);
-          await this.emitSystemMessage(room.id, result.message);
+          await publishSystemMessage(this.prisma, this.realtime, result.message);
         }
         return this.get(userId, room.id);
       } catch (error) {
@@ -483,7 +483,7 @@ export class RoomsService {
     }
 
     this.realtime.emitDirectoryChanged(result.participantIds, room.id);
-    await this.emitSystemMessage(room.id, result.message);
+    await publishSystemMessage(this.prisma, this.realtime, result.message);
     return this.get(userId, room.id);
   }
 
@@ -528,7 +528,7 @@ export class RoomsService {
     // Before the fan-out, so the departed user does not receive their own departure live.
     this.realtime.removeUserFromRoom(targetUserId, room.id);
     this.realtime.emitDirectoryChanged([...result.participantIds, targetUserId], room.id);
-    await this.emitSystemMessage(room.id, result.message);
+    await publishSystemMessage(this.prisma, this.realtime, result.message);
   }
 
   async markRead(userId: string, roomId: string, input: MarkRoomReadInput = {}): Promise<Room> {
@@ -837,34 +837,6 @@ export class RoomsService {
     return new AppException(ErrorCode.ROOM_PARTICIPANT_EXISTS, {
       detail: "User is already a participant.",
     });
-  }
-
-  private async emitSystemMessage(roomId: string, message: Message): Promise<void> {
-    this.realtime.emitMessageCreated({
-      type: "message.created",
-      roomId,
-      message,
-      threadId: null,
-      threadLastActivityAt: null,
-    });
-    const recipients = await this.prisma.roomParticipant.findMany({
-      where: { roomId, userId: { not: message.author.id }, leftAt: null },
-      select: { userId: true, lastReadSequence: true },
-    });
-    await Promise.all(
-      recipients.map(async (row) => {
-        const unreadByRoom = await countUnreadByRoom(this.prisma, row.userId, [
-          { roomId, lastReadSequence: row.lastReadSequence },
-        ]);
-        this.realtime.emitToUser(row.userId, {
-          type: "room.unread.updated",
-          roomId,
-          unreadCount: unreadByRoom.get(roomId) ?? 0,
-          lastMessageSequence: message.sequence,
-          mentioned: false,
-        });
-      }),
-    );
   }
 
   private assertGroup(

@@ -1,0 +1,25 @@
+meta {
+  name: Live calls
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/calls/live
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const calls = res.getBody()?.calls;
+  if (res.getStatus() === 200 && calls?.length > 0) {
+    bru.setVar("callId", calls[0].id);
+  }
+}
+
+tests {
+  test("lists the caller's live calls", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().calls).to.be.an("array");
+  });
+}
