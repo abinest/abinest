@@ -58,7 +58,8 @@ model User {
   timesheets        Timesheet[]
   createdJoinTokens JoinToken[]
   roomParticipants  RoomParticipant[]
-  messages          Message[]
+  messages          Message[]         @relation("MessageAuthor")
+  subjectMessages   Message[]         @relation("MessageSubject")
   messageMentions   MessageMention[]
   files             File[]
   preferences       UserPreference[]
@@ -254,11 +255,6 @@ enum RoomKind {
   GROUP
 }
 
-enum RoomParticipantRole {
-  OWNER
-  MEMBER
-}
-
 model Workspace {
   id        String   @id @default(cuid())
   projectId String
@@ -280,7 +276,8 @@ model Workspace {
 model Room {
   id                  String    @id @default(cuid())
   workspaceId         String?
-  name                String
+  /// Null only for a GROUP room without a user-chosen name.
+  name                String?
   slug                String
   kind                RoomKind
   position            Int?
@@ -320,15 +317,14 @@ model File {
 }
 
 model RoomParticipant {
-  id               String              @id @default(cuid())
+  id               String    @id @default(cuid())
   roomId           String
   userId           String
-  role             RoomParticipantRole @default(MEMBER)
   lastReadAt       DateTime?
-  lastReadSequence Int                 @default(0)
+  lastReadSequence Int       @default(0)
   hiddenAt         DateTime?
   mutedAt          DateTime?
-  createdAt        DateTime            @default(now())
+  createdAt        DateTime  @default(now())
 
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -343,21 +339,38 @@ enum MessageMentionKind {
   EVERYONE
 }
 
+enum MessageKind {
+  USER
+  SYSTEM
+}
+
+enum MessageSystemEvent {
+  GROUP_CREATED
+  PARTICIPANT_ADDED
+  PARTICIPANT_REMOVED
+  PARTICIPANT_LEFT
+  GROUP_RENAMED
+}
+
 model Message {
-  id             String    @id @default(cuid())
+  id             String              @id @default(cuid())
   roomId         String
   authorId       String
   parentId       String?
   title          String?
   body           String
+  kind           MessageKind         @default(USER)
+  systemEvent    MessageSystemEvent?
+  subjectUserId  String?
   sequence       Int
   lastActivityAt DateTime
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
   editedAt       DateTime?
 
   room        Room                @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  author      User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author      User                @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  subjectUser User?               @relation("MessageSubject", fields: [subjectUserId], references: [id], onDelete: SetNull)
   parent      Message?            @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies     Message[]           @relation("MessageReplies")
   mentions    MessageMention[]
@@ -368,6 +381,7 @@ model Message {
   @@index([roomId, lastActivityAt])
   @@index([parentId])
   @@index([authorId])
+  @@index([subjectUserId])
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([body(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("messages")

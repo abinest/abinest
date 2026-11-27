@@ -38,4 +38,13 @@ describe("defaultStatusForCode", () => {
   it("maps a missing plugin embed to 404", () => {
     assert.equal(defaultStatusForCode(ErrorCode.EMBED_NOT_FOUND), 404);
   });
+
+  it("maps a missing room participant to 404", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.ROOM_PARTICIPANT_NOT_FOUND), 404);
+  });
+
+  it("has no room role codes", () => {
+    assert.equal("ROOM_LAST_OWNER" in ErrorCode, false);
+    assert.equal("ROOM_INSUFFICIENT_ROLE" in ErrorCode, false);
+  });
 });
