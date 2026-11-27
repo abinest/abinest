@@ -123,8 +123,11 @@ export class MessageFilesService {
     }
   }
 
-  async listStoredForRoom(roomId: string): Promise<StoredFileRef[]> {
-    const rows = await this.prisma.messageAttachment.findMany({
+  async listStoredForRoom(
+    roomId: string,
+    db: ClaimDb | PrismaService = this.prisma,
+  ): Promise<StoredFileRef[]> {
+    const rows = await db.messageAttachment.findMany({
       where: { message: { roomId } },
       select: { file: { select: { id: true, storageKey: true } } },
     });
@@ -140,12 +143,23 @@ export class MessageFilesService {
   }
 
   async purgeStored(files: StoredFileRef[]): Promise<void> {
+    await this.deleteStoredRows(this.prisma, files);
+    await this.deleteStoredObjects(files);
+  }
+
+  async deleteStoredRows(db: ClaimDb | PrismaService, files: StoredFileRef[]): Promise<void> {
     if (files.length === 0) {
       return;
     }
-    await this.prisma.file.deleteMany({
+    await db.file.deleteMany({
       where: { id: { in: files.map((file) => file.id) } },
     });
+  }
+
+  async deleteStoredObjects(files: StoredFileRef[]): Promise<void> {
+    if (files.length === 0) {
+      return;
+    }
     await this.storage.deleteObjects(files.map((file) => file.storageKey)).catch(() => undefined);
   }
 

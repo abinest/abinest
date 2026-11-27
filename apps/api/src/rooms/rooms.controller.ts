@@ -20,6 +20,7 @@ import { HideRoomDto } from "./dto/hide-room.dto";
 import { ListMentionCandidatesDto } from "./dto/list-mention-candidates.dto";
 import { MuteRoomDto } from "./dto/mute-room.dto";
 import { OpenPrivateRoomParamsDto } from "./dto/open-private-room.dto";
+import { RenameGroupRoomDto } from "./dto/rename-group-room.dto";
 import { RoomsService } from "./rooms.service";
 
 @Controller()
@@ -39,6 +40,15 @@ export class RoomsController {
   @Post("rooms/group")
   createGroup(@CurrentUser() user: AuthUser, @Body() dto: CreateGroupRoomDto) {
     return this.rooms.createGroup(user.userId, dto);
+  }
+
+  @Patch("rooms/:id")
+  renameGroup(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() dto: RenameGroupRoomDto,
+  ) {
+    return this.rooms.renameGroup(user.userId, id, dto);
   }
 
   @Get("rooms/:id")

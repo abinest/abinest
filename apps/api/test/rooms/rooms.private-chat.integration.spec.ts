@@ -57,7 +57,11 @@ describeDb("private chat PostgreSQL flows", () => {
       emitMessageUpdated: jest.fn(),
       emitToUser: jest.fn(),
     };
-    rooms = new RoomsService(prisma, realtime as unknown as RealtimePublisher);
+    rooms = new RoomsService(
+      prisma,
+      realtime as unknown as RealtimePublisher,
+      new MessageFilesService(prisma, {} as StorageService),
+    );
     messages = new MessagesService(
       prisma,
       realtime as unknown as RealtimePublisher,
