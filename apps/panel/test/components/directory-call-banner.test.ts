@@ -1,0 +1,185 @@
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent } from "vue";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
+
+import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtures";
+
+import DirectoryCallBanner from "@/components/call/DirectoryCallBanner.vue";
+import { i18n } from "@/plugins/i18n";
+import { useAuthStore } from "@/stores/auth.store";
+import { useCallStore } from "@/stores/call.store";
+
+const api = vi.hoisted(() => ({ live: vi.fn(), start: vi.fn(), accept: vi.fn(), hangUp: vi.fn() }));
+const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn() }));
+
+vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/lib/call-media", async (original) => ({
+  ...(await original<object>()),
+  ...media,
+}));
+vi.mock("naive-ui", async (original) => ({
+  ...(await original<object>()),
+  useMessage: () => toast,
+}));
+
+const t = (key: string, params: Record<string, unknown> = {}) => i18n.global.t(key, params);
+const connection = { url: "ws://x", token: "t" };
+const startedAt = new Date("2026-05-01T10:00:00.000Z");
+
+describe("DirectoryCallBanner", () => {
+  const session = { setMuted: vi.fn(), disconnect: vi.fn() };
+  let router: Router;
+  let wrapper: VueWrapper;
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+    vi.useFakeTimers({ now: startedAt });
+    setActivePinia(createPinia());
+    useAuthStore().setUser({ id: "me" } as never);
+    i18n.global.locale.value = "en";
+    api.live.mockResolvedValue({ calls: [] });
+    media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
+    media.connectCallMedia.mockResolvedValue(session);
+    session.setMuted.mockResolvedValue(undefined);
+    session.disconnect.mockResolvedValue(undefined);
+    const empty = defineComponent({ render: () => null });
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", name: "dashboard", component: empty },
+        { path: "/rooms/:roomId", name: "rooms", component: empty },
+      ],
+    });
+    await router.push("/");
+    wrapper = mount(DirectoryCallBanner, { global: { plugins: [i18n, router] } });
+  });
+
+  afterEach(() => {
+    useCallStore().reset();
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
+  const banner = () => wrapper.find("section");
+  const control = (action: string) => wrapper.get(`[data-action='${action}']`);
+
+  async function holdActive(): Promise<void> {
+    api.accept.mockResolvedValue({
+      call: activeCall("c1", "bora", startedAt.toISOString()),
+      connection,
+    });
+    await useCallStore().accept("c1");
+    await flushPromises();
+  }
+
+  it.each([
+    ["there is no call", () => undefined],
+    ["a call only rings for me", () => useCallStore().apply(ringingForMe("in"))],
+    ["another tab or device holds the call", () => useCallStore().apply(activeCall("elsewhere"))],
+  ])("is absent when %s", async (_label, arrange) => {
+    arrange();
+    await flushPromises();
+
+    expect(banner().exists()).toBe(false);
+  });
+
+  it.each(["en", "tr"] as const)("names the call, person and controls in %s", async (locale) => {
+    i18n.global.locale.value = locale;
+
+    await holdActive();
+
+    expect(banner().attributes("aria-label")).toBe(t("calls.activeCall"));
+    expect(banner().text()).toContain("Bora");
+    expect(wrapper.get(".directory-call-open").attributes("aria-label")).toBe(
+      t("calls.openRoom", { name: "Bora" }),
+    );
+    expect(control("mute").attributes("aria-label")).toBe(t("calls.mute"));
+    expect(control("hang-up").attributes("aria-label")).toBe(t("calls.hangUp"));
+    expect(wrapper.find("[role='status']").exists()).toBe(false);
+  });
+
+  it("shows Calling while the outgoing call rings", async () => {
+    api.start.mockResolvedValue({ call: outgoingCall("c1"), connection });
+
+    await useCallStore().start("room-c1");
+    await flushPromises();
+
+    expect(wrapper.get(".call-identity-status").text()).toBe(t("calls.calling"));
+  });
+
+  it("counts the time since the answer", async () => {
+    await holdActive();
+
+    await vi.advanceTimersByTimeAsync(75_000);
+
+    expect(wrapper.get(".call-identity-status").text()).toBe("1:15");
+  });
+
+  it("opens the call's room, closing the drawer, without touching the call", async () => {
+    await holdActive();
+
+    await wrapper.get(".directory-call-open").trigger("click");
+    await flushPromises();
+
+    expect(router.currentRoute.value.fullPath).toBe("/rooms/room-c1");
+    expect(wrapper.emitted("navigate")).toHaveLength(1);
+    expect(session.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("mutes", async () => {
+    await holdActive();
+
+    await control("mute").trigger("click");
+    await flushPromises();
+
+    expect(session.setMuted).toHaveBeenCalledWith(true);
+    expect(control("mute").attributes("aria-pressed")).toBe("true");
+  });
+
+  it("shows the muted state in words, not only on the button", async () => {
+    await holdActive();
+    expect(wrapper.find(".call-identity-muted").exists()).toBe(false);
+
+    await control("mute").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get(".call-identity-muted").text()).toBe(t("calls.mutedBadge"));
+  });
+
+  it("rings around the face while unanswered and shows the live dot once connected", async () => {
+    api.start.mockResolvedValue({ call: outgoingCall("c1"), connection });
+    await useCallStore().start("room-c1");
+    await flushPromises();
+    expect(wrapper.find(".call-identity-face--ringing").exists()).toBe(true);
+    expect(wrapper.find(".call-identity-live").exists()).toBe(false);
+
+    useCallStore().apply(activeCall("c1", "bora", startedAt.toISOString()));
+    await flushPromises();
+
+    expect(wrapper.find(".call-identity-face--ringing").exists()).toBe(false);
+    expect(wrapper.find(".call-identity-live").exists()).toBe(true);
+  });
+
+  it("hangs up and disappears", async () => {
+    await holdActive();
+    api.hangUp.mockResolvedValue(endedCall("c1", "COMPLETED"));
+
+    await control("hang-up").trigger("click");
+    await flushPromises();
+
+    expect(api.hangUp).toHaveBeenCalledWith("c1");
+    expect(banner().exists()).toBe(false);
+  });
+
+  it("goes away when the other side ends the call", async () => {
+    await holdActive();
+
+    useCallStore().apply(endedCall("c1", "COMPLETED"));
+    await flushPromises();
+
+    expect(banner().exists()).toBe(false);
+  });
+});

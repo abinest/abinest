@@ -1,0 +1,26 @@
+meta {
+  name: Hang up
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/calls/{{callId}}/hangup
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("returns the ended call", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("ENDED");
+  });
+}
+
+docs {
+  Sign in as a participant who joined the call. Repeating it on an ended call changes nothing.
+}

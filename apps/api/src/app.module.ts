@@ -4,6 +4,7 @@ import { EventEmitterModule } from "@nestjs/event-emitter";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
+import { CallsModule } from "./calls/calls.module";
 import { AppConfigModule } from "./config/config.module";
 import { FilesModule } from "./files/files.module";
 import { ImageProcessModule } from "./image-process/image-process.module";
@@ -45,6 +46,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     RoomsModule,
     MessagesModule,
     SearchModule,
+    CallsModule,
     RealtimeModule,
     MailModule,
     NotificationModule,

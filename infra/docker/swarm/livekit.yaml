@@ -1,0 +1,24 @@
+# LiveKit server config for the Swarm stack. It holds no secrets: the stack passes the API keys
+# in LIVEKIT_KEYS and the webhook signing key in LIVEKIT_WEBHOOK_API_KEY. Swarm configs cannot be
+# edited in place: after changing this file, set LIVEKIT_CONFIG_NAME to a new name and redeploy.
+port: 7880
+
+rtc:
+  # Must equal the published host ports: LiveKit tells browsers to connect to these numbers.
+  tcp_port: 7881
+  udp_port: 7882
+  # Advertises the host's public IP, found with STUN. To test on one machine or a LAN, set this to
+  # false and add `node_ip: <address browsers can reach>`.
+  use_external_ip: true
+
+# TURN is off, so browsers need UDP 7882 or TCP 7881 to reach this host. For networks that only
+# allow 443, see https://docs.livekit.io/transport/self-hosting/deployment/ (needs a domain and TLS).
+
+room:
+  # Seconds an unused media room lives. The API ends a call once its media room is gone.
+  empty_timeout: 60
+  departure_timeout: 20
+
+webhook:
+  urls:
+    - http://api:3000/api/v1/calls/livekit/webhook

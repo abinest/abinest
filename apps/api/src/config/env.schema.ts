@@ -13,6 +13,19 @@ function emptyToUndefined(value: unknown): unknown {
   return value === "" || value === undefined ? undefined : value;
 }
 
+// The protocol check rejects `livekit:7880`, which parses as a URL with scheme `livekit:`.
+const liveKitUrl = z.preprocess(
+  emptyToUndefined,
+  z.url({ protocol: /^(https?|wss?)$/ }).optional(),
+);
+
+const LIVEKIT_VARS = [
+  "LIVEKIT_URL",
+  "LIVEKIT_PUBLIC_URL",
+  "LIVEKIT_API_KEY",
+  "LIVEKIT_API_SECRET",
+] as const;
+
 /**
  * Runtime environment schema. Parsed once at boot; the app fails fast on any
  * invalid/missing variable so misconfiguration never reaches request handling.
@@ -73,6 +86,11 @@ export const envSchema = z
     NOTIFICATION_QUEUE_NAME: z.string().min(1).default("notifications"),
     NOTIFICATION_SMS_ENABLED: boolFromEnv("false"),
 
+    LIVEKIT_URL: liveKitUrl,
+    LIVEKIT_PUBLIC_URL: liveKitUrl,
+    LIVEKIT_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    LIVEKIT_API_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+
     // Plugins directory. The default is resolved from the package root in AppConfigService.
     PLUGINS_DIR: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
 
@@ -125,6 +143,18 @@ export const envSchema = z
             code: "custom",
             path: [name],
             message: `${name} is required when STORAGE_DRIVER=s3`,
+          });
+        }
+      }
+    }
+
+    if (LIVEKIT_VARS.some((name) => env[name])) {
+      for (const name of LIVEKIT_VARS) {
+        if (!env[name]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name],
+            message: `${name} is required when any LIVEKIT_* variable is set`,
           });
         }
       }

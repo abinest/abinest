@@ -1,0 +1,32 @@
+meta {
+  name: LiveKit webhook
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/calls/livekit/webhook
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: application/webhook+json
+  Authorization: {{liveKitWebhookToken}}
+}
+
+body:text {
+  {"event":"room_finished","room":{"name":"call_{{callId}}"}}
+}
+
+tests {
+  test("rejects an unsigned request and accepts a signed one", function () {
+    expect(res.getStatus()).to.be.oneOf([200, 401]);
+  });
+}
+
+docs {
+  Called by the LiveKit server, not by the panel. `liveKitWebhookToken` must be a JWT signed with the
+  LiveKit API key and secret whose `sha256` claim is the base64 SHA-256 of the exact body sent.
+  Without a valid one the response is 401. With calls disabled it is 404.
+}

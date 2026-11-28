@@ -1,10 +1,18 @@
 # Docker Swarm stack — application services only.
 # Postgres / Redis / MinIO / mail live in a separate infra stack; attach via EXTERNAL_NETWORK.
 #
-# Usage:
+# Usage (`docker stack` reads the shell environment, not .env, so load the file first; quote any
+# value that contains spaces or shell characters such as & ; |):
 #   cp infra/docker/swarm/.env.example infra/docker/swarm/.env   # fill in values
-#   docker compose --env-file infra/docker/swarm/.env \
-#     -f infra/docker/swarm/stack.yml config | docker stack deploy -c - abinest
+#   set -a; . infra/docker/swarm/.env; set +a
+#   docker stack deploy -c infra/docker/swarm/stack.yml abinest
+#
+# Voice calls need all four LIVEKIT_* vars. LIVEKIT_URL is http://livekit:7880, and
+# LIVEKIT_PUBLIC_URL is the address browsers use, <panel origin>/livekit with ws or wss. Open
+# TCP 7881 and UDP 7882 on the firewall of the node that runs livekit: call audio goes straight
+# to it. The ports bypass the routing mesh, so keep it on one node (LIVEKIT_NODE_CONSTRAINT).
+# Without calls, leave the vars unset and delete the `livekit` service and the `configs` block:
+# livekit exits without keys, so Swarm retries it and leaves it down. The api is not affected.
 #
 # Images must already be built/pushed (see infra/docker/{api,panel}/Dockerfile).
 
@@ -56,6 +64,11 @@ services:
       REDIS_URL: ${REDIS_URL:-}
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
       NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
+      # Voice calls. All four empty: calls are off. A partial set stops the API from booting.
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       # Keep false while replicas=1. If you scale api, set true and migrate out-of-band.
       skip_migration: "false"
     volumes:
@@ -94,6 +107,46 @@ services:
         limits:
           cpus: "0.5"
           memory: 128M
+
+  # Signaling (7880) is reached over the overlay network through the panel's /livekit/ proxy, and
+  # its webhooks go to `api` on that network.
+  livekit:
+    image: ${LIVEKIT_IMAGE:-livekit/livekit-server:v1.13.11}
+    command: --config /etc/livekit.yaml
+    networks:
+      - infra
+    ports:
+      - target: 7881
+        published: 7881
+        protocol: tcp
+        mode: host
+      - target: 7882
+        published: 7882
+        protocol: udp
+        mode: host
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+      LIVEKIT_WEBHOOK_API_KEY: ${LIVEKIT_API_KEY:-}
+    configs:
+      - source: livekit
+        target: /etc/livekit.yaml
+    deploy:
+      <<: *deploy_defaults
+      # The old task must release the host ports before the new one can take them.
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: stop-first
+        failure_action: rollback
+      replicas: 1
+      placement:
+        constraints:
+          - ${LIVEKIT_NODE_CONSTRAINT:-node.role == manager}
+
+configs:
+  livekit:
+    name: ${LIVEKIT_CONFIG_NAME:-livekit-config-v1}
+    file: ./livekit.yaml
 
 volumes:
   api-data:

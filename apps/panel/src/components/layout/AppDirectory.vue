@@ -4,6 +4,7 @@ import { NButton, NFlex, NIcon, NText } from "naive-ui";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import DirectoryCallBanner from "@/components/call/DirectoryCallBanner.vue";
 import DirectoryFooter from "@/components/layout/DirectoryFooter.vue";
 import DirectorySearch from "@/components/layout/DirectorySearch.vue";
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
@@ -55,6 +56,7 @@ function toggleArchived(): void {
     <div class="app-directory-tree">
       <DirectoryTree :show-archived="showArchived" @navigate="onNavigate" />
     </div>
+    <DirectoryCallBanner @navigate="onNavigate" />
     <DirectoryFooter @navigate="onNavigate" />
   </NFlex>
 </template>

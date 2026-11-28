@@ -238,3 +238,67 @@ describe("toMessage embeds", () => {
     );
   });
 });
+
+describe("toMessage call summary", () => {
+  const createdAt = new Date("2026-01-02T00:00:00.000Z");
+  const endedAt = new Date("2026-01-02T00:00:30.000Z");
+  const call = {
+    id: "call-1",
+    outcome: "MISSED" as const,
+    callerId: "user-a",
+    answeredAt: null,
+    endedAt,
+  };
+
+  function row(overrides: Partial<Parameters<typeof toMessage>[0]> = {}) {
+    return {
+      id: "msg-1",
+      roomId: "room-1",
+      parentId: null,
+      title: null,
+      body: "",
+      sequence: 1,
+      lastActivityAt: createdAt,
+      createdAt,
+      updatedAt: createdAt,
+      editedAt: null,
+      kind: "SYSTEM" as const,
+      systemEvent: "CALL" as const,
+      author: { id: "user-a", email: "a@example.com", name: "Ada", avatarUpdatedAt: null },
+      ...overrides,
+    };
+  }
+
+  it("maps the ended call without any other call column", () => {
+    const stored = { ...call, roomId: "room-1", liveRoomId: null };
+
+    const message = toMessage(row({ call: stored }), "PRIVATE");
+
+    expect(message.call).toEqual({
+      id: "call-1",
+      outcome: "MISSED",
+      callerId: "user-a",
+      answeredAt: null,
+      endedAt: endedAt.toISOString(),
+    });
+    expect(messageSchema.safeParse(message).success).toBe(true);
+  });
+
+  it("is null for a user message and a group event", () => {
+    const user = toMessage(
+      row({ kind: "USER", systemEvent: null, body: "bak", call: null }),
+      "PRIVATE",
+    );
+    const group = toMessage(row({ systemEvent: "GROUP_CREATED", call: null }), "GROUP");
+
+    expect(user.call).toBeNull();
+    expect(group.call).toBeNull();
+  });
+
+  it("is null when the call of a CALL message was deleted", () => {
+    const message = toMessage(row({ call: null }), "PRIVATE");
+
+    expect(message.call).toBeNull();
+    expect(messageSchema.safeParse(message).success).toBe(true);
+  });
+});

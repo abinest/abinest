@@ -20,6 +20,7 @@ function chatMessage(overrides: Partial<Message> = {}): Message {
     kind: "USER",
     systemEvent: null,
     subject: null,
+    call: null,
     author: {
       id: "user-a",
       email: "user-a@example.com",

@@ -35,12 +35,13 @@ import {
   loadRoomParticipantUserIds,
   type MentionRowInput,
 } from "./message-mentions";
-import { toMessage } from "./messages.mapper";
+import { messageCallSelect, toMessage } from "./messages.mapper";
 import { type MessageCreateAuthor, type MessageCreatedEvent } from "./messages.types";
 
 const messageWithAuthor = {
   author: { select: messageAuthorSelect },
   subjectUser: { select: messageAuthorSelect },
+  call: { select: messageCallSelect },
   parent: {
     include: {
       author: { select: messageAuthorSelect },

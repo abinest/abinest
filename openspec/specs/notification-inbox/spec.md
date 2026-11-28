@@ -137,7 +137,7 @@ Each unread row MUST show an eye control on the right, with an accessible name i
 - **THEN** the row remains and the dropdown shows the active-locale message for that code
 
 ### Requirement: The row text uses the active locale when the join names are present
-A `project.member_joined` row whose `data` includes non-empty `projectName` and `joinedUserEmail` MUST show one active-locale sentence that includes both values. A row of that type missing either value, and a row of any other type, MUST show the stored `title`. The dropdown row MUST NOT show the stored `body`.
+A `project.member_joined` row whose `data` includes non-empty `projectName` and `joinedUserEmail` MUST show one active-locale sentence that includes both values. A `call.missed` row whose `data` includes non-empty `callerEmail` MUST show one active-locale missed-call sentence that uses `callerName` when it is non-empty and `callerEmail` otherwise. A row of either type missing those values, and a row of any other type, MUST show the stored `title`. The dropdown row MUST NOT show the stored `body`.
 
 #### Scenario: Join sentence follows the locale
 - **WHEN** the active locale is Turkish and a `project.member_joined` row has `projectName` and `joinedUserEmail`
@@ -146,6 +146,14 @@ A `project.member_joined` row whose `data` includes non-empty `projectName` and 
 #### Scenario: Missing names fall back to the stored title
 - **WHEN** a `project.member_joined` row has no `projectName`
 - **THEN** the row shows the stored `title`
+
+#### Scenario: Missed call sentence follows the locale
+- **WHEN** the active locale is Turkish and a `call.missed` row has `callerName` `Ada` and `callerEmail`
+- **THEN** the row shows a Turkish missed-call sentence that includes `Ada`
+
+#### Scenario: Missed call without a name uses the email
+- **WHEN** a `call.missed` row has a null `callerName` and a non-empty `callerEmail`
+- **THEN** the row's sentence uses the email
 
 ### Requirement: The bell shows the unread page count
 The bell MUST show the number of unread notifications on the first unread page that excludes `message.mentioned`. When a further unread page of that same filter exists, the badge MUST show that this page of 10 is full. When that page is empty, the bell MUST show no count. Unread `message.mentioned` rows MUST NOT increase the bell badge.

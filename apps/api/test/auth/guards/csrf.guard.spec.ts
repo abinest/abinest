@@ -1,7 +1,21 @@
 import { ErrorCode } from "@abinest/contracts";
+import { Reflector } from "@nestjs/core";
 
 import { createCsrfToken } from "../../../src/auth/csrf";
+import { SkipCsrf } from "../../../src/auth/decorators/skip-csrf.decorator";
 import { CsrfGuard } from "../../../src/auth/guards/csrf.guard";
+
+class Routes {
+  protected(): void {}
+
+  @SkipCsrf()
+  exempt(): void {}
+}
+
+@SkipCsrf()
+class ExemptController {
+  handle(): void {}
+}
 
 function createContext(partial: {
   method: string;
@@ -10,6 +24,8 @@ function createContext(partial: {
   host?: string;
   csrfCookie?: string;
   csrfHeader?: string;
+  handler?: () => void;
+  controller?: new () => unknown;
 }) {
   const req = {
     method: partial.method,
@@ -22,6 +38,8 @@ function createContext(partial: {
     cookies: partial.csrfCookie ? { csrf: partial.csrfCookie } : {},
   };
   return {
+    getHandler: () => partial.handler ?? Routes.prototype.protected,
+    getClass: () => partial.controller ?? Routes,
     switchToHttp: () => ({
       getRequest: () => req,
     }),
@@ -35,7 +53,35 @@ describe("CsrfGuard", () => {
     corsOrigins: ["http://localhost:5173"],
     isProduction: false,
   };
-  const guard = new CsrfGuard(config as never);
+  const reflector = new Reflector();
+  const guard = new CsrfGuard(config as never, reflector);
+
+  it("lets a decorated POST through without any CSRF token or allowed origin", () => {
+    const bypass = [
+      { handler: Routes.prototype.exempt },
+      { controller: ExemptController, handler: ExemptController.prototype.handle },
+    ];
+
+    for (const route of bypass) {
+      expect(
+        guard.canActivate(
+          createContext({ method: "POST", origin: "https://evil.example", ...route }) as never,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("still requires CSRF on an undecorated route of the same controller", () => {
+    expect(() =>
+      guard.canActivate(
+        createContext({
+          method: "POST",
+          origin: "http://localhost:5173",
+          handler: Routes.prototype.protected,
+        }) as never,
+      ),
+    ).toThrow(expect.objectContaining({ code: ErrorCode.FORBIDDEN }) as Error);
+  });
 
   it("allows GET without a CSRF header", () => {
     expect(guard.canActivate(createContext({ method: "GET" }) as never)).toBe(true);
@@ -88,11 +134,10 @@ describe("CsrfGuard", () => {
 
   it("allows POST from the panel origin when the CORS allowlist is empty in non-prod", () => {
     const token = createCsrfToken(secret);
-    const openGuard = new CsrfGuard({
-      jwtAccessSecret: secret,
-      corsOrigins: [],
-      isProduction: false,
-    } as never);
+    const openGuard = new CsrfGuard(
+      { jwtAccessSecret: secret, corsOrigins: [], isProduction: false } as never,
+      reflector,
+    );
     expect(
       openGuard.canActivate(
         createContext({

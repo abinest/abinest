@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { MESSAGE_MENTIONED_NOTIFICATION_TYPE, type Notification } from "@abinest/contracts";
+import {
+  CALL_MISSED_NOTIFICATION_TYPE,
+  MESSAGE_MENTIONED_NOTIFICATION_TYPE,
+  type Notification,
+} from "@abinest/contracts";
 import { BellIcon, EyeIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { AxiosError } from "axios";
@@ -181,6 +185,16 @@ function rowTitle(row: Notification): string {
     email.length > 0
   ) {
     return t("notifications.memberJoined", { email, project });
+  }
+  const callerEmail = row.data?.callerEmail;
+  if (
+    row.type === CALL_MISSED_NOTIFICATION_TYPE &&
+    typeof callerEmail === "string" &&
+    callerEmail.length > 0
+  ) {
+    const callerName = row.data?.callerName;
+    const name = typeof callerName === "string" && callerName.length > 0 ? callerName : callerEmail;
+    return t("notifications.callMissed", { name });
   }
   return row.title;
 }

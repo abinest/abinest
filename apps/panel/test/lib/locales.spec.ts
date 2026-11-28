@@ -28,4 +28,13 @@ describe("locales", () => {
       assert.ok(code in tr.errors, `tr.errors.${code}`);
     }
   });
+
+  it("every CALL* error code has a message in both locales", () => {
+    const callCodes = errorCodeSchema.options.filter((code) => code.startsWith("CALL"));
+    assert.ok(callCodes.length > 0);
+    for (const code of callCodes) {
+      assert.ok(code in en.errors, `en.errors.${code}`);
+      assert.ok(code in tr.errors, `tr.errors.${code}`);
+    }
+  });
 });
