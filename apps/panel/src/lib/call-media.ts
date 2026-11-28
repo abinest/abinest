@@ -19,11 +19,9 @@ export interface CallMicrophone {
 export type CallConnectionQuality = "excellent" | "good" | "poor" | "lost" | "unknown";
 
 export interface CallMediaSignals {
-  /** User ids of the participants the media server reports as speaking. */
+  // Both sets hold user ids: the API issues each token with the user id as the LiveKit identity.
   speaking: ReadonlySet<string>;
-  /** User ids of remote participants whose microphone is muted. */
   remoteMuted: ReadonlySet<string>;
-  /** This tab's own connection quality. */
   quality: CallConnectionQuality;
   reconnecting: boolean;
 }

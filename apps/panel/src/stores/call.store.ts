@@ -51,7 +51,6 @@ export const useCallStore = defineStore("call", () => {
   // Events and HTTP responses arrive in any order, so an ended call must never come back.
   const ended = shallowReactive(new Map<string, CallView>());
   const endedCalls: ReadonlyMap<string, CallView> = ended;
-  /** True once the live calls have been loaded from the server since sign-in. */
   const synced = ref(false);
   const syncsInFlight = new Set<Set<string>>();
   let session: CallMediaSession | null = null;

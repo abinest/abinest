@@ -431,7 +431,6 @@ describe("CallView", () => {
   });
 
   describe("announcements", () => {
-    /** Every distinct text the live region takes from now on. */
     function recordAnnouncements(): string[] {
       const region = wrapper!.get("[role='status']").element;
       const heard: string[] = [];

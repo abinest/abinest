@@ -1,12 +1,18 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import { useCallViewRoute } from "@/composables/useCallViewRoute";
 import { router } from "@/router";
 import { useAuthStore } from "@/stores/auth.store";
+
+// Compiling the real sign-in pages on first navigation can outlast the test timeout on a busy machine.
+const stub = vi.hoisted(() => ({ default: { render: () => null } }));
+
+vi.mock("@/layouts/AuthLayout.vue", () => stub);
+vi.mock("@/views/auth/LoginView.vue", () => stub);
 
 describe("call route", () => {
   beforeEach(() => {

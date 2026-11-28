@@ -35,7 +35,6 @@ const { elapsed } = useCallElapsed();
 const { endStatus } = useCallEndStatus();
 const { shownCallId } = useCallViewRoute();
 
-// The call view carries its own call, held or ended, so the bar leaves that one to it.
 const onView = computed(() => calls.current !== null && calls.current.id === shownCallId.value);
 
 // While joining, the previous call's end is a step of the switch, not news.

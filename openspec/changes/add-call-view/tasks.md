@@ -55,8 +55,8 @@
 
 ## 8. Verification
 
-- [ ] 8.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel` and verify all pass.
-- [ ] 8.2 Reread the diff and delete every added comment that fails `.claude/rules/comments.md`. Verify that no narrating comments remain in the changed files.
+- [x] 8.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel` and verify all pass.
+- [x] 8.2 Reread the diff and delete every added comment that fails `.claude/rules/comments.md`. Verify that no narrating comments remain in the changed files.
 
 ## 9. Pull request
 

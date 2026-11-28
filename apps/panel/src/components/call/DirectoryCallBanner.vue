@@ -22,7 +22,6 @@ const { shownCallId } = useCallViewRoute();
 const peer = computed(() =>
   calls.current ? calls.otherParticipantOf(calls.current)?.user : undefined,
 );
-// The call view shows the call itself, so the banner steps aside there.
 const visible = computed(() => calls.current !== null && calls.current.id !== shownCallId.value);
 const status = computed(() =>
   calls.phase === "outgoing" ? t("calls.calling") : (elapsed.value ?? ""),
