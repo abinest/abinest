@@ -7,30 +7,30 @@ related_targets: ["src/components/layout/DirectoryTree.vue","src/components/layo
 
 ## Scope
 
-Authenticated shell directory column: wordmark, Spotlight trigger, archive and mention toolbar, project outline, direct and group lists, and account footer. Visitor mode: Operate.
+Authenticated shell directory column: wordmark, Spotlight trigger, archive and mention controls, project outline, direct and group list, and account footer. Visitor mode: Operate.
 
 ## Audience
 
-Project teammates who open rooms many times a day. Task: find the right project, workspace, and room, see which room is open, then create or reorder without leaving the column. Constraints: Naive Workbench, no Slack/Discord channel-list costume, keep expand/collapse, room navigation, edit/reorder, archive, DM, and group behavior.
+Project teammates who open rooms many times a day. Task: find the right project, workspace, and room, see which room is open, then create or reorder without leaving the column. Constraints: Naive UI theme colors and overlays stay; keep expand/collapse, room navigation, edit/reorder, archive, DM, and group behavior. Confirmed 2026-11-28: whole column, compact density, main complaint "too loose", custom components allowed.
 
 ## Direction contract
 
-THESIS: The directory is a project outline, not a chat channel list. Air, type weight, and nested inset make project → workspace → room readable at a glance; stacked identical buttons and Slack-like selected-channel identity are refused.
+THESIS: A dense project outline on one alignment axis. Type and a project monogram carry the three levels; stepped indentation, per-row library buttons, and divider stacks are refused. Not a Slack/Discord costume.
 
-OWN-WORLD: Naive Workbench only. System `v-sans`, 3px radii, green accent solely for active fill, focus, kind-icon emphasis, and unread badge. Flat sider. Kind icons are quiet meta glyphs. No inverted dark chrome, no unread-white, no selected-pill costume, no accent bars thicker than 1px.
+OWN-WORLD: Custom directory rows on the Naive light/dark theme and `v-sans`. Sidebar is a faintly tinted second neutral. 30px rows, 13px text, 6px row radius. Green only for open-room tint and glyph, focus, and unread counts.
 
-STORY: A teammate scans the column, lands on the open room, and can add or reorder without the chrome competing with the outline.
+STORY: A teammate scans, sees unread (also on collapsed branches), opens a room.
 
-FIRST VIEWPORT: Masthead with wordmark, full-width search, then a quiet archive + mention strip. Scrollable outline: project name as the strongest label with disclosure; workspace nested with more indent and quieter weight; rooms as spaced leaves with muted kind glyphs and a trailing unread badge. Active room: 10–12% primary-tint fill and slightly stronger type, ink text, primary on the kind icon. Direct and Groups sit below a hairline with sentence-case headings. Footer account + notifications on a hairline.
+FIRST VIEWPORT: Wordmark row with archive and mention icons; 32px search trigger. Each project: 20px monogram and strong name, sticky while its rooms scroll. Workspaces are small muted labels. Monograms, room glyphs, and faces share one 20px column. Compact account footer.
 
-FORM: Project outline (narrow request; no concept-seed). seed: none (unavailable)
+FORM: Project outline (precisely scoped redesign; no concept-seed). seed: none (unavailable)
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
-## Memorable moment
+## Behavior
 
-Opening a room tints the leaf in place; the outline stays an outline.
+Row actions appear on hover or keyboard focus and stay visible on coarse pointers, where rows grow to 40px. Edit mode swaps the glyph for a drag handle so labels do not shift.
 
 ## Unresolved
 
-None. Density is airy hierarchy; Slack/Discord clone is out of bounds; behavior is unchanged.
+None.

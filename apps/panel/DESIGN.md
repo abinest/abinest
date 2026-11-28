@@ -10,6 +10,11 @@ colors:
   naive-dark-surface: "rgb(16, 16, 20)"
   naive-dark-text: "rgba(255, 255, 255, 0.9)"
   naive-dark-border: "rgba(255, 255, 255, 0.24)"
+  presence-available: "#18a058"
+  presence-away: "#f0a020"
+  presence-busy: "#d03050"
+  presence-offline: "#8b8f97"
+  alert-count: "#d03050"
 typography:
   title:
     fontFamily: 'v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
@@ -32,11 +37,27 @@ typography:
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.3
+  directory-row:
+    fontFamily: 'v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.3
+  caption:
+    fontFamily: 'v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
+    fontSize: "11px"
+    fontWeight: 400
+    lineHeight: 1.3
 rounded:
   naive-default: "3px"
   naive-small: "2px"
   message-surface: "8px"
   message-emphasis: "10px"
+  directory-row: "6px"
+  directory-monogram: "5px"
+  directory-key: "4px"
+  directory-count: "999px"
+  account-control: "8px"
+  call-surface: "10px"
 ---
 
 # Design System: abinest Panel
@@ -47,7 +68,7 @@ rounded:
 
 abinest is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, and tables.
 
-The shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory, shell Spotlight search, room identity header, rich message editor, message focus states, and responsive shell behavior.
+The shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory and its account menu, voice call surfaces, shell Spotlight search, room identity header, rich message editor, message focus states, and responsive shell behavior.
 
 **Key Characteristics:**
 - Naive UI components and default light/dark themes are the visual authority.
@@ -72,6 +93,10 @@ The palette is Naive UI's default green-led light/dark system, with the active m
 - **Naive Dark Ink:** The strongest dark-mode text role.
 - **Naive Dark Border:** The dark-mode control and container boundary.
 
+### State
+- **Presence:** Available, away, busy (also do not disturb), and offline (also appear offline) use fixed dot colors (`presence-*`, light values), with a surface-colored ring. `PresenceDot` owns them and declares lighter dark-mode values.
+- **Alert Count:** The mention trigger's count is a small fixed red (`alert-count`) with white digits. Room unread counts use the primary instead.
+
 ### Named Rules
 
 **The Theme Authority Rule.** Use Naive UI's default light and dark theme roles through `NConfigProvider`; do not introduce `themeOverrides`, duplicate palette objects, or a competing custom theme.
@@ -91,16 +116,20 @@ The palette is Naive UI's default green-led light/dark system, with the active m
 - **Room Title** (semibold, `room-title`, tight tracking): Conversation identity in the room header strip.
 - **Body** (regular, `body`): Default Naive UI copy, controls, forms, tables, and messages.
 - **Meta** (regular, `meta`): Timestamps, email addresses, keyboard hints, message state, and supporting labels.
+- **Directory Row** (regular, `directory-row`; semibold when open or unread): The directory outline, account panel rows, and the account trigger's name.
+- **Caption** (regular, `caption`): The account trigger's status line, the role chip, unread counts, and the Spotlight shortcut hint in the directory.
 
 ### Named Rules
 
-**The One System Voice Rule.** Stay on Naive UI's system font stack; use the observed title and metadata roles instead of adding a display family or page-specific type scale.
+**The One System Voice Rule.** Stay on Naive UI's system font stack; use the observed title, metadata, and compact directory roles instead of adding a display family or page-specific type scale.
 
 ## Layout
 
 The application fills the viewport through `html`, `body`, `#app`, `NLayout`, and `NLayoutContent`. At wide widths (minimum 1024px), the app shell uses a bordered, resizable directory sider beside the main route. Below that breakpoint the directory becomes a left drawer and a quaternary menu control opens it.
 
 Room routes use a fill layout with constrained overflow so the header, message stream, and composer can divide available height. Standard administration screens compose content with `NFlex`, `NGrid`, forms, cards, and data tables. Authentication and join flows center narrow columns with observed maximum widths of 28rem and 26rem. The directory sider is resizable between 200px and 480px (default 240px). Shell Spotlight search opens as a centered modal capped near 580px wide; its keyboard-hint footer end collapses below 520px.
+
+System settings and Preferences share one page shape: a page title, line tabs that keep visited panes mounted, and a 1200px maximum width. Each settings section pairs a title and description column (200px to 280px) with a small Naive card, 32px apart. The columns stack when the section container is 720px or narrower, so a wide directory sider is accounted for.
 
 Spacing is compact and component-led. Repeated product composition uses 4px, 8px, 12px, and 16px intervals, while larger 20px to 48px gaps and padding are reserved for page-level separation and centered entry flows. Use Naive `size`, `justify`, `align`, and responsive component props before adding scoped layout CSS.
 
@@ -117,15 +146,18 @@ The system is flat by default. Naive borders, surface tones, hover fills, and li
 
 ### Named Rules
 
-**The Layer By Purpose Rule.** Keep ordinary content flat; let Naive overlays own elevation.
+- **Floating Call Surfaces:** The call bar and the incoming call card are not library overlays, so they take the active theme's `boxShadow2` and `boxShadow3` values.
+- **Selected Segment** (`box-shadow: 0 1px 3px rgb(0 0 0 / 0.16)`): The light-mode selected side of the account menu's theme switch. In dark mode a 22% ink fill carries the selection.
+
+**The Layer By Purpose Rule.** Keep ordinary content flat; let Naive overlays and floating call surfaces own elevation.
 
 ## Shapes
 
-Naive controls use gently squared corners (`naive-default` and `naive-small`). Product-specific message surfaces use softer 8px and 10px corners to group conversational content without changing the shape of buttons, inputs, tags, cards, or data tables. Circular forms come from explicit Naive props for avatars and icon buttons; pill geometry is reserved for compact toolbars and round tags.
+Naive controls use gently squared corners (`naive-default` and `naive-small`). Product-specific message surfaces use softer 8px and 10px corners to group conversational content without changing the shape of buttons, inputs, tags, cards, or data tables. The directory uses 6px rows, 5px monograms, and 4px key chips. The account trigger and its status control use 8px, and call cards use 10px. Circular forms come from explicit Naive props for avatars and icon buttons, plus presence dots and call icon wells; pill geometry is reserved for compact toolbars, unread counts, and round tags.
 
 ### Named Rules
 
-**The Two Radius Languages Rule.** Preserve Naive's compact control radii and use the larger message radii only for conversational composition; do not globally round the component library.
+**The Two Radius Languages Rule.** Preserve Naive's compact control radii. Use larger radii only for product compositions: conversation surfaces, the directory and account menu, and call cards. Do not globally round the component library.
 
 ## Components
 
@@ -154,7 +186,14 @@ Naive UI components are the first choice for every standard control and containe
 - **Error / Disabled:** Keep validation on the field and use Naive error and disabled states.
 
 ### Navigation
-- **Style:** The directory combines Naive layout, flex, buttons, badges, inputs, popovers, and drawers. Active and focus feedback use the current primary color; mobile reuses the same directory tree inside `NDrawer`.
+- **Style:** The directory is a dense project outline built from its own rows, not library buttons. It sits on a second neutral (3% theme ink over the theme surface). Rows are 30px with 13px text and a 6px radius; on coarse pointers they are 40px. Project monograms, room-kind glyphs, faces, and drag handles share one 20px column with no stepped indentation. Levels read by type: 20px monogram plus semibold project name; 12px muted workspace label; regular room name. The open room takes a 14% primary tint, semibold ink, and a primary glyph. Unread rows turn semibold with a trailing primary count pill. The mention trigger carries a small red count.
+- **Behavior:** Project headers stick while their rooms scroll. A collapsed project or workspace shows the unread total of its active rooms. On hover-capable devices, row actions and the expanded chevron appear on row hover or keyboard focus, and an action stays visible while its menu is open; on touch they are always visible. Edit mode swaps the glyph for a drag handle so labels keep their position. Mobile reuses the same column inside `NDrawer`. Menus, popovers, dialogs, and skeletons stay Naive.
+- **Source:** Shared tokens and row primitives live in `src/components/layout/directory/`. Use `DirectoryAction` for icon actions in the column.
+
+### Account Menu
+- **Style:** The footer trigger is a bordered 44px control on the theme surface with an 8px radius: 28px face with presence dot, name over the current status, and an up-down chevron. Its panel is a custom 264px column on the raw Naive popover surface, using the directory's row language (30px rows, 13px text, 6px radius, 20px icon column, 40px rows on coarse pointers). Order: identity with role chip, bordered status control, account links, work links, labelled admin links, then sign out beside a two-segment light/dark switch. The current page and the selected status carry the only green.
+- **Behavior:** Status expands inside the panel; there is no side flyout. Destinations are real links. The footer row stays pinned when a short viewport scrolls the panel. Status and theme writes keep their control and the trigger busy, and show failures inline. The theme switch saves to the account without a success toast. Opening moves focus into the panel, arrow keys move between items, and Escape returns focus to the trigger.
+- **Source:** `src/components/layout/UserMenu.vue` and `src/components/layout/user-menu/`.
 
 ### Room Header
 - **Style:** A compact identity strip above the conversation: room name and kind in one row, optional stacked faces or a 16px kind icon, and a type tag. Extra metadata (email, presence caption) appears only when it adds information. The kind icon and group faces are identity, not controls. The trailing cluster is the actions slot, then — on a chat, group, or thread room — a people control as the rightmost item. That control opens a right-side Naive drawer. Room mute is a quaternary circle icon in the actions slot; a Naive popconfirm states what mute or unmute changes before the write. The drawer lists each person with avatar, name, email when it differs from the name, and presence. On a group it also manages the room: a name field and an add-people control above the list, and a quaternary circle remove or leave icon per row, each behind a Naive popconfirm. The drawer is an overlay, not a third column.
@@ -172,6 +211,17 @@ Naive UI components are the first choice for every standard control and containe
 - **Style:** Every attached file is a chip: 40px image thumb or type-icon tile, truncated name, type and size on a meta line. No separate image gallery. Compose from `NImage` (hidden preview host), `NImageGroup`, `NButton`, `NIcon`, `NFlex`, and `NText` rather than status tags.
 - **Behavior:** Hover or focus-within on a chip overlays a dark scrim with light actions: download plus inspect on images, download only on other files. Inspect opens Naive's image preview. Confirmed files download from the message content URL. Chips use the same primary-tint hover as message rows.
 
+### Settings Sections
+- **Style:** A section title and muted description beside a small Naive card of `NFormItem` fields. A soft-segmented card footer holds a note on the left, secondary actions, and a primary Save on the right. A divider separates consecutive sections.
+- **Behavior:** One form per settings group shares one Save. Save stays disabled until the form is changed and valid, and the form is disabled while saving. Failures show as text in the footer.
+- **Source:** `src/components/settings/` (`SettingsForm`, `SettingsSection`, `SettingsField`, `SettingsFooter`).
+
+### Voice Calls
+- **Style:** Compositions of Naive cards with 10px corners. They share one identity unit: face, strong name, and a 12px status line with tabular digits. The primary marks a ringing or live call; the theme error type marks hang-up, decline, and missed calls. Mute turns warning while on.
+- **Behavior:** A live call appears once. On wide screens the banner above the account menu holds it, with a 10% primary tint and two equal-width controls; a floating card at top centre (up to 30rem) appears only for a waiting caller or an end notice. On narrow screens that card holds the call and sits in the page flow so it never covers the room header. An incoming call is a non-blocking vertical card (up to 18.5rem) at the top trailing corner, above modals and drawers, with an 80px face and two 56px round controls with labels. A ring pulses around the face while ringing; a live call shows a steady dot. Reduced motion stops the pulse and entrance.
+- **Call Record:** A past call in the stream is a 20rem card aligned to the message text column, with a 36px direction icon, a title, and duration and time. Completed calls use the success tone and missed incoming calls the error tone.
+- **Source:** `src/components/call/` and `src/components/rooms/SystemMessageRow.vue`.
+
 ### Person Preview
 - **Style:** A compact Naive `NPopover` card anchored to an identity hotspot (face, author name, USER mention tag, roster label, Direct face, private-header title, Spotlight face). Identity row: 40px avatar beside display name and localized presence caption, with a quaternary circle icon action on the trailing edge when applicable (message square for Message, pencil for Edit profile). No email line and no full-width action button. Soft 8–10px radius; identity hover uses a primary tint.
 - **Behavior:** Opens on hover only when `(hover: hover)` matches. Activating the identity row opens the person dialog and closes the popover. The icon runs Message (private-room open) or Edit profile without opening the dialog first; hide Message on self and when already in that peer's private room. Coarse pointers skip the preview.
@@ -182,7 +232,7 @@ Naive UI components are the first choice for every standard control and containe
 
 ### Named Rules
 
-**The Component First Rule.** Before writing CSS for a control, verify that a named Naive UI component and its props cannot express the requirement.
+**The Component First Rule.** Before writing CSS for a control, verify that a named Naive UI component and its props cannot express the requirement. The directory column and its account menu are the exceptions: their rows, icon actions, search trigger, unread counts, account trigger, and account panel are custom, on Naive theme colors.
 
 ## Do's and Don'ts
 
@@ -195,7 +245,7 @@ Naive UI components are the first choice for every standard control and containe
 
 ### Don't:
 - **Don't** add `themeOverrides`, custom theme objects, or custom tokens that duplicate Naive UI defaults.
-- **Don't** recreate buttons, inputs, cards, tags, tables, drawers, modals, popovers, or layout primitives with raw HTML and CSS.
+- **Don't** recreate buttons, inputs, cards, tags, tables, drawers, modals, popovers, or layout primitives with raw HTML and CSS outside the directory column and its account menu.
 - **Don't** use inline styles or style-bearing component props for layout; use semantic scoped classes.
 - **Don't** target Naive UI implementation classes with brittle deep selectors when a public prop or wrapper composition can express the result.
 - **Don't** promote one-off page styling or repair-oriented overrides into reusable design-system rules.

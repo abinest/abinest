@@ -7,7 +7,6 @@ import {
   NButton,
   NForm,
   NFormItem,
-  NIcon,
   NInput,
   NPopover,
   NSelect,
@@ -19,6 +18,7 @@ import { useI18n } from "vue-i18n";
 
 import { queryKeys } from "@/api/query-keys";
 import { workspacesApi } from "@/api/workspaces.api";
+import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
@@ -89,11 +89,11 @@ async function onSubmit(): Promise<void> {
 <template>
   <NPopover v-model:show="open" trigger="click" placement="right">
     <template #trigger>
-      <NButton quaternary circle size="tiny" :aria-label="t('directory.addRoom')">
-        <template #icon>
-          <NIcon :size="14" :component="PlusIcon" />
-        </template>
-      </NButton>
+      <DirectoryAction
+        :class="{ 'directory-action--open': open }"
+        :icon="PlusIcon"
+        :label="t('directory.addRoom')"
+      />
     </template>
     <NForm
       ref="formRef"

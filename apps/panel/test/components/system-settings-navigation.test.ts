@@ -1,6 +1,6 @@
 import { type PublicUser, type UserRole } from "@abinest/contracts";
 import { flushPromises, mount } from "@vue/test-utils";
-import { NDropdown, NMessageProvider } from "naive-ui";
+import { NMessageProvider } from "naive-ui";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { h } from "vue";
@@ -26,22 +26,19 @@ function signIn(role: UserRole): void {
   auth.sessionReady = true;
 }
 
-interface MenuOption {
-  key?: string | number;
-  children?: MenuOption[];
-}
-
-function adminKeys(): (string | number | undefined)[] {
+async function adminLinks(): Promise<(string | null)[]> {
   const global = globalConfig();
   const wrapper = mount(
     { render: () => h(NMessageProvider, null, { default: () => h(UserMenu) }) },
-    { global: { plugins: [...global.plugins, router] } },
+    { global: { plugins: [...global.plugins, router] }, attachTo: document.body },
   );
-  // Safe: the options prop is the menu's own list of keyed entries and groups.
-  const options = wrapper.findComponent(NDropdown).props("options") as MenuOption[];
-  const group = options.find((option) => option.key === "group-admin");
+  await wrapper.find("button[aria-haspopup='dialog']").trigger("click");
+  await flushPromises();
+  // The panel is teleported to the body, outside the wrapper.
+  const links = document.body.querySelectorAll(".user-menu-section--admin a");
+  const hrefs = [...links].map((link) => link.getAttribute("href"));
   wrapper.unmount();
-  return group?.children?.map((child) => child.key) ?? [];
+  return hrefs;
 }
 
 describe("system settings navigation", () => {
@@ -52,7 +49,7 @@ describe("system settings navigation", () => {
   });
 
   it("lists Settings with Users and Plugins for an admin, who can open it", async () => {
-    expect(adminKeys()).toEqual(["users", "plugins", "settings"]);
+    expect(await adminLinks()).toEqual(["/users", "/plugins", "/settings"]);
 
     await router.push("/settings?tab=email");
 
@@ -63,7 +60,7 @@ describe("system settings navigation", () => {
   it("hides the entry from a USER and redirects them to the dashboard", async () => {
     signIn("USER");
 
-    expect(adminKeys()).toEqual([]);
+    expect(await adminLinks()).toEqual([]);
     await router.push("/settings");
 
     expect(router.currentRoute.value.name).toBe("dashboard");

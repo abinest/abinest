@@ -4,37 +4,21 @@ import {
   type DirectoryProject,
   type DirectoryWorkspace,
   type WorkspaceRoom,
-  type WorkspaceRoomKind,
 } from "@abinest/contracts";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   CheckIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   EllipsisIcon,
   FolderPlusIcon,
   GripVerticalIcon,
-  HashIcon,
-  MessagesSquareIcon,
   PencilIcon,
   UserPlusIcon,
   UsersIcon,
 } from "@lucide/vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
-import {
-  type DropdownOption,
-  NAvatar,
-  NBadge,
-  NButton,
-  NDropdown,
-  NEmpty,
-  NFlex,
-  NIcon,
-  NSkeleton,
-  NText,
-  useMessage,
-} from "naive-ui";
+import { type DropdownOption, NDropdown, NIcon, NSkeleton, NText, useMessage } from "naive-ui";
 import Sortable, { type SortableEvent } from "sortablejs";
 import { type Component, computed, h, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -43,6 +27,9 @@ import { useRoute, useRouter } from "vue-router";
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
 import { workspacesApi } from "@/api/workspaces.api";
+import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
+import DirectoryRoomRow from "@/components/layout/directory/DirectoryRoomRow.vue";
+import DirectoryUnreadCount from "@/components/layout/directory/DirectoryUnreadCount.vue";
 import DirectoryCreate from "@/components/layout/DirectoryCreate.vue";
 import DirectoryCreateDialog from "@/components/layout/DirectoryCreateDialog.vue";
 import DirectoryRenameDialog from "@/components/layout/DirectoryRenameDialog.vue";
@@ -55,13 +42,15 @@ import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { isRoomRouteName } from "@/router";
 
+import "@/components/layout/directory/directory.css";
+
 const props = defineProps<{
   showArchived: boolean;
 }>();
 
 const emit = defineEmits<{ navigate: [] }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const message = useMessage();
@@ -75,6 +64,7 @@ const editingProjectId = ref<string | null>(null);
 const reorderBusy = ref(false);
 const createWorkspaceSlug = ref<string | null>(null);
 const inviteSlug = ref<string | null>(null);
+const menuProjectId = ref<string | null>(null);
 
 const rename = ref<{
   mode: "workspace" | "room";
@@ -438,111 +428,135 @@ function onRoomClick(projectId: string, roomId: string): void {
   openRoom(roomId);
 }
 
-function roomKindLabel(kind: WorkspaceRoomKind): string {
-  return kind === "CHAT" ? t("rooms.chat") : t("rooms.thread");
+function toggleRoomArchive(
+  project: DirectoryProject,
+  workspace: DirectoryWorkspace,
+  room: WorkspaceRoom,
+): void {
+  archiveMutation.mutate({
+    projectSlug: project.slug,
+    workspaceSlug: workspace.slug,
+    roomSlug: room.slug,
+    restore: room.archivedAt !== null,
+  });
+}
+
+function isArchiveBusy(
+  project: DirectoryProject,
+  workspace: DirectoryWorkspace,
+  room: WorkspaceRoom,
+): boolean {
+  const input = archiveMutation.variables.value;
+  return (
+    archiveMutation.isPending.value &&
+    input?.projectSlug === project.slug &&
+    input.workspaceSlug === workspace.slug &&
+    input.roomSlug === room.slug
+  );
 }
 
 function roomCurrent(roomId: string): "page" | undefined {
   return isActive(roomId) ? "page" : undefined;
 }
+
+function projectInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? "")
+    .join("")
+    .toLocaleUpperCase(locale.value);
+}
+
+function workspaceUnread(workspace: DirectoryWorkspace): number {
+  return activeRooms(workspace).reduce((total, room) => total + room.unreadCount, 0);
+}
+
+function projectUnread(project: DirectoryProject): number {
+  return project.workspaces.reduce((total, workspace) => total + workspaceUnread(workspace), 0);
+}
 </script>
 
 <template>
-  <NFlex class="directory-tree" vertical :size="0">
+  <div class="directory-tree">
     <div v-if="directoryQuery.isPending.value" class="directory-pending">
-      <NText class="directory-pending-label" depth="3">{{ t("common.loading") }}</NText>
+      <span class="directory-sr-only">{{ t("common.loading") }}</span>
       <div class="directory-skeleton" aria-hidden="true">
         <NSkeleton text class="directory-skeleton-project" />
         <NSkeleton text class="directory-skeleton-workspace" />
         <NSkeleton text class="directory-skeleton-room" />
+        <NSkeleton text class="directory-skeleton-room directory-skeleton-room--short" />
+        <NSkeleton text class="directory-skeleton-workspace" />
         <NSkeleton text class="directory-skeleton-room" />
-        <NSkeleton text class="directory-skeleton-section" />
-        <NSkeleton text class="directory-skeleton-direct" />
       </div>
     </div>
-    <NText v-else-if="directoryQuery.isError.value" class="directory-error" type="error">
+    <NText v-else-if="directoryQuery.isError.value" class="directory-note" type="error">
       {{ messageFor(directoryQuery.error.value) }}
     </NText>
 
     <template v-else-if="directory">
-      <NEmpty
-        v-if="showProjectsEmptyHint"
-        class="directory-empty"
-        size="small"
-        :show-icon="false"
-        :description="t('directory.empty')"
-      />
+      <p v-if="showProjectsEmptyHint" class="directory-note directory-empty">
+        {{ t("directory.empty") }}
+      </p>
       <section
         v-for="project in directory.projects"
         :key="project.id"
         class="directory-project"
         :class="{ 'directory-project--editing': isEditing(project.id) }"
       >
-        <NFlex class="directory-row" align="center" :wrap="false">
-          <NButton
-            class="directory-branch-button"
-            quaternary
-            size="small"
-            :aria-expanded="isOpen(projectKey(project.id))"
-            @click="toggle(projectKey(project.id))"
-          >
-            <NFlex align="center" :size="8" :wrap="false">
-              <span class="directory-chevron" aria-hidden="true">
-                <ChevronDownIcon v-if="isOpen(projectKey(project.id))" :size="14" />
-                <ChevronRightIcon v-else :size="14" />
+        <div class="directory-project-header">
+          <div class="directory-row directory-row--project">
+            <button
+              type="button"
+              class="directory-row-main directory-branch-button"
+              :aria-expanded="isOpen(projectKey(project.id))"
+              @click="toggle(projectKey(project.id))"
+            >
+              <span class="directory-monogram" aria-hidden="true">
+                {{ projectInitials(project.name) }}
               </span>
-              <span class="directory-label directory-label--project" :title="project.name">{{
-                project.name
-              }}</span>
-            </NFlex>
-          </NButton>
-          <NFlex
-            v-if="project.membershipRole === 'ADMIN'"
-            class="directory-row-actions"
-            align="center"
-            :size="0"
-            :wrap="false"
-          >
-            <NButton
-              v-if="isEditing(project.id)"
-              class="directory-tool directory-tool--on directory-project-done"
-              quaternary
-              circle
-              size="tiny"
-              :aria-label="t('directory.doneEditing')"
-              :title="t('directory.doneEditing')"
-              :disabled="reorderBusy"
-              @click="toggleEdit(project)"
+              <span class="directory-label" :title="project.name">{{ project.name }}</span>
+              <ChevronDownIcon class="directory-chevron" :size="13" aria-hidden="true" />
+              <DirectoryUnreadCount
+                v-if="!isOpen(projectKey(project.id))"
+                :count="projectUnread(project)"
+              />
+            </button>
+            <span
+              v-if="project.membershipRole === 'ADMIN'"
+              class="directory-row-actions"
+              :class="{ 'directory-row-actions--pinned': isEditing(project.id) }"
             >
-              <template #icon>
-                <NIcon :size="14" :component="CheckIcon" />
-              </template>
-            </NButton>
-            <NDropdown
-              trigger="click"
-              placement="bottom-end"
-              :options="projectMenuOptions(project)"
-              @select="(key: string) => onProjectAction(project, key)"
-            >
-              <NButton
-                class="directory-tool directory-project-menu"
-                quaternary
-                circle
-                size="tiny"
-                :aria-label="t('directory.projectActions')"
-                :title="t('directory.projectActions')"
+              <DirectoryAction
+                v-if="isEditing(project.id)"
+                class="directory-done directory-project-done"
+                :icon="CheckIcon"
+                :label="t('directory.doneEditing')"
+                :disabled="reorderBusy"
+                @click="toggleEdit(project)"
+              />
+              <NDropdown
+                trigger="click"
+                placement="bottom-end"
+                :options="projectMenuOptions(project)"
+                @select="(key: string) => onProjectAction(project, key)"
+                @update:show="(show: boolean) => (menuProjectId = show ? project.id : null)"
               >
-                <template #icon>
-                  <NIcon :size="14" :component="EllipsisIcon" />
-                </template>
-              </NButton>
-            </NDropdown>
-          </NFlex>
-        </NFlex>
+                <DirectoryAction
+                  class="directory-project-menu"
+                  :class="{ 'directory-action--open': menuProjectId === project.id }"
+                  :icon="EllipsisIcon"
+                  :label="t('directory.projectActions')"
+                />
+              </NDropdown>
+            </span>
+          </div>
+        </div>
         <div
           v-if="isOpen(projectKey(project.id))"
           :ref="(el) => setWorkspaceListEl(project.id, el as Element | null)"
-          class="directory-branch directory-branch--workspaces"
+          class="directory-workspaces"
         >
           <div
             v-for="workspace in project.workspaces"
@@ -550,7 +564,7 @@ function roomCurrent(roomId: string): "page" | undefined {
             class="directory-workspace-item"
             :data-id="workspace.id"
           >
-            <NFlex class="directory-row" align="center" :wrap="false">
+            <div class="directory-row directory-row--workspace">
               <span
                 v-if="isEditing(project.id)"
                 class="directory-drag-handle"
@@ -558,321 +572,120 @@ function roomCurrent(roomId: string): "page" | undefined {
               >
                 <GripVerticalIcon :size="14" aria-hidden="true" />
               </span>
-              <NButton
-                class="directory-branch-button"
-                quaternary
-                size="small"
+              <button
+                type="button"
+                class="directory-row-main directory-branch-button"
                 :aria-expanded="isOpen(workspaceKey(workspace.id))"
                 @click="toggle(workspaceKey(workspace.id))"
               >
-                <NFlex align="center" :size="8" :wrap="false">
-                  <span class="directory-chevron" aria-hidden="true">
-                    <ChevronDownIcon v-if="isOpen(workspaceKey(workspace.id))" :size="14" />
-                    <ChevronRightIcon v-else :size="14" />
-                  </span>
-                  <span
-                    class="directory-label directory-label--workspace"
-                    :title="workspace.name"
-                    >{{ workspace.name }}</span
-                  >
-                </NFlex>
-              </NButton>
-              <NFlex class="directory-row-actions" align="center" :size="0" :wrap="false">
-                <NButton
-                  v-if="isEditing(project.id)"
-                  quaternary
-                  circle
-                  size="tiny"
-                  :title="t('directory.rename')"
-                  @click="openRenameWorkspace(project, workspace)"
-                >
-                  <template #icon>
-                    <NIcon :size="14" :component="PencilIcon" />
-                  </template>
-                </NButton>
-                <DirectoryCreate
-                  v-if="project.membershipRole === 'ADMIN'"
-                  :project-slug="project.slug"
-                  :workspace-slug="workspace.slug"
+                <span class="directory-label" :title="workspace.name">{{ workspace.name }}</span>
+                <ChevronDownIcon class="directory-chevron" :size="12" aria-hidden="true" />
+                <DirectoryUnreadCount
+                  v-if="!isOpen(workspaceKey(workspace.id))"
+                  :count="workspaceUnread(workspace)"
                 />
-              </NFlex>
-            </NFlex>
-            <div
-              v-if="isOpen(workspaceKey(workspace.id))"
-              class="directory-branch directory-branch--rooms"
-            >
+              </button>
+              <span
+                v-if="project.membershipRole === 'ADMIN'"
+                class="directory-row-actions"
+                :class="{ 'directory-row-actions--pinned': isEditing(project.id) }"
+              >
+                <DirectoryAction
+                  v-if="isEditing(project.id)"
+                  :icon="PencilIcon"
+                  :label="t('directory.rename')"
+                  @click="openRenameWorkspace(project, workspace)"
+                />
+                <DirectoryCreate :project-slug="project.slug" :workspace-slug="workspace.slug" />
+              </span>
+            </div>
+            <template v-if="isOpen(workspaceKey(workspace.id))">
               <div
                 :ref="(el) => setRoomListEl(workspace.id, el as Element | null)"
-                class="directory-room-list"
+                class="directory-list"
               >
-                <div
+                <DirectoryRoomRow
                   v-for="room in activeRooms(workspace)"
                   :key="room.id"
-                  class="directory-room-item"
-                  :class="{ 'directory-leaf--active': isActive(room.id) }"
-                  :data-id="room.id"
-                >
-                  <NFlex class="directory-row" align="center" :size="0" :wrap="false">
-                    <span
-                      v-if="isEditing(project.id)"
-                      class="directory-drag-handle"
-                      :title="t('directory.reorder')"
-                    >
-                      <GripVerticalIcon :size="14" aria-hidden="true" />
-                    </span>
-                    <NButton
-                      quaternary
-                      class="directory-room-button"
-                      size="small"
-                      :aria-current="roomCurrent(room.id)"
-                      @click="onRoomClick(project.id, room.id)"
-                    >
-                      <NFlex
-                        justify="space-between"
-                        align="center"
-                        :wrap="false"
-                        class="directory-room-row"
-                      >
-                        <NFlex align="center" :size="8" :wrap="false" class="directory-room-main">
-                          <HashIcon
-                            v-if="room.kind === 'CHAT'"
-                            class="directory-kind-icon"
-                            :size="16"
-                            aria-hidden="true"
-                          />
-                          <MessagesSquareIcon
-                            v-else-if="room.kind === 'ANNOUNCEMENT'"
-                            class="directory-kind-icon"
-                            :size="16"
-                            aria-hidden="true"
-                          />
-                          <span class="directory-kind-label">{{ roomKindLabel(room.kind) }}</span>
-                          <span
-                            class="directory-label directory-label--room"
-                            :class="{ 'directory-label--unread': room.unreadCount > 0 }"
-                            :title="room.name"
-                          >
-                            {{ room.name }}
-                          </span>
-                        </NFlex>
-                        <NBadge
-                          type="success"
-                          :value="room.unreadCount"
-                          :max="99"
-                          :show="room.unreadCount > 0"
-                        />
-                      </NFlex>
-                    </NButton>
-                    <NFlex
-                      v-if="isEditing(project.id)"
-                      class="directory-row-actions"
-                      align="center"
-                      :size="0"
-                      :wrap="false"
-                    >
-                      <NButton
-                        quaternary
-                        circle
-                        size="tiny"
-                        :title="t('directory.rename')"
-                        @click="openRenameRoom(project, workspace, room)"
-                      >
-                        <template #icon>
-                          <NIcon :size="14" :component="PencilIcon" />
-                        </template>
-                      </NButton>
-                      <NButton
-                        quaternary
-                        circle
-                        size="tiny"
-                        :title="t('directory.archive')"
-                        :loading="archiveMutation.isPending.value"
-                        @click="
-                          archiveMutation.mutate({
-                            projectSlug: project.slug,
-                            workspaceSlug: workspace.slug,
-                            roomSlug: room.slug,
-                            restore: false,
-                          })
-                        "
-                      >
-                        <template #icon>
-                          <NIcon :size="14" :component="ArchiveIcon" />
-                        </template>
-                      </NButton>
-                    </NFlex>
-                  </NFlex>
-                </div>
+                  :room="room"
+                  :active="isActive(room.id)"
+                  :editing="isEditing(project.id)"
+                  :busy="isArchiveBusy(project, workspace, room)"
+                  @open="onRoomClick(project.id, room.id)"
+                  @rename="openRenameRoom(project, workspace, room)"
+                  @toggle-archive="toggleRoomArchive(project, workspace, room)"
+                />
               </div>
-              <div
-                v-for="room in archivedRooms(workspace)"
-                :key="room.id"
-                class="directory-room-item directory-room-item--archived"
-                :class="{ 'directory-leaf--active': isActive(room.id) }"
-              >
-                <NFlex class="directory-row" align="center" :size="0" :wrap="false">
-                  <NButton
-                    quaternary
-                    class="directory-room-button"
-                    size="small"
-                    :aria-current="roomCurrent(room.id)"
-                    @click="openRoom(room.id)"
-                  >
-                    <NFlex
-                      justify="space-between"
-                      align="center"
-                      :wrap="false"
-                      class="directory-room-row"
-                    >
-                      <NFlex align="center" :size="8" :wrap="false" class="directory-room-main">
-                        <HashIcon
-                          v-if="room.kind === 'CHAT'"
-                          class="directory-kind-icon"
-                          :size="16"
-                          aria-hidden="true"
-                        />
-                        <MessagesSquareIcon
-                          v-else-if="room.kind === 'ANNOUNCEMENT'"
-                          class="directory-kind-icon"
-                          :size="16"
-                          aria-hidden="true"
-                        />
-                        <span class="directory-kind-label">{{ roomKindLabel(room.kind) }}</span>
-                        <span
-                          class="directory-label directory-label--room"
-                          :class="{ 'directory-label--unread': room.unreadCount > 0 }"
-                          :title="room.name"
-                        >
-                          {{ room.name }}
-                        </span>
-                      </NFlex>
-                      <NBadge
-                        type="success"
-                        :value="room.unreadCount"
-                        :max="99"
-                        :show="room.unreadCount > 0"
-                      />
-                    </NFlex>
-                  </NButton>
-                  <NFlex
-                    v-if="isEditing(project.id)"
-                    class="directory-row-actions"
-                    align="center"
-                    :size="0"
-                    :wrap="false"
-                  >
-                    <NButton
-                      quaternary
-                      circle
-                      size="tiny"
-                      :title="t('directory.restore')"
-                      :loading="archiveMutation.isPending.value"
-                      @click="
-                        archiveMutation.mutate({
-                          projectSlug: project.slug,
-                          workspaceSlug: workspace.slug,
-                          roomSlug: room.slug,
-                          restore: true,
-                        })
-                      "
-                    >
-                      <template #icon>
-                        <NIcon :size="14" :component="ArchiveRestoreIcon" />
-                      </template>
-                    </NButton>
-                  </NFlex>
-                </NFlex>
+              <div v-if="archivedRooms(workspace).length > 0" class="directory-list">
+                <DirectoryRoomRow
+                  v-for="room in archivedRooms(workspace)"
+                  :key="room.id"
+                  :room="room"
+                  :active="isActive(room.id)"
+                  :editing="isEditing(project.id)"
+                  :busy="isArchiveBusy(project, workspace, room)"
+                  @open="openRoom(room.id)"
+                  @toggle-archive="toggleRoomArchive(project, workspace, room)"
+                />
               </div>
-            </div>
+            </template>
           </div>
         </div>
       </section>
 
-      <section class="directory-section directory-private">
-        <NFlex
-          class="directory-section-header"
-          align="center"
-          justify="space-between"
-          :wrap="false"
-        >
-          <NText class="directory-section-label" depth="3">{{ t("directory.direct") }}</NText>
-          <div class="directory-section-action">
-            <DirectPrivateSearch @navigate="emit('navigate')" />
-          </div>
-        </NFlex>
-        <div class="directory-private-list">
+      <section class="directory-private">
+        <div class="directory-section-header">
+          <span class="directory-section-label">{{ t("directory.direct") }}</span>
+          <DirectPrivateSearch @navigate="emit('navigate')" />
+        </div>
+        <div class="directory-list">
           <div
             v-for="room in directRooms"
             :key="room.id"
-            class="directory-private-entry"
+            class="directory-row directory-private-entry"
             :class="{
-              'directory-leaf--active': isActive(room.id),
+              'directory-row--active': isActive(room.id),
+              'directory-row--unread': room.unreadCount > 0,
+              'directory-row--archived': room.hiddenAt !== null,
               'directory-private-entry--archived': room.hiddenAt !== null,
             }"
           >
-            <PersonHotspot
-              v-if="room.kind === 'PRIVATE'"
-              :person="room.otherUser"
-              class="directory-private-face"
-            >
-              <PresenceIndicator :user-id="room.otherUser.id">
-                <PersonAvatar :person="room.otherUser" :size="24" />
-              </PresenceIndicator>
-            </PersonHotspot>
-            <NAvatar v-else class="directory-private-face" round :size="24" aria-hidden="true">
-              <NIcon :size="14" :component="UsersIcon" />
-            </NAvatar>
-            <NButton
-              quaternary
-              block
-              size="small"
-              class="directory-private-button"
+            <span v-if="room.kind === 'PRIVATE'" class="directory-face">
+              <PersonHotspot :person="room.otherUser">
+                <PresenceIndicator :user-id="room.otherUser.id" :size="7">
+                  <PersonAvatar :person="room.otherUser" :size="20" />
+                </PresenceIndicator>
+              </PersonHotspot>
+            </span>
+            <span v-else class="directory-face directory-group-face" aria-hidden="true">
+              <UsersIcon :size="12" />
+            </span>
+            <button
+              type="button"
+              class="directory-row-main directory-private-button"
               :aria-current="roomCurrent(room.id)"
               @click="openRoom(room.id)"
             >
-              <NFlex
-                justify="space-between"
-                align="center"
-                :wrap="false"
-                class="directory-private-row"
-              >
-                <span
-                  class="directory-label directory-label--room"
-                  :class="{ 'directory-label--unread': room.unreadCount > 0 }"
-                  :title="directLabel(room)"
-                >
-                  {{ directLabel(room) }}
-                </span>
-                <NBadge
-                  type="success"
-                  :value="room.unreadCount"
-                  :max="99"
-                  :show="room.unreadCount > 0"
-                />
-              </NFlex>
-            </NButton>
-            <NButton
-              v-if="room.leftAt !== null"
-              quaternary
-              circle
-              size="tiny"
-              class="directory-group-archive"
-              :title="archiveLabel(room)"
-              :aria-label="archiveLabel(room)"
-              :loading="isHiding(room.id)"
-              :disabled="hideMutation.isPending.value"
-              @click="toggleArchived(room)"
-            >
-              <template #icon>
-                <NIcon
-                  :size="14"
-                  :component="room.hiddenAt === null ? ArchiveIcon : ArchiveRestoreIcon"
-                />
-              </template>
-            </NButton>
+              <span class="directory-label" :title="directLabel(room)">{{
+                directLabel(room)
+              }}</span>
+              <DirectoryUnreadCount :count="room.unreadCount" />
+            </button>
+            <span v-if="room.leftAt !== null" class="directory-row-actions">
+              <DirectoryAction
+                class="directory-group-archive"
+                :icon="room.hiddenAt === null ? ArchiveIcon : ArchiveRestoreIcon"
+                :label="archiveLabel(room)"
+                :loading="isHiding(room.id)"
+                :disabled="hideMutation.isPending.value"
+                @click="toggleArchived(room)"
+              />
+            </span>
           </div>
         </div>
-        <NText v-if="hideError" class="directory-hide-error" type="error">{{ hideError }}</NText>
+        <NText v-if="hideError" class="directory-note directory-hide-error" type="error">{{
+          hideError
+        }}</NText>
       </section>
     </template>
 
@@ -896,340 +709,189 @@ function roomCurrent(roomId: string): "page" | undefined {
       :project-slug="inviteSlug ?? ''"
       @update:show="(value) => !value && (inviteSlug = null)"
     />
-  </NFlex>
+  </div>
 </template>
 
 <style scoped>
 .directory-tree {
   min-width: 0;
-  padding: 8px 10px 16px;
+  padding: 0 8px 16px;
+  font-size: 13px;
+  line-height: 1.3;
 }
 
-.directory-tree :deep(svg) {
+.directory-project {
+  min-width: 0;
+  padding-bottom: 10px;
+}
+
+.directory-project-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 8px 2px;
+  background: var(--dir-surface);
+}
+
+.directory-row--project {
+  color: var(--dir-ink);
+  font-weight: 600;
+}
+
+.directory-monogram {
+  display: inline-flex;
+  box-sizing: border-box;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  border: 1px solid var(--dir-line);
+  border-radius: 5px;
+  background: var(--n-color, #fff);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.directory-row--workspace {
+  color: var(--dir-ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.directory-workspace-item {
+  min-width: 0;
+}
+
+.directory-workspace-item + .directory-workspace-item {
+  margin-top: 6px;
+}
+
+.directory-chevron {
   flex-shrink: 0;
+  margin-inline-start: -3px;
+  color: var(--dir-ink-muted);
+  transition:
+    transform 150ms ease-out,
+    opacity 120ms ease-out;
 }
 
-.directory-pending,
-.directory-error,
-.directory-empty {
-  padding: 12px 8px;
+.directory-branch-button[aria-expanded="false"] > .directory-chevron {
+  transform: rotate(-90deg);
 }
 
-.directory-pending-label {
+@media (hover: hover) {
+  .directory-branch-button[aria-expanded="true"] > .directory-chevron {
+    opacity: 0;
+  }
+
+  .directory-row:hover > .directory-branch-button > .directory-chevron,
+  .directory-branch-button:focus-visible > .directory-chevron {
+    opacity: 1;
+  }
+}
+
+.directory-done {
+  color: var(--primary-color);
+}
+
+.directory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.directory-list + .directory-list {
+  margin-top: 1px;
+}
+
+.directory-private {
+  padding-top: 8px;
+  border-top: 1px solid var(--dir-line);
+}
+
+.directory-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--dir-row-height);
+  padding-inline: 8px 3px;
+}
+
+.directory-section-label {
+  color: var(--dir-ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.directory-face {
+  display: inline-flex;
+  flex: 0 0 20px;
+  justify-content: center;
+  margin-inline-start: 8px;
+}
+
+.directory-face :deep(.person-avatar) {
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.directory-group-face {
+  align-items: center;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--dir-pressed);
+  color: var(--dir-ink-muted);
+}
+
+.directory-private-entry--archived > .directory-face {
+  opacity: 0.65;
+}
+
+.directory-note {
   display: block;
-  margin-bottom: 12px;
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.directory-empty {
+  color: var(--dir-ink-muted);
 }
 
 .directory-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 18px;
+  padding: 14px 8px;
 }
 
-.directory-skeleton-project,
-.directory-skeleton-workspace,
-.directory-skeleton-room,
-.directory-skeleton-section,
-.directory-skeleton-direct {
+.directory-skeleton > * {
   height: 12px;
 }
 
 .directory-skeleton-project {
-  width: 68%;
+  width: 62%;
 }
 
 .directory-skeleton-workspace {
-  width: 58%;
-  margin-inline-start: 18px;
+  width: 34%;
 }
 
 .directory-skeleton-room {
-  width: 72%;
-  margin-inline-start: 36px;
+  width: 74%;
 }
 
-.directory-skeleton-section {
-  width: 32%;
-  margin-top: 8px;
+.directory-skeleton-room--short {
+  width: 52%;
 }
 
-.directory-skeleton-direct {
-  width: 64%;
-}
-
-.directory-project {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 8px 0 14px;
-}
-
-.directory-project + .directory-project {
-  margin-top: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--n-border-color);
-}
-
-.directory-tool--on {
-  background-color: color-mix(in srgb, var(--n-text-color) 10%, transparent);
-}
-
-.directory-branch--workspaces {
-  padding-left: 14px;
-  margin-top: 8px;
-}
-
-.directory-branch {
-  min-width: 0;
-}
-
-.directory-section-header .directory-section-label {
-  flex: 1;
-  min-width: 0;
-}
-
-.directory-section-action {
-  flex: 0 0 auto;
-}
-
-.directory-branch--rooms {
-  padding-left: 18px;
-  margin-top: 6px;
-}
-
-.directory-project--editing .directory-branch--workspaces {
-  padding-left: 6px;
-}
-
-.directory-project--editing .directory-branch--rooms {
-  padding-left: 8px;
-}
-
-.directory-project--editing .directory-kind-icon {
-  display: none;
-}
-
-.directory-project--editing .directory-label--room,
-.directory-project--editing .directory-label--workspace {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
-  line-height: 1.25;
-}
-
-.directory-project--editing .directory-room-button,
-.directory-project--editing .directory-branch-button {
-  height: auto;
-  min-height: 36px;
-  padding-block: 6px;
-}
-
-.directory-workspace-item,
-.directory-room-item,
-.directory-room-list {
-  min-width: 0;
-}
-
-.directory-workspace-item + .directory-workspace-item {
-  margin-top: 8px;
-}
-
-.directory-room-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.directory-row {
-  width: 100%;
-  min-width: 0;
-}
-
-.directory-row > .directory-branch-button,
-.directory-row > .directory-room-button {
-  flex: 1 1 0;
-  min-width: 0;
-  justify-content: flex-start;
-  overflow: hidden;
-}
-
-.directory-branch-button,
-.directory-room-button,
-.directory-private-button {
-  height: 36px;
-  padding: 0 8px;
-  justify-content: flex-start;
-  transition: background-color 180ms ease-out;
-}
-
-.directory-chevron {
-  display: inline-flex;
-  flex: 0 0 16px;
-  align-items: center;
-  justify-content: center;
-  color: var(--n-text-color-3);
-}
-
-.directory-kind-icon {
-  color: var(--n-text-color-3);
-}
-
-.directory-leaf--active {
-  border-radius: 3px;
-  background-color: color-mix(in srgb, var(--primary-color) 12%, transparent);
-}
-
-.directory-leaf--active .directory-label--room {
-  font-weight: 600;
-}
-
-.directory-leaf--active .directory-kind-icon {
-  color: var(--primary-color);
-}
-
-.directory-room-item--archived {
-  opacity: 0.65;
-}
-
-.directory-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--n-border-color);
-}
-
-.directory-section-header {
-  width: 100%;
-  min-width: 0;
-  padding-inline: 4px;
-}
-
-.directory-section-label {
-  padding: 4px 8px 2px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.directory-private-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.directory-private-entry {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding-inline: 4px 0;
-  border-radius: 3px;
-}
-
-.directory-private-entry--archived > .directory-private-face,
-.directory-private-entry--archived > .directory-private-button {
-  opacity: 0.65;
-}
-
-.directory-group-archive {
-  flex: 0 0 auto;
-  margin-inline-end: 4px;
-}
-
-.directory-hide-error {
-  padding-inline: 12px;
-  font-size: 12px;
-}
-
-.directory-private-face {
-  flex: 0 0 auto;
-  margin-inline-start: 4px;
-}
-
-.directory-private-button {
-  width: 100%;
-  min-width: 0;
-}
-
-.directory-private-entry .directory-private-button {
-  flex: 1 1 auto;
-}
-
-.directory-private-row,
-.directory-room-row {
-  width: 100%;
-  min-width: 0;
-}
-
-.directory-row-actions {
-  flex: 0 0 auto;
-}
-
-.directory-drag-handle {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  color: var(--n-text-color-3);
-  cursor: grab;
-}
-
-.directory-drag-handle:active {
-  cursor: grabbing;
-}
-
-.directory-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.directory-label--project {
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.directory-label--workspace {
-  font-weight: 500;
-}
-
-.directory-label--unread {
-  font-weight: 600;
-}
-
-.directory-room-main {
-  min-width: 0;
-}
-
-.directory-kind-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-@media (max-width: 1023px) {
-  .directory-tree {
-    padding-inline: 6px;
-  }
-
-  .directory-branch--workspaces {
-    padding-left: 8px;
-  }
-
-  .directory-branch--rooms {
-    padding-left: 10px;
+@media (prefers-reduced-motion: reduce) {
+  .directory-chevron {
+    transition: none;
   }
 }
 </style>

@@ -9,6 +9,7 @@ import { useRouter } from "vue-router";
 
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
+import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import NewGroupDialog from "@/components/layout/NewGroupDialog.vue";
 import PeoplePicker from "@/components/people/PeoplePicker.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
@@ -61,17 +62,7 @@ function startGroup(): void {
 <template>
   <NPopover v-model:show="open" trigger="click" placement="bottom-start" :width="320">
     <template #trigger>
-      <NButton
-        quaternary
-        circle
-        size="tiny"
-        :title="t('directory.addDirect')"
-        :aria-label="t('directory.addDirect')"
-      >
-        <template #icon>
-          <NIcon :size="14" :component="PlusIcon" />
-        </template>
-      </NButton>
+      <DirectoryAction :icon="PlusIcon" :label="t('directory.addDirect')" />
     </template>
     <NFlex vertical :size="8" class="direct-add">
       <NButton
