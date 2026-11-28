@@ -6,13 +6,25 @@ import {
   type StartCallResponse,
 } from "@abinest/contracts";
 import { defineStore } from "pinia";
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowReactive, shallowRef, watch } from "vue";
 
 import { callsApi } from "@/api/calls.api";
-import { type CallMediaSession, connectCallMedia, requestMicrophone } from "@/lib/call-media";
+import {
+  type CallMediaSession,
+  type CallMediaSignals,
+  connectCallMedia,
+  IDLE_CALL_SIGNALS,
+  requestMicrophone,
+} from "@/lib/call-media";
 import { useAuthStore } from "@/stores/auth.store";
 
 export type CallPhase = "idle" | "outgoing" | "in-call";
+
+export type CallViewState =
+  | { kind: "loading" }
+  | { kind: "missing" }
+  | { kind: "outgoing" | "live" | "ended"; call: CallView }
+  | { kind: "elsewhere"; call: CallView; reason: "ringing" | "other-device" };
 
 const STATUS_RANK: Record<CallStatus, number> = { RINGING: 0, ACTIVE: 1, ENDED: 2 };
 
@@ -28,6 +40,7 @@ export const useCallStore = defineStore("call", () => {
   /** The call this tab has media for. Other tabs and devices of the same user hold none. */
   const localCallId = ref<string | null>(null);
   const muted = ref(false);
+  const signals = shallowRef<CallMediaSignals>(IDLE_CALL_SIGNALS);
   /** True from the microphone request until the audio is connected, or the attempt fails. */
   const joining = ref(false);
   const switching = ref(false);
@@ -35,7 +48,10 @@ export const useCallStore = defineStore("call", () => {
   const lastEnded = ref<CallView | null>(null);
 
   // Events and HTTP responses arrive in any order, so an ended call must never come back.
-  const ended = new Map<string, CallView>();
+  const ended = shallowReactive(new Map<string, CallView>());
+  const endedCalls: ReadonlyMap<string, CallView> = ended;
+  /** True once the live calls have been loaded from the server since sign-in. */
+  const synced = ref(false);
   const syncsInFlight = new Set<Set<string>>();
   let session: CallMediaSession | null = null;
 
@@ -94,11 +110,28 @@ export const useCallStore = defineStore("call", () => {
     return liveCalls.value.find((call) => call.roomId === roomId) ?? null;
   }
 
+  function viewOf(callId: string): CallViewState {
+    const endedCall = ended.get(callId);
+    if (endedCall) {
+      return { kind: "ended", call: endedCall };
+    }
+    const call = calls.value[callId];
+    const state = call ? participationOf(call)?.state : undefined;
+    if (call && localCallId.value === callId) {
+      return { kind: call.status === "RINGING" ? "outgoing" : "live", call };
+    }
+    if (call && (state === "RINGING" || state === "JOINED")) {
+      return { kind: "elsewhere", call, reason: state === "RINGING" ? "ringing" : "other-device" };
+    }
+    return synced.value ? { kind: "missing" } : { kind: "loading" };
+  }
+
   function releaseMedia(): void {
     const closing = session;
     session = null;
     localCallId.value = null;
     muted.value = false;
+    signals.value = IDLE_CALL_SIGNALS;
     void closing?.disconnect().catch(() => undefined);
   }
 
@@ -145,6 +178,7 @@ export const useCallStore = defineStore("call", () => {
       for (const view of snapshot) {
         apply(view);
       }
+      synced.value = true;
     } finally {
       syncsInFlight.delete(changed);
     }
@@ -201,11 +235,20 @@ export const useCallStore = defineStore("call", () => {
 
     let connected: CallMediaSession;
     try {
-      connected = await connectCallMedia(response.connection, microphone, () => {
-        if (localCallId.value === callId) {
-          void hangUp(callId).catch(() => undefined);
-        }
-      });
+      connected = await connectCallMedia(
+        response.connection,
+        microphone,
+        () => {
+          if (localCallId.value === callId) {
+            void hangUp(callId).catch(() => undefined);
+          }
+        },
+        (next) => {
+          if (localCallId.value === callId) {
+            signals.value = next;
+          }
+        },
+      );
     } catch (error) {
       // Without audio the call is useless to both sides, so it is ended rather than left open.
       await hangUp(callId).catch(() => undefined);
@@ -249,14 +292,18 @@ export const useCallStore = defineStore("call", () => {
     calls.value = {};
     lastEnded.value = null;
     ended.clear();
+    synced.value = false;
   }
 
   return {
     calls,
     localCallId,
     muted,
+    signals,
     joining,
     lastEnded,
+    endedCalls,
+    synced,
     liveCalls,
     current,
     phase,
@@ -264,6 +311,7 @@ export const useCallStore = defineStore("call", () => {
     waiting,
     isBusy,
     callInRoom,
+    viewOf,
     participationOf,
     otherParticipantOf,
     apply,

@@ -28,7 +28,10 @@ const realtime = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
-vi.mock("@/lib/call-media", () => media);
+vi.mock("@/lib/call-media", async (original) => ({
+  ...(await original<object>()),
+  ...media,
+}));
 vi.mock("@/lib/call-sounds", () => sounds);
 vi.mock("@/composables/useRealtimeSocket", () => ({
   onRealtimeEvent: (listener: (event: unknown) => void) => {

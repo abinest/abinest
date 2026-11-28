@@ -1,6 +1,9 @@
 // The only module that imports livekit-client, loaded on first use to keep it out of the main bundle.
 import { type CallConnection } from "@abinest/contracts";
 
+// Not inline: verbatimModuleSyntax would keep a bare import and load livekit-client eagerly.
+import type { Participant } from "livekit-client";
+
 export class MicrophoneUnavailableError extends Error {
   constructor(cause?: unknown) {
     super("Microphone is not available", { cause });
@@ -12,6 +15,25 @@ export interface CallMicrophone {
   track: MediaStreamTrack;
   release(): void;
 }
+
+export type CallConnectionQuality = "excellent" | "good" | "poor" | "lost" | "unknown";
+
+export interface CallMediaSignals {
+  /** User ids of the participants the media server reports as speaking. */
+  speaking: ReadonlySet<string>;
+  /** User ids of remote participants whose microphone is muted. */
+  remoteMuted: ReadonlySet<string>;
+  /** This tab's own connection quality. */
+  quality: CallConnectionQuality;
+  reconnecting: boolean;
+}
+
+export const IDLE_CALL_SIGNALS: CallMediaSignals = Object.freeze({
+  speaking: new Set<string>(),
+  remoteMuted: new Set<string>(),
+  quality: "unknown",
+  reconnecting: false,
+});
 
 export interface CallMediaSession {
   setMuted(muted: boolean): Promise<void>;
@@ -47,6 +69,7 @@ export async function connectCallMedia(
   connection: CallConnection,
   microphone: CallMicrophone,
   onDropped: () => void,
+  onSignals: (signals: CallMediaSignals) => void = () => undefined,
 ): Promise<CallMediaSession> {
   const { Room, RoomEvent, Track } = await import("livekit-client");
   // The app handles page leave itself: LiveKit also acts on `beforeunload`, which fires before
@@ -54,6 +77,38 @@ export async function connectCallMedia(
   const room = new Room({ disconnectOnPageLeave: false });
   const players = new Set<HTMLMediaElement>();
   let closed = false;
+  let signals = IDLE_CALL_SIGNALS;
+
+  function report(change: Partial<CallMediaSignals>): void {
+    if (closed) {
+      return;
+    }
+    signals = { ...signals, ...change };
+    onSignals(signals);
+  }
+
+  function setRemoteMuted(participant: Participant, isMuted: boolean): void {
+    if (
+      participant === room.localParticipant ||
+      signals.remoteMuted.has(participant.identity) === isMuted
+    ) {
+      return;
+    }
+    const remoteMuted = new Set(signals.remoteMuted);
+    if (isMuted) {
+      remoteMuted.add(participant.identity);
+    } else {
+      remoteMuted.delete(participant.identity);
+    }
+    report({ remoteMuted });
+  }
+
+  function readMicrophoneMute(participant: Participant): void {
+    const microphone = participant.getTrackPublication(Track.Source.Microphone);
+    if (microphone) {
+      setRemoteMuted(participant, microphone.isMuted);
+    }
+  }
 
   function cleanUp(): void {
     closed = true;
@@ -64,10 +119,11 @@ export async function connectCallMedia(
     microphone.release();
   }
 
-  room.on(RoomEvent.TrackSubscribed, (track) => {
+  room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
     if (track.kind !== Track.Kind.Audio) {
       return;
     }
+    readMicrophoneMute(participant);
     const player = track.attach();
     players.add(player);
     document.body.append(player);
@@ -78,6 +134,34 @@ export async function connectCallMedia(
       player.remove();
     }
   });
+  room.on(RoomEvent.ParticipantConnected, readMicrophoneMute);
+  room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+    const speaking = new Set(signals.speaking);
+    const remoteMuted = new Set(signals.remoteMuted);
+    speaking.delete(participant.identity);
+    remoteMuted.delete(participant.identity);
+    report({ speaking, remoteMuted });
+  });
+  room.on(RoomEvent.TrackMuted, (publication, participant) => {
+    if (publication.source === Track.Source.Microphone) {
+      setRemoteMuted(participant, true);
+    }
+  });
+  room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+    if (publication.source === Track.Source.Microphone) {
+      setRemoteMuted(participant, false);
+    }
+  });
+  room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+    report({ speaking: new Set(speakers.map((speaker) => speaker.identity)) });
+  });
+  room.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+    if (participant === room.localParticipant) {
+      report({ quality });
+    }
+  });
+  room.on(RoomEvent.Reconnecting, () => report({ reconnecting: true }));
+  room.on(RoomEvent.Reconnected, () => report({ reconnecting: false }));
   room.on(RoomEvent.Disconnected, () => {
     if (closed) {
       return;
@@ -93,6 +177,10 @@ export async function connectCallMedia(
 
   try {
     await room.connect(connection.url, connection.token);
+    // Participants already in the room emit no ParticipantConnected.
+    for (const participant of room.remoteParticipants.values()) {
+      readMicrophoneMute(participant);
+    }
     const publication = await room.localParticipant.publishTrack(microphone.track, {
       source: Track.Source.Microphone,
     });
