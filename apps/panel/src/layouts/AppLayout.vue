@@ -17,6 +17,8 @@ import { RouterView, useRoute, type RouteLocationNormalizedLoaded } from "vue-ro
 
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
+import CallBar from "@/components/call/CallBar.vue";
+import IncomingCallDialog from "@/components/call/IncomingCallDialog.vue";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import UpdateBanner from "@/components/layout/UpdateBanner.vue";
@@ -135,6 +137,7 @@ onUnmounted(() => {
           </template>
         </NButton>
       </div>
+      <CallBar :directory-visible="isWide" />
       <UpdateBanner />
       <NLayoutContent :content-class="layoutContentClass">
         <RouterView v-slot="{ Component, route: viewRoute }">
@@ -146,6 +149,7 @@ onUnmounted(() => {
 
   <ShellSpotlightSearch />
   <PersonProfileDialog />
+  <IncomingCallDialog />
 
   <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="sidebarWidth">
     <NDrawerContent body-content-class="app-directory-drawer-content">

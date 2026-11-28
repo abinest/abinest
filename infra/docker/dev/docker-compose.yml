@@ -12,9 +12,15 @@
 #   STORAGE_ENDPOINT="http://localhost:9000"  STORAGE_ACCESS_KEY_ID / SECRET = rustfsadmin
 #   STORAGE_BUCKET="app-uploads"
 #   Mail has no env values: in the panel, Settings > Email, use host localhost and port 1025.
+#   Voice calls (set all four, or none to keep calls off):
+#   LIVEKIT_URL="http://localhost:7880"  LIVEKIT_PUBLIC_URL="ws://localhost:7880"
+#   LIVEKIT_API_KEY="devkey"  LIVEKIT_API_SECRET="secret"
+#   Call audio works from a browser on this machine only; open the panel at http://localhost:5173,
+#   because browsers allow the microphone on https or localhost.
 #
 # Data lives in .data/ at the repo root (gitignored); paths below are relative to this file.
-# Ports bind to 127.0.0.1 only; override with the *_PORT variables when one is taken.
+# Ports bind to 127.0.0.1 only; override with the *_PORT variables when one is taken. The LiveKit
+# ports are fixed, because it tells the browser to connect to those numbers.
 
 name: abinest-dev
 
@@ -82,6 +88,21 @@ services:
       - |
         until aws s3api list-buckets > /dev/null 2>&1; do sleep 1; done
         aws s3api head-bucket --bucket app-uploads 2> /dev/null || aws s3api create-bucket --bucket app-uploads
+
+  # Development mode: the well-known devkey / secret pair, so never expose it beyond this machine.
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    command: --dev --config /etc/livekit.yaml --bind 0.0.0.0 --node-ip 127.0.0.1
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881/tcp"
+      - "127.0.0.1:7882:7882/udp"
+    # Linux has no host.docker.internal without this; the webhook goes to the api on the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
 
   mailpit:
     image: axllent/mailpit:latest

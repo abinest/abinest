@@ -16,6 +16,11 @@ const api = vi.hoisted(() => ({
   decline: vi.fn(),
   hangUp: vi.fn(),
 }));
+const sounds = vi.hoisted(() => ({
+  startRingtone: vi.fn(),
+  stopRingtone: vi.fn(),
+  playWaitingTone: vi.fn(),
+}));
 const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
 const realtime = vi.hoisted(() => ({
   events: new Set<(event: unknown) => void>(),
@@ -24,6 +29,7 @@ const realtime = vi.hoisted(() => ({
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
 vi.mock("@/lib/call-media", () => media);
+vi.mock("@/lib/call-sounds", () => sounds);
 vi.mock("@/composables/useRealtimeSocket", () => ({
   onRealtimeEvent: (listener: (event: unknown) => void) => {
     realtime.events.add(listener);
@@ -166,6 +172,93 @@ describe("useCalls", () => {
 
       expect(realtime.events.size).toBe(0);
       expect(realtime.connects.size).toBe(0);
+    });
+  });
+
+  describe("ringtone", () => {
+    const ringing = () => {
+      const started = sounds.startRingtone.mock.invocationCallOrder.at(-1) ?? 0;
+      const stopped = sounds.stopRingtone.mock.invocationCallOrder.at(-1) ?? 0;
+      return started > stopped;
+    };
+
+    it.each([
+      ["answered on another device", view("in", "ACTIVE", { bora: "JOINED", me: "JOINED" })],
+      ["cancelled by the caller", view("in", "ENDED", { bora: "LEFT", me: "MISSED" })],
+    ])("rings for an incoming call and stops once it is %s", async (_label, next) => {
+      await loadPage();
+      expect(ringing()).toBe(false);
+
+      emit({ type: "call.updated", call: ringingMe });
+      await flushPromises();
+      expect(ringing()).toBe(true);
+
+      emit({ type: "call.updated", call: next });
+      await flushPromises();
+      expect(ringing()).toBe(false);
+    });
+
+    it("stays silent in do-not-disturb", async () => {
+      await loadPage();
+      useAuthStore().setUser({ id: "me", availability: "DO_NOT_DISTURB" } as never);
+
+      emit({ type: "call.updated", call: ringingMe });
+      await flushPromises();
+
+      expect(sounds.startRingtone).not.toHaveBeenCalled();
+      expect(useCallStore().incoming?.id).toBe("in");
+    });
+
+    it("goes quiet when do-not-disturb is turned on while ringing", async () => {
+      await loadPage();
+      emit({ type: "call.updated", call: ringingMe });
+      await flushPromises();
+
+      useAuthStore().setUser({ id: "me", availability: "DO_NOT_DISTURB" } as never);
+      await flushPromises();
+
+      expect(ringing()).toBe(false);
+    });
+
+    it("plays one short tone per waiting call instead of ringing", async () => {
+      await loadPage();
+      await holdCall();
+      const waiting = view("w1", "RINGING", { cem: "JOINED", me: "RINGING" });
+
+      emit({ type: "call.updated", call: waiting });
+      await flushPromises();
+      emit({ type: "call.updated", call: waiting });
+      await flushPromises();
+
+      expect(sounds.playWaitingTone).toHaveBeenCalledTimes(1);
+      expect(sounds.startRingtone).not.toHaveBeenCalled();
+
+      emit({ type: "call.updated", call: view("w2", "RINGING", { dan: "JOINED", me: "RINGING" }) });
+      await flushPromises();
+      expect(sounds.playWaitingTone).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps a waiting call silent in do-not-disturb", async () => {
+      await loadPage();
+      await holdCall();
+      useAuthStore().setUser({ id: "me", availability: "DO_NOT_DISTURB" } as never);
+
+      emit({ type: "call.updated", call: view("w1", "RINGING", { cem: "JOINED", me: "RINGING" }) });
+      await flushPromises();
+
+      expect(sounds.playWaitingTone).not.toHaveBeenCalled();
+      expect(useCallStore().waiting).toHaveLength(1);
+    });
+
+    it("stops when the shell unmounts", async () => {
+      const shell = await loadPage();
+      emit({ type: "call.updated", call: ringingMe });
+      await flushPromises();
+
+      shell.unmount();
+      wrapper = undefined;
+
+      expect(ringing()).toBe(false);
     });
   });
 

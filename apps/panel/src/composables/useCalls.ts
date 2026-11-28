@@ -1,6 +1,7 @@
 import { onMounted, onUnmounted, watch } from "vue";
 
 import { onRealtimeConnect, onRealtimeEvent } from "@/composables/useRealtimeSocket";
+import { playWaitingTone, startRingtone, stopRingtone } from "@/lib/call-sounds";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
 
@@ -85,6 +86,29 @@ export function useCalls(): void {
     },
   );
 
+  const doNotDisturb = () => auth.user?.availability === "DO_NOT_DISTURB";
+
+  watch(
+    () => calls.incoming !== null && !calls.joining && !doNotDisturb(),
+    (ringing) => {
+      if (ringing) {
+        startRingtone();
+      } else {
+        stopRingtone();
+      }
+    },
+    { immediate: true },
+  );
+
+  watch(
+    () => calls.waiting.map((call) => call.id),
+    (next, previous) => {
+      if (!doNotDisturb() && next.some((id) => !previous.includes(id))) {
+        playWaitingTone();
+      }
+    },
+  );
+
   onMounted(() => {
     globalThis.addEventListener("pagehide", onPageHide);
     globalThis.addEventListener("pageshow", onPageShow);
@@ -93,6 +117,7 @@ export function useCalls(): void {
   });
 
   onUnmounted(() => {
+    stopRingtone();
     globalThis.removeEventListener("pagehide", onPageHide);
     globalThis.removeEventListener("pageshow", onPageShow);
     for (const unsubscribe of unsubscribers) {

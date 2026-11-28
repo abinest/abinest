@@ -6,7 +6,7 @@ import {
   type StartCallResponse,
 } from "@abinest/contracts";
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { callsApi } from "@/api/calls.api";
 import { type CallMediaSession, connectCallMedia, requestMicrophone } from "@/lib/call-media";
@@ -16,12 +16,21 @@ export type CallPhase = "idle" | "outgoing" | "in-call";
 
 const STATUS_RANK: Record<CallStatus, number> = { RINGING: 0, ACTIVE: 1, ENDED: 2 };
 
+function confirmLeave(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+  // Chromium before 119 only prompts when returnValue is set.
+  event.returnValue = "";
+}
+
 export const useCallStore = defineStore("call", () => {
   const auth = useAuthStore();
   const calls = ref<Record<string, CallView>>({});
   /** The call this tab has media for. Other tabs and devices of the same user hold none. */
   const localCallId = ref<string | null>(null);
   const muted = ref(false);
+  /** True from the microphone request until the audio is connected, or the attempt fails. */
+  const joining = ref(false);
+  const switching = ref(false);
   /** The call this tab held when it was ended from somewhere else. */
   const lastEnded = ref<CallView | null>(null);
 
@@ -29,6 +38,19 @@ export const useCallStore = defineStore("call", () => {
   const ended = new Map<string, CallView>();
   const syncsInFlight = new Set<Set<string>>();
   let session: CallMediaSession | null = null;
+
+  // Listens only while holding media: an idle tab must stay eligible for the back-forward cache.
+  watch(
+    () => localCallId.value !== null,
+    (holding) => {
+      if (holding) {
+        globalThis.addEventListener("beforeunload", confirmLeave);
+      } else {
+        globalThis.removeEventListener("beforeunload", confirmLeave);
+      }
+    },
+    { flush: "sync" },
+  );
 
   function participationOf(call: CallView): CallParticipant | undefined {
     return call.participants.find((item) => item.user.id === auth.user?.id);
@@ -56,7 +78,10 @@ export const useCallStore = defineStore("call", () => {
       (call) => call.id !== localCallId.value && participationOf(call)?.state === "RINGING",
     ),
   );
-  const incoming = computed(() => (current.value ? null : (ringingForMe.value[0] ?? null)));
+  // Mid-switch the old call ends before the new one is confirmed, which must not prompt again.
+  const incoming = computed(() =>
+    current.value || switching.value ? null : (ringingForMe.value[0] ?? null),
+  );
   const waiting = computed(() => (current.value ? ringingForMe.value : []));
   /** True when the user has joined a call anywhere, not only in this tab. */
   const isBusy = computed(
@@ -137,6 +162,21 @@ export const useCallStore = defineStore("call", () => {
   }
 
   async function join(request: () => Promise<StartCallResponse>): Promise<void> {
+    // A second click must not open a second microphone and connection.
+    if (joining.value) {
+      return;
+    }
+    joining.value = true;
+    switching.value = current.value !== null;
+    try {
+      await connectTo(request);
+    } finally {
+      joining.value = false;
+      switching.value = false;
+    }
+  }
+
+  async function connectTo(request: () => Promise<StartCallResponse>): Promise<void> {
     // Asked first: a denied microphone must leave the call untouched on the server.
     const microphone = await requestMicrophone();
     let response: StartCallResponse;
@@ -198,7 +238,6 @@ export const useCallStore = defineStore("call", () => {
     lastEnded.value = null;
   }
 
-  /** Drops this tab's media as the page unloads and returns the call it held. */
   function leaveForUnload(): string | null {
     const callId = localCallId.value;
     releaseMedia();
@@ -216,6 +255,7 @@ export const useCallStore = defineStore("call", () => {
     calls,
     localCallId,
     muted,
+    joining,
     lastEnded,
     liveCalls,
     current,

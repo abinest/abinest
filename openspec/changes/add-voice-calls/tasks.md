@@ -45,20 +45,24 @@
 
 - [x] 7.1 Add `api/calls.api.ts`, query keys, `stores/call.store.ts`, and `lib/call-media.ts` (dynamically imported `livekit-client` wrapper). Verify with store unit tests for deriving incoming, outgoing, in-call and call-waiting states from call views and the local connection
 - [x] 7.2 Add the `useCalls` composable mounted in `AppLayout.vue` (handle `call.updated`, reload `GET /calls/live` on connect, record the held call on `pagehide` and hang it up after the same tab reloads, never for other tabs or devices), and verify with composable unit tests for reconnect reconciliation, the reload hang-up, and a second tab leaving the call alone
-- [ ] 7.3 Add `RoomCallButton.vue` to the private room header (hidden when disabled, disabled during a live call, microphone obtained before start, `CALL_IN_PROGRESS` shows the existing call), and verify with component tests
-- [ ] 7.4 Add `IncomingCallDialog.vue` and the ringtone (silent in DND, closes when this user's participation leaves `RINGING`, microphone denied keeps ringing), and verify with component tests
-- [ ] 7.5 Add `CallBar.vue` and `CallWaitingNotice.vue` ("Calling…", elapsed timer, mute, hang-up, call waiting with End & accept sending `endActive: true`), and verify with component tests
-- [ ] 7.6 Add the `CALL` branch to the system message row (completed with duration, missed, declined, cancelled, null `call`) and the `call.missed` bell row sentence with the email fallback. Verify with component tests in both locales
-- [ ] 7.7 Add every new en/tr locale string, and verify the locale key-parity test passes
+- [x] 7.3 Add `RoomCallButton.vue` to the private room header (hidden when disabled, disabled during a live call, microphone obtained before start, `CALL_IN_PROGRESS` shows the existing call), and verify with component tests
+- [x] 7.4 Add `IncomingCallDialog.vue` and the ringtone (silent in DND, closes when this user's participation leaves `RINGING`, microphone denied keeps ringing, End & accept when the user is on a call elsewhere), and verify with component tests
+- [x] 7.5 Add `CallBar.vue` and `CallWaitingNotice.vue` ("Calling…", elapsed timer, mute, hang-up, call waiting with End & accept sending `endActive: true`), and verify with component tests
+- [x] 7.6 Add the `CALL` branch to the system message row (completed with duration, missed, declined, cancelled, null `call`) and the `call.missed` bell row sentence with the email fallback. Verify with component tests in both locales
+- [x] 7.7 Add every new en/tr locale string, and verify the locale key-parity test passes
+- [x] 7.8 Ask for confirmation through `beforeunload` only while the tab holds call media, and verify with store tests that the prompt is requested while holding, not requested when idle or after the call ends, and that asking leaves the media connected
+- [x] 7.9 Add `DirectoryCallBanner.vue` above the account menu (participant, Calling… or elapsed time, mute, hang-up, opens the call's room), sharing the controls with the call bar, with en/tr strings, and verify with component tests
+- [x] 7.10 Redesign the call bar (floating capsule; on wide screens only waiting callers and the end notice), the directory call banner and the stream call record, as the specs describe, and verify with component tests for wide and narrow behaviour, the muted state and every call record outcome in both locales
+- [x] 7.11 Redesign the incoming call as a non-blocking vertical card at the top corner (pulsing avatar, two large labelled round controls), and verify with component tests that it takes no focus, is not modal, announces the caller, and keeps every accept, decline and busy-elsewhere behaviour in both locales
 
 ## 8. Infrastructure
 
-- [ ] 8.1 Add the `livekit` service (profile `calls`, pinned image) and `infra/docker/compose/livekit.yaml`, and pass the `LIVEKIT_*` vars to `api` in `infra/docker/compose/docker-compose.yml` with header usage notes. Verify with `docker compose -f infra/docker/compose/docker-compose.yml config` with and without `--profile calls`
-- [ ] 8.2 Add the lazily resolved `/livekit/` WebSocket proxy to `infra/docker/panel/nginx.conf.template`, and verify that `nginx -t` passes on the rendered template inside the panel image with no `livekit` host present
-- [ ] 8.3 Add the `livekit` service to `infra/docker/swarm/stack.yml` (media ports `mode: host`, one replica) and the `LIVEKIT_*` vars to `api`, and verify with `docker stack config -c infra/docker/swarm/stack.yml`
-- [ ] 8.4 Add a dev-mode LiveKit and its `livekit.yaml` to `infra/docker/dev/docker-compose.yml`, and list the matching `apps/api/.env` values in the file header and in `apps/api/.env.example`. Verify `docker compose -f infra/docker/dev/docker-compose.yml config`
+- [x] 8.1 Add the `livekit` service (profile `calls`, pinned image) and `infra/docker/compose/livekit.yaml`, and pass the `LIVEKIT_*` vars to `api` in `infra/docker/compose/docker-compose.yml` with header usage notes. Verify with `docker compose -f infra/docker/compose/docker-compose.yml config` with and without `--profile calls`
+- [x] 8.2 Add the lazily resolved `/livekit/` WebSocket proxy to `infra/docker/panel/nginx.conf.template`, and verify that `nginx -t` passes on the rendered template inside the panel image with no `livekit` host present
+- [x] 8.3 Add the `livekit` service to `infra/docker/swarm/stack.yml` (media ports `mode: host`, one replica) and the `LIVEKIT_*` vars to `api`, and verify with `docker stack config -c infra/docker/swarm/stack.yml`
+- [x] 8.4 Add a dev-mode LiveKit and its `livekit.yaml` to `infra/docker/dev/docker-compose.yml`, and list the matching `apps/api/.env` values in the file header and in `apps/api/.env.example`. Verify `docker compose -f infra/docker/dev/docker-compose.yml config`
 
 ## 9. Verification and docs
 
-- [ ] 9.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`, and verify all pass for the touched packages
-- [ ] 9.2 Update `abinest/docs`: `reference/environment-variables.md` (four `LIVEKIT_*` vars), `self-hosting/docker-compose.md` and `self-hosting/docker-swarm.md` (calls profile, ports, external IP), and `self-hosting/requirements.md` (UDP 7882 / TCP 7881), plus a new `self-hosting/features/calls.md`. Copy the changed compose and swarm files into `public/self-hosting/`, and verify the docs build passes
+- [x] 9.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`, and verify all pass for the touched packages
+- [x] 9.2 Update `abinest/docs`: `reference/environment-variables.md` (four `LIVEKIT_*` vars), `self-hosting/docker-compose.md` and `self-hosting/docker-swarm.md` (calls profile, ports, external IP), and `self-hosting/requirements.md` (UDP 7882 / TCP 7881), plus a new `self-hosting/features/calls.md`. Copy the changed compose and swarm files into `public/self-hosting/`, and verify the docs build passes

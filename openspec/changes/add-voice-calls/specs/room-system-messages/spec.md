@@ -64,7 +64,7 @@ System messages MUST follow the existing unread rule: they count for every parti
 - **THEN** no notification is created for either participant and the callee's unread count increases by 1
 
 ### Requirement: Panel renders system messages as centered event rows
-The panel MUST render a `SYSTEM` message as a centered, visually muted row with one active-locale sentence and a time label. The sentence MUST use the current label (name, else email) of the author and subject. A null subject on an added or removed event MUST use an active-locale former-member label. The row MUST NOT show an avatar, edit control, or reply control, and MUST end the current author run. A `CALL` row MUST choose its sentence from the message's `call` summary: a completed call with its duration, a missed call, a declined call, or a cancelled call, from the viewer's side. A `CALL` row with a null `call` MUST show a generic active-locale call sentence.
+The panel MUST render a `SYSTEM` message as a centered, visually muted row with one active-locale sentence and a time label. The sentence MUST use the current label (name, else email) of the author and subject. A null subject on an added or removed event MUST use an active-locale former-member label. The row MUST NOT show an avatar, edit control, or reply control, and MUST end the current author run. A `CALL` message MUST instead render as a compact call record with the same exclusions, starting at the message text column and equal in width to other call records, so their icons line up: an icon for its direction and outcome, a title chosen from the `call` summary from the viewer's side (completed, missed, declined, or cancelled), the duration of a completed call, and the time. A call the viewer missed MUST be marked with the theme's error color, never by color alone. A null `call` MUST show a generic active-locale call title.
 
 #### Scenario: Added row
 - **WHEN** the stream shows a `PARTICIPANT_ADDED` message by Ada with subject Cem
@@ -84,7 +84,7 @@ The panel MUST render a `SYSTEM` message as a centered, visually muted row with 
 
 #### Scenario: Completed call row
 - **WHEN** the stream shows a `CALL` message whose call is `COMPLETED` after 4 minutes 12 seconds
-- **THEN** the row reads the active-locale completed-call sentence with that duration
+- **THEN** the record shows the active-locale completed-call title and the duration `4:12`
 
 #### Scenario: Missed call row for the callee
 - **WHEN** Bora views a `CALL` message whose call by Ada ended `MISSED`

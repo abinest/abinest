@@ -1,7 +1,7 @@
 import { type CallParticipantState, type CallStatus, type CallView } from "@abinest/contracts";
 import { flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
@@ -317,6 +317,90 @@ describe("call store", () => {
       expect(store.localCallId).toBe("c2");
       expect(store.lastEnded).toBeNull();
       expect(session.disconnect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("switching calls", () => {
+    it("never prompts again for the call being switched to", async () => {
+      const store = await holding(active("c1"));
+      store.apply(ringingMe("c2", "cem"));
+      const seen: unknown[] = [];
+      api.accept.mockImplementation(() => {
+        // The server announces the old call's end before it answers the accept.
+        store.apply(endedCall("c1"));
+        seen.push(store.incoming);
+        return Promise.resolve({ call: active("c2", "cem"), connection });
+      });
+
+      await store.accept("c2", { endActive: true });
+
+      expect(seen).toEqual([null]);
+      expect(store.incoming).toBeNull();
+    });
+
+    it("prompts again if the switch fails after the old call ended", async () => {
+      const store = await holding(active("c1"));
+      store.apply(ringingMe("c2", "cem"));
+      api.accept.mockImplementation(() => {
+        store.apply(endedCall("c1"));
+        return Promise.reject(new Error("offline"));
+      });
+
+      await expect(store.accept("c2", { endActive: true })).rejects.toThrow("offline");
+
+      expect(store.incoming?.id).toBe("c2");
+    });
+  });
+
+  describe("leaving the page", () => {
+    function asksToConfirm(): boolean {
+      const event = new Event("beforeunload", { cancelable: true });
+      globalThis.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    afterEach(() => {
+      useCallStore().reset();
+    });
+
+    it("does not ask without a call held by this tab", () => {
+      const store = useCallStore();
+      expect(asksToConfirm()).toBe(false);
+
+      store.apply(ringingMe());
+      store.apply(active("elsewhere", "cem"));
+
+      expect(asksToConfirm()).toBe(false);
+    });
+
+    it("asks while holding a call, and asking changes nothing", async () => {
+      const store = await holding(active("c1"));
+
+      expect(asksToConfirm()).toBe(true);
+
+      expect(store.localCallId).toBe("c1");
+      expect(session.disconnect).not.toHaveBeenCalled();
+      expect(api.hangUp).not.toHaveBeenCalled();
+    });
+
+    it("asks while an outgoing call rings", async () => {
+      const store = useCallStore();
+      api.start.mockResolvedValue({ call: outgoing(), connection });
+
+      await store.start("room-out");
+
+      expect(asksToConfirm()).toBe(true);
+    });
+
+    it.each([
+      ["the other side ends it", () => useCallStore().apply(endedCall("c1"))],
+      ["the page unloads", () => useCallStore().leaveForUnload()],
+    ])("stops asking once %s", async (_label, end) => {
+      await holding(active("c1"));
+
+      end();
+
+      expect(asksToConfirm()).toBe(false);
     });
   });
 

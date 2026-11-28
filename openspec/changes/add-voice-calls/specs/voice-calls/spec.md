@@ -288,15 +288,37 @@ While the user's outgoing call is `RINGING`, the panel MUST show an active-local
 - **THEN** Ada sees "Calling…" for 30 seconds and then the no-answer message
 
 ### Requirement: Incoming call rings on every connection
-While the user has a `RINGING` participation and no live call on that connection, every connection MUST show an incoming-call dialog on any authenticated route with the caller's label and avatar, Accept and Decline. It MUST play a ringtone unless the user's availability is `DO_NOT_DISTURB`, which shows it silently. It MUST close once the user's participation leaves `RINGING`.
+While the user has a `RINGING` participation and no live call on that connection, every connection MUST show an incoming-call card on any authenticated route with the caller's label and avatar, Accept and Decline. It MUST play a ringtone unless the user's availability is `DO_NOT_DISTURB`, which shows it silently. It MUST close once the user's participation leaves `RINGING`.
 
 #### Scenario: Accepted elsewhere
 - **WHEN** Bora accepts on the laptop
-- **THEN** the dialog on Bora's phone closes and its ringtone stops
+- **THEN** the card on Bora's phone closes and its ringtone stops
 
 #### Scenario: Do not disturb
 - **WHEN** Bora is in do-not-disturb and Ada calls
-- **THEN** the dialog shows without sound
+- **THEN** the card shows without sound
+
+### Requirement: The incoming call card does not block the page
+The incoming-call card MUST float at the top trailing corner above page content and overlays. It MUST NOT dim or block the page, trap or take keyboard focus, or close on Escape or an outside click. Assistive technology MUST be told of the call and the caller when it appears. On narrow screens it MUST fit the viewport width.
+
+#### Scenario: Typing while a call arrives
+- **WHEN** Bora is typing a message and Ada calls
+- **THEN** focus stays in the message field, Enter acts on the message, and Bora can keep typing
+
+#### Scenario: Ignoring the card
+- **WHEN** Bora keeps using the panel without answering
+- **THEN** the card stays until the call stops ringing
+
+### Requirement: Answering while on a call elsewhere ends it
+When the user is `JOINED` in a live call for which this connection holds no media, the incoming-call card MUST say so and offer End & accept in place of Accept. End & accept MUST send accept with `endActive: true`. Decline MUST stay available and MUST NOT affect the other call.
+
+#### Scenario: Phone rings during a laptop call
+- **WHEN** Bora is talking on a laptop, Ada calls, and Bora chooses End & accept on the phone
+- **THEN** the laptop's call ends and the phone joins Ada's call
+
+#### Scenario: Decline from the other device
+- **WHEN** Bora declines Ada's call on the phone during a laptop call
+- **THEN** Ada's call is declined and the laptop call continues
 
 ### Requirement: Accept requests the microphone first
 The panel MUST obtain microphone access before sending accept or start. When access is denied, it MUST NOT send the request, MUST show an active-locale error, and an incoming call MUST keep ringing.
@@ -313,11 +335,23 @@ When a connection holds a live call and the user gets a `RINGING` participation 
 - **THEN** Bora leaves the Cem call and joins the Ada call without a second prompt
 
 ### Requirement: The call bar persists across routes
-While a connection holds a live call, the panel MUST show a call bar on every authenticated route with the other participant's label, the "Calling…" state or the elapsed time since `answeredAt`, a mute toggle and a hang-up control, all with active-locale accessible names. Navigating MUST NOT interrupt audio.
+While a connection holds a live call, every authenticated route MUST show it with the other participant's label, "Calling…" or the time since `answeredAt`, mute, hang-up, and a visible muted state, all with active-locale names. Where the directory is always visible, its banner MUST carry this and the floating call bar MUST show only waiting callers and the end notice; elsewhere the call bar MUST carry it. Navigating MUST NOT interrupt audio.
 
 #### Scenario: Navigating during a call
 - **WHEN** Ada opens another room during an active call
-- **THEN** the call bar stays and audio continues
+- **THEN** the call stays visible and audio continues
+
+#### Scenario: Wide screen shows the call once
+- **WHEN** Ada is on a call with the directory always visible
+- **THEN** the directory banner shows the call and no floating call bar is shown
+
+#### Scenario: Second caller on a wide screen
+- **WHEN** Cem calls Ada during that call
+- **THEN** the floating call bar shows Cem with Decline and End & accept, without repeating the held call
+
+#### Scenario: Narrow screen
+- **WHEN** Ada is on a call and the directory is in a closed drawer
+- **THEN** the call bar shows the call without covering the page's own header
 
 ### Requirement: The panel reconciles calls on reconnect
 After a realtime connection is established or re-established, the panel MUST reload `GET /calls/live`. A `RINGING` participation MUST show the incoming-call UI. A `JOINED` participation for which this tab holds no media MUST NOT be hung up on that ground, because another tab or device may hold it.
@@ -344,6 +378,28 @@ When a tab holding call media unloads, the panel MUST disconnect that media and 
 #### Scenario: Retry after a failed reload
 - **WHEN** the reloaded tab cannot reach the API at first
 - **THEN** it hangs the call up after a later connection succeeds
+
+### Requirement: Leaving the page during a call asks for confirmation
+While a tab holds call media, reloading, closing or navigating that tab away from the panel MUST first trigger the browser's leave-page confirmation. Staying MUST leave the call and its audio untouched. A tab holding no call media MUST NOT ask. Navigating between panel routes MUST NOT ask.
+
+#### Scenario: Reload is cancelled
+- **WHEN** Ada presses reload during a call and chooses to stay
+- **THEN** the call continues with audio
+
+#### Scenario: Tab without the call
+- **WHEN** Ada reloads a second tab that holds no call media
+- **THEN** no confirmation is shown
+
+### Requirement: The directory shows the held call above the account menu
+While a tab holds a live call, the directory MUST show a call banner directly above the account menu. It MUST show the other participant's label, the "Calling…" state or the elapsed time, mute and hang-up controls, and MUST open the call's room when the participant is activated. Without a held call it MUST be absent.
+
+#### Scenario: Return to the call's room
+- **WHEN** Ada is on another page during a call and activates the participant in the banner
+- **THEN** the panel opens that private room and the call continues
+
+#### Scenario: Call on another device
+- **WHEN** Ada's call is held by another tab or device
+- **THEN** this tab shows no call banner
 
 ### Requirement: Calls deploy behind an opt-in profile
 `infra/docker/compose` MUST add a `livekit` service in profile `calls` using a pinned LiveKit server image and a committed `livekit.yaml`, publishing media TCP 7881 and UDP 7882. The `api` service MUST pass the four `LIVEKIT_*` variables defaulting to empty. The panel nginx template MUST proxy `/livekit/` WebSocket traffic to LiveKit.
