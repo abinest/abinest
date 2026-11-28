@@ -460,7 +460,6 @@ const tr: MessageSchema = {
   calls: {
     mutedBadge: "Mikrofon kapalı",
     activeCall: "Aktif arama",
-    openRoom: "{name} ile sohbeti aç",
     openCall: "{name} ile aramayı aç",
     calling: "Aranıyor…",
     waiting: "{name} arıyor…",

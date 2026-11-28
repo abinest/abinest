@@ -458,7 +458,6 @@ export default {
   calls: {
     mutedBadge: "Muted",
     activeCall: "Active call",
-    openRoom: "Open the chat with {name}",
     openCall: "Open the call with {name}",
     calling: "Calling…",
     waiting: "{name} is calling…",

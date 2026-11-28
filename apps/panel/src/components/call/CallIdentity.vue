@@ -14,9 +14,8 @@ withDefaults(
     ringing?: boolean;
     live?: boolean;
     muted?: boolean;
-    announce?: boolean;
   }>(),
-  { status: "", size: 36, ringing: false, live: false, muted: false, announce: false },
+  { status: "", size: 36, ringing: false, live: false, muted: false },
 );
 
 const { t } = useI18n();
@@ -31,9 +30,7 @@ const { t } = useI18n();
       <NText class="call-identity-name" strong>{{ personLabel(person) }}</NText>
       <span class="call-identity-meta">
         <NText v-if="live" class="call-identity-live" type="success" aria-hidden="true" />
-        <NText class="call-identity-status" depth="3" :role="announce ? 'status' : undefined">
-          {{ status }}
-        </NText>
+        <NText class="call-identity-status" depth="3">{{ status }}</NText>
         <NTag v-if="muted" class="call-identity-muted" type="warning" size="tiny" round>
           {{ t("calls.mutedBadge") }}
         </NTag>

@@ -58,15 +58,17 @@ the media connection, and it needs a second store marker.
 `CallWaitingNotice`). Rejected because it is three copies of the rule and easy to miss in a fourth.
 
 ### Resolving what the view shows
-A store getter `viewOf(callId)` returns a discriminated state:
+A store getter `viewOf(callId)` returns a discriminated state. The checks run in this order, so a
+call this tab holds or saw end shows even before the first load:
 
 ```
-loading    !synced
-held       localCallId === id and the call is live  -> outgoing | live (from phase)
-elsewhere  the call is live, the user is a participant, localCallId !== id
-           -> sub-reason: ringing (own state RINGING) | other-device
 ended      the call is in endedCalls
-missing    synced and none of the above
+loading    this tab is hanging the call up
+held       localCallId === id and the call is live  -> outgoing (RINGING) | live
+elsewhere  the call is live, own state is RINGING or JOINED, localCallId !== id
+           -> sub-reason: ringing (own state RINGING) | other-device
+loading    none of the above and !synced
+missing    none of the above and synced
 ```
 
 To support it:
@@ -89,8 +91,8 @@ notice never clears the view. When the view shows the ended state of the call in
 `dismissEnded()`, so leaving the view later does not pop up a stale notice.
 
 ### Close
-If `history.state.back` (set by vue-router for in-app navigation) is non-null, Close runs
-`router.back()`. Otherwise it runs `router.replace` to the call's room. "Open room" always runs
+If `router.options.history.state.back` (set by vue-router for in-app navigation) is non-null, Close
+runs `router.back()`. Otherwise it runs `router.replace` to the call's room. "Open chat" always runs
 `router.push` to the room.
 
 ### Media signals
@@ -108,7 +110,9 @@ interface CallMediaSignals {
 It subscribes to `ActiveSpeakersChanged`, `TrackMuted` and `TrackUnmuted` (remote microphone only),
 `ConnectionQualityChanged` (local participant only), and `Reconnecting` / `Reconnected`. It reads the
 initial remote mute state on `TrackSubscribed` and on `ParticipantConnected`, so a peer who was muted
-before we joined shows correctly. The store keeps one `signals` ref, sets it from the listener while
+before we joined shows correctly, and it reads participants already in the room right after
+connecting, because they emit no `ParticipantConnected`. `ParticipantDisconnected` drops that
+participant's marks, and nothing is reported after disconnect. The store keeps one `signals` shallow ref, sets it from the listener while
 the session is the current one, and resets it in `releaseMedia()`. The current user's own muted state
 keeps coming from `muted`, not from LiveKit.
 
@@ -117,9 +121,13 @@ lazily loaded library into components and tests, and the snapshot is all the UI 
 
 ### Banner and bar suppression
 A small composable `useCallViewRoute()` returns `shownCallId` (the route's `callId` when the route is
-`call`, otherwise null).
+`call`, otherwise null). `CallView` also uses it, so that leaving the route never reads as an
+unknown call.
 - `DirectoryCallBanner` hides when `shownCallId === calls.current?.id`.
-- `CallBar` hides the held row and the end notice for that id, but keeps waiting callers.
+- `CallBar` hides the held row, the end notice and its "Calling…" announcer for that id, since the
+  view carries all three, but keeps waiting callers.
+- The held row's identity becomes a button. A live region inside a button is not reliably announced,
+  so "Calling…" is announced from the bar's hidden announcer at every width.
 - Both "open" actions push the `call` route. The i18n key `calls.openRoom` becomes `calls.openCall`
   ("Open the call with {name}"). Its only users are these two components.
 
@@ -134,6 +142,8 @@ A small composable `useCallViewRoute()` returns `shownCallId` (the route's `call
 - The live and outgoing controls reuse `CallControls` through its `dock` variant, which leaves the
   banner and call bar unchanged. In the outgoing state the hang-up button is
   labelled `calls.cancel`.
+- `composables/useCallEndStatus.ts`: the declined, no-answer or ended text, shared by the view and
+  the call bar.
 
 ```mermaid
 flowchart LR
@@ -145,6 +155,9 @@ flowchart LR
   ST -- viewOf / signals / muted --> CV
   CV --> TL[CallTile x N]
   CV --> CC[CallControls]
+  CV --> CQ[CallQuality]
+  ES[useCallEndStatus] --> CV
+  ES --> CB
   ST --> DB[DirectoryCallBanner]
   ST --> CB[CallBar]
   RT -- shownCallId --> DB
@@ -168,19 +181,20 @@ stateDiagram-v2
   elsewhere --> live: accepted in this tab
   elsewhere --> ended
   missing --> [*]: replace dashboard
-  ended --> [*]: Close / Open room
+  ended --> [*]: Close / Open chat
 ```
 
 ### Accessibility
 The view heading is the peer's label. One visually hidden `role="status"` region holds a
 state-change phrase (calling, live, reconnecting, ended outcome). The elapsed time and speaking
-indicator sit outside it. Speaking uses a ring that is static under `prefers-reduced-motion`.
+indicator sit outside it. The speaking ring never animates, and the ringing pulse stops under
+`prefers-reduced-motion`.
 
 ## Risks / Trade-offs
 
 - [`ActiveSpeakersChanged` fires often] → The listener replaces one ref per event, and tiles compare
   by id. The cost is negligible for two people, and the set size grows only with group calls.
-- [`history.state.back` is a vue-router internal shape] → It is the documented field vue-router
+- [`history.state.back` is a vue-router state shape] → It is the documented field vue-router
   writes. If it is missing, the fallback is the room, which is always a valid target.
 - [A deep link to an ended call redirects even though the user took part] → Accepted. The specs
   define "seen end in this tab", and there is no read endpoint for past calls. A call record already

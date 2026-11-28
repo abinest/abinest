@@ -45,8 +45,8 @@
 
 ## 6. Banner and call bar
 
-- [ ] 6.1 Make `DirectoryCallBanner` push the `call` route, use `calls.openCall` and remove `calls.openRoom`, and hide while `shownCallId` equals the held call. Verify by updating `test/components/directory-call-banner.test.ts` for the new target and the hidden-on-view case.
-- [ ] 6.2 Make `CallBar` open the call view from the held row, hide the held row and its end notice on that call's view, and keep showing waiting callers there. Verify by updating `test/components/call-bar.test.ts` with the narrow-screen-on-view, waiting-caller-on-view and return-from-bar scenarios.
+- [x] 6.1 Make `DirectoryCallBanner` push the `call` route, use `calls.openCall` and remove `calls.openRoom`, and hide while `shownCallId` equals the held call. Verify by updating `test/components/directory-call-banner.test.ts` for the new target and the hidden-on-view case.
+- [x] 6.2 Make `CallBar` open the call view from the held row, hide the held row and its end notice on that call's view, and keep showing waiting callers there. Verify by updating `test/components/call-bar.test.ts` with the narrow-screen-on-view, waiting-caller-on-view and return-from-bar scenarios.
 
 ## 7. Design doc and changeset
 
