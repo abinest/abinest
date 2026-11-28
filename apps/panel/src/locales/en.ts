@@ -104,9 +104,19 @@ export default {
     saved: "Preferences saved.",
     theme: "Theme",
     language: "Language",
-    families: {
+    tabs: {
       appearance: "Appearance",
       notifications: "Notifications",
+    },
+    appearance: {
+      title: "Theme and language",
+      description:
+        "The colors and language of the panel. Your choice follows your account to other devices.",
+    },
+    sounds: {
+      title: "Sounds",
+      description:
+        "Choose which messages play a sound, and what each one sounds like. Listen plays the selected sound.",
     },
     locales: {
       en: "English",

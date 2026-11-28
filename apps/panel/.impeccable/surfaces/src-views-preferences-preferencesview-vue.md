@@ -2,25 +2,29 @@
 version: 1
 slug: "src-views-preferences-preferencesview-vue"
 primary_target: "src/views/preferences/PreferencesView.vue"
-related_targets: ["src/components/preferences/NotificationPreferences.vue"]
+related_targets: ["src/components/preferences/AppearancePreferencesTab.vue","src/components/preferences/NotificationPreferencesTab.vue"]
 ---
 
 # Preferences
 
-mode: operate
+## Scope and mode
 
-The signed-in user sets account preferences here. Notifications is the first family. Later families join the same vertical list. Theme and language stay in the user menu.
+Operate. The signed-in user sets account preferences at `/preferences`. Same layout and save model as System settings.
 
 ## Direction contract
 
-THESIS: This page is a home for account preferences, not a notification form. Families stand in a vertical rail; the open family's current value is the large text. It refuses a single-purpose notification screen and a horizontal tab bar.
+THESIS: Preferences reads as the sibling of System settings. It refuses a page-specific layout.
 
-OWN-WORLD: The Naive workbench. Theme surface, hairline borders, system type. The selected family is a primary tint that crosses the rail edge into the work column. Theme ink stays on that tint so light and dark both read.
+OWN-WORLD: Naive Workbench, built from the System settings section, form, field and footer components. No page-specific styling beyond arranging a sound select beside Listen.
 
-STORY: The visitor sees Tercihler, then Bildirimler with its live value. They change the rule or a clip on the right. The rail value updates when the write succeeds. A later family is another row under Bildirimler, not a new page.
+STORY: The user picks a tab, reads one sentence, changes a field and saves in that card. Nothing applies or persists before Save.
 
-FIRST VIEWPORT: The directory stays. Inside the route, the left rail holds the page title and one selected family: small family name, large current value, the block extending across the divider. The right column is three rows: sound mode as radios, message sound as a select plus Listen, mention sound the same. Errors sit in that column. No card.
+FIRST VIEWPORT: Page title and one-line description, line tabs Appearance and Notifications, then an explained section: title column at left, one card at right with Save in its footer. Appearance holds theme and language. Notifications holds sound mode, then message and mention sounds paired, each with Listen playing the selected sound, saved or not.
 
-FORM: Value rail, fifth on the ordered list. seed:d2e282e2674415dc
+FORM: seed: none (pinned), "make it same as system settings view"; the user also chose a Save button over instant save.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+## Unresolved
+
+None.
