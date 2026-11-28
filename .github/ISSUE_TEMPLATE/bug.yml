@@ -1,0 +1,36 @@
+name: Bug
+description: Existing behavior that is broken or wrong
+type: Bug
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What goes wrong?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: If you cannot reproduce it reliably, say what you were doing when it happened.
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected behavior
+      description: What should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment
+      description: abinest version or commit, and what is relevant of browser, operating system and deployment method.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Logs or screenshots
+      description: Remove secrets and personal data first.

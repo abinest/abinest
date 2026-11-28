@@ -1,0 +1,20 @@
+name: Improvement
+description: A change to how an existing capability works or looks
+type: Improvement
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: How does it work or look today, and why is that not good enough?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposal
+      description: How should it work or look instead?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Screenshots
+      description: Remove secrets and personal data first.

@@ -1,0 +1,21 @@
+name: Task
+description: Internal work with no change in behavior
+type: Task
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: Why is this work needed?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Scope
+      description: What needs to be done?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Acceptance criteria
+      description: How do we know it is done?
+      placeholder: "- [ ] ..."
