@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type Person } from "@abinest/contracts";
 import { useQuery } from "@tanstack/vue-query";
-import { NButton, NFlex, NInput, NSpin, NTag, NText } from "naive-ui";
+import { NButton, NFlex, NInput, NSpin, NText } from "naive-ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -14,15 +14,14 @@ import { personLabel } from "@/lib/person-label";
 
 const props = withDefaults(
   defineProps<{
-    selected?: Person[];
     excludeIds?: string[];
     busyId?: string | null;
     disabled?: boolean;
   }>(),
-  { selected: () => [], excludeIds: () => [], busyId: null, disabled: false },
+  { excludeIds: () => [], busyId: null, disabled: false },
 );
 
-const emit = defineEmits<{ select: [person: Person]; remove: [id: string] }>();
+const emit = defineEmits<{ select: [person: Person] }>();
 
 const { t } = useI18n();
 const { messageFor } = useErrorMessage();
@@ -40,7 +39,7 @@ const query = useQuery({
 });
 
 const results = computed(() => {
-  const hidden = new Set([...props.excludeIds, ...props.selected.map((person) => person.id)]);
+  const hidden = new Set(props.excludeIds);
   return (query.data.value?.data ?? []).filter((person) => !hidden.has(person.id));
 });
 
@@ -55,19 +54,6 @@ function retry(): void {
 
 <template>
   <NFlex vertical :size="8" class="people-picker">
-    <NFlex v-if="selected.length > 0" :size="6" class="people-picker-selected">
-      <NTag
-        v-for="person in selected"
-        :key="person.id"
-        round
-        closable
-        :disabled="disabled"
-        :aria-label="t('people.removeSelected', { name: personLabel(person) })"
-        @close="emit('remove', person.id)"
-      >
-        {{ personLabel(person) }}
-      </NTag>
-    </NFlex>
     <NInput
       v-model:value="search"
       size="small"
