@@ -33,7 +33,7 @@
 - [x] 5.5 Implement decline and hang-up (`CANCELLED` vs `COMPLETED`, `MISSED` participants, idempotent hang-up on `ENDED`, `CALL_NOT_JOINED`), and verify with integration tests for each outcome
 - [x] 5.6 Implement the shared `endCall` effects: one `CALL` system message, `hiddenAt` cleared for both participants, post-commit `directory.changed` then `message.created` and unread fan-out, and the `call.missed` notification for `MISSED` participants only. Verify with integration tests: a hidden first-time room is revealed, there is exactly one message per call, and notifications exist only for missed and cancelled calls
 - [x] 5.7 Emit `call.updated` to every participant through `RealtimePublisher` after each committed transition and never on rejection. Verify with publisher and service tests that third parties receive nothing and that the caller's view is identical whatever the callee's availability, mute, hidden state or presence
-- [ ] 5.8 Add Bruno requests under `bruno/calls/` (config, live, start, accept, decline, hangup) with bodies matching the Zod schemas, and verify each file loads in the collection
+- [x] 5.8 Add Bruno requests under `bruno/calls/` (config, live, start, accept, decline, hangup) with bodies matching the Zod schemas, and verify each file loads in the collection
 
 ## 6. Calls module: webhooks and sweeps
 

@@ -97,11 +97,15 @@ When calls are disabled, start, accept, decline and hang-up MUST be rejected wit
 - **THEN** the response is `422` with `VALIDATION_FAILED`
 
 ### Requirement: Start rejects rooms that cannot hold a call
-A room the caller cannot see MUST produce `404` and `ROOM_NOT_FOUND`. A visible room whose kind is not `PRIVATE` MUST produce `409` and `ROOM_KIND_INVALID`. Both MUST write nothing.
+A room the caller cannot see MUST produce `404` and `ROOM_NOT_FOUND`. A visible room whose kind is not `PRIVATE` MUST produce `409` and `ROOM_KIND_INVALID`. A `PRIVATE` room with no other participant left MUST produce `404` and `USER_NOT_FOUND`. All three MUST write nothing.
 
 #### Scenario: Group room
 - **WHEN** a participant starts a call in a `GROUP` room
 - **THEN** the response is `409` with `ROOM_KIND_INVALID`
+
+#### Scenario: Other participant was deleted
+- **WHEN** Ada starts a call in a private room whose other participant's account was deleted
+- **THEN** the response is `404` with `USER_NOT_FOUND` and no `Call` row exists
 
 ### Requirement: Start rejects a room that already has a live call
 When the room already has a `RINGING` or `ACTIVE` call, start MUST be rejected with `409` and `CALL_IN_PROGRESS` and MUST write nothing.
