@@ -10,10 +10,6 @@
 
 <!-- Optional: risky spots, trade-offs and what was left out. -->
 
-## Testing
-
-<!-- How did you verify this? Also say what you have not verified. -->
-
 ## Checklist
 
 - [ ] `pnpm exec turbo run lint`, `pnpm typecheck` and `pnpm test` pass
