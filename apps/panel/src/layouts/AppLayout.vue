@@ -17,10 +17,13 @@ import { RouterView, useRoute, type RouteLocationNormalizedLoaded } from "vue-ro
 
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
+import CallBar from "@/components/call/CallBar.vue";
+import IncomingCallDialog from "@/components/call/IncomingCallDialog.vue";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import UpdateBanner from "@/components/layout/UpdateBanner.vue";
 import PersonProfileDialog from "@/components/person/PersonProfileDialog.vue";
+import { useCalls } from "@/composables/useCalls";
 import {
   DIRECTORY_SIDEBAR_MAX_WIDTH,
   DIRECTORY_SIDEBAR_MIN_WIDTH,
@@ -41,6 +44,7 @@ const { width: sidebarWidth, startResize, resetWidth } = useDirectorySidebarWidt
 const { open: searchOpen } = useShellSearch();
 useNotificationSound();
 useRealtimeRooms();
+useCalls();
 void loadPanelPluginsOnce();
 
 function roomViewKey(viewRoute: RouteLocationNormalizedLoaded): string | undefined {
@@ -133,6 +137,7 @@ onUnmounted(() => {
           </template>
         </NButton>
       </div>
+      <CallBar :directory-visible="isWide" />
       <UpdateBanner />
       <NLayoutContent :content-class="layoutContentClass">
         <RouterView v-slot="{ Component, route: viewRoute }">
@@ -144,6 +149,7 @@ onUnmounted(() => {
 
   <ShellSpotlightSearch />
   <PersonProfileDialog />
+  <IncomingCallDialog />
 
   <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="sidebarWidth">
     <NDrawerContent body-content-class="app-directory-drawer-content">

@@ -1,0 +1,463 @@
+import {
+  type AcceptCallInput,
+  type AcceptCallResponse,
+  type CallLiveList,
+  CALL_MISSED_NOTIFICATION_TYPE,
+  type CallMissedNotificationData,
+  type CallsConfig,
+  type CallView,
+  ErrorCode,
+  type Message,
+  type StartCallResponse,
+} from "@abinest/contracts";
+import { Inject, Injectable, Logger } from "@nestjs/common";
+
+import { AppException } from "../common/errors/app.exception";
+import { isUniqueViolation } from "../common/slug";
+import { AppConfigService } from "../config/app-config.service";
+import { type CallOutcome, type CallStatus, type Prisma } from "../generated/prisma/client";
+import { NotificationService } from "../notification/notification.service";
+import { PrismaService } from "../prisma/prisma.service";
+import { RealtimePublisher } from "../realtime/realtime.publisher";
+import { loadVisibleRoom } from "../rooms/room-access";
+import { publishSystemMessage, writeSystemMessage } from "../rooms/room-system-messages";
+
+import { callViewInclude, type CallViewRow, toCallView } from "./calls.mapper";
+import {
+  callIdFromMediaRoom,
+  LIVEKIT_CLIENT,
+  type LiveKitClient,
+  type MediaWebhookEvent,
+} from "./livekit.client";
+
+export const CALL_RING_TIMEOUT_MS = 30_000;
+
+interface CallRef {
+  id: string;
+  roomId: string;
+  callerId: string;
+}
+
+interface EndedCall {
+  row: CallViewRow;
+  message: Message;
+}
+
+type RingStartedListener = (callId: string, ringExpiresAt: Date) => void;
+
+@Injectable()
+export class CallsService {
+  private readonly logger = new Logger(CallsService.name);
+  private readonly ringStartedListeners = new Set<RingStartedListener>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: AppConfigService,
+    @Inject(LIVEKIT_CLIENT) private readonly liveKit: LiveKitClient,
+    private readonly realtime: RealtimePublisher,
+    private readonly notifications: NotificationService,
+  ) {}
+
+  getConfig(): CallsConfig {
+    return { enabled: this.config.callsEnabled };
+  }
+
+  onRingStarted(listener: RingStartedListener): () => void {
+    this.ringStartedListeners.add(listener);
+    return () => {
+      this.ringStartedListeners.delete(listener);
+    };
+  }
+
+  async listLive(userId: string): Promise<CallLiveList> {
+    if (!this.config.callsEnabled) {
+      return { calls: [] };
+    }
+    const rows = await this.prisma.call.findMany({
+      where: {
+        status: { in: ["RINGING", "ACTIVE"] },
+        participants: { some: { userId, state: { in: ["RINGING", "JOINED"] } } },
+      },
+      include: callViewInclude,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+    return { calls: rows.map(toCallView) };
+  }
+
+  async start(userId: string, roomId: string): Promise<StartCallResponse> {
+    this.assertEnabled();
+    const room = await loadVisibleRoom(this.prisma, userId, roomId);
+    if (room.kind !== "PRIVATE") {
+      throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
+        detail: "Calls are only available in private rooms.",
+      });
+    }
+    const other = await this.prisma.roomParticipant.findFirst({
+      where: { roomId, userId: { not: userId } },
+      select: { userId: true },
+    });
+    if (!other) {
+      throw new AppException(ErrorCode.USER_NOT_FOUND, {
+        detail: "There is nobody to call in this room.",
+      });
+    }
+
+    const row = await this.createRingingCall(roomId, userId, other.userId);
+    for (const listener of this.ringStartedListeners) {
+      listener(row.id, row.ringExpiresAt);
+    }
+    const view = toCallView(row);
+    this.realtime.emitCallUpdated(view);
+    return {
+      call: view,
+      connection: await this.liveKit.createConnection(row.id, userId),
+    };
+  }
+
+  async accept(
+    userId: string,
+    callId: string,
+    input: AcceptCallInput,
+  ): Promise<AcceptCallResponse> {
+    this.assertEnabled();
+    const call = await this.loadOwnCall(userId, callId);
+    if (call.participantState !== "RINGING") {
+      throw this.notRinging();
+    }
+
+    const { row, ended } = await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      // The conditional write is what makes the first accept win across replicas.
+      const claimed = await tx.call.updateMany({
+        where: { id: call.id, status: "RINGING" },
+        data: { status: "ACTIVE", answeredAt: now },
+      });
+      if (claimed.count === 0) {
+        throw this.notRinging();
+      }
+
+      const current = await tx.callParticipant.findUnique({
+        where: { liveUserId: userId },
+        select: { call: { select: { id: true, roomId: true, callerId: true } } },
+      });
+      if (current && !input.endActive) {
+        throw this.busy();
+      }
+      const previous = current ? await this.endByHangUp(tx, current.call) : null;
+
+      await this.claim(
+        tx.callParticipant.update({
+          where: { callId_userId: { callId: call.id, userId } },
+          data: { state: "JOINED", liveUserId: userId, joinedAt: now },
+        }),
+        ErrorCode.CALL_BUSY,
+        "You are already in a call.",
+      );
+      return { row: await this.readCall(tx, call.id), ended: previous };
+    });
+
+    await this.publishEnded(ended);
+    const view = toCallView(row);
+    this.realtime.emitCallUpdated(view);
+    return {
+      call: view,
+      connection: await this.liveKit.createConnection(row.id, userId),
+    };
+  }
+
+  async decline(userId: string, callId: string): Promise<CallView> {
+    this.assertEnabled();
+    const call = await this.loadOwnCall(userId, callId);
+    if (call.participantState !== "RINGING") {
+      throw this.notRinging();
+    }
+
+    const ended = await this.prisma.$transaction(async (tx) => {
+      const result = await this.endCall(tx, call, "RINGING", "DECLINED", userId);
+      if (!result) {
+        throw this.notRinging();
+      }
+      return result;
+    });
+    await this.publishEnded(ended);
+    return toCallView(ended.row);
+  }
+
+  async hangUp(userId: string, callId: string): Promise<CallView> {
+    this.assertEnabled();
+    const call = await this.loadOwnCall(userId, callId);
+    if (call.status !== "ENDED" && call.participantState !== "JOINED") {
+      throw new AppException(ErrorCode.CALL_NOT_JOINED, { detail: "You are not in this call." });
+    }
+
+    const { row, ended } = await this.prisma.$transaction(async (tx) => {
+      const result = await this.endByHangUp(tx, call);
+      return { row: result?.row ?? (await this.readCall(tx, call.id)), ended: result };
+    });
+    await this.publishEnded(ended);
+    return toCallView(row);
+  }
+
+  async timeout(callId: string): Promise<void> {
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { id: true, roomId: true, callerId: true, ringExpiresAt: true },
+    });
+    if (!call || call.ringExpiresAt.getTime() > Date.now()) {
+      return;
+    }
+    const ended = await this.prisma.$transaction((tx) =>
+      this.endCall(tx, call, "RINGING", "MISSED"),
+    );
+    await this.publishEnded(ended);
+  }
+
+  /** Only an active call: a ringing one may not have a media room yet. */
+  async mediaRoomGone(callId: string): Promise<void> {
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { id: true, roomId: true, callerId: true },
+    });
+    if (!call) {
+      return;
+    }
+    const ended = await this.prisma.$transaction((tx) =>
+      this.endCall(tx, call, "ACTIVE", "COMPLETED"),
+    );
+    await this.publishEnded(ended);
+  }
+
+  async handleMediaEvent(event: MediaWebhookEvent): Promise<void> {
+    const callId = callIdFromMediaRoom(event.room?.name ?? "");
+    if (!callId) {
+      return;
+    }
+    if (event.event === "participant_left" && event.participant) {
+      await this.mediaLeft(callId, event.participant.identity);
+    } else if (event.event === "room_finished") {
+      await this.mediaRoomFinished(callId);
+    }
+  }
+
+  private async mediaLeft(callId: string, userId: string): Promise<void> {
+    const participant = await this.prisma.callParticipant.findUnique({
+      where: { callId_userId: { callId, userId } },
+      select: { state: true, call: { select: { id: true, roomId: true, callerId: true } } },
+    });
+    if (participant?.state === "JOINED") {
+      await this.hangUpCall(participant.call);
+    }
+  }
+
+  private async mediaRoomFinished(callId: string): Promise<void> {
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { id: true, roomId: true, callerId: true },
+    });
+    if (call) {
+      await this.hangUpCall(call);
+    }
+  }
+
+  private async hangUpCall(call: CallRef): Promise<void> {
+    const ended = await this.prisma.$transaction((tx) => this.endByHangUp(tx, call));
+    await this.publishEnded(ended);
+  }
+
+  // Unique live columns, not a prior read, hold both "one call" rules across replicas.
+  // Each is claimed by its own insert, which is how the two conflicts are told apart.
+  private createRingingCall(
+    roomId: string,
+    callerId: string,
+    calleeId: string,
+  ): Promise<CallViewRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const call = await this.claim(
+        tx.call.create({
+          data: {
+            roomId,
+            callerId,
+            liveRoomId: roomId,
+            ringExpiresAt: new Date(now.getTime() + CALL_RING_TIMEOUT_MS),
+            createdAt: now,
+          },
+          select: { id: true },
+        }),
+        ErrorCode.CALL_IN_PROGRESS,
+        "This room already has a call.",
+      );
+      await this.claim(
+        tx.callParticipant.create({
+          data: {
+            callId: call.id,
+            userId: callerId,
+            state: "JOINED",
+            liveUserId: callerId,
+            joinedAt: now,
+          },
+        }),
+        ErrorCode.CALL_BUSY,
+        "You are already in a call.",
+      );
+      await tx.callParticipant.create({
+        data: { callId: call.id, userId: calleeId, state: "RINGING" },
+      });
+      return this.readCall(tx, call.id);
+    });
+  }
+
+  /** A missing call and someone else's call are indistinguishable to the caller. */
+  private async loadOwnCall(userId: string, callId: string) {
+    const participant = await this.prisma.callParticipant.findUnique({
+      where: { callId_userId: { callId, userId } },
+      select: {
+        state: true,
+        call: { select: { id: true, roomId: true, callerId: true, status: true } },
+      },
+    });
+    if (!participant) {
+      throw new AppException(ErrorCode.CALL_NOT_FOUND, { detail: "Call not found." });
+    }
+    return { ...participant.call, participantState: participant.state };
+  }
+
+  private readCall(tx: Prisma.TransactionClient, callId: string): Promise<CallViewRow> {
+    return tx.call.findUniqueOrThrow({ where: { id: callId }, include: callViewInclude });
+  }
+
+  // An accept can commit while this waits for the row lock, so both states are tried in order
+  // instead of trusting an earlier read.
+  private async endByHangUp(
+    tx: Prisma.TransactionClient,
+    call: CallRef,
+  ): Promise<EndedCall | null> {
+    return (
+      (await this.endCall(tx, call, "RINGING", "CANCELLED")) ??
+      (await this.endCall(tx, call, "ACTIVE", "COMPLETED"))
+    );
+  }
+
+  /** Returns null, having written nothing, when the call is no longer in the expected status. */
+  private async endCall(
+    tx: Prisma.TransactionClient,
+    call: CallRef,
+    from: CallStatus,
+    outcome: CallOutcome,
+    declinedById?: string,
+  ): Promise<EndedCall | null> {
+    const now = new Date();
+    const claimed = await tx.call.updateMany({
+      where: { id: call.id, status: from },
+      data: { status: "ENDED", outcome, endedAt: now, liveRoomId: null },
+    });
+    if (claimed.count === 0) {
+      return null;
+    }
+    if (declinedById) {
+      await tx.callParticipant.update({
+        where: { callId_userId: { callId: call.id, userId: declinedById } },
+        data: { state: "DECLINED" },
+      });
+    }
+    await tx.callParticipant.updateMany({
+      where: { callId: call.id, state: "JOINED" },
+      data: { state: "LEFT", leftAt: now, liveUserId: null },
+    });
+    await tx.callParticipant.updateMany({
+      where: { callId: call.id, state: "RINGING" },
+      data: { state: "MISSED" },
+    });
+    // The call row is already ENDED here, so the message carries its final summary.
+    const message = await writeSystemMessage(tx, {
+      roomId: call.roomId,
+      roomKind: "PRIVATE",
+      authorId: call.callerId,
+      event: "CALL",
+      callId: call.id,
+    });
+    await tx.roomParticipant.updateMany({
+      where: { roomId: call.roomId, hiddenAt: { not: null } },
+      data: { hiddenAt: null },
+    });
+    return { row: await this.readCall(tx, call.id), message };
+  }
+
+  // The call has already committed, so nothing here may fail the request: an accept with
+  // endActive would otherwise lose the media connection for the call it just joined.
+  private async publishEnded(ended: EndedCall | null): Promise<void> {
+    if (!ended) {
+      return;
+    }
+    const { row, message } = ended;
+    try {
+      this.realtime.emitCallUpdated(toCallView(row));
+      this.realtime.emitDirectoryChanged(
+        row.participants.map((item) => item.userId),
+        row.roomId,
+      );
+      await publishSystemMessage(this.prisma, this.realtime, message);
+    } catch (error) {
+      this.logger.error({ error, callId: row.id }, "Publishing an ended call failed");
+    }
+    await this.notifyMissed(row);
+  }
+
+  private async notifyMissed(row: CallViewRow): Promise<void> {
+    if (row.outcome !== "MISSED" && row.outcome !== "CANCELLED") {
+      return;
+    }
+    const caller = row.participants.find((item) => item.userId === row.callerId)?.user;
+    if (!caller) {
+      return;
+    }
+    const trimmed = caller.name?.trim() ?? "";
+    const callerName = trimmed.length > 0 ? trimmed : null;
+    const label = callerName ?? caller.email;
+    const data: CallMissedNotificationData = {
+      callId: row.id,
+      roomId: row.roomId,
+      callerId: row.callerId,
+      callerName,
+      callerEmail: caller.email,
+    };
+    for (const participant of row.participants.filter((item) => item.state === "MISSED")) {
+      try {
+        await this.notifications.notify({
+          userId: participant.userId,
+          type: CALL_MISSED_NOTIFICATION_TYPE,
+          title: `Missed call from ${label}`.slice(0, 200),
+          body: `You missed a call from ${label}.`,
+          data,
+        });
+      } catch (error) {
+        this.logger.error({ error, callId: row.id }, "Missed call notification failed");
+      }
+    }
+  }
+
+  private async claim<T>(insert: Promise<T>, code: ErrorCode, detail: string): Promise<T> {
+    try {
+      return await insert;
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new AppException(code, { detail });
+      }
+      throw error;
+    }
+  }
+
+  private notRinging(): AppException {
+    return new AppException(ErrorCode.CALL_NOT_RINGING, { detail: "The call is not ringing." });
+  }
+
+  private busy(): AppException {
+    return new AppException(ErrorCode.CALL_BUSY, { detail: "You are already in a call." });
+  }
+
+  private assertEnabled(): void {
+    if (!this.config.callsEnabled) {
+      throw new AppException(ErrorCode.CALLS_DISABLED, { detail: "Calls are not enabled." });
+    }
+  }
+}

@@ -1,0 +1,35 @@
+meta {
+  name: Start call
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/rooms/{{roomId}}/calls
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {}
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("callId", res.getBody().call.id);
+  }
+}
+
+tests {
+  test("rings a call and returns a media connection", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.call.status).to.equal("RINGING");
+    expect(body.connection.url).to.be.a("string");
+    expect(body.connection.token).to.be.a("string");
+  });
+}

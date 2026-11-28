@@ -65,6 +65,8 @@ model User {
   preferences       UserPreference[]
   pluginInstall     PluginInstall?
   systemSettings    SystemSetting[]
+  startedCalls      Call[]            @relation("CallCaller")
+  callParticipants  CallParticipant[]
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -290,6 +292,7 @@ model Room {
   messages     Message[]
   participants RoomParticipant[]
   pluginEmbeds PluginEmbed[]
+  calls        Call[]
 
   @@unique([workspaceId, slug])
   @@index([workspaceId])
@@ -339,6 +342,72 @@ model RoomParticipant {
   @@map("room_participants")
 }
 
+enum CallStatus {
+  RINGING
+  ACTIVE
+  ENDED
+}
+
+enum CallOutcome {
+  COMPLETED
+  MISSED
+  DECLINED
+  CANCELLED
+}
+
+enum CallParticipantState {
+  RINGING
+  JOINED
+  LEFT
+  DECLINED
+  MISSED
+}
+
+model Call {
+  id            String       @id @default(cuid())
+  roomId        String
+  callerId      String
+  status        CallStatus   @default(RINGING)
+  outcome       CallOutcome?
+  /// Equals roomId while the call is live, so the unique index allows one live call per room.
+  liveRoomId    String?      @unique
+  ringExpiresAt DateTime
+  answeredAt    DateTime?
+  endedAt       DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  room         Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  caller       User              @relation("CallCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  participants CallParticipant[]
+  message      Message?
+
+  @@index([roomId])
+  @@index([callerId])
+  @@index([status, ringExpiresAt])
+  @@map("calls")
+}
+
+model CallParticipant {
+  id         String               @id @default(cuid())
+  callId     String
+  userId     String
+  state      CallParticipantState
+  /// Equals userId while JOINED on a live call, so the unique index allows one joined call per user.
+  liveUserId String?              @unique
+  joinedAt   DateTime?
+  leftAt     DateTime?
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  call Call @relation(fields: [callId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([callId, userId])
+  @@index([userId])
+  @@map("call_participants")
+}
+
 enum MessageMentionKind {
   USER
   EVERYONE
@@ -355,6 +424,7 @@ enum MessageSystemEvent {
   PARTICIPANT_REMOVED
   PARTICIPANT_LEFT
   GROUP_RENAMED
+  CALL
 }
 
 model Message {
@@ -367,6 +437,7 @@ model Message {
   kind           MessageKind         @default(USER)
   systemEvent    MessageSystemEvent?
   subjectUserId  String?
+  callId         String?             @unique
   sequence       Int
   lastActivityAt DateTime
   createdAt      DateTime            @default(now())
@@ -376,6 +447,7 @@ model Message {
   room        Room                @relation(fields: [roomId], references: [id], onDelete: Cascade)
   author      User                @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   subjectUser User?               @relation("MessageSubject", fields: [subjectUserId], references: [id], onDelete: SetNull)
+  call        Call?               @relation(fields: [callId], references: [id], onDelete: SetNull)
   parent      Message?            @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies     Message[]           @relation("MessageReplies")
   mentions    MessageMention[]

@@ -1,0 +1,280 @@
+import {
+  type AcceptCallInput,
+  type CallParticipant,
+  type CallStatus,
+  type CallView,
+  type StartCallResponse,
+} from "@abinest/contracts";
+import { defineStore } from "pinia";
+import { computed, ref, watch } from "vue";
+
+import { callsApi } from "@/api/calls.api";
+import { type CallMediaSession, connectCallMedia, requestMicrophone } from "@/lib/call-media";
+import { useAuthStore } from "@/stores/auth.store";
+
+export type CallPhase = "idle" | "outgoing" | "in-call";
+
+const STATUS_RANK: Record<CallStatus, number> = { RINGING: 0, ACTIVE: 1, ENDED: 2 };
+
+function confirmLeave(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+  // Chromium before 119 only prompts when returnValue is set.
+  event.returnValue = "";
+}
+
+export const useCallStore = defineStore("call", () => {
+  const auth = useAuthStore();
+  const calls = ref<Record<string, CallView>>({});
+  /** The call this tab has media for. Other tabs and devices of the same user hold none. */
+  const localCallId = ref<string | null>(null);
+  const muted = ref(false);
+  /** True from the microphone request until the audio is connected, or the attempt fails. */
+  const joining = ref(false);
+  const switching = ref(false);
+  /** The call this tab held when it was ended from somewhere else. */
+  const lastEnded = ref<CallView | null>(null);
+
+  // Events and HTTP responses arrive in any order, so an ended call must never come back.
+  const ended = new Map<string, CallView>();
+  const syncsInFlight = new Set<Set<string>>();
+  let session: CallMediaSession | null = null;
+
+  // Listens only while holding media: an idle tab must stay eligible for the back-forward cache.
+  watch(
+    () => localCallId.value !== null,
+    (holding) => {
+      if (holding) {
+        globalThis.addEventListener("beforeunload", confirmLeave);
+      } else {
+        globalThis.removeEventListener("beforeunload", confirmLeave);
+      }
+    },
+    { flush: "sync" },
+  );
+
+  function participationOf(call: CallView): CallParticipant | undefined {
+    return call.participants.find((item) => item.user.id === auth.user?.id);
+  }
+
+  function otherParticipantOf(call: CallView): CallParticipant | undefined {
+    return call.participants.find((item) => item.user.id !== auth.user?.id);
+  }
+
+  const liveCalls = computed(() =>
+    Object.values(calls.value).sort((left, right) => left.createdAt.localeCompare(right.createdAt)),
+  );
+  const current = computed(() =>
+    localCallId.value ? (calls.value[localCallId.value] ?? null) : null,
+  );
+  const phase = computed<CallPhase>(() => {
+    const call = current.value;
+    if (!call) {
+      return "idle";
+    }
+    return call.status === "RINGING" && call.callerId === auth.user?.id ? "outgoing" : "in-call";
+  });
+  const ringingForMe = computed(() =>
+    liveCalls.value.filter(
+      (call) => call.id !== localCallId.value && participationOf(call)?.state === "RINGING",
+    ),
+  );
+  // Mid-switch the old call ends before the new one is confirmed, which must not prompt again.
+  const incoming = computed(() =>
+    current.value || switching.value ? null : (ringingForMe.value[0] ?? null),
+  );
+  const waiting = computed(() => (current.value ? ringingForMe.value : []));
+  /** True when the user has joined a call anywhere, not only in this tab. */
+  const isBusy = computed(
+    () =>
+      current.value !== null ||
+      liveCalls.value.some((call) => participationOf(call)?.state === "JOINED"),
+  );
+
+  function callInRoom(roomId: string): CallView | null {
+    return liveCalls.value.find((call) => call.roomId === roomId) ?? null;
+  }
+
+  function releaseMedia(): void {
+    const closing = session;
+    session = null;
+    localCallId.value = null;
+    muted.value = false;
+    void closing?.disconnect().catch(() => undefined);
+  }
+
+  function remove(callId: string): void {
+    const { [callId]: _removed, ...rest } = calls.value;
+    calls.value = rest;
+  }
+
+  function apply(view: CallView): void {
+    for (const changed of syncsInFlight) {
+      changed.add(view.id);
+    }
+    if (view.status === "ENDED") {
+      ended.set(view.id, view);
+      remove(view.id);
+      if (localCallId.value === view.id) {
+        lastEnded.value = view;
+        releaseMedia();
+      }
+      return;
+    }
+    const known = calls.value[view.id];
+    if (ended.has(view.id) || (known && STATUS_RANK[view.status] < STATUS_RANK[known.status])) {
+      return;
+    }
+    calls.value = { ...calls.value, [view.id]: view };
+  }
+
+  /** Replaces the live calls with the server's list, keeping anything that changed meanwhile. */
+  async function sync(): Promise<void> {
+    const changed = new Set<string>();
+    syncsInFlight.add(changed);
+    try {
+      const { calls: snapshot } = await callsApi.live();
+      const present = new Set(snapshot.map((call) => call.id));
+      for (const callId of Object.keys(calls.value)) {
+        if (!present.has(callId) && !changed.has(callId)) {
+          remove(callId);
+          if (localCallId.value === callId) {
+            releaseMedia();
+          }
+        }
+      }
+      for (const view of snapshot) {
+        apply(view);
+      }
+    } finally {
+      syncsInFlight.delete(changed);
+    }
+  }
+
+  async function hangUp(callId: string): Promise<void> {
+    if (localCallId.value === callId) {
+      releaseMedia();
+    }
+    apply(await callsApi.hangUp(callId));
+  }
+
+  async function decline(callId: string): Promise<void> {
+    apply(await callsApi.decline(callId));
+  }
+
+  async function join(request: () => Promise<StartCallResponse>): Promise<void> {
+    // A second click must not open a second microphone and connection.
+    if (joining.value) {
+      return;
+    }
+    joining.value = true;
+    switching.value = current.value !== null;
+    try {
+      await connectTo(request);
+    } finally {
+      joining.value = false;
+      switching.value = false;
+    }
+  }
+
+  async function connectTo(request: () => Promise<StartCallResponse>): Promise<void> {
+    // Asked first: a denied microphone must leave the call untouched on the server.
+    const microphone = await requestMicrophone();
+    let response: StartCallResponse;
+    try {
+      response = await request();
+    } catch (error) {
+      microphone.release();
+      throw error;
+    }
+
+    const callId = response.call.id;
+    releaseMedia();
+    lastEnded.value = null;
+    apply(response.call);
+    const alreadyEnded = ended.get(callId);
+    if (alreadyEnded) {
+      lastEnded.value = alreadyEnded;
+      microphone.release();
+      return;
+    }
+    localCallId.value = callId;
+
+    let connected: CallMediaSession;
+    try {
+      connected = await connectCallMedia(response.connection, microphone, () => {
+        if (localCallId.value === callId) {
+          void hangUp(callId).catch(() => undefined);
+        }
+      });
+    } catch (error) {
+      // Without audio the call is useless to both sides, so it is ended rather than left open.
+      await hangUp(callId).catch(() => undefined);
+      throw error;
+    }
+    if (localCallId.value !== callId) {
+      await connected.disconnect();
+      return;
+    }
+    session = connected;
+    if (muted.value) {
+      await connected.setMuted(true);
+    }
+  }
+
+  function start(roomId: string): Promise<void> {
+    return join(() => callsApi.start(roomId));
+  }
+
+  function accept(callId: string, input: AcceptCallInput = {}): Promise<void> {
+    return join(() => callsApi.accept(callId, input));
+  }
+
+  async function toggleMute(): Promise<void> {
+    muted.value = !muted.value;
+    await session?.setMuted(muted.value);
+  }
+
+  function dismissEnded(): void {
+    lastEnded.value = null;
+  }
+
+  function leaveForUnload(): string | null {
+    const callId = localCallId.value;
+    releaseMedia();
+    return callId;
+  }
+
+  function reset(): void {
+    releaseMedia();
+    calls.value = {};
+    lastEnded.value = null;
+    ended.clear();
+  }
+
+  return {
+    calls,
+    localCallId,
+    muted,
+    joining,
+    lastEnded,
+    liveCalls,
+    current,
+    phase,
+    incoming,
+    waiting,
+    isBusy,
+    callInRoom,
+    participationOf,
+    otherParticipantOf,
+    apply,
+    sync,
+    start,
+    accept,
+    decline,
+    hangUp,
+    toggleMute,
+    dismissEnded,
+    leaveForUnload,
+    reset,
+  };
+});

@@ -1,4 +1,4 @@
-import { type PluginEmbedUpdatedEvent } from "@abinest/contracts";
+import { type CallView, type PluginEmbedUpdatedEvent } from "@abinest/contracts";
 import { type Server } from "socket.io";
 
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
@@ -46,5 +46,39 @@ describe("RealtimePublisher.removeUserFromRoom", () => {
 
   it("does nothing before a server is bound", () => {
     expect(() => new RealtimePublisher().removeUserFromRoom("u1", "r1")).not.toThrow();
+  });
+});
+
+describe("RealtimePublisher.emitCallUpdated", () => {
+  const participant = (id: string, state: "JOINED" | "RINGING") => ({
+    user: { id, email: `${id}@example.com`, name: null, avatarUpdatedAt: null },
+    state,
+    joinedAt: null,
+    leftAt: null,
+  });
+  const call: CallView = {
+    id: "c1",
+    roomId: "r1",
+    status: "RINGING",
+    outcome: null,
+    callerId: "ada",
+    ringExpiresAt: "2026-01-02T00:00:30.000Z",
+    answeredAt: null,
+    endedAt: null,
+    createdAt: "2026-01-02T00:00:00.000Z",
+    participants: [participant("ada", "JOINED"), participant("bora", "RINGING")],
+  };
+
+  it("emits one event to each participant's personal channel and nowhere else", () => {
+    const emit = jest.fn();
+    const to = jest.fn().mockReturnValue({ emit });
+    const publisher = new RealtimePublisher();
+    publisher.bind({ to } as unknown as Server);
+
+    publisher.emitCallUpdated(call);
+
+    expect(to.mock.calls).toEqual([["user:ada"], ["user:bora"]]);
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith("event", { type: "call.updated", call });
   });
 });

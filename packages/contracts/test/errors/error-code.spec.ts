@@ -24,6 +24,15 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_REJECTED), 400);
   });
 
+  it("maps call codes to their statuses", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.CALL_NOT_FOUND), 404);
+    assert.equal(defaultStatusForCode(ErrorCode.CALLS_DISABLED), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.CALL_IN_PROGRESS), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.CALL_BUSY), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.CALL_NOT_RINGING), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.CALL_NOT_JOINED), 409);
+  });
+
   it("maps message token codes to 422", () => {
     assert.equal(defaultStatusForCode(ErrorCode.MENTION_INVALID), 422);
     assert.equal(defaultStatusForCode(ErrorCode.COMMAND_INVALID), 422);

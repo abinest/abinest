@@ -3,6 +3,7 @@ import { ArchiveIcon } from "@lucide/vue";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import DirectoryCallBanner from "@/components/call/DirectoryCallBanner.vue";
 import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import DirectoryFooter from "@/components/layout/DirectoryFooter.vue";
 import DirectorySearch from "@/components/layout/DirectorySearch.vue";
@@ -44,6 +45,7 @@ function toggleArchived(): void {
     <div class="app-directory-tree">
       <DirectoryTree :show-archived="showArchived" @navigate="onNavigate" />
     </div>
+    <DirectoryCallBanner @navigate="onNavigate" />
     <DirectoryFooter @navigate="onNavigate" />
   </div>
 </template>

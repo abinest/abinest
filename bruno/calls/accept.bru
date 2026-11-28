@@ -1,0 +1,34 @@
+meta {
+  name: Accept call
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/calls/{{callId}}/accept
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "endActive": false
+  }
+}
+
+tests {
+  test("activates the call and returns a media connection", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.call.status).to.equal("ACTIVE");
+    expect(body.connection.token).to.be.a("string");
+  });
+}
+
+docs {
+  Sign in as the callee first. Set `endActive` to true to end the call you are already in.
+}

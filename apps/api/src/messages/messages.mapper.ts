@@ -1,7 +1,9 @@
 import {
+  type CallOutcome,
   type File as FileMetadata,
   type Message,
   type MessageAuthor,
+  type MessageCall,
   type MessageEmbed,
   type MessageMentionView,
   type MessageKind,
@@ -51,6 +53,22 @@ interface AttachmentFileRow {
 interface AttachmentRow {
   position: number;
   file: AttachmentFileRow;
+}
+
+export const messageCallSelect = {
+  id: true,
+  outcome: true,
+  callerId: true,
+  answeredAt: true,
+  endedAt: true,
+} as const;
+
+interface CallRow {
+  id: string;
+  outcome: CallOutcome | null;
+  callerId: string;
+  answeredAt: Date | null;
+  endedAt: Date | null;
 }
 
 export function mentionLabel(user: { email: string; name: string | null }): string {
@@ -138,6 +156,20 @@ function toReplyTo(
   };
 }
 
+function toCall(row: CallRow | null | undefined): MessageCall | null {
+  // A CALL message is written when its call ends, so both are set; the columns are nullable for live calls.
+  if (!row?.outcome || !row.endedAt) {
+    return null;
+  }
+  return {
+    id: row.id,
+    outcome: row.outcome,
+    callerId: row.callerId,
+    answeredAt: row.answeredAt ? row.answeredAt.toISOString() : null,
+    endedAt: row.endedAt.toISOString(),
+  };
+}
+
 export function toMessage(
   row: {
     id: string;
@@ -154,6 +186,7 @@ export function toMessage(
     systemEvent: MessageSystemEvent | null;
     author: MessageAuthor;
     subjectUser?: MessageAuthor | ParentAuthorRow | null;
+    call?: CallRow | null;
     mentions?: MentionRow[];
     parent?: ParentRow | null;
     attachments?: AttachmentRow[];
@@ -173,6 +206,7 @@ export function toMessage(
     systemEvent: row.systemEvent,
     author: toAuthor(row.author),
     subject: row.subjectUser ? toAuthor(row.subjectUser) : null,
+    call: toCall(row.call),
     mentions: toMessageMentions(row.mentions),
     replyTo: toReplyTo(row.parent, roomKind, row.parent ? (embeds.get(row.parent.id) ?? []) : []),
     attachments: toAttachments(row.attachments),

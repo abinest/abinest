@@ -1,4 +1,6 @@
 import {
+  type CallUpdatedEvent,
+  type CallView,
   type DirectoryChangedEvent,
   type MessageCreatedEvent,
   type MessageUpdatedEvent,
@@ -17,7 +19,8 @@ export type PersonalRealtimeEvent =
   | RoomReadUpdatedEvent
   | RoomMuteUpdatedEvent
   | DirectoryChangedEvent
-  | PresenceSelfUpdatedEvent;
+  | PresenceSelfUpdatedEvent
+  | CallUpdatedEvent;
 
 /** Fan-out helper used after successful HTTP commits. No-ops until the gateway binds a server. */
 @Injectable()
@@ -52,6 +55,13 @@ export class RealtimePublisher {
     };
     for (const userId of unique) {
       this.emitToUser(userId, event);
+    }
+  }
+
+  emitCallUpdated(call: CallView): void {
+    const event: CallUpdatedEvent = { type: "call.updated", call };
+    for (const { user } of call.participants) {
+      this.emitToUser(user.id, event);
     }
   }
 

@@ -1,0 +1,26 @@
+meta {
+  name: Decline call
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/calls/{{callId}}/decline
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+tests {
+  test("ends the call as declined", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().outcome).to.equal("DECLINED");
+  });
+}
+
+docs {
+  Sign in as the callee of a ringing call first.
+}

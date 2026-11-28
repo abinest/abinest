@@ -1,0 +1,315 @@
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtures";
+
+import CallBar from "@/components/call/CallBar.vue";
+import { formatCallDuration } from "@/lib/call-duration";
+import { MicrophoneUnavailableError } from "@/lib/call-media";
+import { i18n } from "@/plugins/i18n";
+import { useAuthStore } from "@/stores/auth.store";
+import { useCallStore } from "@/stores/call.store";
+
+const api = vi.hoisted(() => ({
+  live: vi.fn(),
+  start: vi.fn(),
+  accept: vi.fn(),
+  decline: vi.fn(),
+  hangUp: vi.fn(),
+}));
+const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn() }));
+
+vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/lib/call-media", async (original) => ({
+  ...(await original<object>()),
+  ...media,
+}));
+vi.mock("naive-ui", async (original) => ({
+  ...(await original<object>()),
+  useMessage: () => toast,
+}));
+
+const t = (key: string, params: Record<string, unknown> = {}) => i18n.global.t(key, params);
+const connection = { url: "ws://x", token: "t" };
+const startedAt = new Date("2026-05-01T10:00:00.000Z");
+
+describe("CallBar", () => {
+  const session = { setMuted: vi.fn(), disconnect: vi.fn() };
+  let wrapper: VueWrapper;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.useFakeTimers({ now: startedAt });
+    setActivePinia(createPinia());
+    useAuthStore().setUser({ id: "me" } as never);
+    i18n.global.locale.value = "en";
+    api.live.mockResolvedValue({ calls: [] });
+    media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
+    media.connectCallMedia.mockResolvedValue(session);
+    session.setMuted.mockResolvedValue(undefined);
+    session.disconnect.mockResolvedValue(undefined);
+    wrapper = mount(CallBar, { global: { plugins: [i18n] } });
+  });
+
+  afterEach(() => {
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
+  const bar = () => wrapper.find("section");
+  const control = (action: string) => wrapper.find(`[data-action='${action}']`);
+  const waitingRows = () => wrapper.findAll(".call-waiting");
+
+  async function startOutgoing(): Promise<void> {
+    api.start.mockResolvedValue({ call: outgoingCall("c1"), connection });
+    await useCallStore().start("room-c1");
+    await flushPromises();
+  }
+
+  async function holdActive(): Promise<void> {
+    api.accept.mockResolvedValueOnce({
+      call: activeCall("c1", "bora", startedAt.toISOString()),
+      connection,
+    });
+    await useCallStore().accept("c1");
+    await flushPromises();
+  }
+
+  it("is absent without a call held by this tab", async () => {
+    useCallStore().apply(activeCall("elsewhere"));
+    await flushPromises();
+
+    expect(bar().exists()).toBe(false);
+  });
+
+  it.each(["en", "tr"] as const)("shows Calling and labelled controls in %s", async (locale) => {
+    i18n.global.locale.value = locale;
+
+    await startOutgoing();
+
+    expect(bar().attributes("aria-label")).toBe(t("calls.bar"));
+    expect(bar().text()).toContain("Bora");
+    expect(bar().get("[role='status']").text()).toBe(t("calls.calling"));
+    expect(control("mute").attributes("aria-label")).toBe(t("calls.mute"));
+    expect(control("hang-up").attributes("aria-label")).toBe(t("calls.hangUp"));
+  });
+
+  it("keeps showing Calling however long the call rings", async () => {
+    await startOutgoing();
+
+    await vi.advanceTimersByTimeAsync(29_000);
+
+    expect(bar().get("[role='status']").text()).toBe(t("calls.calling"));
+  });
+
+  it("counts the time since the call was answered, outside the live region", async () => {
+    await holdActive();
+    expect(wrapper.get(".call-identity-status").text()).toBe("0:00");
+
+    await vi.advanceTimersByTimeAsync(65_000);
+
+    expect(wrapper.get(".call-identity-status").text()).toBe("1:05");
+    expect(wrapper.find("[role='status']").exists()).toBe(false);
+  });
+
+  it("toggles mute and says which way the next press goes", async () => {
+    await holdActive();
+
+    await control("mute").trigger("click");
+    await flushPromises();
+
+    expect(session.setMuted).toHaveBeenCalledWith(true);
+    expect(control("mute").attributes("aria-pressed")).toBe("true");
+    expect(control("mute").attributes("aria-label")).toBe(t("calls.unmute"));
+  });
+
+  it("hangs up and disappears", async () => {
+    await holdActive();
+    api.hangUp.mockResolvedValue(endedCall("c1", "COMPLETED"));
+
+    await control("hang-up").trigger("click");
+    await flushPromises();
+
+    expect(api.hangUp).toHaveBeenCalledWith("c1");
+    expect(bar().exists()).toBe(false);
+  });
+
+  it.each([
+    ["DECLINED", "calls.declinedBy"],
+    ["MISSED", "calls.noAnswer"],
+    ["CANCELLED", "calls.ended"],
+  ] as const)("tells the caller about a %s end, then clears itself", async (outcome, key) => {
+    await startOutgoing();
+
+    useCallStore().apply(endedCall("c1", outcome));
+    await flushPromises();
+
+    expect(bar().get("[role='status']").text()).toBe(t(key, { name: "Bora" }));
+    expect(control("hang-up").exists()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(bar().exists()).toBe(false);
+  });
+
+  it("lets the notice be dismissed early", async () => {
+    await startOutgoing();
+    useCallStore().apply(endedCall("c1", "DECLINED"));
+    await flushPromises();
+
+    await control("dismiss").trigger("click");
+
+    expect(bar().exists()).toBe(false);
+  });
+
+  describe("beside an always-visible directory", () => {
+    const announcer = () => wrapper.find(".call-bar-announcer");
+
+    beforeEach(async () => {
+      await wrapper.setProps({ directoryVisible: true });
+    });
+
+    it("does not repeat the held call the banner already shows", async () => {
+      await holdActive();
+
+      expect(bar().exists()).toBe(false);
+      expect(announcer().exists()).toBe(false);
+    });
+
+    it("still announces a ringing call, without drawing a bar", async () => {
+      await startOutgoing();
+
+      expect(bar().exists()).toBe(false);
+      expect(announcer().text()).toBe(t("calls.calling"));
+      expect(announcer().attributes("role")).toBe("status");
+    });
+
+    it("floats with only the waiting caller", async () => {
+      await holdActive();
+
+      useCallStore().apply(ringingForMe("c2", "cem"));
+      await flushPromises();
+
+      expect(wrapper.find(".call-bar-anchor.floating").exists()).toBe(true);
+      expect(waitingRows()).toHaveLength(1);
+      expect(control("hang-up").exists()).toBe(false);
+      expect(bar().text()).not.toContain("Bora");
+    });
+
+    it("floats with the end notice", async () => {
+      await startOutgoing();
+
+      useCallStore().apply(endedCall("c1", "DECLINED"));
+      await flushPromises();
+
+      expect(wrapper.find(".call-bar-anchor.floating").exists()).toBe(true);
+      expect(bar().get("[role='status']").text()).toBe(t("calls.declinedBy", { name: "Bora" }));
+      expect(announcer().exists()).toBe(false);
+    });
+
+    it("takes over the held call when the directory moves into a drawer", async () => {
+      await holdActive();
+
+      await wrapper.setProps({ directoryVisible: false });
+
+      expect(bar().text()).toContain("Bora");
+      expect(control("hang-up").exists()).toBe(true);
+      expect(wrapper.find(".call-bar-anchor.floating").exists()).toBe(false);
+    });
+  });
+
+  it("shows the muted state in words", async () => {
+    await holdActive();
+
+    await control("mute").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get(".call-identity-muted").text()).toBe(t("calls.mutedBadge"));
+  });
+
+  describe("call waiting", () => {
+    async function ringDuringCall(): Promise<void> {
+      await holdActive();
+      useCallStore().apply(ringingForMe("c2", "cem"));
+      await flushPromises();
+    }
+
+    const press = async (action: "accept" | "decline") => {
+      await waitingRows()[0]!.get(`[data-action='${action}']`).trigger("click");
+      await flushPromises();
+    };
+
+    it("shows the second caller inside the bar", async () => {
+      await ringDuringCall();
+
+      expect(waitingRows()).toHaveLength(1);
+      expect(waitingRows()[0]!.text()).toContain(t("calls.waiting", { name: "Cem" }));
+      expect(waitingRows()[0]!.text()).toContain(t("calls.endAndAccept"));
+      expect(bar().text()).toContain("Bora");
+    });
+
+    it("shows one row for each further caller", async () => {
+      await ringDuringCall();
+
+      useCallStore().apply(ringingForMe("c3", "dan"));
+      await flushPromises();
+
+      expect(waitingRows()).toHaveLength(2);
+    });
+
+    it("switches with End & accept, sending endActive", async () => {
+      await ringDuringCall();
+      api.accept.mockImplementation(() => {
+        useCallStore().apply(endedCall("c1", "COMPLETED"));
+        return Promise.resolve({ call: activeCall("c2", "cem"), connection });
+      });
+
+      await press("accept");
+
+      expect(api.accept).toHaveBeenLastCalledWith("c2", { endActive: true });
+      expect(waitingRows()).toHaveLength(0);
+      expect(bar().text()).toContain("Cem");
+      expect(bar().text()).not.toContain(t("calls.ended"));
+    });
+
+    it("declines the second call and keeps the first", async () => {
+      await ringDuringCall();
+      api.decline.mockResolvedValue(endedCall("c2", "DECLINED", "cem"));
+
+      await press("decline");
+
+      expect(api.decline).toHaveBeenCalledWith("c2");
+      expect(waitingRows()).toHaveLength(0);
+      expect(useCallStore().current?.id).toBe("c1");
+    });
+
+    it("keeps both calls when the microphone is denied", async () => {
+      await ringDuringCall();
+      media.requestMicrophone.mockRejectedValue(new MicrophoneUnavailableError());
+      api.live.mockResolvedValue({
+        calls: [activeCall("c1"), ringingForMe("c2", "cem")],
+      });
+      api.accept.mockClear();
+
+      await press("accept");
+
+      expect(api.accept).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(t("calls.micUnavailable"));
+      expect(waitingRows()).toHaveLength(1);
+      expect(useCallStore().current?.id).toBe("c1");
+    });
+  });
+});
+
+describe("formatCallDuration", () => {
+  it.each([
+    [-5_000, "0:00"],
+    [999, "0:00"],
+    [252_000, "4:12"],
+    [3_600_000, "1:00:00"],
+    [3_725_000, "1:02:05"],
+  ])("formats %i ms as %s", (milliseconds, text) => {
+    expect(formatCallDuration(milliseconds)).toBe(text);
+  });
+});

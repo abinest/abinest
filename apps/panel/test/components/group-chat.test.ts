@@ -106,6 +106,7 @@ function message(sequence: number, overrides: Partial<Message> = {}): Message {
     systemEvent: null,
     author: bora,
     subject: null,
+    call: null,
     mentions: [],
     replyTo: null,
     attachments: [],
@@ -431,6 +432,43 @@ describe("system messages", () => {
     expect(system.attributes("data-message-id")).toBe("m-2");
     expect(stream.findAll(".message-author")).toHaveLength(2);
   });
+
+  it.each([
+    ["bora", "Incoming voice call from Bora"],
+    ["ada", "Outgoing voice call"],
+  ])(
+    "words a call in the stream from the signed-in side when %s called",
+    async (callerId, text) => {
+      messages.list.mockResolvedValue({
+        data: [
+          message(1, {
+            body: "",
+            kind: "SYSTEM",
+            systemEvent: "CALL",
+            author: callerId === "ada" ? ada : bora,
+            call: {
+              id: "c1",
+              outcome: "COMPLETED",
+              callerId,
+              answeredAt: "2026-05-01T10:00:00.000Z",
+              endedAt: "2026-05-01T10:04:12.000Z",
+            },
+          }),
+        ],
+        nextCursor: null,
+        hasMore: false,
+      });
+
+      const stream = await mountInApp(
+        MessageStream,
+        { roomId: "group-1", roomKind: "PRIVATE" },
+        { MessageComposer: true, MessageBody: true, MessageAttachments: true },
+      );
+
+      expect(stream.get(".system-message-row .system-message-text").text()).toBe(text);
+      expect(stream.get(".call-record-duration").text()).toBe("4:12");
+    },
+  );
 });
 
 describe("open room after a refetch", () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { callViewSchema } from "../calls/calls.schema";
 import { embedDataSchema, messageSchema } from "../messages/message.schema";
 import {
   presenceSelfUpdatedEventSchema,
@@ -107,6 +108,13 @@ export const directoryChangedEventSchema = z.object({
 
 export type DirectoryChangedEvent = z.infer<typeof directoryChangedEventSchema>;
 
+export const callUpdatedEventSchema = z.object({
+  type: z.literal("call.updated"),
+  call: callViewSchema,
+});
+
+export type CallUpdatedEvent = z.infer<typeof callUpdatedEventSchema>;
+
 export const realtimeEventSchema = z.discriminatedUnion("type", [
   messageCreatedEventSchema,
   messageUpdatedEventSchema,
@@ -117,6 +125,7 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   directoryChangedEventSchema,
   presenceUpdatedEventSchema,
   presenceSelfUpdatedEventSchema,
+  callUpdatedEventSchema,
 ]);
 
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

@@ -351,7 +351,7 @@ interface StreamRow {
   errorCode: string | null;
   clientId: string | null;
   focused: boolean;
-  system: { event: MessageSystemEvent; subject: Message["subject"] } | null;
+  system: { event: MessageSystemEvent; subject: Message["subject"]; call: Message["call"] } | null;
   lead: boolean;
   gapBefore: boolean;
 }
@@ -387,7 +387,9 @@ function toConfirmedRow(item: Message): Omit<StreamRow, "lead" | "gapBefore"> {
     errorCode: null,
     clientId: null,
     focused: item.id === focusId.value,
-    system: item.systemEvent ? { event: item.systemEvent, subject: item.subject } : null,
+    system: item.systemEvent
+      ? { event: item.systemEvent, subject: item.subject, call: item.call }
+      : null,
   };
 }
 
@@ -699,6 +701,8 @@ function openQuotePermalink(parentId: string): void {
                 :event="row.system.event"
                 :actor="row.author"
                 :subject="row.system.subject"
+                :call="row.system.call"
+                :viewer-id="callerId"
                 :body="row.body"
                 :time="row.time"
                 :focused="row.focused"
@@ -833,6 +837,8 @@ function openQuotePermalink(parentId: string): void {
                 :event="row.system.event"
                 :actor="row.author"
                 :subject="row.system.subject"
+                :call="row.system.call"
+                :viewer-id="callerId"
                 :body="row.body"
                 :time="row.time"
               />

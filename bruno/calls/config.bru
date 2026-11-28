@@ -1,0 +1,18 @@
+meta {
+  name: Call config
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/calls/config
+  body: none
+  auth: none
+}
+
+tests {
+  test("says whether calls are enabled", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().enabled).to.be.a("boolean");
+  });
+}

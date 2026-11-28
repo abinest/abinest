@@ -30,6 +30,7 @@ function event(fileIds: string[]): MessageCreatedEvent {
       kind: "USER",
       systemEvent: null,
       subject: null,
+      call: null,
       author: {
         id: "user-a",
         email: "a@example.com",

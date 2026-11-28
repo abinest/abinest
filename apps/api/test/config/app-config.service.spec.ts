@@ -118,3 +118,29 @@ describe("AppConfigService.storage", () => {
     ).toEqual(["STORAGE_BUCKET", "STORAGE_SECRET_ACCESS_KEY"]);
   });
 });
+
+describe("AppConfigService voice calls", () => {
+  it("is disabled without LiveKit variables and refuses to read their config", () => {
+    const config = configWith({});
+
+    expect(config.callsEnabled).toBe(false);
+    expect(() => config.liveKit).toThrow(/Voice calls is disabled/);
+  });
+
+  it("exposes the LiveKit config when enabled", () => {
+    const config = configWith({
+      LIVEKIT_URL: "http://livekit:7880",
+      LIVEKIT_PUBLIC_URL: "wss://chat.example.com/livekit",
+      LIVEKIT_API_KEY: "key",
+      LIVEKIT_API_SECRET: "secret",
+    });
+
+    expect(config.callsEnabled).toBe(true);
+    expect(config.liveKit).toEqual({
+      url: "http://livekit:7880",
+      publicUrl: "wss://chat.example.com/livekit",
+      apiKey: "key",
+      apiSecret: "secret",
+    });
+  });
+});

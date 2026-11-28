@@ -1,4 +1,5 @@
-# Single-host abinest: Postgres + api + panel. Redis, MinIO and Mailpit are opt-in profiles.
+# Single-host abinest: Postgres + api + panel. Redis, MinIO, Mailpit and voice calls are opt-in
+# profiles.
 #
 # Usage:
 #   cp infra/docker/compose/.env.example infra/docker/compose/.env   # fill in values
@@ -9,6 +10,13 @@
 # S3 STORAGE_* vars in .env;
 # Mailpit is configured in the panel under Settings > Email (host mailpit, port 1025):
 #   docker compose ... --profile redis --profile minio --profile mail up -d
+#
+# Voice calls (--profile calls) also need all four LIVEKIT_* vars in .env. Set none of them to
+# keep calls off. LIVEKIT_URL is http://livekit:7880, and LIVEKIT_PUBLIC_URL is the address
+# browsers use, <panel origin>/livekit with ws or wss. The key and secret are your own. Use a
+# secret of at least 32 characters (openssl rand -hex 32). Open TCP 7881 and UDP 7882 on the
+# host firewall: call audio goes straight to LiveKit, not through the panel or a reverse proxy.
+# Browsers allow the microphone only on https, or on http://localhost.
 #
 # Images must be pullable or already built (see infra/docker/{api,panel}/Dockerfile).
 
@@ -57,6 +65,11 @@ services:
       REDIS_URL: ${REDIS_URL:-}
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
       NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
+      # Voice calls. All four empty: calls are off. A partial set stops the API from booting.
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
     volumes:
       # Keeps installed plugins and, with the fs driver, uploaded files across recreates.
       # A STORAGE_DIR outside /app/data needs its own volume.
@@ -73,6 +86,22 @@ services:
       APP_ENV: production
     ports:
       - "${PANEL_PORT:-8080}:8080"
+
+  # Only signaling (7880) goes through the panel's /livekit/ proxy, so it is not published.
+  livekit:
+    profiles: [calls]
+    image: ${LIVEKIT_IMAGE:-livekit/livekit-server:v1.13.11}
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    environment:
+      # Defaults stay empty: compose interpolates this service even when the profile is off.
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+      LIVEKIT_WEBHOOK_API_KEY: ${LIVEKIT_API_KEY:-}
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
 
   redis:
     profiles: [redis]

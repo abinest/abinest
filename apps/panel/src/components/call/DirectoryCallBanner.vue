@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { NButton, NCard } from "naive-ui";
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+
+import CallControls from "@/components/call/CallControls.vue";
+import CallIdentity from "@/components/call/CallIdentity.vue";
+import { useCallElapsed } from "@/composables/useCallElapsed";
+import { personLabel } from "@/lib/person-label";
+import { useCallStore } from "@/stores/call.store";
+
+const emit = defineEmits<{ navigate: [] }>();
+
+const { t } = useI18n();
+const router = useRouter();
+const calls = useCallStore();
+const { elapsed } = useCallElapsed();
+
+const peer = computed(() =>
+  calls.current ? calls.otherParticipantOf(calls.current)?.user : undefined,
+);
+const status = computed(() =>
+  calls.phase === "outgoing" ? t("calls.calling") : (elapsed.value ?? ""),
+);
+
+function openRoom(): void {
+  const roomId = calls.current?.roomId;
+  if (!roomId) {
+    return;
+  }
+  void router.push({ name: "rooms", params: { roomId } });
+  // Closes the directory drawer on narrow screens.
+  emit("navigate");
+}
+</script>
+
+<template>
+  <!-- No live region: the call bar announces this state. -->
+  <section v-if="calls.current && peer" class="directory-call" :aria-label="t('calls.activeCall')">
+    <NCard class="directory-call-card" size="small">
+      <NButton
+        class="directory-call-open"
+        text
+        :aria-label="t('calls.openRoom', { name: personLabel(peer) })"
+        :title="t('calls.openRoom', { name: personLabel(peer) })"
+        @click="openRoom"
+      >
+        <CallIdentity
+          :person="peer"
+          :status="status"
+          :size="32"
+          :ringing="calls.phase === 'outgoing'"
+          :live="calls.phase === 'in-call'"
+          :muted="calls.muted"
+        />
+      </NButton>
+      <CallControls class="directory-call-controls" block />
+    </NCard>
+  </section>
+</template>
+
+<style scoped>
+.directory-call {
+  flex-shrink: 0;
+  padding: 8px;
+  border-top: 1px solid var(--n-border-color);
+}
+
+/* A primary tint marks the live call, as it marks the active room above. */
+.directory-call-card {
+  border-radius: 10px;
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--primary-color) 10%, transparent),
+    color-mix(in srgb, var(--primary-color) 10%, transparent)
+  );
+}
+
+.directory-call-open {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.directory-call-controls {
+  margin-top: 10px;
+}
+
+/* The button's own content box must shrink too, or a long name overflows the card. */
+.directory-call-open :deep(.n-button__content) {
+  min-width: 0;
+  max-width: 100%;
+}
+</style>

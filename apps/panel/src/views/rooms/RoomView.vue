@@ -10,6 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
+import RoomCallButton from "@/components/call/RoomCallButton.vue";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
 import RoomHeader from "@/components/rooms/RoomHeader.vue";
@@ -198,6 +199,7 @@ function personLabel(person: MessageAuthor | null): string {
             name="room.header.actions"
             :props="{ roomId: room.id, roomKind: room.kind, archived: room.archivedAt != null }"
           />
+          <RoomCallButton v-if="room.kind === 'PRIVATE'" :room-id="room.id" />
           <NPopconfirm
             :positive-text="room.mutedAt ? t('rooms.unmute') : t('rooms.mute')"
             :negative-text="t('common.cancel')"
