@@ -50,8 +50,8 @@
 
 ## 7. Design doc and changeset
 
-- [ ] 7.1 Update the Voice Calls section of `apps/panel/DESIGN.md` with the call view (stage column, tiles, speaking ring, quality, states), and note that the banner and bar open the view and step aside on it. Verify that the section names `src/views/calls/` in its source list.
-- [ ] 7.2 Add `.changeset/call-view.md` with an `@abinest/panel` minor bump describing the call view in user terms. Verify with `pnpm changeset status`.
+- [x] 7.1 Update the Voice Calls section of `apps/panel/DESIGN.md` with the call view (stage column, tiles, speaking ring, quality, states), and note that the banner and bar open the view and step aside on it. Verify that the section names `src/views/calls/` in its source list.
+- [x] 7.2 Add `.changeset/call-view.md` with an `@abinest/panel` minor bump describing the call view in user terms. Verify with `pnpm changeset status`.
 
 ## 8. Verification
 
