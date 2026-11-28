@@ -7,6 +7,7 @@ import { useRouter } from "vue-router";
 import CallControls from "@/components/call/CallControls.vue";
 import CallIdentity from "@/components/call/CallIdentity.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
+import { useCallViewRoute } from "@/composables/useCallViewRoute";
 import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
 
@@ -16,20 +17,22 @@ const { t } = useI18n();
 const router = useRouter();
 const calls = useCallStore();
 const { elapsed } = useCallElapsed();
+const { shownCallId } = useCallViewRoute();
 
 const peer = computed(() =>
   calls.current ? calls.otherParticipantOf(calls.current)?.user : undefined,
 );
+const visible = computed(() => calls.current !== null && calls.current.id !== shownCallId.value);
 const status = computed(() =>
   calls.phase === "outgoing" ? t("calls.calling") : (elapsed.value ?? ""),
 );
 
-function openRoom(): void {
-  const roomId = calls.current?.roomId;
-  if (!roomId) {
+function openCall(): void {
+  const callId = calls.current?.id;
+  if (!callId) {
     return;
   }
-  void router.push({ name: "rooms", params: { roomId } });
+  void router.push({ name: "call", params: { callId } });
   // Closes the directory drawer on narrow screens.
   emit("navigate");
 }
@@ -37,14 +40,14 @@ function openRoom(): void {
 
 <template>
   <!-- No live region: the call bar announces this state. -->
-  <section v-if="calls.current && peer" class="directory-call" :aria-label="t('calls.activeCall')">
+  <section v-if="visible && peer" class="directory-call" :aria-label="t('calls.activeCall')">
     <NCard class="directory-call-card" size="small">
       <NButton
         class="directory-call-open"
         text
-        :aria-label="t('calls.openRoom', { name: personLabel(peer) })"
-        :title="t('calls.openRoom', { name: personLabel(peer) })"
-        @click="openRoom"
+        :aria-label="t('calls.openCall', { name: personLabel(peer) })"
+        :title="t('calls.openCall', { name: personLabel(peer) })"
+        @click="openCall"
       >
         <CallIdentity
           :person="peer"

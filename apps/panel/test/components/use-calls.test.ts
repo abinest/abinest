@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
 import { UNLOADED_CALL_KEY, useCalls } from "@/composables/useCalls";
 import { useAuthStore } from "@/stores/auth.store";
@@ -28,7 +29,10 @@ const realtime = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
-vi.mock("@/lib/call-media", () => media);
+vi.mock("@/lib/call-media", async (original) => ({
+  ...(await original<object>()),
+  ...media,
+}));
 vi.mock("@/lib/call-sounds", () => sounds);
 vi.mock("@/composables/useRealtimeSocket", () => ({
   onRealtimeEvent: (listener: (event: unknown) => void) => {
@@ -91,9 +95,21 @@ async function reconnect(): Promise<void> {
   await flushPromises();
 }
 
+function testRouter(): Router {
+  const page = { render: () => h("div") };
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/", name: "dashboard", component: page },
+      { path: "/calls/:callId", name: "call", component: page },
+    ],
+  });
+}
+
 describe("useCalls", () => {
   const session = { setMuted: vi.fn(), disconnect: vi.fn() };
   let wrapper: VueWrapper | undefined;
+  let router: Router;
 
   /** A fresh page load of this tab: new stores, same session storage. */
   async function loadPage(): Promise<VueWrapper> {
@@ -101,7 +117,9 @@ describe("useCalls", () => {
     const pinia = createPinia();
     setActivePinia(pinia);
     useAuthStore().setUser({ id: "me" } as never);
-    wrapper = mount(Shell, { global: { plugins: [pinia] } });
+    router = testRouter();
+    await router.push("/");
+    wrapper = mount(Shell, { global: { plugins: [pinia, router] } });
     await flushPromises();
     return wrapper;
   }
@@ -172,6 +190,123 @@ describe("useCalls", () => {
 
       expect(realtime.events.size).toBe(0);
       expect(realtime.connects.size).toBe(0);
+    });
+  });
+
+  describe("navigation", () => {
+    const connection = { url: "ws://lk", token: "t" };
+    const outgoing = view("c1", "RINGING", { me: "JOINED", bora: "RINGING" });
+
+    function shownPath(): string {
+      return router.currentRoute.value.fullPath;
+    }
+
+    it("opens the call view as a new history entry when a start is accepted", async () => {
+      await loadPage();
+      const push = vi.spyOn(router, "push");
+      api.start.mockResolvedValue({ call: outgoing, connection });
+
+      await useCallStore().start("room-c1");
+      await flushPromises();
+
+      expect(shownPath()).toBe("/calls/c1");
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the call view without waiting for the audio", async () => {
+      await loadPage();
+      api.start.mockResolvedValue({ call: outgoing, connection });
+      media.connectCallMedia.mockReturnValue(new Promise(() => undefined));
+
+      void useCallStore().start("room-c1");
+      await flushPromises();
+
+      expect(shownPath()).toBe("/calls/c1");
+    });
+
+    it("opens the call view on accept", async () => {
+      await loadPage();
+
+      await holdCall();
+      await flushPromises();
+
+      expect(shownPath()).toBe("/calls/c1");
+    });
+
+    it("moves to the new call's view on end-and-accept", async () => {
+      await loadPage();
+      await holdCall();
+      await flushPromises();
+      const next = view("c2", "ACTIVE", { cem: "JOINED", me: "JOINED" });
+      api.accept.mockResolvedValue({ call: next, connection });
+
+      await useCallStore().accept("c2", { endActive: true });
+      await flushPromises();
+
+      expect(shownPath()).toBe("/calls/c2");
+    });
+
+    it("does not push again when the view is already shown", async () => {
+      await loadPage();
+      await router.push("/calls/c1");
+      const push = vi.spyOn(router, "push");
+
+      await holdCall();
+      await flushPromises();
+
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("stays put when the server rejects the start", async () => {
+      await loadPage();
+      api.start.mockRejectedValue(new Error("CALL_IN_PROGRESS"));
+
+      await expect(useCallStore().start("room-c1")).rejects.toThrow();
+      await flushPromises();
+
+      expect(shownPath()).toBe("/");
+    });
+
+    it("stays put when the microphone is denied", async () => {
+      await loadPage();
+      media.requestMicrophone.mockRejectedValue(new Error("denied"));
+
+      await expect(useCallStore().start("room-c1")).rejects.toThrow();
+      await flushPromises();
+
+      expect(shownPath()).toBe("/");
+    });
+
+    it("stays put when the call ended before the response", async () => {
+      await loadPage();
+      emit({ type: "call.updated", call: over });
+
+      await holdCall();
+      await flushPromises();
+
+      expect(shownPath()).toBe("/");
+    });
+
+    it("stays put for a call held by another tab or device", async () => {
+      api.live.mockResolvedValue({ calls: [joined] });
+
+      await loadPage();
+      emit({ type: "call.updated", call: joined });
+      await flushPromises();
+
+      expect(shownPath()).toBe("/");
+    });
+
+    it("stays on the current page when the held call ends", async () => {
+      await loadPage();
+      await holdCall();
+      await flushPromises();
+      await router.push("/");
+
+      emit({ type: "call.updated", call: over });
+      await flushPromises();
+
+      expect(shownPath()).toBe("/");
     });
   });
 

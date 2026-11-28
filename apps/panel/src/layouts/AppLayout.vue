@@ -53,8 +53,10 @@ function roomViewKey(viewRoute: RouteLocationNormalizedLoaded): string | undefin
 
 const isRoomView = computed(() => isRoomRouteName(route.name));
 
+const isFillView = computed(() => isRoomView.value || route.name === "call");
+
 const layoutContentClass = computed(() =>
-  isRoomView.value ? "app-layout-content app-layout-content--fill" : "app-layout-content",
+  isFillView.value ? "app-layout-content app-layout-content--fill" : "app-layout-content",
 );
 
 function isEditableShortcutTarget(target: EventTarget | null): boolean {
@@ -127,7 +129,7 @@ onUnmounted(() => {
         />
       </div>
     </NLayoutSider>
-    <NLayout class="app-layout-main" :class="{ 'app-layout-main--fill': isRoomView }">
+    <NLayout class="app-layout-main" :class="{ 'app-layout-main--fill': isFillView }">
       <div v-if="!isWide" class="app-layout-opener">
         <NButton quaternary :aria-label="t('nav.directory')" @click="openDrawer">
           <template #icon>

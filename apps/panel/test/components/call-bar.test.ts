@@ -1,6 +1,8 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent } from "vue";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
 import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtures";
 
@@ -38,8 +40,9 @@ const startedAt = new Date("2026-05-01T10:00:00.000Z");
 describe("CallBar", () => {
   const session = { setMuted: vi.fn(), disconnect: vi.fn() };
   let wrapper: VueWrapper;
+  let router: Router;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetAllMocks();
     vi.useFakeTimers({ now: startedAt });
     setActivePinia(createPinia());
@@ -50,7 +53,16 @@ describe("CallBar", () => {
     media.connectCallMedia.mockResolvedValue(session);
     session.setMuted.mockResolvedValue(undefined);
     session.disconnect.mockResolvedValue(undefined);
-    wrapper = mount(CallBar, { global: { plugins: [i18n] } });
+    const empty = defineComponent({ render: () => null });
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", name: "dashboard", component: empty },
+        { path: "/calls/:callId", name: "call", component: empty },
+      ],
+    });
+    await router.push("/");
+    wrapper = mount(CallBar, { global: { plugins: [i18n, router] } });
   });
 
   afterEach(() => {
@@ -91,7 +103,8 @@ describe("CallBar", () => {
 
     expect(bar().attributes("aria-label")).toBe(t("calls.bar"));
     expect(bar().text()).toContain("Bora");
-    expect(bar().get("[role='status']").text()).toBe(t("calls.calling"));
+    expect(wrapper.get("[role='status']").text()).toBe(t("calls.calling"));
+    expect(bar().get(".call-identity-status").text()).toBe(t("calls.calling"));
     expect(control("mute").attributes("aria-label")).toBe(t("calls.mute"));
     expect(control("hang-up").attributes("aria-label")).toBe(t("calls.hangUp"));
   });
@@ -101,7 +114,7 @@ describe("CallBar", () => {
 
     await vi.advanceTimersByTimeAsync(29_000);
 
-    expect(bar().get("[role='status']").text()).toBe(t("calls.calling"));
+    expect(wrapper.get("[role='status']").text()).toBe(t("calls.calling"));
   });
 
   it("counts the time since the call was answered, outside the live region", async () => {
@@ -161,6 +174,94 @@ describe("CallBar", () => {
     await control("dismiss").trigger("click");
 
     expect(bar().exists()).toBe(false);
+  });
+
+  describe("opening the call view", () => {
+    const openButton = () => wrapper.find(".call-bar-open");
+
+    async function visit(path: string): Promise<void> {
+      await router.push(path);
+      await flushPromises();
+    }
+
+    it.each(["en", "tr"] as const)(
+      "returns from the bar to the call view in %s",
+      async (locale) => {
+        i18n.global.locale.value = locale;
+        await holdActive();
+        expect(openButton().attributes("aria-label")).toBe(t("calls.openCall", { name: "Bora" }));
+
+        await openButton().trigger("click");
+        await flushPromises();
+
+        expect(router.currentRoute.value.fullPath).toBe("/calls/c1");
+        expect(useCallStore().localCallId).toBe("c1");
+        expect(session.disconnect).not.toHaveBeenCalled();
+      },
+    );
+
+    it("keeps the live region outside the button", async () => {
+      await startOutgoing();
+
+      expect(openButton().find("[role='status']").exists()).toBe(false);
+      expect(wrapper.findAll("[role='status']")).toHaveLength(1);
+    });
+
+    it("shows no held call on that call's view, on a narrow screen", async () => {
+      await startOutgoing();
+
+      await visit("/calls/c1");
+
+      expect(bar().exists()).toBe(false);
+      expect(wrapper.find("[role='status']").exists()).toBe(false);
+    });
+
+    it("keeps showing the held call on another call's view", async () => {
+      await holdActive();
+
+      await visit("/calls/other");
+
+      expect(openButton().exists()).toBe(true);
+    });
+
+    it.each([false, true])(
+      "shows only a waiting caller on the view (directory visible: %s)",
+      async (directoryVisible) => {
+        await wrapper.setProps({ directoryVisible });
+        await holdActive();
+        await visit("/calls/c1");
+
+        useCallStore().apply(ringingForMe("c2", "cem"));
+        await flushPromises();
+
+        expect(waitingRows()).toHaveLength(1);
+        expect(waitingRows()[0]!.text()).toContain(t("calls.endAndAccept"));
+        expect(control("hang-up").exists()).toBe(false);
+        expect(bar().text()).not.toContain("Bora");
+        expect(bar().find(".n-divider").exists()).toBe(false);
+      },
+    );
+
+    it("leaves the end notice to that call's view", async () => {
+      await startOutgoing();
+      await visit("/calls/c1");
+
+      useCallStore().apply(endedCall("c1", "DECLINED"));
+      await flushPromises();
+
+      expect(bar().exists()).toBe(false);
+    });
+
+    it("shows the declined message when the user has left the view", async () => {
+      await startOutgoing();
+      await visit("/calls/c1");
+      await visit("/");
+
+      useCallStore().apply(endedCall("c1", "DECLINED"));
+      await flushPromises();
+
+      expect(bar().get("[role='status']").text()).toBe(t("calls.declinedBy", { name: "Bora" }));
+    });
   });
 
   describe("beside an always-visible directory", () => {

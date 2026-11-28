@@ -51,6 +51,7 @@ describe("DirectoryCallBanner", () => {
       routes: [
         { path: "/", name: "dashboard", component: empty },
         { path: "/rooms/:roomId", name: "rooms", component: empty },
+        { path: "/calls/:callId", name: "call", component: empty },
       ],
     });
     await router.push("/");
@@ -94,7 +95,7 @@ describe("DirectoryCallBanner", () => {
     expect(banner().attributes("aria-label")).toBe(t("calls.activeCall"));
     expect(banner().text()).toContain("Bora");
     expect(wrapper.get(".directory-call-open").attributes("aria-label")).toBe(
-      t("calls.openRoom", { name: "Bora" }),
+      t("calls.openCall", { name: "Bora" }),
     );
     expect(control("mute").attributes("aria-label")).toBe(t("calls.mute"));
     expect(control("hang-up").attributes("aria-label")).toBe(t("calls.hangUp"));
@@ -118,15 +119,36 @@ describe("DirectoryCallBanner", () => {
     expect(wrapper.get(".call-identity-status").text()).toBe("1:15");
   });
 
-  it("opens the call's room, closing the drawer, without touching the call", async () => {
+  it("opens the call view, closing the drawer, without touching the call", async () => {
     await holdActive();
 
     await wrapper.get(".directory-call-open").trigger("click");
     await flushPromises();
 
-    expect(router.currentRoute.value.fullPath).toBe("/rooms/room-c1");
+    expect(router.currentRoute.value.fullPath).toBe("/calls/c1");
     expect(wrapper.emitted("navigate")).toHaveLength(1);
     expect(session.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("steps aside on the held call's view and returns afterwards", async () => {
+    await holdActive();
+
+    await router.push("/calls/c1");
+    await flushPromises();
+    expect(banner().exists()).toBe(false);
+
+    await router.push("/");
+    await flushPromises();
+    expect(banner().exists()).toBe(true);
+  });
+
+  it("stays on the view of another call", async () => {
+    await holdActive();
+
+    await router.push("/calls/other");
+    await flushPromises();
+
+    expect(banner().text()).toContain("Bora");
   });
 
   it("mutes", async () => {

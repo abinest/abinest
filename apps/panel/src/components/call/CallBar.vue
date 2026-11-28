@@ -4,11 +4,14 @@ import { useTimeoutFn } from "@vueuse/core";
 import { NButton, NCard, NDivider, NIcon, NText, useThemeVars } from "naive-ui";
 import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import CallControls from "@/components/call/CallControls.vue";
 import CallIdentity from "@/components/call/CallIdentity.vue";
 import CallWaitingNotice from "@/components/call/CallWaitingNotice.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
+import { useCallEndStatus } from "@/composables/useCallEndStatus";
+import { useCallViewRoute } from "@/composables/useCallViewRoute";
 import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
 
@@ -26,38 +29,46 @@ const ENDED_NOTICE_MS = 6_000;
 const theme = useThemeVars();
 
 const { t } = useI18n();
+const router = useRouter();
 const calls = useCallStore();
 const { elapsed } = useCallElapsed();
+const { endStatus } = useCallEndStatus();
+const { shownCallId } = useCallViewRoute();
+
+const onView = computed(() => calls.current !== null && calls.current.id === shownCallId.value);
 
 // While joining, the previous call's end is a step of the switch, not news.
-const endedCall = computed(() => (calls.current || calls.joining ? null : calls.lastEnded));
+const endedCall = computed(() => {
+  const ended = calls.current || calls.joining ? null : calls.lastEnded;
+  return ended?.id === shownCallId.value ? null : ended;
+});
 const call = computed(() => calls.current ?? endedCall.value);
 const peer = computed(() => (call.value ? calls.otherParticipantOf(call.value)?.user : undefined));
 
 const status = computed(() => {
-  const ended = endedCall.value;
-  if (!ended) {
-    return calls.phase === "outgoing" ? t("calls.calling") : null;
+  if (endedCall.value) {
+    return endStatus(endedCall.value);
   }
-  const mine = peer.value != null && ended.callerId !== peer.value.id;
-  const name = peer.value ? personLabel(peer.value) : "";
-  if (mine && ended.outcome === "DECLINED") {
-    return t("calls.declinedBy", { name });
-  }
-  if (mine && ended.outcome === "MISSED") {
-    return t("calls.noAnswer", { name });
-  }
-  return t("calls.ended");
+  return calls.phase === "outgoing" ? t("calls.calling") : null;
 });
 
 // The directory banner already shows the held call, so repeating it here would show it twice.
-const showsHeld = computed(() => !props.directoryVisible && calls.current !== null);
+const showsHeld = computed(
+  () => !props.directoryVisible && calls.current !== null && !onView.value,
+);
 const visible = computed(
   () =>
     peer.value !== undefined &&
     (showsHeld.value || endedCall.value !== null || calls.waiting.length > 0),
 );
 const outgoing = computed(() => calls.phase === "outgoing");
+
+function openCall(): void {
+  const callId = calls.current?.id;
+  if (callId) {
+    void router.push({ name: "call", params: { callId } });
+  }
+}
 
 const dismissTimer = useTimeoutFn(() => calls.dismissEnded(), ENDED_NOTICE_MS, {
   immediate: false,
@@ -75,22 +86,29 @@ watch(
 </script>
 
 <template>
-  <!-- On wide screens only the banner shows a ringing call, and it has no live region. -->
-  <span v-if="directoryVisible && outgoing" class="call-bar-announcer" role="status">
+  <!-- Outside the bar: the banner has no live region, and one inside a button is unreliable. -->
+  <span v-if="outgoing && !onView" class="call-bar-announcer" role="status">
     {{ t("calls.calling") }}
   </span>
   <div v-if="visible && peer" class="call-bar-anchor" :class="{ floating: directoryVisible }">
     <section class="call-bar" :aria-label="t('calls.bar')">
       <NCard class="call-bar-card" size="small">
         <div v-if="showsHeld" class="call-bar-row">
-          <CallIdentity
-            :person="peer"
-            :status="status ?? elapsed ?? ''"
-            :ringing="outgoing"
-            :live="!outgoing"
-            :muted="calls.muted"
-            :announce="outgoing"
-          />
+          <NButton
+            class="call-bar-open"
+            text
+            :aria-label="t('calls.openCall', { name: personLabel(peer) })"
+            :title="t('calls.openCall', { name: personLabel(peer) })"
+            @click="openCall"
+          >
+            <CallIdentity
+              :person="peer"
+              :status="status ?? elapsed ?? ''"
+              :ringing="outgoing"
+              :live="!outgoing"
+              :muted="calls.muted"
+            />
+          </NButton>
           <CallControls />
         </div>
         <div v-else-if="endedCall" class="call-bar-row">
@@ -172,6 +190,18 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.call-bar-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+/* The button's own content box must shrink too, or a long name pushes the controls out. */
+.call-bar-open :deep(.n-button__content) {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .call-bar-ended {

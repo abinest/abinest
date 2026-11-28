@@ -2,7 +2,9 @@ import { type CallParticipantState, type CallStatus, type CallView } from "@abin
 import { flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { computed } from "vue";
 
+import { type CallMediaSignals, IDLE_CALL_SIGNALS } from "@/lib/call-media";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
 
@@ -17,7 +19,10 @@ const api = vi.hoisted(() => ({
 const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
-vi.mock("@/lib/call-media", () => media);
+vi.mock("@/lib/call-media", async (original) => ({
+  ...(await original<object>()),
+  ...media,
+}));
 
 const stamp = "2026-05-01T10:00:00.000Z";
 const connection = { url: "wss://chat.example.com/livekit", token: "jwt" };
@@ -75,6 +80,16 @@ describe("call store", () => {
     media.requestMicrophone.mockResolvedValue(microphone);
     media.connectCallMedia.mockResolvedValue(session);
   });
+
+  function signalsListener(connectIndex: number): (signals: CallMediaSignals) => void {
+    const [, , , onSignals] = media.connectCallMedia.mock.calls[connectIndex] as [
+      unknown,
+      unknown,
+      unknown,
+      (signals: CallMediaSignals) => void,
+    ];
+    return onSignals;
+  }
 
   async function holding(call: CallView) {
     const store = useCallStore();
@@ -213,6 +228,135 @@ describe("call store", () => {
     });
   });
 
+  describe("loading and ended calls", () => {
+    it("is synced only after the live calls load successfully", async () => {
+      const store = useCallStore();
+      expect(store.synced).toBe(false);
+
+      api.live.mockRejectedValueOnce(new Error("offline"));
+      await expect(store.sync()).rejects.toThrow("offline");
+      expect(store.synced).toBe(false);
+
+      api.live.mockResolvedValueOnce({ calls: [] });
+      await store.sync();
+      expect(store.synced).toBe(true);
+    });
+
+    it("keeps every call it has seen end, held or not", async () => {
+      const store = await holding(active("c1"));
+      const seenEnd = computed(() => store.endedCalls.has("c2"));
+      expect(seenEnd.value).toBe(false);
+      store.apply(ringingMe("c2", "cem"));
+
+      store.apply(endedCall("c1"));
+      store.apply(endedCall("c2"));
+      store.dismissEnded();
+
+      expect([...store.endedCalls.keys()]).toEqual(["c1", "c2"]);
+      expect(seenEnd.value).toBe(true);
+      expect(store.endedCalls.get("c1")?.status).toBe("ENDED");
+    });
+
+    it("forgets ended calls and the loaded state on reset", async () => {
+      const store = useCallStore();
+      api.live.mockResolvedValueOnce({ calls: [] });
+      await store.sync();
+      store.apply(endedCall("c1"));
+
+      store.reset();
+
+      expect(store.endedCalls.size).toBe(0);
+      expect(store.synced).toBe(false);
+    });
+  });
+
+  describe("call view state", () => {
+    async function synced() {
+      const store = useCallStore();
+      api.live.mockResolvedValueOnce({ calls: [] });
+      await store.sync();
+      return store;
+    }
+
+    it("is loading for an unknown call until the live calls load, then missing", async () => {
+      const store = useCallStore();
+      expect(store.viewOf("x")).toEqual({ kind: "loading" });
+
+      api.live.mockResolvedValueOnce({ calls: [] });
+      await store.sync();
+
+      expect(store.viewOf("x")).toEqual({ kind: "missing" });
+    });
+
+    it("is outgoing while the call this tab started rings, and live once answered", async () => {
+      const store = await synced();
+      api.start.mockResolvedValueOnce({ call: outgoing("c1"), connection });
+      await store.start("room-c1");
+      expect(store.viewOf("c1")).toMatchObject({ kind: "outgoing", call: { id: "c1" } });
+
+      store.apply(active("c1"));
+
+      expect(store.viewOf("c1")).toMatchObject({ kind: "live", call: { id: "c1" } });
+    });
+
+    it("is live for a call this tab accepted", async () => {
+      await holding(active("c1"));
+
+      expect(useCallStore().viewOf("c1").kind).toBe("live");
+    });
+
+    it("is elsewhere for a call joined on another tab or device", async () => {
+      const store = await synced();
+      store.apply(active("c1"));
+
+      expect(store.viewOf("c1")).toMatchObject({ kind: "elsewhere", reason: "other-device" });
+    });
+
+    it("is elsewhere for my own call ringing from another tab", async () => {
+      const store = await synced();
+      store.apply(outgoing("c1"));
+
+      expect(store.viewOf("c1")).toMatchObject({ kind: "elsewhere", reason: "other-device" });
+    });
+
+    it("is elsewhere while a call rings for me", async () => {
+      const store = await synced();
+      store.apply(ringingMe("c1"));
+
+      expect(store.viewOf("c1")).toMatchObject({ kind: "elsewhere", reason: "ringing" });
+    });
+
+    it("is ended for a call this tab saw end, even before the live calls load", async () => {
+      const store = await holding(active("c1"));
+
+      store.apply(endedCall("c1"));
+
+      expect(store.synced).toBe(false);
+      expect(store.viewOf("c1")).toMatchObject({ kind: "ended", call: { status: "ENDED" } });
+    });
+
+    it("is loading while this tab hangs up, and recovers if that fails", async () => {
+      const store = await holding(active("c1"));
+      let fail: (error: Error) => void = () => undefined;
+      api.hangUp.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+
+      const hangingUp = store.hangUp("c1");
+      expect(store.viewOf("c1")).toEqual({ kind: "loading" });
+
+      fail(new Error("offline"));
+      await expect(hangingUp).rejects.toThrow("offline");
+
+      expect(store.viewOf("c1")).toMatchObject({ kind: "elsewhere" });
+    });
+
+    it("is missing for a call I am not part of", async () => {
+      const store = await synced();
+      store.apply(view("c1", "ACTIVE", { ada: "JOINED", bora: "JOINED" }));
+
+      expect(store.viewOf("c1")).toEqual({ kind: "missing" });
+    });
+  });
+
   describe("joining", () => {
     it("asks for the microphone before the server, and sends nothing when denied", async () => {
       const store = useCallStore();
@@ -243,6 +387,7 @@ describe("call store", () => {
       expect(media.connectCallMedia).toHaveBeenCalledWith(
         connection,
         microphone,
+        expect.any(Function),
         expect.any(Function),
       );
       expect(store.localCallId).toBe("c1");
@@ -457,6 +602,44 @@ describe("call store", () => {
       expect(session.disconnect).toHaveBeenCalled();
       expect(api.hangUp).not.toHaveBeenCalled();
       expect(store.leaveForUnload()).toBeNull();
+    });
+
+    it("exposes the held call's media signals and resets them when the call ends", async () => {
+      const store = await holding(active("c1"));
+      const report = signalsListener(0);
+      const signals = {
+        ...IDLE_CALL_SIGNALS,
+        speaking: new Set(["bora"]),
+        quality: "poor" as const,
+      };
+
+      report(signals);
+      expect(store.signals).toBe(signals);
+
+      store.apply(endedCall("c1"));
+      expect(store.signals).toBe(IDLE_CALL_SIGNALS);
+    });
+
+    it("ignores signals from a session it no longer holds", async () => {
+      const store = await holding(active("c1"));
+      const staleReport = signalsListener(0);
+      store.apply(ringingMe("c2", "cem"));
+      api.accept.mockResolvedValueOnce({ call: active("c2", "cem"), connection });
+      await store.accept("c2", { endActive: true });
+
+      staleReport({ ...IDLE_CALL_SIGNALS, reconnecting: true });
+
+      expect(store.localCallId).toBe("c2");
+      expect(store.signals).toBe(IDLE_CALL_SIGNALS);
+    });
+
+    it("resets the signals on a page unload", async () => {
+      const store = await holding(active("c1"));
+      signalsListener(0)({ ...IDLE_CALL_SIGNALS, reconnecting: true });
+
+      store.leaveForUnload();
+
+      expect(store.signals).toBe(IDLE_CALL_SIGNALS);
     });
 
     it("forgets everything on reset", async () => {
