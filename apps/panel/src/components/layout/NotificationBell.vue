@@ -310,8 +310,9 @@ function formatDate(value: string): string {
 
 <style scoped>
 .notification-trigger {
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
   transition: background-color 160ms ease-out;
 }
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { SearchIcon } from "@lucide/vue";
-import { NIcon, NInput, NTag } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -14,67 +13,80 @@ const modKey = computed(() =>
     ? "⌘"
     : "Ctrl",
 );
-
-function onActivate(event: MouseEvent | KeyboardEvent): void {
-  event.preventDefault();
-  toggle();
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Enter" || event.key === " ") {
-    onActivate(event);
-  }
-}
 </script>
 
 <template>
-  <NInput
+  <button
+    type="button"
     class="directory-search"
     :class="{ 'directory-search--open': open }"
-    readonly
-    size="small"
-    :placeholder="t('nav.searchTrigger')"
-    :value="open ? t('nav.search') : ''"
     :aria-label="t('nav.search')"
     :aria-expanded="open"
-    :aria-haspopup="true"
+    aria-haspopup="dialog"
     :title="`${t('nav.search')} (${modKey}K)`"
-    @mousedown="onActivate"
-    @keydown="onKeydown"
+    @click="toggle"
   >
-    <template #prefix>
-      <NIcon :size="15" :component="SearchIcon" />
-    </template>
-    <template #suffix>
-      <NTag size="small" :bordered="false" class="directory-search-kbd">{{ modKey }}K</NTag>
-    </template>
-  </NInput>
+    <SearchIcon :size="14" aria-hidden="true" />
+    <span class="directory-search-label">{{ t("nav.searchTrigger") }}</span>
+    <kbd class="directory-search-kbd">{{ modKey }}K</kbd>
+  </button>
 </template>
 
 <style scoped>
 .directory-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
+  height: var(--dir-row-height, 32px);
+  min-height: 32px;
+  margin: 0;
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--dir-line);
+  border-radius: var(--dir-radius, 6px);
+  background: var(--n-color, #fff);
+  color: var(--dir-ink-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
   cursor: pointer;
+  transition: border-color 120ms ease-out;
 }
 
-.directory-search :deep(.n-input) {
-  --n-height: 34px;
-  --n-border-radius: 3px;
-  cursor: pointer;
+.directory-search:hover {
+  border-color: color-mix(in srgb, var(--dir-ink) 26%, transparent);
 }
 
-.directory-search :deep(.n-input__input-el) {
-  cursor: pointer;
+.directory-search:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -1px;
 }
 
-.directory-search--open :deep(.n-input) {
-  --n-border: 1px solid color-mix(in srgb, var(--primary-color) 35%, var(--n-border-color));
-  --n-border-hover: 1px solid color-mix(in srgb, var(--primary-color) 45%, var(--n-border-color));
-  --n-color: color-mix(in srgb, var(--primary-color) 8%, var(--n-color));
+.directory-search--open {
+  border-color: var(--primary-color);
+}
+
+.directory-search-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .directory-search-kbd {
-  pointer-events: none;
+  padding: 0 5px;
+  border: 1px solid var(--dir-line);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .directory-search {
+    transition: none;
+  }
 }
 </style>

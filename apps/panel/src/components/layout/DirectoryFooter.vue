@@ -21,9 +21,9 @@ const emit = defineEmits<{ navigate: [] }>();
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
-  padding: 10px 8px;
-  border-top: 1px solid var(--n-border-color);
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--dir-line, var(--n-border-color));
 }
 
 .directory-footer-menu {
@@ -35,8 +35,6 @@ const emit = defineEmits<{ navigate: [] }>();
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  padding-inline-start: 6px;
-  border-inline-start: 1px solid var(--n-border-color);
 }
 
 .directory-footer-menu :deep(.user-menu-trigger) {

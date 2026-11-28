@@ -438,12 +438,12 @@ function onSelect(key: string): void {
           <NAvatar
             v-if="avatarSrc && !avatarFailed"
             round
-            :size="32"
+            :size="28"
             :src="avatarSrc"
             object-fit="cover"
             @error="onAvatarError"
           />
-          <PersonAvatar v-else :person="person" :size="32" />
+          <PersonAvatar v-else :person="person" :size="28" />
         </PresenceIndicator>
         <div class="user-menu-trigger-copy">
           <NEllipsis class="user-menu-name">{{ label }}</NEllipsis>
@@ -465,8 +465,9 @@ function onSelect(key: string): void {
 .user-menu-trigger {
   justify-content: flex-start;
   height: auto;
-  min-height: 48px;
-  padding: 6px 8px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 6px;
   transition: background-color 160ms ease-out;
 }
 
@@ -500,6 +501,7 @@ function onSelect(key: string): void {
   display: block;
   width: 100%;
   overflow: hidden;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.25;
   color: var(--n-text-color);
@@ -507,8 +509,8 @@ function onSelect(key: string): void {
 
 .user-menu-role {
   display: block;
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: 1px;
+  font-size: 11px;
   line-height: 1.2;
 }
 

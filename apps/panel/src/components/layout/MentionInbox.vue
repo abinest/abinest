@@ -3,13 +3,14 @@ import { MESSAGE_MENTIONED_NOTIFICATION_TYPE, type Notification } from "@abinest
 import { AtSignIcon, EyeIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { AxiosError } from "axios";
-import { NBadge, NButton, NFlex, NIcon, NPopover, NText } from "naive-ui";
+import { NButton, NFlex, NIcon, NPopover, NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import { notificationsApi } from "@/api/notifications.api";
 import { queryKeys } from "@/api/query-keys";
+import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
@@ -189,15 +190,10 @@ function formatDate(value: string): string {
 <template>
   <NPopover v-model:show="open" trigger="click" placement="bottom-end">
     <template #trigger>
-      <NBadge :value="badge ?? 0" :show="badge !== null">
-        <NButton quaternary :aria-label="t('mentions.open')" circle>
-          <template #icon>
-            <NIcon>
-              <AtSignIcon />
-            </NIcon>
-          </template>
-        </NButton>
-      </NBadge>
+      <span class="mention-trigger">
+        <DirectoryAction :icon="AtSignIcon" :label="t('mentions.open')" />
+        <span v-if="badge !== null" class="mention-count" aria-hidden="true">{{ badge }}</span>
+      </span>
     </template>
     <NFlex class="mention-list" vertical :size="8">
       <NText v-if="showPending">{{ t("notifications.loading") }}</NText>
@@ -245,6 +241,28 @@ function formatDate(value: string): string {
 </template>
 
 <style scoped>
+.mention-trigger {
+  position: relative;
+  display: inline-flex;
+}
+
+.mention-count {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  box-sizing: border-box;
+  min-width: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #d03050;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .mention-list {
   width: 320px;
 }

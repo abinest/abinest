@@ -37,6 +37,10 @@ rounded:
   naive-small: "2px"
   message-surface: "8px"
   message-emphasis: "10px"
+  directory-row: "6px"
+  directory-monogram: "5px"
+  directory-key: "4px"
+  directory-count: "999px"
 ---
 
 # Design System: abinest Panel
@@ -154,7 +158,9 @@ Naive UI components are the first choice for every standard control and containe
 - **Error / Disabled:** Keep validation on the field and use Naive error and disabled states.
 
 ### Navigation
-- **Style:** The directory combines Naive layout, flex, buttons, badges, inputs, popovers, and drawers. Active and focus feedback use the current primary color; mobile reuses the same directory tree inside `NDrawer`.
+- **Style:** The directory is a dense project outline built from its own rows, not library buttons. It sits on a second neutral (3% theme ink over the theme surface). Rows are 30px with 13px text and a 6px radius; on coarse pointers they are 40px. Project monograms, room-kind glyphs, faces, and drag handles share one 20px column with no stepped indentation. Levels read by type: 20px monogram plus semibold project name; 12px muted workspace label; regular room name. The open room takes a 14% primary tint, semibold ink, and a primary glyph. Unread rows turn semibold with a trailing primary count pill. The mention trigger carries a small red count.
+- **Behavior:** Project headers stick while their rooms scroll. A collapsed project or workspace shows the unread total of its active rooms. On hover-capable devices, row actions and the expanded chevron appear on row hover or keyboard focus, and an action stays visible while its menu is open; on touch they are always visible. Edit mode swaps the glyph for a drag handle so labels keep their position. Mobile reuses the same column inside `NDrawer`. Menus, popovers, dialogs, and skeletons stay Naive.
+- **Source:** Shared tokens and row primitives live in `src/components/layout/directory/`. Use `DirectoryAction` for icon actions in the column.
 
 ### Room Header
 - **Style:** A compact identity strip above the conversation: room name and kind in one row, optional stacked faces or a 16px kind icon, and a type tag. Extra metadata (email, presence caption) appears only when it adds information. The kind icon and group faces are identity, not controls. The trailing cluster is the actions slot, then — on a chat, group, or thread room — a people control as the rightmost item. That control opens a right-side Naive drawer. Room mute is a quaternary circle icon in the actions slot; a Naive popconfirm states what mute or unmute changes before the write. The drawer lists each person with avatar, name, email when it differs from the name, and presence. On a group it also manages the room: a name field and an add-people control above the list, and a quaternary circle remove or leave icon per row, each behind a Naive popconfirm. The drawer is an overlay, not a third column.
@@ -182,7 +188,7 @@ Naive UI components are the first choice for every standard control and containe
 
 ### Named Rules
 
-**The Component First Rule.** Before writing CSS for a control, verify that a named Naive UI component and its props cannot express the requirement.
+**The Component First Rule.** Before writing CSS for a control, verify that a named Naive UI component and its props cannot express the requirement. The directory column is the exception: its rows, icon actions, search trigger, and unread counts are custom, on Naive theme colors.
 
 ## Do's and Don'ts
 
@@ -195,7 +201,7 @@ Naive UI components are the first choice for every standard control and containe
 
 ### Don't:
 - **Don't** add `themeOverrides`, custom theme objects, or custom tokens that duplicate Naive UI defaults.
-- **Don't** recreate buttons, inputs, cards, tags, tables, drawers, modals, popovers, or layout primitives with raw HTML and CSS.
+- **Don't** recreate buttons, inputs, cards, tags, tables, drawers, modals, popovers, or layout primitives with raw HTML and CSS outside the directory column.
 - **Don't** use inline styles or style-bearing component props for layout; use semantic scoped classes.
 - **Don't** target Naive UI implementation classes with brittle deep selectors when a public prop or wrapper composition can express the result.
 - **Don't** promote one-off page styling or repair-oriented overrides into reusable design-system rules.
