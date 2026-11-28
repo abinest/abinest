@@ -1,0 +1,20 @@
+name: Feature
+description: A new capability that users or plugin developers can use
+type: Feature
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What do you need to do that you cannot do today, and why?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposal
+      description: What should abinest do?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you use today or other solutions you thought about.
