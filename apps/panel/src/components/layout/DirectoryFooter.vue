@@ -36,8 +36,4 @@ const emit = defineEmits<{ navigate: [] }>();
   flex-shrink: 0;
   align-items: center;
 }
-
-.directory-footer-menu :deep(.user-menu-trigger) {
-  width: 100%;
-}
 </style>

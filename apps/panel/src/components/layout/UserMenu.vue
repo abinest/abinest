@@ -1,688 +1,314 @@
 <script setup lang="ts">
 import { type UserAvailability } from "@abinest/contracts";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  FolderKanbanIcon,
-  LogOutIcon,
-  PuzzleIcon,
-  SettingsIcon,
-  SlidersHorizontalIcon,
-  UserIcon,
-  UsersIcon,
-} from "@lucide/vue";
-import {
-  type DropdownOption,
-  NAvatar,
-  NButton,
-  NDropdown,
-  NEllipsis,
-  NFlex,
-  NIcon,
-  NPopover,
-  NTag,
-  NText,
-  useMessage,
-} from "naive-ui";
+import { ChevronsUpDownIcon, LoaderCircleIcon } from "@lucide/vue";
+import { useMutation } from "@tanstack/vue-query";
+import { NPopover, useMessage } from "naive-ui";
 import { storeToRefs } from "pinia";
-import { computed, h, nextTick, ref, watch, type Component } from "vue";
+import { computed, nextTick, ref, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 
 import { authApi } from "@/api/auth.api";
-import PresenceDot from "@/components/presence/PresenceDot.vue";
-import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
-import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import UserMenuAvatar from "@/components/layout/user-menu/UserMenuAvatar.vue";
+import UserMenuPanel from "@/components/layout/user-menu/UserMenuPanel.vue";
+import { useAvailabilityLabel } from "@/composables/useAvailabilityLabel";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { useThemeSwitch } from "@/composables/useThemeSwitch";
 import { useAuthStore } from "@/stores/auth.store";
 
 const emit = defineEmits<{ navigate: [] }>();
 
-const STATUS_OPTIONS = [
-  "AVAILABLE",
-  "AWAY",
-  "BUSY",
-  "DO_NOT_DISTURB",
-  "INVISIBLE",
-] as const satisfies readonly UserAvailability[];
-
 const { t } = useI18n();
-const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
+const statusLabel = useAvailabilityLabel();
+const theme = useThemeSwitch();
 const { user } = storeToRefs(auth);
-const signingOut = ref(false);
-const avatarFailed = ref(false);
-const menuOpen = ref(false);
-const statusMenuOpen = ref(false);
-const statusBusy = ref<UserAvailability | null>(null);
-const statusError = ref<string | null>(null);
 
-const label = computed(() => {
-  const name = user.value?.name?.trim() ?? "";
-  if (name.length > 0) {
-    return name;
-  }
-  return user.value?.email ?? "…";
-});
+const open = ref(false);
+const panelId = useId();
+const trigger = useTemplateRef<HTMLButtonElement>("trigger");
+const panel = useTemplateRef<HTMLDivElement>("panel");
 
-const selfAvailability = computed<UserAvailability>(() => user.value?.availability ?? "AVAILABLE");
-
-const availabilityLabel = computed(() => statusLabel(selfAvailability.value));
-
-const triggerAriaLabel = computed(() => `${label.value}, ${availabilityLabel.value}`);
-
-const roleLabel = computed(() =>
-  user.value?.role === "ADMIN" ? t("users.roleAdmin") : t("users.roleUser"),
-);
-
-function statusLabel(value: UserAvailability): string {
-  switch (value) {
-    case "AVAILABLE":
-      return t("presence.available");
-    case "AWAY":
-      return t("presence.away");
-    case "BUSY":
-      return t("presence.busy");
-    case "DO_NOT_DISTURB":
-      return t("presence.doNotDisturb");
-    case "INVISIBLE":
-      return t("presence.appearOffline");
-  }
-}
-
-const person = computed(() => ({
-  name: user.value?.name ?? null,
-  email: user.value?.email ?? "",
-}));
-
-const avatarSrc = computed(() => {
-  const stamp = user.value?.avatarUpdatedAt;
-  if (stamp == null) {
-    return undefined;
-  }
-  return authApi.avatarUrl("thumb", stamp);
-});
-
-watch(avatarSrc, () => {
-  avatarFailed.value = false;
-});
-
-const projectsSelected = computed(
-  () =>
-    route.name === "projects" ||
-    route.name === "project-create" ||
-    route.name === "project-detail" ||
-    route.name === "project-members",
-);
-
-const usersSelected = computed(() => route.name === "users" || route.name === "user-detail");
-
-const pluginsSelected = computed(() => route.name === "plugins");
-
-const activeMenuKey = computed(() => {
-  if (route.name === "profile") {
-    return "profile";
-  }
-  if (route.name === "preferences") {
-    return "preferences";
-  }
-  if (projectsSelected.value) {
-    return "projects";
-  }
-  if (route.name === "time") {
-    return "time";
-  }
-  if (usersSelected.value) {
-    return "users";
-  }
-  if (pluginsSelected.value) {
-    return "plugins";
-  }
-  if (route.name === "settings") {
-    return "settings";
-  }
-  return null;
-});
-
-function destination(key: string, text: string, icon: Component): DropdownOption {
-  return {
-    key,
-    label: text,
-    icon: () => h(NIcon, null, { default: () => h(icon) }),
-  };
-}
-
-function menuProps() {
-  return { class: "user-menu-dropdown" };
-}
-
-function stopMenuClose(event: Event): void {
-  event.stopPropagation();
-}
-
-function renderAvatar(size: number) {
-  if (avatarSrc.value && !avatarFailed.value) {
-    return h(NAvatar, {
-      round: true,
-      size,
-      src: avatarSrc.value,
-      objectFit: "cover",
-      onError: onAvatarError,
-    });
-  }
-  return h(PersonAvatar, { person: person.value, size });
-}
-
-function renderPresenceAvatar(size: number) {
-  return h(PresenceIndicator, { selfAvailability: selfAvailability.value }, () =>
-    renderAvatar(size),
-  );
-}
-
-function renderIdentity() {
-  const name = user.value?.name?.trim() ?? "";
-  const identityLabel = name.length > 0 ? name : (user.value?.email ?? "");
-  return h(NFlex, { class: "user-menu-identity", align: "center", size: 12, wrap: false }, () => [
-    renderPresenceAvatar(40),
-    h("div", { class: "user-menu-identity-copy" }, [
-      h(NFlex, { align: "center", size: 6, wrap: false }, () => [
-        h(NEllipsis, { class: "user-menu-identity-name" }, () => identityLabel),
-        h(
-          NTag,
-          { bordered: false, size: "small", class: "user-menu-role-tag" },
-          () => roleLabel.value,
-        ),
-      ]),
-      h(NEllipsis, { class: "user-menu-identity-email" }, () => user.value?.email ?? ""),
-      statusError.value
-        ? h(NText, { type: "error", class: "user-menu-status-error" }, () => statusError.value)
-        : null,
-    ]),
-  ]);
-}
-
-function renderStatusOption(value: UserAvailability) {
-  const active = selfAvailability.value === value;
-  const busy = statusBusy.value != null;
-  return h(
-    "button",
-    {
-      type: "button",
-      class: [
-        "user-menu-status-option",
-        active ? "user-menu-status-option--active" : null,
-        busy ? "user-menu-status-option--disabled" : null,
-      ],
-      disabled: busy,
-      onClick: (event: MouseEvent) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!busy) {
-          void setAvailability(value);
-        }
-      },
-    },
-    [
-      h(PresenceDot, { status: value, size: 8 }),
-      h("span", { class: "user-menu-status-option-label" }, statusLabel(value)),
-      active
-        ? h(NIcon, { class: "user-menu-status-option-check", size: 14 }, () => h(CheckIcon))
-        : h("span", { class: "user-menu-status-option-check-spacer" }),
-    ],
-  );
-}
-
-function renderStatusPicker() {
-  return h(
-    "div",
-    {
-      class: "user-menu-status",
-      onClick: stopMenuClose,
-      onMousedown: stopMenuClose,
-    },
-    [
-      h(
-        NPopover,
-        {
-          show: statusMenuOpen.value,
-          trigger: "click",
-          placement: "left-start",
-          showArrow: false,
-          to: "body",
-          "onUpdate:show": (show: boolean) => {
-            statusMenuOpen.value = show;
-          },
-        },
-        {
-          trigger: () =>
-            h(
-              "button",
-              {
-                type: "button",
-                class: "user-menu-status-trigger",
-                disabled: statusBusy.value != null,
-                "aria-haspopup": "menu",
-                "aria-expanded": statusMenuOpen.value,
-              },
-              [
-                h(PresenceDot, { status: selfAvailability.value, size: 8 }),
-                h("span", { class: "user-menu-status-trigger-copy" }, [
-                  h("span", { class: "user-menu-status-trigger-title" }, t("presence.status")),
-                  h("span", { class: "user-menu-status-trigger-value" }, availabilityLabel.value),
-                ]),
-                h(NIcon, { class: "user-menu-status-trigger-chevron", size: 14 }, () =>
-                  h(ChevronRightIcon),
-                ),
-              ],
-            ),
-          default: () =>
-            h(
-              "div",
-              {
-                class: "user-menu-status-panel",
-                role: "menu",
-                "aria-label": t("presence.status"),
-              },
-              STATUS_OPTIONS.map((value) => renderStatusOption(value)),
-            ),
-        },
-      ),
-    ],
-  );
-}
-
-const options = computed<DropdownOption[]>(() => {
-  const groups: DropdownOption[] = [
-    {
-      key: "group-account",
-      type: "group",
-      label: t("nav.account"),
-      children: [
-        destination("profile", t("profile.menu"), UserIcon),
-        destination("preferences", t("preferences.menu"), SettingsIcon),
-      ],
-    },
-    {
-      key: "group-work",
-      type: "group",
-      label: t("nav.work"),
-      children: [
-        destination("projects", t("nav.projects"), FolderKanbanIcon),
-        destination("time", t("nav.time"), ClockIcon),
-      ],
-    },
-  ];
-
-  if (user.value?.role === "ADMIN") {
-    groups.push({
-      key: "group-admin",
-      type: "group",
-      label: t("nav.admin"),
-      children: [
-        destination("users", t("nav.users"), UsersIcon),
-        destination("plugins", t("nav.plugins"), PuzzleIcon),
-        destination("settings", t("nav.settings"), SlidersHorizontalIcon),
-      ],
-    });
-  }
-
-  return [
-    {
-      key: "account",
-      type: "render",
-      render: renderIdentity,
-    },
-    { key: "identity-divider", type: "divider" },
-    {
-      key: "status-picker",
-      type: "render",
-      render: renderStatusPicker,
-    },
-    { key: "status-divider", type: "divider" },
-    ...groups,
-    { key: "sign-out-divider", type: "divider" },
-    {
-      key: "sign-out",
-      label: t("common.signOut"),
-      icon: () => h(NIcon, null, { default: () => h(LogOutIcon) }),
-    },
-  ];
-});
-
-async function setAvailability(availability: UserAvailability): Promise<void> {
-  statusBusy.value = availability;
-  statusError.value = null;
-  menuOpen.value = true;
-  try {
-    const next = await authApi.updateAvailability({ availability });
+const availability = useMutation({
+  mutationFn: (value: UserAvailability) => authApi.updateAvailability({ availability: value }),
+  onSuccess: (next) => {
     auth.setUser(next);
-    statusMenuOpen.value = false;
     message.success(t("presence.updated"));
-  } catch (error) {
-    statusError.value = messageFor(error);
-  } finally {
-    statusBusy.value = null;
-    await nextTick();
-    menuOpen.value = true;
-  }
-}
-
-watch(menuOpen, (open) => {
-  if (!open) {
-    statusMenuOpen.value = false;
-  }
+  },
 });
 
-async function signOut(): Promise<void> {
-  signingOut.value = true;
-  try {
-    await auth.logout();
+const signOut = useMutation({
+  mutationFn: () => auth.logout(),
+  onSuccess: async () => {
     message.success(t("auth.signedOut"));
     await router.push({ name: "login" });
-  } finally {
-    signingOut.value = false;
+  },
+});
+
+const name = computed(() => {
+  const trimmed = user.value?.name?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : (user.value?.email ?? "…");
+});
+
+const availabilityLabel = computed(() => statusLabel(user.value?.availability ?? "AVAILABLE"));
+
+const statusPending = computed(() =>
+  availability.isPending.value ? (availability.variables.value ?? null) : null,
+);
+
+const busy = computed(
+  () => availability.isPending.value || signOut.isPending.value || theme.pending.value !== null,
+);
+
+const statusError = computed(() =>
+  availability.error.value ? messageFor(availability.error.value) : null,
+);
+
+function setOpen(next: boolean): void {
+  open.value = next;
+  if (!next) {
+    // Resetting a pending write would drop the trigger's busy state while it is still in flight.
+    if (!availability.isPending.value) {
+      availability.reset();
+    }
+    theme.clearError();
   }
 }
 
-function onAvatarError(): void {
-  avatarFailed.value = true;
+function focusables(): HTMLElement[] {
+  const nodes = panel.value?.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)") ?? [];
+  // A collapsing status list stays in the DOM while hidden.
+  return [...nodes].filter((node) => node.closest("[style*='display: none']") === null);
 }
 
-function onSelect(key: string): void {
-  if (key === "sign-out") {
-    void signOut();
+async function onTriggerClick(): Promise<void> {
+  setOpen(!open.value);
+  if (!open.value) {
     return;
   }
-  if (
-    key === "profile" ||
-    key === "preferences" ||
-    key === "projects" ||
-    key === "time" ||
-    key === "users" ||
-    key === "plugins" ||
-    key === "settings"
-  ) {
-    void router.push({ name: key });
-    emit("navigate");
+  await nextTick();
+  // The follower positions the panel a frame after it mounts; focusing earlier can scroll the page.
+  requestAnimationFrame(() => {
+    const current = panel.value?.querySelector<HTMLElement>("[aria-current='page']");
+    (current ?? focusables()[0])?.focus({ preventScroll: true });
+  });
+}
+
+function closeAndRefocus(): void {
+  setOpen(false);
+  trigger.value?.focus();
+}
+
+function onClickOutside(event: MouseEvent): void {
+  if (event.target instanceof Node && trigger.value?.contains(event.target)) {
+    return;
   }
+  setOpen(false);
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!open.value) {
+    return;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    // Keeps the mobile drawer that hosts the menu from closing on the same key.
+    event.stopPropagation();
+    closeAndRefocus();
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+    return;
+  }
+  const items = focusables();
+  if (items.length === 0) {
+    return;
+  }
+  event.preventDefault();
+  const index = items.indexOf(document.activeElement as HTMLElement); // Safe: only compared.
+  const step = event.key === "ArrowDown" ? 1 : -1;
+  const next = index === -1 ? 0 : (index + step + items.length) % items.length;
+  items[next]?.focus();
+}
+
+function onFocusOut(event: FocusEvent): void {
+  const next = event.relatedTarget;
+  if (!(next instanceof Node) || panel.value?.contains(next) || next === trigger.value) {
+    return;
+  }
+  setOpen(false);
+}
+
+function onNavigate(): void {
+  setOpen(false);
+  emit("navigate");
 }
 </script>
 
 <template>
-  <NDropdown
-    v-model:show="menuOpen"
-    trigger="click"
+  <NPopover
+    :show="open"
+    trigger="manual"
     placement="top-start"
-    :value="activeMenuKey"
-    :options="options"
-    :menu-props="menuProps"
-    @select="onSelect"
+    :show-arrow="false"
+    raw
+    @clickoutside="onClickOutside"
   >
-    <NButton
-      class="user-menu-trigger"
-      :class="{ 'user-menu-trigger--open': menuOpen }"
-      quaternary
-      block
-      :loading="signingOut || statusBusy != null"
-      :aria-label="triggerAriaLabel"
-      aria-haspopup="menu"
-      :aria-expanded="menuOpen"
-    >
-      <NFlex class="user-menu-trigger-row" align="center" :size="8" :wrap="false">
-        <PresenceIndicator class="user-menu-trigger-avatar" :self-availability="selfAvailability">
-          <NAvatar
-            v-if="avatarSrc && !avatarFailed"
-            round
-            :size="28"
-            :src="avatarSrc"
-            object-fit="cover"
-            @error="onAvatarError"
-          />
-          <PersonAvatar v-else :person="person" :size="28" />
-        </PresenceIndicator>
-        <div class="user-menu-trigger-copy">
-          <NEllipsis class="user-menu-name">{{ label }}</NEllipsis>
-          <NText class="user-menu-role" depth="3">{{ roleLabel }}</NText>
-        </div>
-        <NIcon
-          class="user-menu-chevron"
-          :class="{ 'user-menu-chevron--open': menuOpen }"
+    <template #trigger>
+      <button
+        ref="trigger"
+        type="button"
+        class="user-menu-trigger"
+        :class="{ 'user-menu-trigger--open': open }"
+        :aria-label="`${name}, ${availabilityLabel}`"
+        :aria-busy="busy || undefined"
+        aria-haspopup="dialog"
+        :aria-expanded="open"
+        :aria-controls="open ? panelId : undefined"
+        @click="onTriggerClick"
+        @keydown="onKeydown"
+      >
+        <UserMenuAvatar :user="user" :size="28" />
+        <span class="user-menu-trigger-copy">
+          <span class="user-menu-trigger-name">{{ name }}</span>
+          <span class="user-menu-trigger-status">{{ availabilityLabel }}</span>
+        </span>
+        <LoaderCircleIcon
+          v-if="busy"
+          class="user-menu-trigger-spinner"
+          :size="14"
           aria-hidden="true"
-        >
-          <ChevronDownIcon />
-        </NIcon>
-      </NFlex>
-    </NButton>
-  </NDropdown>
+        />
+        <ChevronsUpDownIcon
+          v-else
+          class="user-menu-trigger-chevron"
+          :size="14"
+          aria-hidden="true"
+        />
+      </button>
+    </template>
+    <div
+      :id="panelId"
+      ref="panel"
+      role="dialog"
+      :aria-label="t('nav.account')"
+      @keydown="onKeydown"
+      @focusout="onFocusOut"
+    >
+      <UserMenuPanel
+        :user="user"
+        :name="name"
+        :status-pending="statusPending"
+        :status-error="statusError"
+        :theme-mode="theme.mode.value"
+        :theme-pending="theme.pending.value"
+        :theme-error="theme.error.value"
+        :signing-out="signOut.isPending.value"
+        @navigate="onNavigate"
+        @select-status="availability.mutate($event)"
+        @select-theme="theme.select($event)"
+        @sign-out="signOut.mutate()"
+      />
+    </div>
+  </NPopover>
 </template>
 
 <style scoped>
 .user-menu-trigger {
-  justify-content: flex-start;
-  height: auto;
-  min-height: 40px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  transition: background-color 160ms ease-out;
+  --trigger-ink: var(--dir-ink, currentColor);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0 8px 0 6px;
+  border: 1px solid color-mix(in srgb, var(--trigger-ink) 11%, transparent);
+  border-radius: 8px;
+  background: var(--n-color, #fff);
+  color: var(--trigger-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.user-menu-trigger:hover,
+.user-menu-trigger--open {
+  border-color: color-mix(in srgb, var(--trigger-ink) 24%, transparent);
 }
 
 .user-menu-trigger--open {
-  background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  background: color-mix(in srgb, var(--trigger-ink) 7%, var(--n-color, #fff));
 }
 
-.user-menu-trigger :deep(.n-button__content) {
-  width: 100%;
-  min-width: 0;
-  justify-content: flex-start;
-}
-
-.user-menu-trigger-row {
-  width: 100%;
-  min-width: 0;
-}
-
-.user-menu-trigger-avatar {
-  flex-shrink: 0;
+.user-menu-trigger:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
 }
 
 .user-menu-trigger-copy {
-  flex: 1 1 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
-  overflow: hidden;
-  text-align: start;
 }
 
-.user-menu-name {
-  display: block;
-  width: 100%;
+.user-menu-trigger-name,
+.user-menu-trigger-status {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-trigger-name {
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.25;
-  color: var(--n-text-color);
+  line-height: 1.3;
 }
 
-.user-menu-role {
-  display: block;
-  margin-top: 1px;
+.user-menu-trigger-status {
+  color: color-mix(in srgb, var(--trigger-ink) 72%, transparent);
   font-size: 11px;
-  line-height: 1.2;
-}
-
-.user-menu-chevron {
-  flex-shrink: 0;
-  opacity: 0.56;
-  transition:
-    transform 160ms ease-out,
-    opacity 160ms ease-out;
-}
-
-.user-menu-trigger:hover .user-menu-chevron,
-.user-menu-trigger--open .user-menu-chevron {
-  opacity: 1;
-}
-
-.user-menu-chevron--open {
-  transform: rotate(180deg);
-}
-
-/* Menu content is teleported, so these classes sit outside this component's DOM. */
-:global(.user-menu-dropdown) {
-  width: min(272px, calc(100vw - 24px));
-}
-
-:global(.user-menu-identity) {
-  padding: 10px 8px;
-  border-radius: var(--n-border-radius);
-}
-
-:global(.user-menu-identity-copy) {
-  flex: 1;
-  min-width: 0;
-}
-
-:global(.user-menu-identity-name) {
-  min-width: 0;
-  font-weight: 600;
-  color: var(--n-text-color);
-}
-
-:global(.user-menu-role-tag) {
-  flex-shrink: 0;
-}
-
-:global(.user-menu-identity-email) {
-  display: block;
-  margin-top: 3px;
-  color: var(--n-group-header-text-color);
-  font-size: 12px;
   line-height: 1.3;
 }
 
-:global(.user-menu-status-error) {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.3;
-}
-
-:global(.user-menu-status) {
-  padding: 2px 4px;
-}
-
-:global(.user-menu-status-trigger) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin: 0;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--n-border-radius);
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-:global(.user-menu-status-trigger:hover),
-:global(.user-menu-status-trigger:focus-visible) {
-  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
-  outline: none;
-}
-
-:global(.user-menu-status-trigger:disabled) {
-  cursor: wait;
-  opacity: 0.72;
-}
-
-:global(.user-menu-status-trigger-copy) {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-:global(.user-menu-status-trigger-title) {
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--n-group-header-text-color);
-}
-
-:global(.user-menu-status-trigger-value) {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--n-text-color);
-}
-
-:global(.user-menu-status-trigger-chevron) {
+.user-menu-trigger-chevron,
+.user-menu-trigger-spinner {
   flex-shrink: 0;
-  color: var(--n-text-color);
-  transition: color 160ms ease-out;
+  color: color-mix(in srgb, var(--trigger-ink) 64%, transparent);
 }
 
-:global(.user-menu-status-trigger:hover .user-menu-status-trigger-chevron),
-:global(.user-menu-status-trigger:focus-visible .user-menu-status-trigger-chevron) {
-  color: var(--primary-color);
+.user-menu-trigger-spinner {
+  animation: user-menu-trigger-spin 800ms linear infinite;
 }
 
-:global(.user-menu-status-panel) {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 188px;
-  padding: 6px;
+@keyframes user-menu-trigger-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-:global(.user-menu-status-option) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin: 0;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--n-border-radius);
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
+@media (pointer: coarse) {
+  .user-menu-trigger {
+    height: 48px;
+  }
 }
 
-:global(.user-menu-status-option:hover),
-:global(.user-menu-status-option:focus-visible) {
-  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
-  outline: none;
-}
+@media (prefers-reduced-motion: reduce) {
+  .user-menu-trigger {
+    transition: none;
+  }
 
-:global(.user-menu-status-option--active) {
-  font-weight: 600;
-}
-
-:global(.user-menu-status-option--disabled),
-:global(.user-menu-status-option:disabled) {
-  cursor: wait;
-  opacity: 0.72;
-}
-
-:global(.user-menu-status-option-label) {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 1.25;
-}
-
-:global(.user-menu-status-option-check),
-:global(.user-menu-status-option-check-spacer) {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
+  .user-menu-trigger-spinner {
+    animation-duration: 2s;
+  }
 }
 </style>
