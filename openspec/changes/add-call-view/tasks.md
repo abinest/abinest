@@ -16,8 +16,8 @@
 
 ## 4. Route and navigation
 
-- [ ] 4.1 Add the `call` route (`calls/:callId`, `requiresAuth`, lazy `views/calls/CallView.vue`) and the `useCallViewRoute()` composable returning `shownCallId`. Verify with a router test that a signed-out visit redirects to login.
-- [ ] 4.2 In `useCalls`, push the `call` route when `localCallId` changes to a new id that the route does not already show. Verify with `test/components/use-calls.test.ts` cases for start, accept, End & accept, a failed start (no navigation), and a second tab that holds no media (no navigation).
+- [x] 4.1 Add the `call` route (`calls/:callId`, `requiresAuth`, lazy `views/calls/CallView.vue`) and the `useCallViewRoute()` composable returning `shownCallId`. Verify with a router test that a signed-out visit redirects to login.
+- [x] 4.2 In `useCalls`, push the `call` route when `localCallId` changes to a new id that the route does not already show. Verify with `test/components/use-calls.test.ts` cases for start, accept, End & accept, a failed start (no navigation), and a second tab that holds no media (no navigation).
 
 ## 5. Call view
 

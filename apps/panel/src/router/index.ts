@@ -134,6 +134,12 @@ export const router = createRouter({
           component: () => import("@/views/projects/ProjectDetailView.vue"),
         },
         {
+          path: "calls/:callId",
+          name: "call",
+          meta: { requiresAuth: true },
+          component: () => import("@/views/calls/CallView.vue"),
+        },
+        {
           path: "rooms/:roomId",
           name: "rooms",
           meta: { requiresAuth: true },

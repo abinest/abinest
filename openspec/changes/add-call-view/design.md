@@ -45,8 +45,12 @@ the full content area.
 `useCalls` watches `localCallId`. When it changes to a new non-null id, it calls
 `router.push({ name: "call", params: { callId } })`, unless the route already shows that id. This
 covers start, accept, End & accept from the card, and End & accept from the waiting notice, all from
-one place. Nothing navigates when the attempt fails, because `localCallId` is set only after the
-server answers and the call is not already ended.
+one place. `localCallId` is set once the server accepts and the call is not already ended, before
+the audio connects. A denied microphone or a rejected request therefore never navigates, while an
+audio failure leaves the tab on the view in the ended state.
+
+*Alternative:* navigate only after the audio connects. Rejected because "Calling…" would wait for
+the media connection, and it needs a second store marker.
 
 *Alternative:* push inside each caller (`RoomCallButton`, `IncomingCallDialog`,
 `CallWaitingNotice`). Rejected because it is three copies of the rule and easy to miss in a fourth.

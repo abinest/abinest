@@ -19,7 +19,7 @@ The panel MUST serve a call view at `/calls/:callId` for signed-in users, render
 - **THEN** the panel redirects to sign-in
 
 ### Requirement: Holding a call opens its view
-When a tab begins holding media for a call, after a start, an accept, or an End & accept, the panel MUST navigate that tab to the call's view as a new history entry. A tab that holds no media for the call MUST NOT navigate. A start or accept that fails or is rejected MUST NOT navigate.
+When the server accepts a tab's start, accept, or End & accept, the panel MUST navigate that tab to the call's view as a new history entry, without waiting for audio. A tab that does not hold the call MUST NOT navigate. A denied microphone, a rejected request, or a call that ended before the response MUST NOT navigate.
 
 #### Scenario: Caller starts a call
 - **WHEN** Ada starts a call from her private room with Bora
@@ -36,6 +36,10 @@ When a tab begins holding media for a call, after a start, an accept, or an End 
 #### Scenario: Microphone denied
 - **WHEN** Ada denies microphone access while starting a call
 - **THEN** Ada stays on the room
+
+#### Scenario: Audio fails to connect
+- **WHEN** the server accepts Ada's start but the call audio cannot connect
+- **THEN** the call ends, Ada sees the audio error, and her tab stays on the call view in the ended state
 
 ### Requirement: Leaving the call view keeps the call
 Navigating from the call view to any other panel route MUST NOT end the call, change its mute state, or interrupt its audio. Returning to the view MUST show the call's current state.

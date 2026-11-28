@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted, watch } from "vue";
+import { useRouter } from "vue-router";
 
 import { onRealtimeConnect, onRealtimeEvent } from "@/composables/useRealtimeSocket";
 import { playWaitingTone, startRingtone, stopRingtone } from "@/lib/call-sounds";
@@ -32,6 +33,7 @@ function writeUnloadedCall(callId: string | null): void {
 export function useCalls(): void {
   const auth = useAuthStore();
   const calls = useCallStore();
+  const router = useRouter();
 
   async function endCallLeftByUnload(): Promise<void> {
     const callId = readUnloadedCall();
@@ -82,6 +84,16 @@ export function useCalls(): void {
     (next, previous) => {
       if (previous && next !== previous) {
         calls.reset();
+      }
+    },
+  );
+
+  watch(
+    () => calls.localCallId,
+    (callId) => {
+      const route = router.currentRoute.value;
+      if (callId && !(route.name === "call" && route.params.callId === callId)) {
+        void router.push({ name: "call", params: { callId } });
       }
     },
   );
