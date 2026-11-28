@@ -15,7 +15,7 @@
 
 ## 4. Pull request
 
-- [ ] 4.1 Commit the remaining work, push the branch, and open a pull request against `main`
+- [x] 4.1 Commit the remaining work, push the branch, and open a pull request against `main`
 
 ## Workflow follow-up
 
