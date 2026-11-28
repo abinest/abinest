@@ -34,9 +34,11 @@ See proposal.md for motivation and specs/ for the required behaviour.
 
 ### Route and layout
 `/calls/:callId`, route name `call`, `meta.requiresAuth`, lazy `views/calls/CallView.vue`. It uses
-the standard (non-fill) content area: the stage is a centred column (at most about 40rem wide) of a
-tile row, a status line and a control row, built from Naive `NFlex`, `NCard` and `NButton`. It is not
-a room route, so `isRoomRouteName` stays unchanged.
+the same fill content area as room routes, in three bands: a header strip (the peer's name, status
+or elapsed time, connection quality), a stage of equal tiles that takes the remaining height and
+stacks them when it is narrow, and a bottom bar for the controls. The bar keeps one height in every
+state: live controls, Open chat and Close once ended, or the note for a call held elsewhere. It is
+not a room route, so `isRoomRouteName` stays unchanged.
 
 *Alternative:* a room-docked stage above the messages. Rejected because video and screen share need
 the full content area.
@@ -75,6 +77,11 @@ To support it:
   `reset()`.
 
 `missing` makes the view `router.replace({ name: "dashboard" })`.
+
+Two transient cases would otherwise read as `elsewhere`. While this tab hangs up, media is released
+before the server confirms, so `viewOf` returns `loading` for that id until the request settles.
+While this tab accepts, the realtime update can arrive before the response, so the view treats an
+`other-device` result as loading while `joining` is true.
 
 ### Ended state vs the bar's end notice
 The bar's 6-second end notice reads `lastEnded`. The view reads `endedCalls`, so dismissing the
@@ -119,12 +126,13 @@ A small composable `useCallViewRoute()` returns `shownCallId` (the route's `call
 ### Components
 - `views/calls/CallView.vue`: resolves the state, owns the redirect, heading, live region and
   controls.
-- `components/call/CallTile.vue`: avatar (reuses `CallIdentity`'s face sizing), label, a "You" tag,
+- `components/call/CallTile.vue`: a borderless embedded `NCard` with a 112px avatar, label, a "You" tag,
   and ringing, speaking and muted adornments. Props are a participant, `self`, `ringing`, `speaking`
   and `muted`, so video can later replace the face without changing callers.
 - `components/call/CallQuality.vue`: an icon and label. Poor and lost use the warning and error
   types.
-- The live and outgoing controls reuse `CallControls`. In the outgoing state the hang-up button is
+- The live and outgoing controls reuse `CallControls` through its `dock` variant, which leaves the
+  banner and call bar unchanged. In the outgoing state the hang-up button is
   labelled `calls.cancel`.
 
 ```mermaid

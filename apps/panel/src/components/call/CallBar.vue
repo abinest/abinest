@@ -9,6 +9,7 @@ import CallControls from "@/components/call/CallControls.vue";
 import CallIdentity from "@/components/call/CallIdentity.vue";
 import CallWaitingNotice from "@/components/call/CallWaitingNotice.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
+import { useCallEndStatus } from "@/composables/useCallEndStatus";
 import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
 
@@ -28,6 +29,7 @@ const theme = useThemeVars();
 const { t } = useI18n();
 const calls = useCallStore();
 const { elapsed } = useCallElapsed();
+const { endStatus } = useCallEndStatus();
 
 // While joining, the previous call's end is a step of the switch, not news.
 const endedCall = computed(() => (calls.current || calls.joining ? null : calls.lastEnded));
@@ -35,19 +37,10 @@ const call = computed(() => calls.current ?? endedCall.value);
 const peer = computed(() => (call.value ? calls.otherParticipantOf(call.value)?.user : undefined));
 
 const status = computed(() => {
-  const ended = endedCall.value;
-  if (!ended) {
-    return calls.phase === "outgoing" ? t("calls.calling") : null;
+  if (endedCall.value) {
+    return endStatus(endedCall.value);
   }
-  const mine = peer.value != null && ended.callerId !== peer.value.id;
-  const name = peer.value ? personLabel(peer.value) : "";
-  if (mine && ended.outcome === "DECLINED") {
-    return t("calls.declinedBy", { name });
-  }
-  if (mine && ended.outcome === "MISSED") {
-    return t("calls.noAnswer", { name });
-  }
-  return t("calls.ended");
+  return calls.phase === "outgoing" ? t("calls.calling") : null;
 });
 
 // The directory banner already shows the held call, so repeating it here would show it twice.

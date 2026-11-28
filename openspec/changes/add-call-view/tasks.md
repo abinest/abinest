@@ -21,8 +21,8 @@
 
 ## 5. Call view
 
-- [ ] 5.1 Build `components/call/CallTile.vue` (avatar, label, "You" tag, ringing, speaking and muted adornments, static under reduced motion) and `components/call/CallQuality.vue` (an icon and label, with warning and error types for poor and lost). Verify with component tests for each adornment and quality level.
-- [ ] 5.2 Build `views/calls/CallView.vue`:
+- [x] 5.1 Build `components/call/CallTile.vue` (avatar, label, "You" tag, ringing, speaking and muted adornments, static under reduced motion) and `components/call/CallQuality.vue` (an icon and label, with warning and error types for poor and lost). Verify with component tests for each adornment and quality level.
+- [x] 5.2 Build `views/calls/CallView.vue`:
   - a tile per `RINGING`/`JOINED` participant, with the current user first
   - outgoing state with a Cancel-labelled hang-up
   - live state with elapsed time and `CallControls`
@@ -32,19 +32,20 @@
   - loading state, and `router.replace` to the dashboard for `missing`
 
   Verify with a new `test/components/call-view.test.ts` covering every scenario in `specs/call-view/spec.md`.
-- [ ] 5.3 Implement Close (`router.back()` when `history.state.back` is set, otherwise replace to the room) and `dismissEnded()` when the view shows the call held in `lastEnded`. Verify with call-view tests for both Close paths and for no end notice after leaving.
-- [ ] 5.4 Add the accessible heading (the peer's label) and one `role="status"` region for calling, live, reconnecting and ended changes, with elapsed time and speaking outside it. Verify with call-view tests that each transition updates the region once and timer ticks do not.
-- [ ] 5.5 Add the `en` and `tr` locale keys:
+- [x] 5.3 Implement Close (`router.back()` when `history.state.back` is set, otherwise replace to the room) and `dismissEnded()` when the view shows the call held in `lastEnded`. Verify with call-view tests for both Close paths and for no end notice after leaving.
+- [x] 5.4 Add the accessible heading (the peer's label) and one `role="status"` region for calling, live, reconnecting and ended changes, with elapsed time and speaking outside it. Verify with call-view tests that each transition updates the region once and timer ticks do not.
+- [x] 5.5 Add the `en` and `tr` locale keys:
   - `calls.cancel`, `calls.openCall`, `calls.you`
   - `calls.elsewhere`, `calls.ringingHere`, `calls.reconnecting`
   - `calls.peerMuted`, `calls.quality.*`
   - `calls.duration`, `calls.close`, `calls.openChat`
+  - `calls.ringing`, `calls.live`, `calls.loading`
 
-  Remove `calls.openRoom`. Verify with `test/lib/locales.spec.ts`.
+  Verify with `test/lib/locales.spec.ts`.
 
 ## 6. Banner and call bar
 
-- [ ] 6.1 Make `DirectoryCallBanner` push the `call` route, use `calls.openCall`, and hide while `shownCallId` equals the held call. Verify by updating `test/components/directory-call-banner.test.ts` for the new target and the hidden-on-view case.
+- [ ] 6.1 Make `DirectoryCallBanner` push the `call` route, use `calls.openCall` and remove `calls.openRoom`, and hide while `shownCallId` equals the held call. Verify by updating `test/components/directory-call-banner.test.ts` for the new target and the hidden-on-view case.
 - [ ] 6.2 Make `CallBar` open the call view from the held row, hide the held row and its end notice on that call's view, and keep showing waiting callers there. Verify by updating `test/components/call-bar.test.ts` with the narrow-screen-on-view, waiting-caller-on-view and return-from-bar scenarios.
 
 ## 7. Design doc and changeset

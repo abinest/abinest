@@ -335,6 +335,20 @@ describe("call store", () => {
       expect(store.viewOf("c1")).toMatchObject({ kind: "ended", call: { status: "ENDED" } });
     });
 
+    it("is loading while this tab hangs up, and recovers if that fails", async () => {
+      const store = await holding(active("c1"));
+      let fail: (error: Error) => void = () => undefined;
+      api.hangUp.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+
+      const hangingUp = store.hangUp("c1");
+      expect(store.viewOf("c1")).toEqual({ kind: "loading" });
+
+      fail(new Error("offline"));
+      await expect(hangingUp).rejects.toThrow("offline");
+
+      expect(store.viewOf("c1")).toMatchObject({ kind: "elsewhere" });
+    });
+
     it("is missing for a call I am not part of", async () => {
       const store = await synced();
       store.apply(view("c1", "ACTIVE", { ada: "JOINED", bora: "JOINED" }));

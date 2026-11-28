@@ -43,6 +43,7 @@ export const useCallStore = defineStore("call", () => {
   const signals = shallowRef<CallMediaSignals>(IDLE_CALL_SIGNALS);
   /** True from the microphone request until the audio is connected, or the attempt fails. */
   const joining = ref(false);
+  const endingCallId = ref<string | null>(null);
   const switching = ref(false);
   /** The call this tab held when it was ended from somewhere else. */
   const lastEnded = ref<CallView | null>(null);
@@ -115,6 +116,10 @@ export const useCallStore = defineStore("call", () => {
     if (endedCall) {
       return { kind: "ended", call: endedCall };
     }
+    // Media is released before the server confirms, which must not read as held elsewhere.
+    if (endingCallId.value === callId) {
+      return { kind: "loading" };
+    }
     const call = calls.value[callId];
     const state = call ? participationOf(call)?.state : undefined;
     if (call && localCallId.value === callId) {
@@ -186,9 +191,16 @@ export const useCallStore = defineStore("call", () => {
 
   async function hangUp(callId: string): Promise<void> {
     if (localCallId.value === callId) {
+      endingCallId.value = callId;
       releaseMedia();
     }
-    apply(await callsApi.hangUp(callId));
+    try {
+      apply(await callsApi.hangUp(callId));
+    } finally {
+      if (endingCallId.value === callId) {
+        endingCallId.value = null;
+      }
+    }
   }
 
   async function decline(callId: string): Promise<void> {

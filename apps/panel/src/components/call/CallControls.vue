@@ -7,7 +7,11 @@ import { useI18n } from "vue-i18n";
 import { useCallError } from "@/composables/useCallError";
 import { useCallStore } from "@/stores/call.store";
 
-withDefaults(defineProps<{ block?: boolean }>(), { block: false });
+withDefaults(defineProps<{ block?: boolean; dock?: boolean; hangUpLabel?: string }>(), {
+  block: false,
+  dock: false,
+  hangUpLabel: undefined,
+});
 
 const { t } = useI18n();
 const message = useMessage();
@@ -41,11 +45,17 @@ async function toggleMute(): Promise<void> {
 </script>
 
 <template>
-  <NFlex class="call-controls" :class="{ 'call-controls--block': block }" :size="8" :wrap="false">
+  <NFlex
+    class="call-controls"
+    :class="{ 'call-controls--block': block, 'call-controls--dock': dock }"
+    :size="dock ? 16 : 8"
+    :wrap="false"
+  >
     <NButton
       data-action="mute"
       class="call-control"
       :circle="!block"
+      :size="dock ? 'large' : 'medium'"
       :secondary="!calls.muted"
       :type="calls.muted ? 'warning' : 'default'"
       :aria-pressed="calls.muted"
@@ -54,7 +64,7 @@ async function toggleMute(): Promise<void> {
       @click="toggleMute"
     >
       <template #icon>
-        <NIcon>
+        <NIcon :size="dock ? 22 : undefined">
           <MicOffIcon v-if="calls.muted" />
           <MicIcon v-else />
         </NIcon>
@@ -63,15 +73,17 @@ async function toggleMute(): Promise<void> {
     <NButton
       data-action="hang-up"
       class="call-control"
-      :circle="!block"
+      :circle="!block && !dock"
+      :round="dock"
+      :size="dock ? 'large' : 'medium'"
       type="error"
       :loading="hangingUp"
-      :aria-label="t('calls.hangUp')"
-      :title="t('calls.hangUp')"
+      :aria-label="hangUpLabel ?? t('calls.hangUp')"
+      :title="hangUpLabel ?? t('calls.hangUp')"
       @click="hangUp"
     >
       <template #icon>
-        <NIcon><PhoneOffIcon /></NIcon>
+        <NIcon :size="dock ? 22 : undefined"><PhoneOffIcon /></NIcon>
       </template>
     </NButton>
   </NFlex>
@@ -84,5 +96,14 @@ async function toggleMute(): Promise<void> {
 
 .call-controls--block .call-control {
   flex: 1 1 0;
+}
+
+.call-controls--dock .call-control {
+  width: 52px;
+  height: 52px;
+}
+
+.call-controls--dock .call-control[data-action="hang-up"] {
+  width: 84px;
 }
 </style>
