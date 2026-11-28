@@ -9,7 +9,7 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
 import MentionInbox from "@/components/layout/MentionInbox.vue";
-import NewGroupDialog from "@/components/layout/NewGroupDialog.vue";
+import NewChatDialog from "@/components/layout/NewChatDialog.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
 import RoomRosterDrawer from "@/components/rooms/RoomRosterDrawer.vue";
@@ -26,6 +26,7 @@ const rooms = vi.hoisted(() => ({
   get: vi.fn(),
   directory: vi.fn(),
   createGroup: vi.fn(),
+  openPrivate: vi.fn(),
   renameGroup: vi.fn(),
   addParticipant: vi.fn(),
   removeParticipant: vi.fn(),
@@ -243,33 +244,114 @@ describe("Direct section", () => {
   });
 });
 
-describe("NewGroupDialog", () => {
-  async function openDialog(): Promise<void> {
-    await mountInApp(NewGroupDialog, { show: true });
-    await body().get(".people-picker input").setValue("de");
+describe("NewChatDialog", () => {
+  const search = () => body().get(".new-chat-search input");
+  const submit = () => body().get(".new-chat-submit");
+
+  async function openAndSearch(): Promise<void> {
+    await mountInApp(NewChatDialog, { show: true });
+    await search().setValue("de");
+    await new Promise((resolve) => setTimeout(resolve, 250));
     await settle();
   }
 
-  const submit = () => body().get(".new-group-submit").element as HTMLButtonElement;
+  function personRow(name: string) {
+    const row = body()
+      .findAll(".new-chat-row")
+      .find((node) => node.text().includes(name));
+    if (!row) {
+      throw new Error(`No result ${name}`);
+    }
+    return row;
+  }
 
-  it("enables create only with two people and previews the derived name", async () => {
-    await openDialog();
+  async function tick(name: string): Promise<void> {
+    await personRow(name).get(".new-chat-check").trigger("click");
+    await settle();
+  }
 
-    await pick("Cem");
-    expect(submit().disabled).toBe(true);
+  async function press(key: string, init: KeyboardEventInit = {}): Promise<void> {
+    await search().trigger("keydown", { key, ...init });
+    await settle();
+  }
 
-    await pick("Bora");
-    expect(submit().disabled).toBe(false);
-    expect(body().get(".new-group-modal input").attributes("placeholder")).toBe("Bora, Cem");
+  it("suggests direct peers and group members once, without the caller", async () => {
+    const cursor = {
+      hiddenAt: null,
+      lastReadAt: null,
+      unreadCount: 0,
+      lastReadSequence: 0,
+      mutedAt: null,
+      leftAt: null,
+    };
+    rooms.directory.mockResolvedValue({
+      projects: [],
+      directRooms: [
+        {
+          id: "g-1",
+          kind: "GROUP",
+          name: "Sprint",
+          customName: "Sprint",
+          slug: "sprint",
+          ...cursor,
+          participants: [ada, bora, cem],
+        },
+        { id: "p-1", kind: "PRIVATE", ...cursor, otherUser: cem, participants: [ada, cem] },
+      ],
+    });
+
+    await mountInApp(NewChatDialog, { show: true });
+
+    expect(
+      body()
+        .findAll(".new-chat-name")
+        .map((node) => node.text()),
+    ).toEqual(["Cem", "Bora"]);
+    expect(people.search).not.toHaveBeenCalled();
+  });
+
+  it("opens a chat from the keyboard", async () => {
+    rooms.openPrivate.mockResolvedValue(groupRoom({ id: "private-9", kind: "PRIVATE" }));
+    await openAndSearch();
+
+    await press("ArrowDown");
+    await press("Enter");
+
+    expect(rooms.openPrivate).toHaveBeenCalledWith("cem");
+    expect(router.currentRoute.value.params.roomId).toBe("private-9");
+  });
+
+  it("collects people instead of opening a chat once one is selected", async () => {
+    await openAndSearch();
+
+    await press("Enter", { shiftKey: true });
+    await search().setValue("de");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await settle();
+    await personRow("Cem").get(".new-chat-person").trigger("click");
+    await settle();
+
+    expect(rooms.openPrivate).not.toHaveBeenCalled();
+    expect(submit().text()).toBe(t("groups.create"));
+    expect(body().get(".new-chat-group-name input").attributes("placeholder")).toBe("Bora, Cem");
+  });
+
+  it("offers a one-to-one chat while only one person is selected", async () => {
+    await openAndSearch();
+
+    await tick("Cem");
+
+    expect(submit().text()).toBe(t("newChat.openChat"));
+    expect(body().find(".new-chat-group-name").exists()).toBe(false);
   });
 
   it("creates an unnamed group without sending a name and opens it", async () => {
     rooms.createGroup.mockResolvedValue(groupRoom({ id: "group-9" }));
-    await openDialog();
-    await pick("Bora");
-    await pick("Cem");
+    await openAndSearch();
+    await tick("Bora");
+    await tick("Cem");
 
-    await click(".new-group-submit");
+    await click(".new-chat-submit");
 
     expect(rooms.createGroup).toHaveBeenCalledWith({ userIds: ["bora", "cem"] });
     expect(router.currentRoute.value.params.roomId).toBe("group-9");
@@ -290,14 +372,14 @@ describe("NewGroupDialog", () => {
     rooms.createGroup.mockRejectedValue(
       new AxiosError("nope", undefined, undefined, undefined, response),
     );
-    await openDialog();
-    await pick("Bora");
-    await pick("Cem");
+    await openAndSearch();
+    await tick("Bora");
+    await tick("Cem");
 
-    await click(".new-group-submit");
+    await click(".new-chat-submit");
 
-    expect(body().find(".new-group-modal").exists()).toBe(true);
-    expect(body().get(".new-group-modal").text()).toContain(t("errors.USER_NOT_FOUND"));
+    expect(body().find(".new-chat-modal").exists()).toBe(true);
+    expect(body().get(".new-chat-modal").text()).toContain(t("errors.USER_NOT_FOUND"));
     expect(toast.error).not.toHaveBeenCalled();
   });
 });
