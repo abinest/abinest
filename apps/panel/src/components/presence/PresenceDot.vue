@@ -47,19 +47,19 @@ const style = computed(() => ({
   background: #8b8f97;
 }
 
-:global([data-theme="dark"]) .presence-dot--available {
+:global([data-theme="dark"] .presence-dot--available) {
   background: #63e2b7;
 }
 
-:global([data-theme="dark"]) .presence-dot--away {
+:global([data-theme="dark"] .presence-dot--away) {
   background: #f2c97d;
 }
 
-:global([data-theme="dark"]) .presence-dot--busy {
+:global([data-theme="dark"] .presence-dot--busy) {
   background: #e88080;
 }
 
-:global([data-theme="dark"]) .presence-dot--offline {
+:global([data-theme="dark"] .presence-dot--offline) {
   background: #6b6f76;
 }
 </style>

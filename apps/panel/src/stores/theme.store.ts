@@ -23,6 +23,7 @@ function applyThemeCssVars(mode: ThemeMode): void {
   const root = document.documentElement;
   const primary = PRIMARY_BY_MODE[mode];
   root.dataset.theme = mode;
+  root.style.colorScheme = mode;
   root.style.setProperty("--primary-color", primary.bg);
   root.style.setProperty("--primary-color-text", primary.fg);
 }

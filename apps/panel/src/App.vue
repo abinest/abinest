@@ -7,6 +7,7 @@ import {
   enUS,
   NConfigProvider,
   NDialogProvider,
+  NGlobalStyle,
   NMessageProvider,
   trTR,
 } from "naive-ui";
@@ -33,6 +34,7 @@ const naiveDateLocale = computed(() => (locale.value === "tr" ? dateTrTR : dateE
     :date-locale="naiveDateLocale"
     class="app-provider"
   >
+    <NGlobalStyle />
     <NMessageProvider>
       <NDialogProvider>
         <RouterView />
