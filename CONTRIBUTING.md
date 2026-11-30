@@ -13,7 +13,6 @@ This guide covers working on the abinest monorepo. For using abinest, see the [d
 pnpm install
 
 cp apps/api/.env.example apps/api/.env
-cp apps/panel/.env.example apps/panel/.env
 ```
 
 In `apps/api/.env`, set a real `DATABASE_URL` and a `JWT_ACCESS_SECRET` of at least 32 characters. On an empty database the API also needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the first administrator.
@@ -34,10 +33,8 @@ pnpm --filter @abinest/api db:seed   # optional
 pnpm dev          # API on :3000 and panel on :5173
 
 pnpm api:dev      # API only
-pnpm panel:dev    # panel only; Vite proxies /api to the API
+pnpm panel:dev    # panel only; Vite proxies /api, /socket.io and /livekit to the API
 ```
-
-`VITE_API_BASE_URL=/api/v1` keeps the panel on the same origin as its API calls.
 
 ## Scripts
 

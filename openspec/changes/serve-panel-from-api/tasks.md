@@ -26,8 +26,8 @@
 
 ## 5. Fixed panel addresses
 
-- [ ] 5.1 Replace the runtime configuration with the constants of design D6 and delete `config/runtime-env.ts`, `public/env.js`, its script tag, the related `env.d.ts` types, the test setup stub, `apps/panel/.env.example` and any ESLint block that only served `env.js`; verify panel lint, typecheck, tests and build pass and `dist/index.html` has no `env.js` reference
-- [ ] 5.2 Remove the panel env copy step and the `VITE_API_BASE_URL` note from `CONTRIBUTING.md` and the root `README.md`, rewrite the Configuration and Docker sections of `apps/panel/README.md`, and describe panel serving in the Docker section of `apps/api/README.md`; update `.claude/rules/panel.md` so that it no longer describes `env.js`, `runtime-env.ts` or the nginx proxy; verify the documented setup commands refer only to files that exist
+- [x] 5.1 Replace the runtime configuration with the constants of design D6 and delete `config/runtime-env.ts`, `public/env.js`, its script tag, the related `env.d.ts` types, the test setup stub, `apps/panel/.env.example` and any ESLint block that only served `env.js`; verify panel lint, typecheck, tests and build pass and `dist/index.html` has no `env.js` reference
+- [x] 5.2 Remove the panel env copy step and the `VITE_API_BASE_URL` note from `CONTRIBUTING.md` and the root `README.md`, rewrite the Configuration and Docker sections of `apps/panel/README.md`, and describe panel serving in the Docker section of `apps/api/README.md`; update `.claude/rules/panel.md` so that it no longer describes `env.js`, `runtime-env.ts` or the nginx proxy; verify the documented setup commands refer only to files that exist
 
 ## 6. Recover from a new panel build
 
@@ -36,11 +36,11 @@
 
 ## 7. One image, Compose, Swarm and CI
 
-- [ ] 7.1 Make `infra/docker/api/Dockerfile` build the `abinest` image as in design D8, remove the `VITE_API_BASE_URL` build setting, and delete `infra/docker/panel/`; check the Turbo docs bundled with the installed package first; verify `docker build -f infra/docker/api/Dockerfile -t abinest .` succeeds and the image contains `/app/public/index.html`
-- [ ] 7.2 Update the Compose file and its env example: one `api` service with `ABINEST_IMAGE` and `3000:3000`, no `panel` service or panel variables, `CORS_ORIGINS` for port `3000`, three LiveKit variables and corrected comments; verify `docker compose ... config` succeeds with and without `--profile calls` and lists no `panel` service and no published `7880`
-- [ ] 7.3 Make the same changes in the Swarm stack and its env example, publishing only port `3000`; verify the stack renders with the env example loaded
-- [ ] 7.4 Update the workflows: one image in `release.yml` and `snapshot.yml` named as in the `app-distribution` spec with a single cache scope, `abinest-snapshot` in `cleanup-snapshots.yml`, no `VITE_API_BASE_URL` in `build.yml`; verify each file parses as YAML and no workflow refers to a panel image or panel Dockerfile
-- [ ] 7.5 Update `RELEASING.md` for the single image and Dockerfile, and verify every path it names exists
+- [x] 7.1 Make `infra/docker/api/Dockerfile` build the `abinest` image as in design D8, remove the `VITE_API_BASE_URL` build setting, and delete `infra/docker/panel/`; check the Turbo docs bundled with the installed package first; verify `docker build -f infra/docker/api/Dockerfile -t abinest .` succeeds and the image contains `/app/public/index.html`
+- [x] 7.2 Update the Compose file and its env example: one `api` service with `ABINEST_IMAGE` and `3000:3000`, no `panel` service or panel variables, `CORS_ORIGINS` for port `3000`, three LiveKit variables and corrected comments; verify `docker compose ... config` succeeds with and without `--profile calls` and lists no `panel` service and no published `7880`
+- [x] 7.3 Make the same changes in the Swarm stack and its env example, publishing only port `3000`; verify the stack renders with the env example loaded
+- [x] 7.4 Update the workflows: one image in `release.yml` and `snapshot.yml` named as in the `app-distribution` spec with a single cache scope, `abinest-snapshot` in `cleanup-snapshots.yml`, no `VITE_API_BASE_URL` in `build.yml`; remove `APP_ENV` from `globalEnv` in `turbo.json`, after checking the Turbo docs bundled with the installed package; verify each file parses as YAML and no workflow refers to a panel image or panel Dockerfile
+- [x] 7.5 Update `RELEASING.md` for the single image and Dockerfile, and verify every path it names exists
 
 ## 8. Integration verification
 

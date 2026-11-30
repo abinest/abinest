@@ -18,21 +18,16 @@ pnpm --filter @abinest/panel typecheck
 pnpm panel:build                      # outputs apps/panel/dist
 ```
 
-In development Vite proxies `/api` to the API on port 3000, so start the API too (`pnpm dev` runs both).
+The panel needs the API in development too (`pnpm dev` runs both).
 
 ## Configuration
 
-Copy [`.env.example`](./.env.example) to `.env`. `VITE_API_BASE_URL` is the base URL for API calls and defaults to the same-origin `/api/v1`.
-
-In the built app the same settings come from `/env.js`, which sets `window.__ENV__` when the container starts. Nothing in it is secret. See `src/config/runtime-env.ts`.
+The panel has no settings of its own. It calls `/api/v1`, `/socket.io` and `/livekit` on the origin that served it. In development Vite forwards those paths to the API on port 3000.
 
 ## Design
 
 The product and visual design decisions are in [`PRODUCT.md`](./PRODUCT.md) and [`DESIGN.md`](./DESIGN.md).
 
-## Docker
-
-The image is built from [`infra/docker/panel/Dockerfile`](../../infra/docker/panel/Dockerfile). nginx serves the app and proxies `/api` and `/socket.io` to the API.
 
 ## License
 

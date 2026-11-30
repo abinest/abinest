@@ -49,7 +49,9 @@ The [Bruno](../../bruno) collection at the repository root mirrors the endpoints
 
 ## Docker
 
-The image is built from [`infra/docker/api/Dockerfile`](../../infra/docker/api/Dockerfile). On start it applies pending migrations, then runs the API.
+The application image is built from [`infra/docker/api/Dockerfile`](../../infra/docker/api/Dockerfile). On start it applies pending migrations, then runs the API.
+
+The API serves the panel from `public/` in its package root, which the image fills with the panel build. Without a build there, as in development, it serves no panel. It also proxies LiveKit signaling under `/livekit` when voice calls are configured.
 
 ## License
 

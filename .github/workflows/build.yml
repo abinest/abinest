@@ -13,7 +13,6 @@ env:
   NODE_VERSION: "22"
   # Prisma generate / Nuxt site placeholders for CI builds (no real services).
   DATABASE_URL: postgresql://build:build@127.0.0.1:5432/build?schema=public
-  VITE_API_BASE_URL: /api/v1
   CI: "true"
 
 jobs:

@@ -27,7 +27,6 @@ To run abinest, follow the [self-hosting guide](#). To work on this repository:
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env       # set DATABASE_URL and JWT_ACCESS_SECRET
-cp apps/panel/.env.example apps/panel/.env
 pnpm --filter @abinest/api db:generate && pnpm --filter @abinest/api db:migrate
 pnpm dev                                     # API :3000, panel :5173
 ```

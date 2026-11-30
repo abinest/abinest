@@ -1,6 +1,6 @@
 # Releasing
 
-Releases are cut by maintainers. A release tags the repository with `X.Y.Z` (no leading `v`), publishes the `packages/*` packages to GitHub Packages, creates a GitHub Release and, after approval, pushes the `api` and `panel` images to GHCR.
+Releases are cut by maintainers. A release tags the repository with `X.Y.Z` (no leading `v`), publishes the `packages/*` packages to GitHub Packages, creates a GitHub Release and, after approval, pushes the `abinest` image to GHCR.
 
 ## How versions work
 
@@ -17,8 +17,8 @@ Changesets bumps every `@abinest/*` package together, because they are one `fixe
 7. **Watch the workflow** (GitHub → Actions → Release):
    - `publish-packages` compares the versions with the tag and publishes the `packages/*` packages to GitHub Packages.
    - `github-release` runs after the packages are published and creates the GitHub Release with the `CHANGELOG.md` notes. It does not wait for image approval.
-   - `build-and-push` waits for approval in the `docker-release` environment. Once approved with **Review deployments**, the `api` and `panel` images go to GHCR.
-8. **Verify.** Check the packages under the repository's Packages, the `X.Y.Z` release under Releases and, after approval, the GHCR images.
+   - `build-and-push` waits for approval in the `docker-release` environment. Once approved with **Review deployments**, the image goes to `ghcr.io/abinest/abinest`, tagged `X.Y.Z` and `latest`.
+8. **Verify.** Check the packages under the repository's Packages, the `X.Y.Z` release under Releases and, after approval, the GHCR image.
 
 ## If something goes wrong
 
@@ -33,4 +33,4 @@ A published package version cannot be overwritten, so ship the fix as a new patc
 
 ## Images
 
-The image definitions are `infra/docker/api/Dockerfile` and `infra/docker/panel/Dockerfile`. The Compose and Swarm files used to run them are in `infra/docker/compose/` and `infra/docker/swarm/`.
+One image, defined in `infra/docker/api/Dockerfile`, serves both the API and the panel. Snapshot runs push it to `ghcr.io/abinest/abinest-snapshot`. The Compose and Swarm files used to run it are in `infra/docker/compose/` and `infra/docker/swarm/`.
