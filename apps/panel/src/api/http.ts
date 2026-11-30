@@ -1,10 +1,8 @@
 import axios from "axios";
 
-import { runtimeEnv } from "@/config/runtime-env";
 import { useAuthStore } from "@/stores/auth.store";
 
-/** Base URL including the API prefix + version (from runtime `/env.js`). */
-export const API_BASE_URL = runtimeEnv.API_BASE_URL;
+export const API_BASE_URL = "/api/v1";
 
 const CSRF_COOKIE = "csrf";
 const CSRF_HEADER = "X-CSRF-Token";

@@ -7,24 +7,12 @@ import {
 import { io, type Socket } from "socket.io-client";
 import { type ComputedRef, computed, watch } from "vue";
 
-import { runtimeEnv } from "@/config/runtime-env";
 import { useAuthStore } from "@/stores/auth.store";
 
 let socket: Socket | null = null;
 let subscribedRoomId: string | null = null;
 const listeners = new Set<(event: RealtimeEvent) => void>();
 const connectListeners = new Set<() => void>();
-
-function wsBaseUrl(): string {
-  const configured = runtimeEnv.WS_BASE_URL;
-  if (configured) {
-    return configured;
-  }
-  if (typeof window !== "undefined") {
-    return window.location.origin;
-  }
-  return "";
-}
 
 function ensureSocket(): Socket {
   if (socket?.connected) {
@@ -35,7 +23,7 @@ function ensureSocket(): Socket {
     return socket;
   }
 
-  socket = io(`${wsBaseUrl()}/rooms`, {
+  socket = io("/rooms", {
     path: "/socket.io",
     withCredentials: true,
     transports: ["websocket", "polling"],

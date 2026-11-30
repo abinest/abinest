@@ -31,8 +31,8 @@
 
 ## 6. Recover from a new panel build
 
-- [ ] 6.1 Implement design D7: the `vite:preloadError` listener, the pending navigation record in the router and the served-build comparison, registered in `main.ts` of the panel; verify with unit tests for a changed build with and without a pending navigation, an unchanged build, a failed or non-`200` read, a document without an entry script and concurrent failures
-- [ ] 6.2 Verify in the production build output that the listener is present and that the entry file name changes after a temporary edit to a lazily loaded view, then revert the edit
+- [x] 6.1 Implement design D7: the `vite:preloadError` listener, the pending navigation record in the router and the served-build comparison, registered in `main.ts` of the panel; verify with unit tests for a changed build with and without a pending navigation, an unchanged build, a failed or non-`200` read, a document without an entry script and concurrent failures
+- [x] 6.2 Verify in the production build output that the listener is present and that the entry file name changes after a temporary edit to a lazily loaded view, then revert the edit
 
 ## 7. One image, Compose, Swarm and CI
 
