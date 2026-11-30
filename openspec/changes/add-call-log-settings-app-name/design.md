@@ -32,7 +32,7 @@ A small provider creates the base logger with `createLogger` and the environment
 
 With a passed instance, `nestjs-pino` uses it directly outside requests, and `pino-http` derives a child from it. Children that never set their own level follow the parent, including loggers of in-flight requests. This was checked with a throwaway script against the installed `pino` 10.4.0 and `pino-http` 11, not inside a Nest application, so the task's test must run through the real module.
 
-**Invariant:** the `pinoHttp` options next to `logger` must not contain `level` or any other key from `createPinoOptions`. A `level` there gives the child its own value and silently breaks propagation.
+**Invariant:** the `pinoHttp` options next to `logger` must not contain `level` or any other key from `createPinoOptions`. A `level` there that differs from the instance's gives the child its own value and silently breaks propagation.
 
 Alternative: set `PinoLogger.root.level` and the private out-of-context instance. The second one is not exported. A side effect of the chosen approach is that development runs one `pino-pretty` transport instead of two.
 
@@ -66,7 +66,7 @@ Alternative: end ringing calls when the switch is turned off. It needs a new ser
 
 ### A separate public controller
 
-`GET /system/public` lives in its own `@Public()` controller, because `SystemController` and `SystemSettingsController` are `@Roles("ADMIN")` at class level and a public method inside them would be easy to widen by mistake. The handler builds `{ appName }` explicitly and never spreads a settings group. The contract schema is strict.
+`GET /system/public` lives in its own `@Public()` controller, because `SystemController` and `SystemSettingsController` are `@Roles("ADMIN")` at class level and a public method inside them would be easy to widen by mistake. The controller only delegates to a `SystemPublicService`, which builds `{ appName }` explicitly and never spreads a settings group. The contract schema is strict.
 
 ### Panel reads the name with a query and a stored fallback
 

@@ -1,7 +1,7 @@
 import { type Server } from "node:http";
 import { type Socket } from "node:net";
 
-import { type createPinoOptions } from "@abinest/logger";
+import { createPinoOptions } from "@abinest/logger";
 import {
   Controller,
   Get,
@@ -14,9 +14,12 @@ import {
 import { type NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { Logger as PinoLogger } from "nestjs-pino";
+import pino from "pino";
 
 import { AppConfigService } from "../../src/config/app-config.service";
 import { LoggerAppModule } from "../../src/logger/logger.module";
+import { ROOT_LOGGER } from "../../src/logger/root-logger.module";
+import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
 import { registerWebEdge } from "../../src/web/web-edge";
 
 import {
@@ -30,21 +33,7 @@ import {
   upgradeRequest,
 } from "./fake-livekit";
 
-const mockLines: string[] = [];
-
-// Pino writes to the file descriptor directly, so its destination is the only place to listen.
-jest.mock("@abinest/logger", () => {
-  const actual = jest.requireActual<{ createPinoOptions: typeof createPinoOptions }>(
-    "@abinest/logger",
-  );
-  return {
-    ...actual,
-    createPinoOptions: (input: Parameters<typeof createPinoOptions>[0]) => ({
-      ...actual.createPinoOptions(input),
-      stream: { write: (line: string) => mockLines.push(line) },
-    }),
-  };
-});
+const logLines: string[] = [];
 
 @Global()
 @Module({
@@ -53,8 +42,9 @@ jest.mock("@abinest/logger", () => {
       provide: AppConfigService,
       useValue: { logLevel: "trace", nodeEnv: "production", isProduction: true },
     },
+    { provide: SystemSettingsService, useValue: { get: () => ({ logLevel: null }) } },
   ],
-  exports: [AppConfigService],
+  exports: [AppConfigService, SystemSettingsService],
 })
 class TestConfigModule {}
 
@@ -87,7 +77,15 @@ describe("web edge logging", () => {
     const moduleRef = await Test.createTestingModule({
       imports: [TestConfigModule, LoggerAppModule],
       controllers: [ProbeController],
-    }).compile();
+    })
+      .overrideProvider(ROOT_LOGGER)
+      // Pino writes to the file descriptor directly, so its destination is the only place to listen.
+      .useValue(
+        pino(createPinoOptions({ name: "api", level: "trace", environment: "production" }), {
+          write: (line: string) => logLines.push(line),
+        }),
+      )
+      .compile();
     const nest = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     nest.useLogger(nest.get(PinoLogger));
     registerWebEdge(nest, config);
@@ -107,7 +105,7 @@ describe("web edge logging", () => {
   });
 
   beforeEach(() => {
-    mockLines.length = 0;
+    logLines.length = 0;
     written = [];
     for (const stream of [process.stdout, process.stderr]) {
       const write = stream.write.bind(stream);
@@ -123,7 +121,7 @@ describe("web edge logging", () => {
   });
 
   function output(): string {
-    return [...mockLines, ...written].join("");
+    return [...logLines, ...written].join("");
   }
 
   async function upgrade(): Promise<string> {
@@ -139,7 +137,7 @@ describe("web edge logging", () => {
   it("captures a line that carries the query for a request Nest handles", async () => {
     await rawRequest(port, "/api/v1/probe?access_token=control-value");
 
-    const line = mockLines.find((entry) => entry.includes("probe handled"));
+    const line = logLines.find((entry) => entry.includes("probe handled"));
     expect(line).toContain("access_token=control-value");
   });
 
@@ -162,7 +160,7 @@ describe("web edge logging", () => {
     await rawRequest(port, `/livekit/rtc${query}`, { headers: { Authorization: authorization } });
     await upgrade();
 
-    const failures = mockLines.filter((line) =>
+    const failures = logLines.filter((line) =>
       line.includes("LiveKit signaling failed: ECONNREFUSED"),
     );
     expect(failures).toHaveLength(2);

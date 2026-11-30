@@ -12,11 +12,11 @@
 
 ## 3. Runtime log level
 
-- [ ] 3.1 Build the API logger around one shared Pino instance passed as `pinoHttp.logger`, with no `createPinoOptions` key beside it, and add `LogLevelService` that applies `diagnostics.logLevel ?? LOG_LEVEL` at application bootstrap and on the `diagnostics` change event (spec `api-log-level`, design: Share one Pino instance). Add a test through the real logger module that captures output and covers a request line and an out-of-request line after raising the level, clearing it, a stored level at startup, override of `LOG_LEVEL=silent`, and redaction and trace id fields still present. Verify API tests pass
+- [x] 3.1 Build the API logger around one shared Pino instance passed as `pinoHttp.logger`, with no `createPinoOptions` key beside it, and add `LogLevelService` that applies `diagnostics.logLevel ?? LOG_LEVEL` at application bootstrap and on the `diagnostics` change event (spec `api-log-level`, design: Share one Pino instance). Add a test through the real logger module that captures output and covers a request line and an out-of-request line after raising the level, clearing it, a stored level at startup, override of `LOG_LEVEL=silent`, and redaction and trace id fields still present. Verify API tests pass
 
 ## 4. Public instance information
 
-- [ ] 4.1 Add the strict public instance information schema to contracts and a separate `@Public()` controller for `GET /system/public` that builds `{ appName }` explicitly (spec `instance-branding`). Add HTTP tests for a signed-out caller, an admin with stored secrets receiving only `appName`, and a rename reflected without restart, plus a Bruno request. Verify contracts and API tests pass
+- [x] 4.1 Add the strict public instance information schema to contracts and a separate `@Public()` controller for `GET /system/public` that builds `{ appName }` explicitly (spec `instance-branding`). Add HTTP tests for a signed-out caller, an admin with stored secrets receiving only `appName`, and a rename reflected without restart, plus a Bruno request. Verify contracts and API tests pass
 
 ## 5. Panel
 

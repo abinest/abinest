@@ -1,0 +1,23 @@
+meta {
+  name: Get Public Instance Info
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/system/public
+  body: none
+  auth: none
+}
+
+docs {
+  No session needed. Returns only values that are safe to show to anyone.
+}
+
+tests {
+  test("returns only the application name", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(Object.keys(res.getBody())).to.eql(["appName"]);
+    expect(res.getBody().appName).to.be.a("string");
+  });
+}
