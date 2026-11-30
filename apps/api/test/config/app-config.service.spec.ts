@@ -37,6 +37,20 @@ describe("AppConfigService.pluginsDir", () => {
   });
 });
 
+describe("AppConfigService.panelDir", () => {
+  const apiRoot = join(__dirname, "../..");
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("is public under the api package root, whatever the working directory", () => {
+    jest.spyOn(process, "cwd").mockReturnValue(join(apiRoot, "../.."));
+
+    expect(configWith({}).panelDir).toBe(join(apiRoot, "public"));
+  });
+});
+
 describe("AppConfigService.pluginsWatch", () => {
   it("defaults to true in development", () => {
     expect(configWith({ NODE_ENV: "development" }).pluginsWatch).toBe(true);

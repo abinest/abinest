@@ -9,6 +9,7 @@ import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 import { registerWebhookBodyParser } from "./common/webhook-body-parser";
 import { AppConfigService } from "./config/app-config.service";
+import { registerWebEdge } from "./web/web-edge";
 
 async function bootstrap() {
   // Buffer early logs until the Pino logger is resolved so nothing is lost.
@@ -20,12 +21,14 @@ async function bootstrap() {
   // the Zod query DTO then strips it. List contracts expect `?filter[field]=value`
   // as a nested object.
   app.set("query parser", "extended");
-  // Honor X-Forwarded-Proto so Secure cookies work behind nginx.
+  // Honor X-Forwarded-Proto so Secure cookies work behind a TLS-terminating reverse proxy.
   app.set("trust proxy", 1);
-  app.use(cookieParser());
-  registerWebhookBodyParser(app);
 
   const config = app.get(AppConfigService);
+
+  registerWebEdge(app, config);
+  app.use(cookieParser());
+  registerWebhookBodyParser(app);
 
   app.setGlobalPrefix("api");
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });

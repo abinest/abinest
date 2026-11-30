@@ -174,6 +174,11 @@ export class AppConfigService {
     return join(findPackageRoot(__dirname, "@abinest/api"), "data", "plugins");
   }
 
+  /** The Docker image copies the panel build here; in development the directory does not exist. */
+  get panelDir(): string {
+    return join(findPackageRoot(__dirname, "@abinest/api"), "public");
+  }
+
   private get storageDir(): string {
     const override = this.config.get("STORAGE_DIR", { infer: true });
     if (override) {
