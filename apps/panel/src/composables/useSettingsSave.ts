@@ -44,7 +44,10 @@ export function useSettingsSave(draft: SaveableDraft) {
           current && { ...current, settings: { ...current.settings, [draft.group]: next } },
       );
       draft.reset();
-      // Other screens read data that these two groups change.
+      // Other screens read data that these groups change.
+      if (draft.group === "general" || draft.group === "calls") {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.system.public });
+      }
       if (draft.group === "updates") {
         await queryClient.invalidateQueries({ queryKey: queryKeys.system.update });
       }

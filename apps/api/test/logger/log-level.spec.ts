@@ -83,7 +83,6 @@ describe("API log level", () => {
     await app!.get(SystemSettingsService).patch("diagnostics", { logLevel }, admin);
   }
 
-  /** Logs one set of lines inside a request and one outside, and returns what was written. */
   async function written(): Promise<string[]> {
     lines = [];
     await request(app!.getHttpServer() as never)

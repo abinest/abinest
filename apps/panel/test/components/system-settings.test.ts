@@ -11,6 +11,7 @@ import {
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { AxiosError, type AxiosResponse } from "axios";
+import { NSelect } from "naive-ui";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -319,6 +320,22 @@ describe("saving a group", () => {
     expect(saveDisabled("field-app-name")).toBe(false);
   });
 
+  it.each([
+    ["general", "field-app-name", ["system", "public"]],
+    ["calls", "field-calls-enabled", ["system", "public"]],
+  ])("marks what the %s group changes elsewhere as stale", async (group, field, key) => {
+    const { queryClient } = await open("general");
+    queryClient.setQueryData(key, {});
+    api.patchSystemSettings.mockResolvedValue(
+      group === "general" ? { appName: "Acme" } : { enabled: false },
+    );
+
+    await (group === "general" ? type(field, "Acme") : toggle(field));
+    await save(field);
+
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   it("offers one Save for the two mail sections and explains what it covers", async () => {
     await open("email", response({ mail: { enabled: true, host: "smtp.example.com" } }));
     expect(wrapper?.findAll(".settings-save")).toHaveLength(1);
@@ -333,6 +350,83 @@ describe("saving a group", () => {
     await open("nope");
 
     expect(input("field-app-name").element.value).toBe("abinest");
+  });
+});
+
+describe("voice calls setting", () => {
+  const isOn = () => switchControl("field-calls-enabled").classes("n-switch--active");
+
+  it("is off, disabled and explained when LiveKit is not configured", async () => {
+    await open("general", response({}, { runtime: { callsConfigured: false } }));
+
+    expect(isOn()).toBe(false);
+    expect(switchDisabled("field-calls-enabled")).toBe(true);
+    expect(find(".field-calls-enabled").text()).toContain("LIVEKIT_URL");
+    await toggle("field-calls-enabled");
+    expect(saveDisabled("field-calls-enabled")).toBe(true);
+  });
+
+  it("shows the stored value and sends only the calls group", async () => {
+    await open("general");
+    api.patchSystemSettings.mockResolvedValue({ enabled: false });
+    expect(isOn()).toBe(true);
+    expect(find(".field-calls-enabled").text()).toContain("blocks new calls only");
+
+    await toggle("field-calls-enabled");
+    expect(saveDisabled("field-log-level")).toBe(true);
+    await save("field-calls-enabled");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["calls", { enabled: false }]]);
+    expect(isOn()).toBe(false);
+  });
+});
+
+describe("log level setting", () => {
+  const select = () => wrapper!.findComponent(NSelect);
+  const options = () => select().props("options") as { label: string; value: string }[];
+
+  async function choose(value: string): Promise<void> {
+    select().vm.$emit("update:value", value);
+    await settle();
+  }
+
+  it("shows the server default for a null level and offers no silent level", async () => {
+    await open("general");
+
+    expect(find(".field-log-level").text()).toContain("Server default");
+    expect(wrapper?.text()).toContain("The server's LOG_LEVEL applies.");
+    expect(options().map((option) => option.label)).toEqual([
+      "Server default",
+      "fatal",
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "trace",
+    ]);
+  });
+
+  it("sends a selected level for the diagnostics group only", async () => {
+    await open("general");
+    api.patchSystemSettings.mockResolvedValue({ logLevel: "debug" });
+
+    await choose("debug");
+    expect(saveDisabled("field-calls-enabled")).toBe(true);
+    await save("field-log-level");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["diagnostics", { logLevel: "debug" }]]);
+    expect(find(".field-log-level").text()).toContain("debug");
+  });
+
+  it("sends null when going back to the server default", async () => {
+    await open("general", response({ diagnostics: { logLevel: "debug" } }));
+    api.patchSystemSettings.mockResolvedValue({ logLevel: null });
+
+    await choose(options()[0]!.value);
+    await save("field-log-level");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["diagnostics", { logLevel: null }]]);
+    expect(find(".field-log-level").text()).toContain("Server default");
   });
 });
 

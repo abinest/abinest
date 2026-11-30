@@ -6,7 +6,8 @@ Admins can rename the application and run the instance from the panel, but the n
 
 ## What Changes
 
-- A new endpoint, `GET /system/public`, is readable without a session and returns only the application name.
+- A new endpoint, `GET /system/public`, is readable without a session and returns only public settings: the application name and whether calls are enabled.
+- `GET /calls/config` is removed. Voice calls are not in a release yet, so no released API loses an endpoint. The panel reads `callsEnabled` from the public settings, so anyone, signed in or not, can see whether calls are enabled.
 - The panel shows the configured application name on the sign-in, registration and join pages, in the directory masthead and in the browser tab. Text about the software itself, such as the update notice, keeps saying "abinest".
 - A new `calls` settings group with `enabled` (default `true`) turns voice calls on or off. New calls need both a complete LiveKit configuration and this setting.
 - Turning calls off blocks only new calls. A call that is already ringing can still be accepted or declined, and a live call keeps working, including signaling reconnects, webhooks and sweeps.
@@ -23,7 +24,7 @@ Out of scope: propagating settings changes between several API replicas. The set
 
 ### New Capabilities
 
-- `instance-branding`: the public instance information endpoint and the places where the panel shows the configured application name.
+- `public-settings`: the public settings endpoint and the places where the panel shows the configured application name.
 - `api-log-level`: how the API's effective log level follows the environment and the runtime setting.
 
 ### Modified Capabilities
@@ -34,8 +35,8 @@ Out of scope: propagating settings changes between several API replicas. The set
 
 ## Impact
 
-- `packages/contracts`: system settings schemas and a public instance information schema.
+- `packages/contracts`: system settings schemas and a public settings schema, without the call config schema.
 - `apps/api`: logger module, calls service, call sweeper, call webhook, signaling proxy, app config, system settings service and a new public controller. Bruno requests.
-- `apps/panel`: layouts, directory masthead, document title, General settings tab, call configuration query and `en`/`tr` locales.
+- `apps/panel`: layouts, directory masthead, document title, General settings tab, public settings query and `en`/`tr` locales.
 - No new dependencies, environment variables or Docker changes. Upgrading without changing settings keeps calls and logging as before.
 - A changeset, and `abinest/docs` updates for the `LOG_LEVEL` reference and the new panel settings.

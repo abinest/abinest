@@ -2,24 +2,36 @@
 
 ## Purpose
 
-Shows the instance's configured application name in the panel, including on screens a visitor sees before signing in, without exposing any other setting.
+Publishes the few instance settings that are safe to show to anyone, and defines how the panel uses the application name among them, including on screens a visitor sees before signing in.
 
 ## ADDED Requirements
 
-### Requirement: Public instance information needs no session
-`GET /system/public` MUST be readable without a session and MUST return `200` with exactly `{ "appName": string }`, where `appName` is the resolved `general.appName`. It MUST NOT return any other setting, secret or runtime value, to any caller, signed in or not. A successful write of `general` MUST be reflected without a restart.
+### Requirement: Public settings need no session
+`GET /system/public` MUST be readable without a session and MUST return `200` with exactly `{ "appName": string, "callsEnabled": boolean }`: the resolved `general.appName`, and whether calls are enabled. It MUST NOT return any other setting, secret, runtime or LiveKit value to any caller. A successful write of `general` or `calls` MUST be reflected without a restart.
 
 #### Scenario: Signed-out visitor
-- **WHEN** a caller without a session requests `GET /system/public` on a fresh install
-- **THEN** the response is `200` with `{ "appName": "abinest" }`
+- **WHEN** a caller without a session requests `GET /system/public` on a fresh install without LiveKit
+- **THEN** the response is `200` with `{ "appName": "abinest", "callsEnabled": false }`
 
 #### Scenario: Admin gets the same body
 - **WHEN** an admin with mail and registry secrets stored requests `GET /system/public`
-- **THEN** the body contains only `appName`
+- **THEN** the body contains only `appName` and `callsEnabled`
 
 #### Scenario: Renamed instance
 - **WHEN** an admin patches `general` with `appName` `"Acme Chat"`
-- **THEN** the next `GET /system/public` returns `"Acme Chat"`
+- **THEN** the next `GET /system/public` returns that name
+
+#### Scenario: Calls enabled
+- **WHEN** LiveKit is configured and `calls.enabled` is `true`
+- **THEN** `callsEnabled` is `true`
+
+#### Scenario: Calls switched off
+- **WHEN** LiveKit is configured and an admin turns `calls.enabled` off
+- **THEN** the next read returns `callsEnabled` `false`
+
+#### Scenario: Setting without LiveKit
+- **WHEN** LiveKit is not configured and `calls.enabled` is `true`
+- **THEN** `callsEnabled` is `false`
 
 ### Requirement: The panel shows the configured application name
 The sign-in, registration and project join pages and the directory masthead MUST show the configured application name, unchanged in every locale. Text that refers to the software itself, such as the update notice, update check and mail server descriptions, MUST keep saying "abinest".

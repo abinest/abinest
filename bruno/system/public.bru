@@ -1,5 +1,5 @@
 meta {
-  name: Get Public Instance Info
+  name: Get Public Settings
   type: http
   seq: 9
 }
@@ -11,13 +11,15 @@ get {
 }
 
 docs {
-  No session needed. Returns only values that are safe to show to anyone.
+  No session needed. Returns only values that are safe to show to anyone. callsEnabled is true
+  only when LiveKit is configured and the calls setting is on.
 }
 
 tests {
-  test("returns only the application name", function () {
+  test("returns only the public settings", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(Object.keys(res.getBody())).to.eql(["appName"]);
+    expect(res.getBody()).to.have.keys(["appName", "callsEnabled"]);
     expect(res.getBody().appName).to.be.a("string");
+    expect(res.getBody().callsEnabled).to.be.a("boolean");
   });
 }

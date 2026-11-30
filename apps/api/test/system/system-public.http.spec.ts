@@ -25,7 +25,7 @@ import { SystemSettingsService } from "../../src/system-settings/system-settings
 const SECRET = "x".repeat(32);
 const ADMIN = { userId: "admin", email: "admin@example.com", role: "ADMIN", sessionId: "s1" };
 
-describe("public instance info HTTP", () => {
+describe("public settings HTTP", () => {
   let app: INestApplication;
 
   const sessions = { authenticate: jest.fn() };
@@ -77,6 +77,7 @@ describe("public instance info HTTP", () => {
 
   beforeEach(() => {
     sessions.authenticate.mockReset().mockResolvedValue(null);
+    appConfig.callsConfigured = false;
   });
 
   function server() {
@@ -94,11 +95,29 @@ describe("public instance info HTTP", () => {
       .expect(200);
   }
 
-  it("answers a caller without a session with the default name only", async () => {
+  it("answers a caller without a session with the default public settings only", async () => {
     const res = await server().get("/api/v1/system/public").expect(200);
 
-    expect(res.body).toStrictEqual({ appName: "abinest" });
+    expect(res.body).toStrictEqual({ appName: "abinest", callsEnabled: false });
   });
+
+  it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+    [false, false, false],
+  ])(
+    "with configured=%s and switch=%s reports callsEnabled=%s",
+    async (configured, on, enabled) => {
+      await patch("calls", { enabled: on });
+      sessions.authenticate.mockResolvedValue(null);
+      appConfig.callsConfigured = configured;
+
+      const res = await server().get("/api/v1/system/public").expect(200);
+
+      expect(res.body).toStrictEqual({ appName: "abinest", callsEnabled: enabled });
+    },
+  );
 
   it("gives an admin the same body, even with secrets stored", async () => {
     await patch("mail", { password: "hunter2-long" });
@@ -106,7 +125,7 @@ describe("public instance info HTTP", () => {
 
     const res = await server().get("/api/v1/system/public").set("Cookie", "sid=raw").expect(200);
 
-    expect(res.body).toStrictEqual({ appName: "abinest" });
+    expect(res.body).toStrictEqual({ appName: "abinest", callsEnabled: false });
   });
 
   it("reflects a rename without a restart", async () => {
@@ -115,6 +134,6 @@ describe("public instance info HTTP", () => {
 
     const res = await server().get("/api/v1/system/public").expect(200);
 
-    expect(res.body).toStrictEqual({ appName: "Acme Chat" });
+    expect(res.body).toStrictEqual({ appName: "Acme Chat", callsEnabled: false });
   });
 });

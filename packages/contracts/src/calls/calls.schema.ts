@@ -87,14 +87,6 @@ export const acceptCallSchema = z
 
 export type AcceptCallInput = z.infer<typeof acceptCallSchema>;
 
-export const callsConfigSchema = z
-  .object({
-    enabled: z.boolean(),
-  })
-  .strict();
-
-export type CallsConfig = z.infer<typeof callsConfigSchema>;
-
 export const callLiveListSchema = z
   .object({
     calls: z.array(callViewSchema),

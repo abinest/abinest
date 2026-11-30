@@ -11,11 +11,6 @@ import { StartCallDto } from "./dto/start-call.dto";
 export class CallsController {
   constructor(private readonly calls: CallsService) {}
 
-  @Get("calls/config")
-  getConfig() {
-    return this.calls.getConfig();
-  }
-
   @Get("calls/live")
   listLive(@CurrentUser() user: AuthUser) {
     return this.calls.listLive(user.userId);

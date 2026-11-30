@@ -23,7 +23,7 @@ OWN-WORLD: Naive Workbench. Theme surface, default NCard with 3px radius and hai
 
 STORY: The visitor picks one of five tabs, scans the section titles, reads one sentence, changes a field and saves in that card.
 
-FIRST VIEWPORT: Page title and one-line description, then tabs General, Email, Notifications, Plugins, About. Each section is a row: a title column about 280px wide with a short explanation at left, one card at right holding the fields, with its actions in the card footer, trailing edge. Related short fields pair up inside the card. A hairline separates sections. Email shows Mail server first, then Sending. One settings group has exactly one Save, so Email's two sections share one form and one footer, in the Sending card. General holds three groups (name, sessions, update check), each with its own Save. Below the narrow breakpoint the title column stacks above its card.
+FIRST VIEWPORT: Page title and one-line description, then tabs General, Email, Notifications, Plugins, About. Each section is a row: a title column about 280px wide with a short explanation at left, one card at right holding the fields, with its actions in the card footer, trailing edge. Related short fields pair up inside the card. A hairline separates sections. Email shows Mail server first, then Sending. One settings group has exactly one Save, so Email's two sections share one form and one footer, in the Sending card. General holds five groups (name, sessions, voice calls, update check, diagnostics), each with its own Save. Below the narrow breakpoint the title column stacks above its card.
 
 FORM: Explained sections, candidate 2 on the ordered surface list. seed:3ac0ac842b038f7c
 

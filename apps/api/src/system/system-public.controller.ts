@@ -1,4 +1,4 @@
-import { type PublicInstanceInfo } from "@abinest/contracts";
+import { type PublicSettings } from "@abinest/contracts";
 import { Controller, Get } from "@nestjs/common";
 
 import { Public } from "../auth/decorators/public.decorator";
@@ -9,10 +9,10 @@ import { SystemPublicService } from "./system-public.service";
 @Public()
 @Controller("system/public")
 export class SystemPublicController {
-  constructor(private readonly publicInfo: SystemPublicService) {}
+  constructor(private readonly publicSettings: SystemPublicService) {}
 
   @Get()
-  read(): PublicInstanceInfo {
-    return this.publicInfo.read();
+  read(): PublicSettings {
+    return this.publicSettings.read();
   }
 }

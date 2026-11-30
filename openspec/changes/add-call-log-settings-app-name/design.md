@@ -40,7 +40,7 @@ Alternative: set `PinoLogger.root.level` and the private out-of-context instance
 
 `AppConfigService.callsEnabled` becomes `callsConfigured`, so the compiler points at every reader. Only `CallsService` combines it with the setting:
 
-- `enabled` = `config.callsConfigured && settings.get("calls").enabled`, used by `getConfig` and `start`.
+- `enabled` = `config.callsConfigured && settings.get("calls").enabled`, in one function, `areCallsEnabled`, used by `CallsService.start` and by the public settings service.
 - `configured`, used by `accept`, `decline`, `hangUp` and `listLive`.
 
 The sweeper, webhook controller, signaling proxy and `LiveKitServerClient` guard use `configured` and need no settings dependency. The sweeper's single bootstrap check stays correct because the environment cannot change at runtime.
@@ -52,7 +52,7 @@ flowchart TD
     CONF --> EN{"enabled = configured AND calls.enabled"}
     SNAP --> EN
     EN --> START["POST /rooms/:roomId/calls"]
-    EN --> CFG["GET /calls/config"]
+    EN --> CFG["GET /system/public: callsEnabled"]
     CFG --> BTN["Panel: room header call button"]
     CONF --> EXIST["accept, decline, hangup, GET /calls/live"]
     CONF --> BG["webhook, sweeper, /livekit proxy"]
@@ -64,19 +64,23 @@ flowchart TD
 
 Alternative: end ringing calls when the switch is turned off. It needs a new server flow and surprises both people for a ring that lasts 30 seconds.
 
-### A separate public controller
+### One public settings endpoint behind a separate controller
 
-`GET /system/public` lives in its own `@Public()` controller, because `SystemController` and `SystemSettingsController` are `@Roles("ADMIN")` at class level and a public method inside them would be easy to widen by mistake. The controller only delegates to a `SystemPublicService`, which builds `{ appName }` explicitly and never spreads a settings group. The contract schema is strict.
+`GET /system/public` returns `{ appName, callsEnabled }` and lives in its own `@Public()` controller, because `SystemController` and `SystemSettingsController` are `@Roles("ADMIN")` at class level and a public method inside them would be easy to widen by mistake. The controller only delegates to a `SystemPublicService`, which builds the response explicitly and never spreads a settings group. The contract schema is strict.
 
-### Panel reads the name with a query and a stored fallback
+`callsEnabled` is the effective value, not the stored switch, so it reveals nothing about LiveKit beyond whether a call can be started.
 
-A `useAppName()` composable wraps one query for `GET /system/public`. Its value is the response, else the name in `localStorage` (`abinest.appName`), else `"abinest"`. Reads and writes of storage are wrapped in `try`/`catch`. `App.vue` sets `document.title` from it; the two signed-out layouts and the directory masthead render it. The `common.appName` locale key is removed. `index.html` keeps `<title>abinest</title>` as the pre-script value.
+Alternative: keep `GET /calls/config` behind a session. It hides one boolean from signed-out visitors at the cost of a second endpoint, schema and query for the same kind of value. Rejected after review.
+
+### Panel reads the public settings with one query
+
+`usePublicSettings()` is the only way the panel reads them. It wraps the one query for `GET /system/public` and returns `appName`, `callsEnabled` and `refresh`. `appName` is the response, else the name last stored in `localStorage` (`abinest.appName`), else `"abinest"`. `callsEnabled` is `false` until a response says otherwise and is not stored. Reads and writes of storage are wrapped in `try`/`catch`. `App.vue` sets `document.title`; the two signed-out layouts and the directory masthead render the name. The `common.appName` locale key is removed. `index.html` keeps `<title>abinest</title>` as the pre-script value.
 
 Alternative: template the name into `index.html` on the API. It would give up the precompressed static files and add a second serving path.
 
 ### Refresh by focus, not by push
 
-The app name and call config queries set `refetchOnWindowFocus: "always"`, overriding the global default. `useSettingsSave` invalidates the public info query after saving `general` and the call config query after saving `calls`. `RoomCallButton` invalidates the call config when a start fails with `CALLS_DISABLED`. The API check is the enforcement, so a stale button is only cosmetic.
+The public settings query sets `refetchOnWindowFocus: "always"`, overriding the global default. TanStack Query only watches `visibilitychange`, so the panel's focus listener also watches window `focus`. `useSettingsSave` invalidates the query after saving `general` or `calls`. `RoomCallButton` invalidates it when a start fails with `CALLS_DISABLED`. The API check is the enforcement, so a stale button is only cosmetic.
 
 ### Select value for the server default
 
@@ -88,6 +92,7 @@ The app name and call config queries set `refetchOnWindowFocus: "always"`, overr
 - [`debug` or `trace` left on in production grows logs] → Clearing the setting restores the environment level. Redaction paths belong to the base instance and apply at every level.
 - [With several API replicas, only the replica that took the write changes] → Same as every setting today. The shipped stack runs one replica.
 - [A first-time visitor sees "abinest" briefly before a custom name] → Accepted; later visits use the stored name.
+
 
 ## Migration Plan
 

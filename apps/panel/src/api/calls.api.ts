@@ -4,8 +4,6 @@ import {
   acceptCallResponseSchema,
   type CallLiveList,
   callLiveListSchema,
-  type CallsConfig,
-  callsConfigSchema,
   type CallView,
   callViewSchema,
   type StartCallResponse,
@@ -19,11 +17,6 @@ function callPath(callId: string, action: "accept" | "decline" | "hangup"): stri
 }
 
 export const callsApi = {
-  async config(): Promise<CallsConfig> {
-    const { data } = await http.get<unknown>("/calls/config");
-    return callsConfigSchema.parse(data);
-  },
-
   async live(): Promise<CallLiveList> {
     const { data } = await http.get<unknown>("/calls/live");
     return callLiveListSchema.parse(data);

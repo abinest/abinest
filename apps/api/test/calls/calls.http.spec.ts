@@ -89,20 +89,6 @@ describe("calls HTTP", () => {
       .set("Cookie", "sid=raw");
   }
 
-  it.each([
-    [true, true, true],
-    [true, false, false],
-    [false, true, false],
-    [false, false, false],
-  ])("with configured=%s and switch=%s reports enabled=%s", async (configured, on, enabled) => {
-    config.callsConfigured = configured;
-    callsSetting.enabled = on;
-
-    const response = await get("calls/config").expect(200);
-
-    expect(response.body).toEqual({ enabled });
-  });
-
   it("keeps reading live calls while switched off", async () => {
     callsSetting.enabled = false;
 
@@ -247,13 +233,13 @@ describe("calls HTTP", () => {
     });
   });
 
-  it.each(["calls/config", "calls/live"])("rejects GET %s without a session", async (path) => {
+  it("rejects GET calls/live without a session", async () => {
     sessions.authenticate.mockRejectedValue(
       new AppException(ErrorCode.AUTH_UNAUTHENTICATED, { status: 401 }),
     );
 
     await request(app.getHttpServer() as never)
-      .get(`/api/v1/${path}`)
+      .get("/api/v1/calls/live")
       .expect(401);
 
     expect(prisma.call.findMany).not.toHaveBeenCalled();

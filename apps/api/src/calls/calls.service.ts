@@ -4,7 +4,6 @@ import {
   type CallLiveList,
   CALL_MISSED_NOTIFICATION_TYPE,
   type CallMissedNotificationData,
-  type CallsConfig,
   type CallView,
   ErrorCode,
   type Message,
@@ -23,6 +22,7 @@ import { loadVisibleRoom } from "../rooms/room-access";
 import { publishSystemMessage, writeSystemMessage } from "../rooms/room-system-messages";
 import { SystemSettingsService } from "../system-settings/system-settings.service";
 
+import { areCallsEnabled } from "./calls-enabled";
 import { callViewInclude, type CallViewRow, toCallView } from "./calls.mapper";
 import {
   callIdFromMediaRoom,
@@ -60,10 +60,6 @@ export class CallsService {
     private readonly notifications: NotificationService,
   ) {}
 
-  getConfig(): CallsConfig {
-    return { enabled: this.enabled };
-  }
-
   onRingStarted(listener: RingStartedListener): () => void {
     this.ringStartedListeners.add(listener);
     return () => {
@@ -87,7 +83,7 @@ export class CallsService {
   }
 
   async start(userId: string, roomId: string): Promise<StartCallResponse> {
-    this.assertAvailable(this.enabled);
+    this.assertAvailable(areCallsEnabled(this.config, this.settings));
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
     if (room.kind !== "PRIVATE") {
       throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
@@ -455,11 +451,6 @@ export class CallsService {
 
   private busy(): AppException {
     return new AppException(ErrorCode.CALL_BUSY, { detail: "You are already in a call." });
-  }
-
-  /** Gates new calls only: a call that already exists must stay usable after the switch. */
-  private get enabled(): boolean {
-    return this.config.callsConfigured && this.settings.get("calls").enabled;
   }
 
   private assertAvailable(available: boolean): void {

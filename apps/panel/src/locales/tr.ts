@@ -3,7 +3,6 @@ import type { MessageSchema } from "@/plugins/i18n";
 /** Turkish messages. Must stay structurally in sync with `en.ts`. */
 const tr: MessageSchema = {
   common: {
-    appName: "abinest",
     error: "Hata",
     loading: "Yükleniyor...",
     save: "Kaydet",
@@ -532,7 +531,7 @@ const tr: MessageSchema = {
     },
     general: {
       title: "Kurulum adı",
-      description: "Bu sunucudan gelen e-postalarda görünen ad.",
+      description: "Uygulamada, tarayıcı sekmesinde ve bu sunucudan gelen e-postalarda görünen ad.",
       appName: "Uygulama adı",
     },
     auth: {
@@ -542,6 +541,23 @@ const tr: MessageSchema = {
       ttlDaysHint: "Yeni girişlere uygulanır.",
       idleHours: "Hareketsizlik zaman aşımı (saat)",
       idleHoursHint: "Bu süre boyunca işlem yapılmazsa oturum kapanır.",
+    },
+    calls: {
+      title: "Sesli aramalar",
+      description: "İki kişinin özel sohbette konuşmasını sağlar.",
+      enabled: "Sesli aramaya izin ver",
+      enabledHint:
+        "Kapatmak yalnızca yeni aramaları engeller. Çalan veya süren aramalar tamamlanabilir.",
+      needsLiveKit:
+        "Sesli arama için sunucuda LIVEKIT_URL, LIVEKIT_API_KEY ve LIVEKIT_API_SECRET değerlerini ayarla.",
+    },
+    diagnostics: {
+      title: "Tanılama",
+      description: "Sunucunun günlüklere ne kadar ayrıntı yazacağı.",
+      logLevel: "Günlük düzeyi",
+      serverDefault: "Sunucu varsayılanı",
+      defaultHint: "Sunucudaki LOG_LEVEL geçerli olur.",
+      overrideHint: "Sunucu varsayılanını seçene kadar LOG_LEVEL yerine geçer.",
     },
     updates: {
       title: "Güncellemeler",

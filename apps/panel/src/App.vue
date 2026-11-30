@@ -12,15 +12,21 @@ import {
   trTR,
 } from "naive-ui";
 import { storeToRefs } from "pinia";
-import { computed } from "vue";
+import { computed, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useAccountAppearance } from "@/composables/useAccountAppearance";
+import { usePublicSettings } from "@/composables/usePublicSettings";
 import { useThemeStore } from "@/stores/theme.store";
 
 const { locale } = useI18n();
 const { isDark } = storeToRefs(useThemeStore());
 useAccountAppearance();
+
+const { appName } = usePublicSettings();
+watchEffect(() => {
+  document.title = appName.value;
+});
 
 const theme = computed(() => (isDark.value ? darkTheme : undefined));
 const naiveLocale = computed(() => (locale.value === "tr" ? trTR : enUS));

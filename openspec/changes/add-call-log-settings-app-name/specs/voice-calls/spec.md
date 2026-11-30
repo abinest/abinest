@@ -58,17 +58,6 @@ Calls are **configured** only when `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT
 - **WHEN** an instance with a complete LiveKit configuration and no `calls` row starts
 - **THEN** calls are enabled
 
-### Requirement: Caller reads whether calls are enabled
-`GET /calls/config` MUST return `{ enabled }` as a boolean for any signed-in caller, `true` only when calls are enabled. A request without a valid session MUST be rejected with `401`. A write of `calls.enabled` MUST be reflected without a restart.
-
-#### Scenario: Disabled instance
-- **WHEN** a signed-in user reads the call config on an instance without LiveKit
-- **THEN** the response is `{ "enabled": false }`
-
-#### Scenario: Switched off
-- **WHEN** LiveKit is configured and an admin turns `calls.enabled` off
-- **THEN** the next read returns `{ "enabled": false }`
-
 ### Requirement: Call writes are rejected while calls are unavailable
 When calls are not enabled, start MUST be rejected with `409` and `CALLS_DISABLED`, write nothing and emit nothing. When calls are not configured, accept, decline and hang-up MUST be rejected the same way, the webhook endpoint MUST respond `404`, and `GET /calls/live` MUST return an empty list.
 
@@ -89,7 +78,7 @@ When calls are not enabled, start MUST be rejected with `409` and `CALLS_DISABLE
 - **THEN** the response is `409` with `CALLS_DISABLED`
 
 ### Requirement: Private room header offers a call
-When calls are enabled, a `PRIVATE` room's header MUST show a call control with an active-locale accessible name, disabled while the room has a live call or the user is in a call. Otherwise it MUST be absent, as in other room kinds. The panel MUST re-read whether calls are enabled after an admin saves the setting in it, when its window regains focus, and after a start fails with `CALLS_DISABLED`.
+When calls are enabled, a `PRIVATE` room's header MUST show a call control with an active-locale accessible name, disabled while the room has a live call or the user is in a call. Otherwise it MUST be absent, as in other room kinds. The panel MUST take this from the public settings and re-read them after an admin saves the setting in it, when its window regains focus, and after a start fails with `CALLS_DISABLED`.
 
 #### Scenario: Disabled instance
 - **WHEN** calls are disabled
@@ -144,3 +133,9 @@ The proxy MUST forward only the path `/livekit/rtc` and paths below it made of s
 #### Scenario: Calls disabled
 - **WHEN** a client requests `/livekit/rtc/validate` on an instance without LiveKit
 - **THEN** the response is `404`
+
+## REMOVED Requirements
+
+### Requirement: Caller reads whether calls are enabled
+**Reason**: Whether calls are enabled is one of the public settings, so a separate endpoint would repeat it.
+**Migration**: Read `callsEnabled` from `GET /system/public` (capability `public-settings`). It needs no session. `GET /calls/config` no longer exists.
