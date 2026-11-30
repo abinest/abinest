@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-28T12:39:58.700Z",
+  "generatedAt": "2026-11-28T23:47:25.000Z",
   "title": "Design System: abinest Panel",
   "extensions": {
     "colorMeta": {
@@ -266,6 +266,16 @@
         "name": "selected-segment",
         "value": "0 1px 3px rgb(0 0 0 / 0.16)",
         "purpose": "Selected side of the account menu theme switch in light mode."
+      },
+      {
+        "name": "suggestion-list-light",
+        "value": "0 10px 28px -8px color-mix(in srgb, #000 18%, transparent), 0 2px 8px -2px color-mix(in srgb, #000 8%, transparent)",
+        "purpose": "Mention and command lists floating at the caret in light mode."
+      },
+      {
+        "name": "suggestion-list-dark",
+        "value": "0 12px 32px -8px color-mix(in srgb, #000 55%, transparent), 0 2px 10px -2px color-mix(in srgb, #000 35%, transparent)",
+        "purpose": "Mention and command lists floating at the caret in dark mode."
       }
     ],
     "motion": [
@@ -452,11 +462,19 @@
       "description": "Past call in the message stream: direction icon well, title, and duration with time.",
       "html": "<div class=\"ds-call\"><span class=\"ds-call-icon\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 2v6h6M22 2l-6 6\"/><path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/></svg></span><span class=\"ds-call-copy\"><b>Incoming call</b><small>4:12 · 14:30</small></span></div>",
       "css": ".ds-call { font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; gap: 12px; width: 20rem; padding: 12px 16px; border: 1px solid rgb(224,224,230); border-radius: 10px; background: #fff; color: rgb(31,34,37); } .ds-call-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #18a058; background: color-mix(in srgb, currentColor 12%, transparent); } .ds-call-copy { display: flex; flex-direction: column; gap: 2px; } .ds-call-copy b { font-size: 14px; } .ds-call-copy small { font-size: 12px; opacity: .6; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "New Chat Row",
+      "kind": "custom",
+      "refersTo": "product:NewChatDialog",
+      "description": "Active person row in the new chat dialog: face with presence, name over email, trailing checkbox.",
+      "html": "<div class=\"ds-chat-row\"><button class=\"ds-chat-person\" type=\"button\"><span class=\"ds-chat-face\">AK<span class=\"ds-chat-dot\"></span></span><span class=\"ds-chat-copy\"><strong>Ayse Kaya</strong><small>ayse@example.com</small></span></button><input class=\"ds-chat-check\" type=\"checkbox\" aria-label=\"Add Ayse Kaya to the group\"></div>",
+      "css": ".ds-chat-row { display: flex; align-items: center; gap: 8px; max-width: 440px; padding-right: 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary-color, #18a058) 12%, transparent); color: rgb(51, 54, 57); font: 400 14px/1.3 v-sans, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-chat-person { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 6px 8px; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; } .ds-chat-person:focus-visible { outline: 2px solid var(--primary-color, #18a058); outline-offset: -2px; } .ds-chat-face { position: relative; display: grid; flex: 0 0 32px; place-items: center; height: 32px; border-radius: 50%; background: rgb(204, 204, 204); color: #fff; font-size: 12px; } .ds-chat-dot { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; border-radius: 999px; background: #18a058; box-shadow: 0 0 0 1.5px #fff; } .ds-chat-copy { display: flex; flex-direction: column; min-width: 0; } .ds-chat-copy strong, .ds-chat-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-chat-copy strong { font-weight: 600; } .ds-chat-copy small { color: rgb(118, 124, 130); font-size: 12px; } .ds-chat-check { width: 16px; height: 16px; accent-color: var(--primary-color, #18a058); } :host-context([data-theme=\"dark\"]) .ds-chat-row { color: rgba(255, 255, 255, .82); } :host-context([data-theme=\"dark\"]) .ds-chat-face { background: rgba(255, 255, 255, .18); } :host-context([data-theme=\"dark\"]) .ds-chat-dot { background: #63e2b7; box-shadow: 0 0 0 1.5px rgb(16, 16, 20); } :host-context([data-theme=\"dark\"]) .ds-chat-copy small { color: rgba(255, 255, 255, .52); }"
     }
   ],
   "narrative": {
     "northStar": "The Naive Workbench",
-    "overview": "abinest is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, and tables.\n\nThe shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory and its account menu, voice call surfaces, shell Spotlight search, room identity header, rich message editor, message focus states, and responsive shell behavior.",
+    "overview": "abinest is an Operate-mode workspace: compact, direct, and optimized for repeated project work rather than visual spectacle. Naive UI 2.x supplies the component language, density, typography, colors, states, and light/dark behavior; product CSS arranges those primitives around project directories, room conversations, forms, and tables.\n\nThe shipped interface favors familiar controls, short task paths, and clear state over ornamental branding. Custom visual treatment is reserved for product-specific composition such as the resizable directory and its account menu, voice call surfaces, shell Spotlight search, the new chat dialog, room identity header, rich message editor, message focus states, and responsive shell behavior.",
     "keyCharacteristics": [
       "Naive UI components and default light/dark themes are the visual authority.",
       "Compact system typography supports dense operational screens.",
