@@ -23,7 +23,7 @@ describe("CallSweeperService media rooms", () => {
     mediaRoomGone: jest.fn(),
   };
   const liveKit = { listRoomNames: jest.fn<Promise<string[]>, []>() };
-  const config = { callsEnabled: true };
+  const config = { callsConfigured: true };
 
   let sweeper: CallSweeperService;
 
@@ -37,7 +37,7 @@ describe("CallSweeperService media rooms", () => {
     jest.resetAllMocks();
     jest.useFakeTimers({ now });
     jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
-    config.callsEnabled = true;
+    config.callsConfigured = true;
     calls.onRingStarted.mockReturnValue(() => undefined);
     calls.mediaRoomGone.mockResolvedValue(undefined);
     liveKit.listRoomNames.mockResolvedValue([]);
@@ -129,7 +129,7 @@ describe("CallSweeperService media rooms", () => {
   });
 
   it("never touches the media server while calls are disabled", async () => {
-    config.callsEnabled = false;
+    config.callsConfigured = false;
 
     sweeper.onApplicationBootstrap();
     await jest.advanceTimersByTimeAsync(120_000);

@@ -39,7 +39,7 @@ export class CallSweeperService implements OnApplicationBootstrap, OnModuleDestr
   ) {}
 
   onApplicationBootstrap(): void {
-    if (!this.config.callsEnabled) {
+    if (!this.config.callsConfigured) {
       return;
     }
     this.unsubscribe = this.calls.onRingStarted((callId, ringExpiresAt) =>

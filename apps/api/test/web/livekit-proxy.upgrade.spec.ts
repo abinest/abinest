@@ -50,7 +50,7 @@ async function eventually(condition: () => boolean): Promise<void> {
 }
 
 describe("LiveKit signaling proxy upgrades", () => {
-  const config = { callsEnabled: true, liveKit: { url: "" } };
+  const config = { callsConfigured: true, liveKit: { url: "" } };
   let upstream: FakeLiveKit;
   let port: number;
   let closeProxy: () => Promise<void>;
@@ -93,7 +93,7 @@ describe("LiveKit signaling proxy upgrades", () => {
   });
 
   beforeEach(() => {
-    config.callsEnabled = true;
+    config.callsConfigured = true;
     config.liveKit = { url: `ws://127.0.0.1:${upstream.port}` };
     connections = [];
     clients = [];
@@ -242,7 +242,7 @@ describe("LiveKit signaling proxy upgrades", () => {
   });
 
   it("refuses every upgrade with 404 while calls are disabled", async () => {
-    config.callsEnabled = false;
+    config.callsConfigured = false;
 
     const client = open("/livekit/rtc");
     await client.closed;

@@ -146,12 +146,12 @@ export class AppConfigService {
     return url!;
   }
 
-  get callsEnabled(): boolean {
+  get callsConfigured(): boolean {
     return Boolean(this.config.get("LIVEKIT_URL", { infer: true }));
   }
 
   get liveKit(): LiveKitConfig {
-    this.assertEnabled(this.callsEnabled, "Voice calls");
+    this.assertEnabled(this.callsConfigured, "Voice calls");
     // Guaranteed by env schema: the LIVEKIT_* variables are set all together or not at all.
     return {
       url: this.config.get("LIVEKIT_URL", { infer: true })!,

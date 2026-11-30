@@ -137,14 +137,14 @@ describe("AppConfigService voice calls", () => {
   it("is disabled without LiveKit variables and refuses to read their config", () => {
     const config = configWith({});
 
-    expect(config.callsEnabled).toBe(false);
+    expect(config.callsConfigured).toBe(false);
     expect(() => config.liveKit).toThrow(/Voice calls is disabled/);
   });
 
   it("stays disabled with only a leftover LIVEKIT_PUBLIC_URL", () => {
     const leftover = { LIVEKIT_PUBLIC_URL: "wss://chat.example.com/livekit" };
 
-    expect(configWith(leftover as Partial<Record<keyof Env, unknown>>).callsEnabled).toBe(false);
+    expect(configWith(leftover as Partial<Record<keyof Env, unknown>>).callsConfigured).toBe(false);
   });
 
   it("exposes the LiveKit config when enabled", () => {
@@ -154,7 +154,7 @@ describe("AppConfigService voice calls", () => {
       LIVEKIT_API_SECRET: "secret",
     });
 
-    expect(config.callsEnabled).toBe(true);
+    expect(config.callsConfigured).toBe(true);
     expect(config.liveKit).toEqual({
       url: "http://livekit:7880",
       apiKey: "key",

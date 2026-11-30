@@ -26,7 +26,7 @@ export interface LiveKitClient {
   receiveWebhook(rawBody: string, authorization: string | undefined): Promise<MediaWebhookEvent>;
 }
 
-/** Reads the LiveKit config per call, so it can be constructed while calls are disabled. */
+/** Reads the LiveKit config per call, so it can be constructed while calls are not configured. */
 export class LiveKitServerClient implements LiveKitClient {
   constructor(private readonly config: AppConfigService) {}
 

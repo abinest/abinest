@@ -63,6 +63,7 @@ function response(
       storageDriver: "fs",
       notificationBackend: "redis",
       realtimeRedisEnabled: false,
+      callsConfigured: true,
       ...extra.runtime,
     },
   };

@@ -27,7 +27,7 @@ import {
 } from "./fake-livekit";
 
 describe("LiveKit signaling proxy over HTTP", () => {
-  const config = { panelDir: "/nonexistent", callsEnabled: true, liveKit: { url: "" } };
+  const config = { panelDir: "/nonexistent", callsConfigured: true, liveKit: { url: "" } };
   let upstream: FakeLiveKit;
   let app: INestApplication;
   let port: number;
@@ -50,7 +50,7 @@ describe("LiveKit signaling proxy over HTTP", () => {
 
   beforeEach(() => {
     upstream.reset();
-    config.callsEnabled = true;
+    config.callsConfigured = true;
     config.liveKit = { url: `http://127.0.0.1:${upstream.port}` };
     logs = [];
     for (const level of ["log", "warn", "error", "debug", "verbose"] as const) {
@@ -150,7 +150,7 @@ describe("LiveKit signaling proxy over HTTP", () => {
     });
 
     it("answers 404 while calls are disabled, without reading the LiveKit config", async () => {
-      config.callsEnabled = false;
+      config.callsConfigured = false;
       Object.defineProperty(config, "liveKit", {
         configurable: true,
         get: () => {

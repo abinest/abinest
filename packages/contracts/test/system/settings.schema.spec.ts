@@ -25,6 +25,8 @@ describe("system settings registry", () => {
   it("has exactly the closed group set", () => {
     assert.deepEqual([...SYSTEM_SETTING_GROUPS].sort(), [
       "auth",
+      "calls",
+      "diagnostics",
       "general",
       "mail",
       "notifications",
@@ -51,6 +53,8 @@ describe("system settings registry", () => {
       registryCacheTtlSeconds: 300,
     });
     assert.deepEqual(systemSettingDefaults("updates"), { checkEnabled: true });
+    assert.deepEqual(systemSettingDefaults("calls"), { enabled: true });
+    assert.deepEqual(systemSettingDefaults("diagnostics"), { logLevel: null });
     for (const group of SYSTEM_SETTING_GROUPS) {
       assert.equal(valid(group, {}), true, group);
     }
@@ -104,6 +108,18 @@ describe("system settings validation bounds", () => {
     assert.equal(valid("plugins", { registryCacheTtlSeconds: -1 }), false);
   });
 
+  it("diagnostics.logLevel is a level without silent, or null", () => {
+    for (const logLevel of ["fatal", "error", "warn", "info", "debug", "trace", null]) {
+      assert.equal(valid("diagnostics", { logLevel }), true, String(logLevel));
+    }
+    assert.equal(valid("diagnostics", { logLevel: "silent" }), false);
+    assert.equal(valid("diagnostics", { logLevel: "" }), false);
+    assert.equal(
+      systemSettingPatchSchema("diagnostics").safeParse({ logLevel: null }).success,
+      true,
+    );
+  });
+
   it("rejects unknown fields on the full schema", () => {
     assert.equal(valid("updates", { interval: 5 }), false);
   });
@@ -155,6 +171,7 @@ describe("system settings response runtime", () => {
     storageDriver: "fs",
     notificationBackend: "in-process",
     realtimeRedisEnabled: false,
+    callsConfigured: false,
   };
   const response = (overrides: Record<string, unknown>) => ({
     settings,
@@ -181,6 +198,13 @@ describe("system settings response runtime", () => {
         JSON.stringify(overrides),
       );
     }
+  });
+
+  it("requires the callsConfigured flag", () => {
+    assert.equal(
+      systemSettingsResponseSchema.safeParse(response({ callsConfigured: undefined })).success,
+      false,
+    );
   });
 
   it("accepts both notification backends", () => {

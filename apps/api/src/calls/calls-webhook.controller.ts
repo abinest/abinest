@@ -28,7 +28,7 @@ export class CallsWebhookController {
     @Body() body: unknown,
     @Headers("authorization") authorization: string | undefined,
   ): Promise<void> {
-    if (!this.config.callsEnabled) {
+    if (!this.config.callsConfigured) {
       throw new AppException(ErrorCode.NOT_FOUND, { status: 404 });
     }
     await this.calls.handleMediaEvent(await this.verify(body, authorization));

@@ -27,7 +27,7 @@ describe("web edge on a Nest application", () => {
     jest.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
     dir = createPanelDir();
     const config = {
-      callsEnabled: true,
+      callsConfigured: true,
       liveKit: { url: "http://livekit:7880", apiKey, apiSecret },
       isProduction: true,
       jwtAccessSecret: "x".repeat(32),

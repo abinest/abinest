@@ -67,7 +67,7 @@ class ProbeController {
 }
 
 describe("web edge logging", () => {
-  const config = { panelDir: "/nonexistent", callsEnabled: true, liveKit: { url: "" } };
+  const config = { panelDir: "/nonexistent", callsConfigured: true, liveKit: { url: "" } };
   const query = "?access_token=query-secret";
   const authorization = "Bearer header-secret";
   let upstream: FakeLiveKit;
