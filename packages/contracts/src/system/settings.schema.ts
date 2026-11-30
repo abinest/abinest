@@ -5,6 +5,10 @@ const REGISTRY_REPO_PATTERN = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 /** Plaintext secrets are only ever written, never read back. */
 const secretInputSchema = z.string().min(1).max(4096);
 
+export const settingLogLevelSchema = z.enum(["fatal", "error", "warn", "info", "debug", "trace"]);
+
+export type SettingLogLevel = z.infer<typeof settingLogLevelSchema>;
+
 export const secretStateSchema = z
   .object({ state: z.enum(["unset", "set", "unreadable"]) })
   .strict();
@@ -109,6 +113,16 @@ export const SYSTEM_SETTINGS = {
     defaults: { checkEnabled: true },
     secrets: [],
   }),
+  calls: defineGroup({
+    fields: z.object({ enabled: z.boolean() }).strict(),
+    defaults: { enabled: true },
+    secrets: [],
+  }),
+  diagnostics: defineGroup({
+    fields: z.object({ logLevel: settingLogLevelSchema.nullable() }).strict(),
+    defaults: { logLevel: null },
+    secrets: [],
+  }),
 } as const;
 
 type Registry = typeof SYSTEM_SETTINGS;
@@ -188,6 +202,7 @@ export const systemSettingsRuntimeSchema = z
     storageDriver: z.enum(["fs", "s3"]),
     notificationBackend: notificationBackendSchema,
     realtimeRedisEnabled: z.boolean(),
+    callsConfigured: z.boolean(),
   })
   .strict();
 
@@ -201,6 +216,8 @@ export const systemSettingsSchema = z
     notifications: resolvedGroupSchema("notifications"),
     plugins: resolvedGroupSchema("plugins"),
     updates: resolvedGroupSchema("updates"),
+    calls: resolvedGroupSchema("calls"),
+    diagnostics: resolvedGroupSchema("diagnostics"),
   })
   .strict();
 

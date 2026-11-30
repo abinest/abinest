@@ -5,7 +5,8 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useCallError } from "@/composables/useCallError";
-import { useCallsConfig } from "@/composables/useCallsConfig";
+import { usePublicSettings } from "@/composables/usePublicSettings";
+import { normalizeError } from "@/lib/problem-detail";
 import { useCallStore } from "@/stores/call.store";
 
 const props = defineProps<{
@@ -15,7 +16,7 @@ const props = defineProps<{
 const { t } = useI18n();
 const message = useMessage();
 const calls = useCallStore();
-const { callsEnabled } = useCallsConfig();
+const { callsEnabled, refresh } = usePublicSettings();
 const { callErrorMessage } = useCallError();
 const starting = ref(false);
 
@@ -29,6 +30,9 @@ async function start(): Promise<void> {
     await calls.start(props.roomId);
   } catch (error) {
     message.error(callErrorMessage(error));
+    if (normalizeError(error).code === "CALLS_DISABLED") {
+      await refresh();
+    }
     // On CALL_IN_PROGRESS this brings in the existing call, so it can be answered.
     await calls.sync().catch(() => undefined);
   } finally {

@@ -1,0 +1,32 @@
+meta {
+  name: Patch Diagnostics Settings
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{baseUrl}}/system/settings/diagnostics
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "logLevel": null
+  }
+}
+
+docs {
+  Admin only. logLevel is fatal, error, warn, info, debug, trace, or null to use LOG_LEVEL.
+}
+
+tests {
+  test("returns the resolved group", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({ logLevel: null });
+  });
+}

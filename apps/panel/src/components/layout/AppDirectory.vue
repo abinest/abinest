@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import DirectoryCallBanner from "@/components/call/DirectoryCallBanner.vue";
+import AppName from "@/components/layout/AppName.vue";
 import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import DirectoryFooter from "@/components/layout/DirectoryFooter.vue";
 import DirectorySearch from "@/components/layout/DirectorySearch.vue";
@@ -30,7 +31,7 @@ function toggleArchived(): void {
   <div class="app-directory">
     <div class="app-directory-masthead">
       <div class="app-directory-brand">
-        <span class="app-directory-name">{{ t("common.appName") }}</span>
+        <span class="app-directory-name"><AppName /></span>
         <DirectoryAction
           class="app-directory-archive"
           :icon="ArchiveIcon"
@@ -84,6 +85,7 @@ function toggleArchived(): void {
 }
 
 .app-directory-name {
+  display: flex;
   flex: 1;
   min-width: 0;
   color: var(--dir-ink);

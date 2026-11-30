@@ -1,0 +1,33 @@
+meta {
+  name: Patch Calls Settings
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/system/settings/calls
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "enabled": true
+  }
+}
+
+docs {
+  Admin only. Turning calls off blocks new calls only. Calls work only when LiveKit is also
+  configured.
+}
+
+tests {
+  test("returns the resolved group", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({ enabled: true });
+  });
+}

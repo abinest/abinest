@@ -4,7 +4,6 @@ import {
   type CallLiveList,
   CALL_MISSED_NOTIFICATION_TYPE,
   type CallMissedNotificationData,
-  type CallsConfig,
   type CallView,
   ErrorCode,
   type Message,
@@ -21,7 +20,9 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { loadVisibleRoom } from "../rooms/room-access";
 import { publishSystemMessage, writeSystemMessage } from "../rooms/room-system-messages";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
+import { areCallsEnabled } from "./calls-enabled";
 import { callViewInclude, type CallViewRow, toCallView } from "./calls.mapper";
 import {
   callIdFromMediaRoom,
@@ -53,14 +54,11 @@ export class CallsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
+    private readonly settings: SystemSettingsService,
     @Inject(LIVEKIT_CLIENT) private readonly liveKit: LiveKitClient,
     private readonly realtime: RealtimePublisher,
     private readonly notifications: NotificationService,
   ) {}
-
-  getConfig(): CallsConfig {
-    return { enabled: this.config.callsEnabled };
-  }
 
   onRingStarted(listener: RingStartedListener): () => void {
     this.ringStartedListeners.add(listener);
@@ -70,7 +68,7 @@ export class CallsService {
   }
 
   async listLive(userId: string): Promise<CallLiveList> {
-    if (!this.config.callsEnabled) {
+    if (!this.config.callsConfigured) {
       return { calls: [] };
     }
     const rows = await this.prisma.call.findMany({
@@ -85,7 +83,7 @@ export class CallsService {
   }
 
   async start(userId: string, roomId: string): Promise<StartCallResponse> {
-    this.assertEnabled();
+    this.assertAvailable(areCallsEnabled(this.config, this.settings));
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
     if (room.kind !== "PRIVATE") {
       throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
@@ -119,7 +117,7 @@ export class CallsService {
     callId: string,
     input: AcceptCallInput,
   ): Promise<AcceptCallResponse> {
-    this.assertEnabled();
+    this.assertAvailable(this.config.callsConfigured);
     const call = await this.loadOwnCall(userId, callId);
     if (call.participantState !== "RINGING") {
       throw this.notRinging();
@@ -166,7 +164,7 @@ export class CallsService {
   }
 
   async decline(userId: string, callId: string): Promise<CallView> {
-    this.assertEnabled();
+    this.assertAvailable(this.config.callsConfigured);
     const call = await this.loadOwnCall(userId, callId);
     if (call.participantState !== "RINGING") {
       throw this.notRinging();
@@ -184,7 +182,7 @@ export class CallsService {
   }
 
   async hangUp(userId: string, callId: string): Promise<CallView> {
-    this.assertEnabled();
+    this.assertAvailable(this.config.callsConfigured);
     const call = await this.loadOwnCall(userId, callId);
     if (call.status !== "ENDED" && call.participantState !== "JOINED") {
       throw new AppException(ErrorCode.CALL_NOT_JOINED, { detail: "You are not in this call." });
@@ -455,8 +453,8 @@ export class CallsService {
     return new AppException(ErrorCode.CALL_BUSY, { detail: "You are already in a call." });
   }
 
-  private assertEnabled(): void {
-    if (!this.config.callsEnabled) {
+  private assertAvailable(available: boolean): void {
+    if (!available) {
       throw new AppException(ErrorCode.CALLS_DISABLED, { detail: "Calls are not enabled." });
     }
   }

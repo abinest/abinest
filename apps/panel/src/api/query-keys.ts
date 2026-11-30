@@ -21,13 +21,11 @@ export const queryKeys = {
   joinTokens: {
     preview: (token: string) => ["join-tokens", "preview", token] as const,
   },
-  calls: {
-    config: ["calls", "config"] as const,
-  },
   preferences: ["preferences"] as const,
   system: {
     update: ["system", "update"] as const,
     settings: ["system", "settings"] as const,
+    public: ["system", "public"] as const,
   },
   notifications: {
     all: ["notifications"] as const,

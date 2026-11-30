@@ -20,7 +20,7 @@ describe("LiveKit webhook HTTP", () => {
   const apiSecret = "s".repeat(32);
   const calls = { handleMediaEvent: jest.fn() };
   const config = {
-    callsEnabled: true,
+    callsConfigured: true,
     liveKit: { url: "http://livekit:7880", apiKey, apiSecret },
     isProduction: true,
     jwtAccessSecret: "x".repeat(32),
@@ -38,7 +38,7 @@ describe("LiveKit webhook HTTP", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    config.callsEnabled = true;
+    config.callsConfigured = true;
   });
 
   function post(payload: string, authorization?: string) {
@@ -82,7 +82,7 @@ describe("LiveKit webhook HTTP", () => {
   });
 
   it("responds 404 while calls are disabled", async () => {
-    config.callsEnabled = false;
+    config.callsConfigured = false;
 
     await post(body, await signWebhook(body, apiKey, apiSecret)).expect(404);
 

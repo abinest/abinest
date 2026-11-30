@@ -24,6 +24,7 @@ function setup(options: {
   redisUrl?: string;
   storageDriver?: "fs" | "s3";
   upsertError?: Error;
+  callsConfigured?: boolean;
 }) {
   const config = {
     settingsEncryptionKey: options.key,
@@ -31,6 +32,7 @@ function setup(options: {
     storageDriver: options.storageDriver ?? "fs",
     redisUrl: options.redisUrl,
     realtimeRedisEnabled: false,
+    callsConfigured: options.callsConfigured ?? false,
   };
   const upsert = jest.fn(async () => {
     if (options.upsertError) {
@@ -85,7 +87,41 @@ describe("SystemSettingsService", () => {
       storageDriver: "fs",
       notificationBackend: "in-process",
       realtimeRedisEnabled: false,
+      callsConfigured: false,
     });
+    expect(body.settings.calls).toEqual({ enabled: true });
+    expect(body.settings.diagnostics).toEqual({ logLevel: null });
+  });
+
+  it("reports calls as configured whatever the calls setting holds", async () => {
+    const { service } = await loaded({
+      callsConfigured: true,
+      rows: [{ key: "calls", value: { enabled: false } }],
+    });
+
+    expect(service.read("1.2.3").runtime.callsConfigured).toBe(true);
+    expect(service.get("calls").enabled).toBe(false);
+  });
+
+  it("saves the calls switch without LiveKit, writing only that row", async () => {
+    const { service, upsert } = await loaded({});
+
+    await expect(service.patch("calls", { enabled: false }, admin)).resolves.toEqual({
+      enabled: false,
+    });
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { key: "calls" } }));
+  });
+
+  it("stores a log level and clears it with null", async () => {
+    const { service } = await loaded({
+      rows: [{ key: "diagnostics", value: { logLevel: "debug" } }],
+    });
+
+    await expect(service.patch("diagnostics", { logLevel: null }, admin)).resolves.toEqual({
+      logLevel: null,
+    });
+    expect(service.get("diagnostics").logLevel).toBeNull();
   });
 
   it("reports the s3 storage driver", async () => {
@@ -148,6 +184,7 @@ describe("SystemSettingsService", () => {
     ["idle longer than the TTL", "auth", { sessionTtlDays: 1, sessionIdleHours: 48 }],
     ["mail enabled without a host", "mail", { enabled: true }],
     ["an invalid registry repo", "plugins", { registryRepo: "not-a-repo" }],
+    ["the silent log level", "diagnostics", { logLevel: "silent" }],
   ])("rejects %s with a validation error and no write", async (_label, group, body) => {
     const { service, upsert } = await loaded({});
 

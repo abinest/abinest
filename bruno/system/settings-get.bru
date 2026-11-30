@@ -26,11 +26,14 @@ tests {
       "notifications",
       "plugins",
       "updates",
+      "calls",
+      "diagnostics",
     ]);
     expect(["unset", "set", "unreadable"]).to.include(body.settings.mail.password.state);
     expect(body.settings.plugins.registryToken).to.have.property("state");
     expect(body.secretsWritable).to.be.a("boolean");
     expect(body.runtime).to.have.property("version");
+    expect(body.runtime.callsConfigured).to.be.a("boolean");
     expect(["redis", "in-process"]).to.include(body.runtime.notificationBackend);
   });
 }

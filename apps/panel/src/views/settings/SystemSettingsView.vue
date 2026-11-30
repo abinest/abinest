@@ -53,7 +53,10 @@ function selectTab(name: string): void {
         :tab="t('systemSettings.tabs.general')"
         display-directive="show:lazy"
       >
-        <GeneralSettingsTab :settings="settingsQuery.data.value.settings" />
+        <GeneralSettingsTab
+          :settings="settingsQuery.data.value.settings"
+          :runtime="settingsQuery.data.value.runtime"
+        />
       </NTabPane>
       <NTabPane
         key="email"

@@ -39,6 +39,7 @@ describe("system settings HTTP", () => {
     storageDriver: "fs",
     redisUrl: undefined,
     realtimeRedisEnabled: false,
+    callsConfigured: false,
   };
   const upsert = jest.fn(async () => ({}));
   const mail = { sendTemplate: jest.fn(async () => undefined) };
@@ -143,6 +144,31 @@ describe("system settings HTTP", () => {
     expect(body.runtime).not.toHaveProperty("storageEnabled");
   });
 
+  it("reports whether calls are configured and exposes no LiveKit value", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+    appConfig.callsConfigured = true;
+
+    const res = await server().get("/api/v1/system/settings").set("Cookie", "sid=raw");
+    appConfig.callsConfigured = false;
+
+    const body = res.body as { runtime: { callsConfigured: boolean } };
+    expect(body.runtime.callsConfigured).toBe(true);
+    expect(JSON.stringify(res.body).toLowerCase()).not.toContain("livekit");
+  });
+
+  it.each([
+    ["calls", { enabled: false }],
+    ["diagnostics", { logLevel: "debug" }],
+    ["diagnostics", { logLevel: null }],
+  ])("patches %s with %j", async (group, body) => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await patch(`/api/v1/system/settings/${group}`).send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(body);
+  });
+
   it("reports the redis backend when REDIS_URL is set", async () => {
     sessions.authenticate.mockResolvedValue(ADMIN);
     appConfig.redisUrl = "redis://localhost:6379";
@@ -166,6 +192,7 @@ describe("system settings HTTP", () => {
   it.each([
     ["an empty body", "general", {}],
     ["an unknown field", "updates", { interval: 5 }],
+    ["the silent log level", "diagnostics", { logLevel: "silent" }],
   ])("answers 422 for %s", async (_label, group, body) => {
     sessions.authenticate.mockResolvedValue(ADMIN);
 

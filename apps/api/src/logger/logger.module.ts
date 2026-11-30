@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { TRACE_ID_HEADER } from "@abinest/contracts";
-import { createPinoOptions, LOG_FIELD_TRACE_ID, LOG_FIELD_USER_ID } from "@abinest/logger";
+import { LOG_FIELD_TRACE_ID, LOG_FIELD_USER_ID } from "@abinest/logger";
 import { Module } from "@nestjs/common";
 import { LoggerModule, type Params } from "nestjs-pino";
+import { type Logger } from "pino";
 
-import { AppConfigService } from "../config/app-config.service";
+import { LogLevelService } from "./log-level.service";
+import { ROOT_LOGGER, RootLoggerModule } from "./root-logger.module";
 
 /**
  * Wires Pino as the app-wide logger via `nestjs-pino`. Every request gets a
@@ -21,15 +23,13 @@ import { AppConfigService } from "../config/app-config.service";
 @Module({
   imports: [
     LoggerModule.forRootAsync({
-      inject: [AppConfigService],
-      useFactory: (config: AppConfigService): Params => ({
+      imports: [RootLoggerModule],
+      inject: [ROOT_LOGGER],
+      useFactory: (logger: Logger): Params => ({
+        // No Pino option belongs beside `logger`: a `level` here that differs from the instance's
+        // would detach request loggers from the shared level.
         pinoHttp: {
-          ...createPinoOptions({
-            name: "api",
-            level: config.logLevel,
-            environment: config.nodeEnv,
-            pretty: !config.isProduction,
-          }),
+          logger,
           genReqId,
           customProps,
           autoLogging: false,
@@ -37,7 +37,9 @@ import { AppConfigService } from "../config/app-config.service";
         },
       }),
     }),
+    RootLoggerModule,
   ],
+  providers: [LogLevelService],
 })
 export class LoggerAppModule {}
 

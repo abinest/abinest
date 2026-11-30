@@ -7,7 +7,6 @@ import {
   callConnectionSchema,
   callLiveListSchema,
   callMissedNotificationDataSchema,
-  callsConfigSchema,
   callViewSchema,
   messageCallSchema,
   startCallResponseSchema,
@@ -80,9 +79,7 @@ describe("call responses", () => {
     assert.equal(callConnectionSchema.safeParse(addressed).success, false);
   });
 
-  it("parses the config and the live list", () => {
-    assert.equal(callsConfigSchema.safeParse({ enabled: false }).success, true);
-    assert.equal(callsConfigSchema.safeParse({ enabled: "false" }).success, false);
+  it("parses the live list", () => {
     assert.equal(callLiveListSchema.safeParse({ calls: [] }).success, true);
     assert.equal(callLiveListSchema.safeParse({ calls: [call] }).success, true);
   });

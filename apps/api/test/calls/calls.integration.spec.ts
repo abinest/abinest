@@ -13,7 +13,7 @@ import { type INestApplication } from "@nestjs/common";
 import { config as loadEnv } from "dotenv";
 import { TokenVerifier } from "livekit-server-sdk";
 
-import { CallSweeperService } from "../../src/calls/call-sweeper.service";
+import { CallSweeperService, MEDIA_ROOM_GRACE_MS } from "../../src/calls/call-sweeper.service";
 import { CallsService } from "../../src/calls/calls.service";
 import { type LiveKitClient, LiveKitServerClient } from "../../src/calls/livekit.client";
 import { type AppConfigService } from "../../src/config/app-config.service";
@@ -24,6 +24,7 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
 
 import { createWebhookApp } from "./calls-webhook.app";
 import { participantLeft, postWebhook, roomFinished, signWebhook } from "./livekit-webhook.fixture";
@@ -41,7 +42,9 @@ describeDb("calls PostgreSQL flows", () => {
     apiKey: "integration-key",
     apiSecret: "s".repeat(32),
   };
-  const config = { callsEnabled: true, databaseUrl, liveKit };
+  const config = { callsConfigured: true, databaseUrl, liveKit };
+  const callsSetting = { enabled: true };
+  const settings = { get: () => callsSetting } as unknown as SystemSettingsService;
   const roomIds: string[] = [];
   const userIds: string[] = [];
 
@@ -66,13 +69,19 @@ describeDb("calls PostgreSQL flows", () => {
     prisma = new PrismaService(config as unknown as AppConfigService);
     await prisma.$connect();
     const appConfig = config as unknown as AppConfigService;
-    calls = new CallsService(prisma, appConfig, new LiveKitServerClient(appConfig), realtime, {
-      notify,
-    } as unknown as NotificationService);
+    calls = new CallsService(
+      prisma,
+      appConfig,
+      settings,
+      new LiveKitServerClient(appConfig),
+      realtime,
+      { notify } as unknown as NotificationService,
+    );
   });
 
   beforeEach(() => {
     emitted.length = 0;
+    callsSetting.enabled = true;
     notify.mockReset().mockResolvedValue(undefined);
   });
 
@@ -223,11 +232,11 @@ describeDb("calls PostgreSQL flows", () => {
     it("rejects while calls are disabled", async () => {
       const [a, b] = await Promise.all(["off-a", "off-b"].map(user));
       const room = await privateRoom(a!, b!);
-      config.callsEnabled = false;
+      config.callsConfigured = false;
 
       await expect(calls.start(a!, room)).rejects.toEqual(rejection(ErrorCode.CALLS_DISABLED));
 
-      config.callsEnabled = true;
+      config.callsConfigured = true;
       expect(await callsIn(room)).toEqual([]);
     });
 
@@ -1077,11 +1086,134 @@ describeDb("calls PostgreSQL flows", () => {
     });
 
     it("starts no timers while calls are disabled", () => {
-      config.callsEnabled = false;
+      config.callsConfigured = false;
       bootSweeper();
-      config.callsEnabled = true;
+      config.callsConfigured = true;
 
       expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("switched off", () => {
+    async function switchedOffWhileRinging(prefix: string) {
+      const pair = await ringing(prefix);
+      callsSetting.enabled = false;
+      emitted.length = 0;
+      return pair;
+    }
+
+    it("rejects a new call, writes and announces nothing, and allows it once back on", async () => {
+      const [a, b] = await Promise.all(["switch-a", "switch-b"].map(user));
+      const room = await privateRoom(a!, b!);
+      callsSetting.enabled = false;
+      emitted.length = 0;
+
+      await expect(calls.start(a!, room)).rejects.toEqual(rejection(ErrorCode.CALLS_DISABLED));
+
+      expect(await callsIn(room)).toEqual([]);
+      expect(emitted).toEqual([]);
+
+      callsSetting.enabled = true;
+      await expect(calls.start(a!, room)).resolves.toMatchObject({ call: { status: "RINGING" } });
+    });
+
+    it("lets a ringing call be listed and accepted, then hung up", async () => {
+      const { ada, bora, callId } = await switchedOffWhileRinging("off-accept");
+
+      expect((await calls.listLive(bora)).calls.map((call) => call.id)).toEqual([callId]);
+      const accepted = await calls.accept(bora, callId, {});
+      expect(accepted.call.status).toBe("ACTIVE");
+      expect(accepted.connection.token).toEqual(expect.any(String));
+      expect((await calls.listLive(ada)).calls.map((call) => call.id)).toEqual([callId]);
+
+      await calls.hangUp(ada, callId);
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+      expect(emitted.filter(([name]) => name === "call.updated")).toHaveLength(2);
+    });
+
+    it("lets a busy callee end the current call and accept the ringing one", async () => {
+      const first = await ringing("off-busy-first");
+      await calls.accept(first.bora, first.callId, {});
+      const cem = await user("off-busy-cem");
+      const { call: second } = await calls.start(cem, await privateRoom(cem, first.bora));
+      callsSetting.enabled = false;
+
+      await calls.accept(first.bora, second.id, { endActive: true });
+
+      expect((await snapshot(first.callId)).status).toBe("ENDED");
+      expect((await snapshot(second.id)).status).toBe("ACTIVE");
+    });
+
+    it("lets a ringing call be declined", async () => {
+      const { bora, callId } = await switchedOffWhileRinging("off-decline");
+
+      await calls.decline(bora, callId);
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "DECLINED" });
+    });
+
+    it("keeps accepting verified webhooks", async () => {
+      const { bora, callId } = await ringing("off-webhook");
+      await calls.accept(bora, callId, {});
+      callsSetting.enabled = false;
+      const app = await createWebhookApp(calls, {
+        ...config,
+        isProduction: true,
+        jwtAccessSecret: "x".repeat(32),
+        corsOrigins: [],
+      });
+      const body = participantLeft(callId, bora);
+
+      await postWebhook(
+        app.getHttpServer(),
+        body,
+        await signWebhook(body, liveKit.apiKey, liveKit.apiSecret),
+      ).expect(200);
+      await app.close();
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+    });
+
+    it("still sweeps expired rings and missing media rooms after a restart", async () => {
+      // Both sweeps are global, so earlier tests' calls would be worked through too.
+      await prisma.call.deleteMany({ where: { roomId: { in: roomIds } } });
+      const unanswered = await ringing("off-sweep-ring");
+      const answered = await ringing("off-sweep-media");
+      await calls.accept(answered.bora, answered.callId, {});
+      await expire(unanswered.callId);
+      await prisma.call.update({
+        where: { id: answered.callId },
+        data: { answeredAt: new Date(Date.now() - 2 * MEDIA_ROOM_GRACE_MS) },
+      });
+      callsSetting.enabled = false;
+      const sweeper = new CallSweeperService(
+        calls,
+        prisma,
+        config as unknown as AppConfigService,
+        {
+          listRoomNames: () => Promise.resolve([]),
+        } as unknown as LiveKitClient,
+      );
+
+      sweeper.onApplicationBootstrap();
+      await sweeper.sweepExpiredRings();
+      // The boot sweep of media rooms is not awaitable.
+      for (let attempt = 0; attempt < 500; attempt += 1) {
+        if ((await snapshot(answered.callId)).status === "ENDED") {
+          break;
+        }
+      }
+      sweeper.onModuleDestroy();
+
+      expect(await snapshot(unanswered.callId)).toMatchObject({
+        status: "ENDED",
+        outcome: "MISSED",
+      });
+      expect(await snapshot(answered.callId)).toMatchObject({
+        status: "ENDED",
+        outcome: "COMPLETED",
+      });
     });
   });
 

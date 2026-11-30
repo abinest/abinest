@@ -1,7 +1,6 @@
 /** English messages. This file is the reference schema for other locales. */
 export default {
   common: {
-    appName: "abinest",
     error: "Error",
     loading: "Loading...",
     save: "Save",
@@ -530,7 +529,8 @@ export default {
     },
     general: {
       title: "Instance name",
-      description: "The name people see in email from this server.",
+      description:
+        "The name people see in the app, in the browser tab and in email from this server.",
       appName: "Application name",
     },
     auth: {
@@ -540,6 +540,23 @@ export default {
       ttlDaysHint: "Applies to new sign-ins.",
       idleHours: "Idle timeout (hours)",
       idleHoursHint: "Signs out after this long without activity.",
+    },
+    calls: {
+      title: "Voice calls",
+      description: "Lets two people talk in a private chat.",
+      enabled: "Allow voice calls",
+      enabledHint:
+        "Turning this off blocks new calls only. Calls that are ringing or in progress can finish.",
+      needsLiveKit:
+        "Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET on the server to use voice calls.",
+    },
+    diagnostics: {
+      title: "Diagnostics",
+      description: "How much detail the server writes to its logs.",
+      logLevel: "Log level",
+      serverDefault: "Server default",
+      defaultHint: "The server's LOG_LEVEL applies.",
+      overrideHint: "Replaces the server's LOG_LEVEL until you select the server default.",
     },
     updates: {
       title: "Updates",

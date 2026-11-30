@@ -10,7 +10,6 @@ import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
 
 const api = vi.hoisted(() => ({
-  config: vi.fn(),
   live: vi.fn(),
   start: vi.fn(),
   accept: vi.fn(),

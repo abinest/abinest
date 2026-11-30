@@ -35,7 +35,7 @@ function textFrame(text: string): Buffer {
 }
 
 describe("upgrade routing beside the realtime gateway", () => {
-  const config = { panelDir: "/nonexistent", callsEnabled: true, liveKit: { url: "" } };
+  const config = { panelDir: "/nonexistent", callsConfigured: true, liveKit: { url: "" } };
   const sessions = {
     onSessionsRevoked: jest.fn(),
     authenticate: jest.fn().mockRejectedValue(new Error("no session")),

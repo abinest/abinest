@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { NFlex, NLayout, NLayoutContent, NLayoutHeader, NText } from "naive-ui";
-import { useI18n } from "vue-i18n";
 
+import AppName from "@/components/layout/AppName.vue";
 import LocaleSwitcher from "@/components/layout/LocaleSwitcher.vue";
 import ThemeToggle from "@/components/layout/ThemeToggle.vue";
-
-const { t } = useI18n();
 </script>
 
 <template>
   <NLayout position="absolute">
     <NLayoutHeader bordered>
-      <NFlex class="auth-header" align="center" justify="space-between">
-        <NText strong>{{ t("common.appName") }}</NText>
-        <NFlex align="center">
+      <NFlex class="auth-header" align="center" justify="space-between" :wrap="false">
+        <NText class="layout-brand" strong><AppName /></NText>
+        <NFlex class="layout-switchers" align="center" :wrap="false">
           <LocaleSwitcher />
           <ThemeToggle />
         </NFlex>
@@ -28,6 +26,15 @@ const { t } = useI18n();
 </template>
 
 <style scoped>
+.layout-brand {
+  display: flex;
+  min-width: 0;
+}
+
+.layout-switchers {
+  flex: none;
+}
+
 .auth-header {
   padding: 16px 24px;
 }

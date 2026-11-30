@@ -32,7 +32,7 @@ const HOP_BY_HOP_HEADERS = [
   "upgrade",
 ];
 
-export interface LiveKitProxyConfig extends Pick<AppConfigService, "callsEnabled"> {
+export interface LiveKitProxyConfig extends Pick<AppConfigService, "callsConfigured"> {
   readonly liveKit: Pick<LiveKitConfig, "url">;
 }
 
@@ -139,7 +139,7 @@ export class LiveKitSignalingProxy {
   }
 
   private resolvePath(relativeUrl: string): string | undefined {
-    return this.config.callsEnabled ? signalingPath(relativeUrl) : undefined;
+    return this.config.callsConfigured ? signalingPath(relativeUrl) : undefined;
   }
 
   private openUpstream(

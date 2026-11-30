@@ -10,14 +10,17 @@ import { activeCall, ringingForMe } from "./call-fixtures";
 import RoomCallButton from "@/components/call/RoomCallButton.vue";
 import { MicrophoneUnavailableError } from "@/lib/call-media";
 import { i18n } from "@/plugins/i18n";
+import "@/plugins/query";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
 
-const api = vi.hoisted(() => ({ config: vi.fn(), live: vi.fn(), start: vi.fn() }));
+const api = vi.hoisted(() => ({ live: vi.fn(), start: vi.fn() }));
+const publicApi = vi.hoisted(() => ({ read: vi.fn() }));
 const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/api/public-settings.api", () => ({ publicSettingsApi: publicApi }));
 vi.mock("@/lib/call-media", async (original) => ({
   ...(await original<object>()),
   ...media,
@@ -28,6 +31,7 @@ vi.mock("naive-ui", async (original) => ({
 }));
 
 const t = (key: string) => i18n.global.t(key);
+const publicSettings = (callsEnabled: boolean) => ({ appName: "abinest", callsEnabled });
 
 function apiError(code: string, status = 409): AxiosError {
   return new AxiosError("failed", undefined, undefined, undefined, {
@@ -42,7 +46,7 @@ describe("RoomCallButton", () => {
     setActivePinia(createPinia());
     useAuthStore().setUser({ id: "me" } as never);
     i18n.global.locale.value = "en";
-    api.config.mockResolvedValue({ enabled: true });
+    publicApi.read.mockResolvedValue(publicSettings(true));
     api.live.mockResolvedValue({ calls: [] });
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
     media.connectCallMedia.mockResolvedValue({ setMuted: vi.fn(), disconnect: vi.fn() });
@@ -58,13 +62,13 @@ describe("RoomCallButton", () => {
   }
 
   it("is absent when calls are disabled", async () => {
-    api.config.mockResolvedValue({ enabled: false });
+    publicApi.read.mockResolvedValue(publicSettings(false));
 
     expect((await render()).find("button").exists()).toBe(false);
   });
 
   it("is absent while the config cannot be read", async () => {
-    api.config.mockRejectedValue(new Error("offline"));
+    publicApi.read.mockRejectedValue(new Error("offline"));
 
     expect((await render()).find("button").exists()).toBe(false);
   });
@@ -128,6 +132,27 @@ describe("RoomCallButton", () => {
 
     expect(media.requestMicrophone).toHaveBeenCalledTimes(1);
     expect(api.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains CALLS_DISABLED and removes the stale control", async () => {
+    api.start.mockRejectedValue(apiError("CALLS_DISABLED"));
+    const wrapper = await render();
+    publicApi.read.mockResolvedValue(publicSettings(false));
+
+    await wrapper.get("button").trigger("click");
+    await flushPromises();
+
+    expect(toast.error).toHaveBeenCalledWith(t("errors.CALLS_DISABLED"));
+    expect(wrapper.find("button").exists()).toBe(false);
+  });
+
+  it.each(["focus", "visibilitychange"])("reads the config again on %s", async (event) => {
+    const wrapper = await render();
+    publicApi.read.mockResolvedValue(publicSettings(false));
+
+    window.dispatchEvent(new Event(event));
+
+    await vi.waitFor(() => expect(wrapper.find("button").exists()).toBe(false));
   });
 
   it("shows the existing call after CALL_IN_PROGRESS", async () => {

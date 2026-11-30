@@ -17,6 +17,7 @@ import { AppConfigService } from "../../src/config/app-config.service";
 import { NotificationService } from "../../src/notification/notification.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
+import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -32,11 +33,14 @@ describe("calls HTTP", () => {
   const sessions = { authenticate: jest.fn() };
   const prisma = { call: { findMany: jest.fn() } };
   const config = {
-    callsEnabled: true,
+    callsConfigured: true,
     isProduction: false,
     jwtAccessSecret: "x".repeat(32),
     corsOrigins: [],
   };
+
+  const callsSetting = { enabled: true };
+  const settings = { get: () => callsSetting };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -45,6 +49,7 @@ describe("calls HTTP", () => {
         CallsService,
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: AppConfigService, useValue: config },
+        { provide: SystemSettingsService, useValue: settings },
         { provide: SessionService, useValue: sessions },
         { provide: PrismaService, useValue: prisma },
         { provide: LIVEKIT_CLIENT, useValue: {} },
@@ -67,7 +72,8 @@ describe("calls HTTP", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    config.callsEnabled = true;
+    config.callsConfigured = true;
+    callsSetting.enabled = true;
     prisma.call.findMany.mockResolvedValue([]);
     sessions.authenticate.mockResolvedValue({
       userId: "u1",
@@ -83,12 +89,12 @@ describe("calls HTTP", () => {
       .set("Cookie", "sid=raw");
   }
 
-  it.each([true, false])("reports enabled=%s", async (enabled) => {
-    config.callsEnabled = enabled;
+  it("keeps reading live calls while switched off", async () => {
+    callsSetting.enabled = false;
 
-    const response = await get("calls/config").expect(200);
+    await get("calls/live").expect(200);
 
-    expect(response.body).toEqual({ enabled });
+    expect(prisma.call.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("asks only for the caller's own live participations", async () => {
@@ -105,8 +111,8 @@ describe("calls HTTP", () => {
     );
   });
 
-  it("returns an empty live list without reading calls while disabled", async () => {
-    config.callsEnabled = false;
+  it("returns an empty live list without reading calls while not configured", async () => {
+    config.callsConfigured = false;
 
     const response = await get("calls/live").expect(200);
 
@@ -146,8 +152,16 @@ describe("calls HTTP", () => {
       spy.mockRestore();
     });
 
-    it("responds 409 CALLS_DISABLED while disabled", async () => {
-      config.callsEnabled = false;
+    it("responds 409 CALLS_DISABLED while not configured", async () => {
+      config.callsConfigured = false;
+
+      const response = await start({}).expect(409);
+
+      expect(response.body).toMatchObject({ code: ErrorCode.CALLS_DISABLED });
+    });
+
+    it("responds 409 CALLS_DISABLED while switched off", async () => {
+      callsSetting.enabled = false;
 
       const response = await start({}).expect(409);
 
@@ -183,7 +197,7 @@ describe("calls HTTP", () => {
     });
 
     it("responds 409 CALLS_DISABLED while disabled", async () => {
-      config.callsEnabled = false;
+      config.callsConfigured = false;
 
       const response = await accept({}).expect(409);
 
@@ -211,7 +225,7 @@ describe("calls HTTP", () => {
     });
 
     it("responds 409 CALLS_DISABLED while disabled", async () => {
-      config.callsEnabled = false;
+      config.callsConfigured = false;
 
       const response = await post().expect(409);
 
@@ -219,13 +233,13 @@ describe("calls HTTP", () => {
     });
   });
 
-  it.each(["calls/config", "calls/live"])("rejects GET %s without a session", async (path) => {
+  it("rejects GET calls/live without a session", async () => {
     sessions.authenticate.mockRejectedValue(
       new AppException(ErrorCode.AUTH_UNAUTHENTICATED, { status: 401 }),
     );
 
     await request(app.getHttpServer() as never)
-      .get(`/api/v1/${path}`)
+      .get("/api/v1/calls/live")
       .expect(401);
 
     expect(prisma.call.findMany).not.toHaveBeenCalled();
