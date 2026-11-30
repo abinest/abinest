@@ -59,4 +59,4 @@
 
 ## 11. Pull request
 
-- [ ] 11.1 Commit the remaining work, push the branch, and open a pull request against `main`
+- [x] 11.1 Commit the remaining work, push the branch, and open a pull request against `main`
