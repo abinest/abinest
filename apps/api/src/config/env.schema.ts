@@ -19,12 +19,7 @@ const liveKitUrl = z.preprocess(
   z.url({ protocol: /^(https?|wss?)$/ }).optional(),
 );
 
-const LIVEKIT_VARS = [
-  "LIVEKIT_URL",
-  "LIVEKIT_PUBLIC_URL",
-  "LIVEKIT_API_KEY",
-  "LIVEKIT_API_SECRET",
-] as const;
+const LIVEKIT_VARS = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"] as const;
 
 /**
  * Runtime environment schema. Parsed once at boot; the app fails fast on any
@@ -87,7 +82,6 @@ export const envSchema = z
     NOTIFICATION_SMS_ENABLED: boolFromEnv("false"),
 
     LIVEKIT_URL: liveKitUrl,
-    LIVEKIT_PUBLIC_URL: liveKitUrl,
     LIVEKIT_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     LIVEKIT_API_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
 

@@ -28,7 +28,7 @@ describe("web edge on a Nest application", () => {
     dir = createPanelDir();
     const config = {
       callsEnabled: true,
-      liveKit: { url: "http://livekit:7880", publicUrl: "ws://localhost", apiKey, apiSecret },
+      liveKit: { url: "http://livekit:7880", apiKey, apiSecret },
       isProduction: true,
       jwtAccessSecret: "x".repeat(32),
       corsOrigins: [],

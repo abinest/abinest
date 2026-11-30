@@ -325,7 +325,6 @@ describe("validateEnv storage driver", () => {
 describe("validateEnv voice calls", () => {
   const liveKit = {
     LIVEKIT_URL: "http://livekit:7880",
-    LIVEKIT_PUBLIC_URL: "wss://chat.example.com/livekit",
     LIVEKIT_API_KEY: "key",
     LIVEKIT_API_SECRET: "secret",
   };
@@ -362,14 +361,28 @@ describe("validateEnv voice calls", () => {
       message = (error as Error).message;
     }
 
-    for (const name of ["LIVEKIT_URL", "LIVEKIT_PUBLIC_URL", "LIVEKIT_API_SECRET"]) {
+    for (const name of ["LIVEKIT_URL", "LIVEKIT_API_SECRET"]) {
       expect(message).toContain(`${name} is required`);
     }
   });
 
-  it.each(["not a url", "livekit:7880"])("rejects %s as a LiveKit URL", (url) => {
-    for (const name of ["LIVEKIT_URL", "LIVEKIT_PUBLIC_URL"]) {
-      expect(() => validateEnv({ ...baseEnv, ...liveKit, [name]: url })).toThrow(name);
-    }
+  it.each(["http", "https", "ws", "wss"])("accepts a %s LiveKit URL", (scheme) => {
+    const url = `${scheme}://media.example.com`;
+
+    expect(validateEnv({ ...baseEnv, ...liveKit, LIVEKIT_URL: url }).LIVEKIT_URL).toBe(url);
   });
+
+  it.each(["not a url", "livekit:7880"])("rejects %s as a LiveKit URL", (url) => {
+    expect(() => validateEnv({ ...baseEnv, ...liveKit, LIVEKIT_URL: url })).toThrow("LIVEKIT_URL");
+  });
+
+  it.each(["wss://chat.example.com/livekit", "not a url"])(
+    "boots with only a leftover LIVEKIT_PUBLIC_URL of %s and does not read it",
+    (leftover) => {
+      const env = validateEnv({ ...baseEnv, LIVEKIT_PUBLIC_URL: leftover });
+
+      expect(env.LIVEKIT_URL).toBeUndefined();
+      expect(env).not.toHaveProperty("LIVEKIT_PUBLIC_URL");
+    },
+  );
 });

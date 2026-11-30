@@ -34,7 +34,7 @@ vi.mock("naive-ui", async (original) => ({
 }));
 
 const t = (key: string, params: Record<string, unknown> = {}) => i18n.global.t(key, params);
-const connection = { url: "ws://x", token: "t" };
+const connection = { token: "t" };
 const startedAt = new Date("2026-05-01T10:00:00.000Z");
 
 describe("CallBar", () => {

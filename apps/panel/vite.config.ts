@@ -31,6 +31,12 @@ export default defineConfig({
         changeOrigin: true,
         ws: true,
       },
+      // Through the api, not straight to LiveKit, so development runs the same signaling proxy.
+      "/livekit": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+        ws: true,
+      },
     },
   },
 });

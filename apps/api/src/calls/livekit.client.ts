@@ -31,7 +31,7 @@ export class LiveKitServerClient implements LiveKitClient {
   constructor(private readonly config: AppConfigService) {}
 
   async createConnection(callId: string, userId: string): Promise<CallConnection> {
-    const { publicUrl, apiKey, apiSecret } = this.config.liveKit;
+    const { apiKey, apiSecret } = this.config.liveKit;
     const token = new AccessToken(apiKey, apiSecret, {
       identity: userId,
       ttl: CALL_TOKEN_TTL_SECONDS,
@@ -45,7 +45,7 @@ export class LiveKitServerClient implements LiveKitClient {
       canPublishData: false,
       canUpdateOwnMetadata: false,
     });
-    return { url: publicUrl, token: await token.toJwt() };
+    return { token: await token.toJwt() };
   }
 
   async listRoomNames(): Promise<string[]> {

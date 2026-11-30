@@ -21,13 +21,13 @@
 
 ## 4. Drop `LIVEKIT_PUBLIC_URL`
 
-- [ ] 4.1 Remove `url` from `callConnectionSchema`, remove `LIVEKIT_PUBLIC_URL` from the env schema, `LiveKitConfig` and the LiveKit client, and make the panel build the signaling URL from the page origin in `lib/call-media.ts`; update the env, config, LiveKit client, call and call media tests, including `ws` and `wss` pages and a boot with only `LIVEKIT_PUBLIC_URL` set; verify `pnpm typecheck` and `pnpm test` pass
-- [ ] 4.2 Add the `/livekit` WebSocket proxy to `apps/panel/vite.config.ts`, and update `apps/api/.env.example` and the header of `infra/docker/dev/docker-compose.yml` to three variables; verify that with the dev stack running, `curl -i http://localhost:5173/livekit/rtc/validate` returns LiveKit's answer through the API
+- [x] 4.1 Remove `url` from `callConnectionSchema`, remove `LIVEKIT_PUBLIC_URL` from the env schema, `LiveKitConfig` and the LiveKit client, and make the panel build the signaling URL from the page origin in `lib/call-media.ts`; drop the `url` assertion from `bruno/calls/start.bru`; update the env, config, LiveKit client, call and call media tests, including `ws` and `wss` pages and a boot with only `LIVEKIT_PUBLIC_URL` set; verify `pnpm typecheck` and `pnpm test` pass
+- [x] 4.2 Add the `/livekit` WebSocket proxy to `apps/panel/vite.config.ts`, and update `apps/api/.env.example` and the header of `infra/docker/dev/docker-compose.yml` to three variables; verify that with the dev stack running, `curl -i http://localhost:5173/livekit/rtc/validate` returns LiveKit's answer through the API
 
 ## 5. Fixed panel addresses
 
 - [ ] 5.1 Replace the runtime configuration with the constants of design D6 and delete `config/runtime-env.ts`, `public/env.js`, its script tag, the related `env.d.ts` types, the test setup stub, `apps/panel/.env.example` and any ESLint block that only served `env.js`; verify panel lint, typecheck, tests and build pass and `dist/index.html` has no `env.js` reference
-- [ ] 5.2 Remove the panel env copy step and the `VITE_API_BASE_URL` note from `CONTRIBUTING.md` and the root `README.md`, rewrite the Configuration and Docker sections of `apps/panel/README.md`, and describe panel serving in the Docker section of `apps/api/README.md`; verify the documented setup commands refer only to files that exist
+- [ ] 5.2 Remove the panel env copy step and the `VITE_API_BASE_URL` note from `CONTRIBUTING.md` and the root `README.md`, rewrite the Configuration and Docker sections of `apps/panel/README.md`, and describe panel serving in the Docker section of `apps/api/README.md`; update `.claude/rules/panel.md` so that it no longer describes `env.js`, `runtime-env.ts` or the nginx proxy; verify the documented setup commands refer only to files that exist
 
 ## 6. Recover from a new panel build
 
@@ -46,7 +46,7 @@
 
 - [ ] 8.1 Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` and verify they pass
 - [ ] 8.2 Start the built image with Compose and verify with `curl` and a WebSocket client: `/` returns the panel, `/api/v1` answers, an asset is `immutable` and Brotli encoded, an unknown API route is a `404` problem, an unknown upgrade path is `404`, and the realtime endpoint upgrades; repeat with the `calls` profile and verify `/livekit/rtc/validate` returns LiveKit's answer and `/livekit/twirp/livekit.RoomService/ListRooms` is `404`
-- [ ] 8.3 Search `apps/*/src`, `apps/panel/public`, `packages`, `infra`, `.github`, the READMEs, `CONTRIBUTING.md` and `RELEASING.md`, and verify there is no remaining `nginx`, `env.js`, `__ENV__`, `LIVEKIT_PUBLIC_URL`, `PANEL_IMAGE`, `API_IMAGE`, `API_PROXY_TARGET` or `VITE_API_BASE_URL`
+- [ ] 8.3 Search `apps/*/src`, `apps/panel/public`, `packages`, `infra`, `.github`, `.claude/rules`, `bruno`, the READMEs, `CONTRIBUTING.md` and `RELEASING.md`, and verify there is no remaining `nginx`, `env.js`, `__ENV__`, `LIVEKIT_PUBLIC_URL`, `PANEL_IMAGE`, `API_IMAGE`, `API_PROXY_TARGET` or `VITE_API_BASE_URL`
 
 ## 9. Release notes
 

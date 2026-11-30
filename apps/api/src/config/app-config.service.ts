@@ -33,7 +33,6 @@ const S3_CONNECTION_VARS = [
 
 export interface LiveKitConfig {
   url: string;
-  publicUrl: string;
   apiKey: string;
   apiSecret: string;
 }
@@ -156,7 +155,6 @@ export class AppConfigService {
     // Guaranteed by env schema: the LIVEKIT_* variables are set all together or not at all.
     return {
       url: this.config.get("LIVEKIT_URL", { infer: true })!,
-      publicUrl: this.config.get("LIVEKIT_PUBLIC_URL", { infer: true })!,
       apiKey: this.config.get("LIVEKIT_API_KEY", { infer: true })!,
       apiSecret: this.config.get("LIVEKIT_API_SECRET", { infer: true })!,
     };

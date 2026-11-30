@@ -1,3 +1,4 @@
+import { callConnectionSchema } from "@abinest/contracts";
 import { TokenVerifier } from "livekit-server-sdk";
 
 import { LiveKitServerClient } from "../../src/calls/livekit.client";
@@ -7,12 +8,7 @@ const apiKey = "test-key";
 const apiSecret = "s".repeat(32);
 
 const client = new LiveKitServerClient({
-  liveKit: {
-    url: "http://livekit:7880",
-    publicUrl: "wss://chat.example.com/livekit",
-    apiKey,
-    apiSecret,
-  },
+  liveKit: { url: "http://livekit:7880", apiKey, apiSecret },
 } as AppConfigService);
 
 async function claimsFor(callId: string, userId: string) {
@@ -21,10 +17,11 @@ async function claimsFor(callId: string, userId: string) {
 }
 
 describe("LiveKitServerClient.createConnection", () => {
-  it("hands out the public URL, not the internal one", async () => {
+  it("hands out a token and no media server address", async () => {
     const connection = await client.createConnection("c1", "u1");
 
-    expect(connection.url).toBe("wss://chat.example.com/livekit");
+    expect(Object.keys(connection)).toEqual(["token"]);
+    expect(callConnectionSchema.parse(connection)).toEqual(connection);
   });
 
   it("names the call's media room and the user as identity", async () => {

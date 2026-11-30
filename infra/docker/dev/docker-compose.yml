@@ -12,8 +12,8 @@
 #   STORAGE_ENDPOINT="http://localhost:9000"  STORAGE_ACCESS_KEY_ID / SECRET = rustfsadmin
 #   STORAGE_BUCKET="app-uploads"
 #   Mail has no env values: in the panel, Settings > Email, use host localhost and port 1025.
-#   Voice calls (set all four, or none to keep calls off):
-#   LIVEKIT_URL="http://localhost:7880"  LIVEKIT_PUBLIC_URL="ws://localhost:7880"
+#   Voice calls (set all three, or none to keep calls off):
+#   LIVEKIT_URL="http://localhost:7880"
 #   LIVEKIT_API_KEY="devkey"  LIVEKIT_API_SECRET="secret"
 #   Call audio works from a browser on this machine only; open the panel at http://localhost:5173,
 #   because browsers allow the microphone on https or localhost.

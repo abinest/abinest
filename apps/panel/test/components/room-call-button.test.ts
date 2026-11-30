@@ -95,7 +95,7 @@ describe("RoomCallButton", () => {
     });
     api.start.mockImplementation(() => {
       order.push("start");
-      return Promise.resolve({ call: activeCall("c1"), connection: { url: "ws://x", token: "t" } });
+      return Promise.resolve({ call: activeCall("c1"), connection: { token: "t" } });
     });
     const wrapper = await render();
 

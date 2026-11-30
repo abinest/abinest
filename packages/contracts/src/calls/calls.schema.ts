@@ -60,7 +60,6 @@ export type MessageCall = z.infer<typeof messageCallSchema>;
 
 export const callConnectionSchema = z
   .object({
-    url: z.url(),
     token: z.string().min(1),
   })
   .strict();
