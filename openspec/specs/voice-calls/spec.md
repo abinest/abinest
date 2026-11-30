@@ -61,15 +61,19 @@ The `Call`, `CallParticipant`, enum and `Message.callId` changes MUST be produce
 - **THEN** at most one `RINGING` call is committed for that room
 
 ### Requirement: Calls are enabled only by a complete LiveKit configuration
-The API MUST treat calls as enabled only when `LIVEKIT_URL`, `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are all non-empty. All four empty MUST mean calls are disabled. Any other combination MUST fail boot with an error naming the missing variables. `LIVEKIT_URL` and `LIVEKIT_PUBLIC_URL` MUST be valid URLs.
+The API MUST treat calls as enabled only when `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are all non-empty. All three empty MUST mean calls are disabled. Any other combination MUST fail boot with an error naming the missing variables. `LIVEKIT_URL` MUST be a valid `http`, `https`, `ws` or `wss` URL. The API MUST NOT read `LIVEKIT_PUBLIC_URL`.
 
 #### Scenario: No LiveKit variables
-- **WHEN** the API boots with none of the four variables set
+- **WHEN** the API boots with none of the three variables set
 - **THEN** it starts and calls are disabled
 
 #### Scenario: Partial configuration
 - **WHEN** the API boots with `LIVEKIT_URL` set and `LIVEKIT_API_SECRET` empty
 - **THEN** boot fails naming the missing variables
+
+#### Scenario: Leftover public URL
+- **WHEN** the API boots with only `LIVEKIT_PUBLIC_URL` set
+- **THEN** it starts and calls are disabled
 
 ### Requirement: Caller reads whether calls are enabled
 `GET /calls/config` MUST return `{ enabled }` as a boolean for any signed-in caller. A request without a valid session MUST be rejected with `401`.
@@ -140,11 +144,15 @@ A call view MUST contain `id`, `roomId`, `status`, `outcome` (or null), `callerI
 - **THEN** it contains no availability or presence field
 
 ### Requirement: Media connection grants audio in one call only
-A media connection MUST contain the LiveKit public URL and a token for room name `call_<callId>` with identity equal to the user id. The token MUST allow publishing audio and subscribing, MUST NOT allow publishing video, screen share or data, MUST NOT grant room administration, and MUST expire within 10 minutes. Only start and accept MUST return one.
+A media connection MUST contain only a token for room name `call_<callId>` with identity equal to the user id, and MUST NOT contain a media server address. The token MUST allow publishing audio and subscribing, MUST NOT allow publishing video, screen share or data, MUST NOT grant room administration, and MUST expire within 10 minutes. Only start and accept MUST return one.
 
 #### Scenario: Token scope
 - **WHEN** Bora accepts a call
 - **THEN** Bora's token names room `call_<callId>`, identity Bora's id, and audio-only publish rights
+
+#### Scenario: No address in the response
+- **WHEN** Ada starts a call
+- **THEN** the media connection has a `token` field and no other field
 
 ### Requirement: Participants receive call updates on their personal channel
 After every committed call transition, every connection of every participant of that call MUST receive one `call.updated` event on the `/rooms` namespace containing the call view. Other users MUST NOT receive it. A rolled-back or rejected transition MUST emit nothing. Repeated events MUST be idempotent by call id, status and participant states.
@@ -285,11 +293,15 @@ When calls are enabled, a `PRIVATE` room's header MUST show a call control with 
 - **THEN** no call control is shown in any room header
 
 ### Requirement: Caller sees one ringing state
-While the user's outgoing call is `RINGING`, the panel MUST show an active-locale "Calling…" state. It MUST change only when the call leaves `RINGING`: to the in-call state on `ACTIVE`, or to an active-locale declined or no-answer message on `ENDED`. A `CALL_IN_PROGRESS` start response MUST show the existing live call.
+While the user's outgoing call is `RINGING`, the panel MUST show an active-locale "Calling…" state. It MUST change only when the call leaves `RINGING`: to the in-call state on `ACTIVE`, or to an active-locale declined or no-answer message on `ENDED`. The call view MUST show these states for the call it shows; the directory banner and call bar MUST show them elsewhere. A `CALL_IN_PROGRESS` start response MUST show the existing live call.
 
 #### Scenario: Offline callee
 - **WHEN** Ada calls an offline Bora
 - **THEN** Ada sees "Calling…" for 30 seconds and then the no-answer message
+
+#### Scenario: Declined on another page
+- **WHEN** Ada leaves the call view while her call rings and Bora declines
+- **THEN** the call bar shows the declined message
 
 ### Requirement: Incoming call rings on every connection
 While the user has a `RINGING` participation and no live call on that connection, every connection MUST show an incoming-call card on any authenticated route with the caller's label and avatar, Accept and Decline. It MUST play a ringtone unless the user's availability is `DO_NOT_DISTURB`, which shows it silently. It MUST close once the user's participation leaves `RINGING`.
@@ -339,7 +351,7 @@ When a connection holds a live call and the user gets a `RINGING` participation 
 - **THEN** Bora leaves the Cem call and joins the Ada call without a second prompt
 
 ### Requirement: The call bar persists across routes
-While a connection holds a live call, every authenticated route MUST show it with the other participant's label, "Calling…" or the time since `answeredAt`, mute, hang-up, and a visible muted state, all with active-locale names. Where the directory is always visible, its banner MUST carry this and the floating call bar MUST show only waiting callers and the end notice; elsewhere the call bar MUST carry it. Navigating MUST NOT interrupt audio.
+While a connection holds a live call, every authenticated route MUST show it with the other participant's label, "Calling…" or the time since `answeredAt`, mute, hang-up, and a visible muted state, all with active-locale names. Where the directory is always visible, its banner MUST carry this and the floating call bar MUST show only waiting callers and the end notice; elsewhere the call bar MUST carry it. On the held call's own call view, the view carries it: the call bar MUST NOT repeat the held call or its end notice, and MUST still show waiting callers. Activating the participant in the call bar MUST open the call view. Navigating MUST NOT interrupt audio.
 
 #### Scenario: Navigating during a call
 - **WHEN** Ada opens another room during an active call
@@ -356,6 +368,18 @@ While a connection holds a live call, every authenticated route MUST show it wit
 #### Scenario: Narrow screen
 - **WHEN** Ada is on a call and the directory is in a closed drawer
 - **THEN** the call bar shows the call without covering the page's own header
+
+#### Scenario: Narrow screen on the call view
+- **WHEN** Ada is on her held call's view with the directory in a closed drawer
+- **THEN** no call bar shows the held call
+
+#### Scenario: Second caller on the call view
+- **WHEN** Cem calls Ada while she is on her call's view
+- **THEN** the call bar shows Cem with Decline and End & accept
+
+#### Scenario: Return from the call bar
+- **WHEN** Ada is on a narrow screen on another page and activates the participant in the call bar
+- **THEN** the panel opens the call view and the call continues
 
 ### Requirement: The panel reconciles calls on reconnect
 After a realtime connection is established or re-established, the panel MUST reload `GET /calls/live`. A `RINGING` participation MUST show the incoming-call UI. A `JOINED` participation for which this tab holds no media MUST NOT be hung up on that ground, because another tab or device may hold it.
@@ -395,33 +419,111 @@ While a tab holds call media, reloading, closing or navigating that tab away fro
 - **THEN** no confirmation is shown
 
 ### Requirement: The directory shows the held call above the account menu
-While a tab holds a live call, the directory MUST show a call banner directly above the account menu. It MUST show the other participant's label, the "Calling…" state or the elapsed time, mute and hang-up controls, and MUST open the call's room when the participant is activated. Without a held call it MUST be absent.
+While a tab holds a live call, the directory MUST show a call banner directly above the account menu. It MUST show the other participant's label, the "Calling…" state or the elapsed time, mute and hang-up controls, and MUST open the call view when the participant is activated. While the held call's own call view is shown, the banner MUST be absent. Without a held call it MUST be absent.
 
 #### Scenario: Return to the call's room
 - **WHEN** Ada is on another page during a call and activates the participant in the banner
-- **THEN** the panel opens that private room and the call continues
+- **THEN** the panel opens the call view instead of the room, and the call continues
+
+#### Scenario: On the call view
+- **WHEN** Ada is on her held call's view
+- **THEN** the directory shows no call banner
 
 #### Scenario: Call on another device
 - **WHEN** Ada's call is held by another tab or device
 - **THEN** this tab shows no call banner
 
 ### Requirement: Calls deploy behind an opt-in profile
-`infra/docker/compose` MUST add a `livekit` service in profile `calls` using a pinned LiveKit server image and a committed `livekit.yaml`, publishing media TCP 7881 and UDP 7882. The `api` service MUST pass the four `LIVEKIT_*` variables defaulting to empty. The panel nginx template MUST proxy `/livekit/` WebSocket traffic to LiveKit.
+`infra/docker/compose` MUST add a `livekit` service in profile `calls` using a pinned LiveKit server image and a committed `livekit.yaml`, publishing media TCP 7881 and UDP 7882. The `api` service MUST pass `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` defaulting to empty. The signaling port 7880 MUST NOT be published.
 
 #### Scenario: Default start has no LiveKit
 - **WHEN** a self-hoster starts compose without `--profile calls`
 - **THEN** no LiveKit container runs and calls are disabled
 
+#### Scenario: Calls without a second address
+- **WHEN** a self-hoster starts compose with `--profile calls` and sets the three variables
+- **THEN** calls connect through the application's address with no further proxy setting
+
 ### Requirement: Swarm publishes media ports on the host
-`infra/docker/swarm` MUST add the `livekit` service with media TCP 7881 and UDP 7882 published in `mode: host` and a single replica, and MUST pass the four `LIVEKIT_*` variables to `api` defaulting to empty.
+`infra/docker/swarm` MUST add the `livekit` service with media TCP 7881 and UDP 7882 published in `mode: host` and a single replica, and MUST pass `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` to `api` defaulting to empty.
 
 #### Scenario: Media ports bypass ingress
 - **WHEN** the swarm stack is inspected
 - **THEN** the LiveKit media ports use `mode: host`
 
 ### Requirement: Development compose runs LiveKit
-`infra/docker/dev` MUST run a LiveKit server in development mode bound to localhost, and its header MUST list the matching `apps/api/.env` values for all four `LIVEKIT_*` variables.
+`infra/docker/dev` MUST run a LiveKit server in development mode bound to localhost, and its header MUST list the matching `apps/api/.env` values for `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
 
 #### Scenario: Local call
 - **WHEN** a developer starts the dev compose and sets the listed values
 - **THEN** the API boots with calls enabled
+
+### Requirement: The API proxies LiveKit signaling
+While calls are enabled, the API MUST forward HTTP requests and WebSocket upgrades for signaling paths under `/livekit/` to `LIVEKIT_URL`, without the `/livekit` prefix and with the query string unchanged. It MUST NOT require an abinest session or CSRF token, because LiveKit authorizes the join token. Nothing in a request MUST change the target server.
+
+#### Scenario: Signaling socket
+- **WHEN** a client opens a WebSocket on `/livekit/rtc/v1?access_token=t`
+- **THEN** LiveKit receives an upgrade for `/rtc/v1?access_token=t` and messages pass in both directions
+
+#### Scenario: Validation request
+- **WHEN** a client requests `GET /livekit/rtc/v1/validate?access_token=t`
+- **THEN** it receives the status and body LiveKit returns for `/rtc/v1/validate?access_token=t`
+
+#### Scenario: LiveKit refuses the upgrade
+- **WHEN** LiveKit answers a signaling upgrade with `401`
+- **THEN** the client receives `401` and the connection is closed
+
+#### Scenario: One side closes
+- **WHEN** the client or LiveKit closes a signaling connection
+- **THEN** the proxy closes the other side
+
+### Requirement: The signaling proxy reaches a secure or remote LiveKit
+For a `https` or `wss` `LIVEKIT_URL` the proxy MUST connect with TLS, verify the certificate, and send the host of `LIVEKIT_URL` as both the server name and the `Host` header. A `http` or `ws` URL MUST be reached without TLS. A path in `LIVEKIT_URL` MUST prefix the forwarded path.
+
+#### Scenario: Remote LiveKit behind a base path
+- **WHEN** `LIVEKIT_URL` is `wss://media.example.com/lk` and a client requests `/livekit/rtc`
+- **THEN** the proxy connects to `media.example.com` over TLS with that host name and requests `/lk/rtc`
+
+### Requirement: Only signaling paths are forwarded
+The proxy MUST forward only the path `/livekit/rtc` and paths below it made of segments of letters and digits, evaluated after dot segments are resolved. Every other request or upgrade under `/livekit` MUST be answered with `404` without contacting LiveKit. While calls are disabled, every such request MUST be answered with `404`.
+
+#### Scenario: Server API stays private
+- **WHEN** a client requests `/livekit/twirp/livekit.RoomService/ListRooms`
+- **THEN** the response is `404` and LiveKit receives nothing
+
+#### Scenario: Traversal out of the signaling path
+- **WHEN** a client requests `/livekit/rtc/%2e%2e/twirp/livekit.RoomService/ListRooms`
+- **THEN** the response is `404` and LiveKit receives nothing
+
+#### Scenario: Calls disabled
+- **WHEN** a client requests `/livekit/rtc/validate` on an instance without LiveKit
+- **THEN** the response is `404`
+
+### Requirement: The signaling proxy does not leak credentials
+The proxy MUST NOT send the client's `Cookie` header to LiveKit and MUST NOT pass a `Set-Cookie` header from LiveKit to the client. The `Authorization` header MUST be forwarded unchanged. The API MUST NOT write a signaling request's query string or `Authorization` value to any log, including when forwarding fails.
+
+#### Scenario: Signed-in caller
+- **WHEN** a browser that holds the `sid` and `csrf` cookies opens a signaling connection
+- **THEN** LiveKit receives neither cookie
+
+#### Scenario: Failure is logged without the token
+- **WHEN** forwarding `/livekit/rtc?access_token=secret` fails
+- **THEN** no log line contains `secret`
+
+### Requirement: An unreachable LiveKit fails only the signaling request
+When LiveKit cannot be reached, or does not answer within 10 seconds, the proxy MUST answer the request or upgrade with `502` and close it. The API MUST keep serving all other requests and realtime connections. An established signaling connection MUST NOT be closed for being idle.
+
+#### Scenario: LiveKit is down
+- **WHEN** a signaling upgrade arrives while LiveKit is stopped
+- **THEN** the client receives `502` and other API requests still succeed
+
+#### Scenario: Quiet connection
+- **WHEN** an established signaling connection carries no data for longer than 10 seconds
+- **THEN** it stays open
+
+### Requirement: The panel connects to media signaling on its own origin
+The panel MUST connect a call's media to `/livekit` on the origin that served the page, using `wss` for a page served over `https` and `ws` for a page served over `http`.
+
+#### Scenario: HTTPS installation
+- **WHEN** Ada joins a call from `https://chat.example.com`
+- **THEN** the panel connects to `wss://chat.example.com/livekit` with the token it received
