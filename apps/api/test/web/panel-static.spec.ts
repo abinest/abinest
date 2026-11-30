@@ -1,3 +1,7 @@
+import fs, { type ReadStream } from "node:fs";
+import { get, type Server } from "node:http";
+import { type AddressInfo } from "node:net";
+
 import { PROBLEM_JSON_CONTENT_TYPE } from "@abinest/contracts";
 import { type INestApplication, Logger } from "@nestjs/common";
 import request from "supertest";
@@ -150,6 +154,45 @@ describe("panel serving", () => {
       .get("/")
       .set("If-None-Match", first.headers.etag as string)
       .expect(304);
+  });
+});
+
+describe("panel serving to a client that disconnects", () => {
+  let dir: string;
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    jest.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
+    // Larger than the socket buffers, so the download cannot finish before the abort.
+    dir = createPanelDir({ "assets/large.js": Buffer.alloc(8 * 1024 * 1024) });
+    app = await createPanelApp(dir);
+    await app.listen(0);
+  });
+
+  afterAll(async () => {
+    await app.close();
+    removePanelDir(dir);
+    jest.restoreAllMocks();
+  });
+
+  it("closes the file when the download is abandoned", async () => {
+    const createReadStream = jest.spyOn(fs, "createReadStream");
+    const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
+
+    await new Promise<void>((resolve) => {
+      const download = get({ port, path: "/assets/large.js" }, (response) => {
+        response.once("data", () => {
+          download.destroy();
+          resolve();
+        });
+      });
+    });
+
+    const file = createReadStream.mock.results[0]?.value as ReadStream;
+    if (!file.closed) {
+      await new Promise<void>((resolve) => file.once("close", () => resolve()));
+    }
+    expect(file.destroyed).toBe(true);
   });
 });
 

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { type Readable } from "node:stream";
 
 import { type RequestHandler } from "express";
 import sirv from "sirv";
@@ -33,6 +34,8 @@ export function createPanelMiddleware(dir: string): RequestHandler | undefined {
     if (typeof accepted === "string") {
       req.headers["accept-encoding"] = withoutRefusedEncodings(accepted);
     }
+    // sirv pipes the file, and `pipe` leaves the source open when the client disconnects.
+    res.once("unpipe", (source: Readable) => source.destroy());
     const serve = isUnder(path, ASSETS_PREFIX) ? assets : pages;
     serve(req, res, next);
   };

@@ -14,10 +14,10 @@
 
 ## 3. LiveKit signaling proxy and upgrade routing
 
-- [ ] 3.1 Implement the HTTP side of the proxy in `apps/api/src/web/` as in design D4: path check, target from `LIVEKIT_URL` including TLS, `ws`/`wss` mapping and base path, header rules, 10 second timeout, `502`, and code-only error logs; verify with specs against a fake upstream covering every HTTP scenario of the proxy requirements in the `voice-calls` delta, including traversal paths, the paths `livekit-client` builds, cookie and `Set-Cookie` removal, forwarded `Authorization`, TLS request options, disabled calls and no token in captured logs
-- [ ] 3.2 Implement the upgrade side of the proxy; verify with specs that cover frames in both directions, buffered `head` bytes, a relayed non-`101` answer, an unreachable upstream, close from each side, and an established connection that stays open while idle
-- [ ] 3.3 Add the upgrade router and set `destroyUpgrade: false` on the realtime gateway; verify with specs on a listening server with the real gateway adapter that `/socket.io/` still connects, a signaling upgrade answered after two seconds succeeds, and any other path gets `404` and a closed socket
-- [ ] 3.4 Verify with a spec on a fully initialized Nest application with the request logger that a proxied request and upgrade produce no log line containing the query string
+- [x] 3.1 Implement the HTTP side of the proxy in `apps/api/src/web/` as in design D4: path check, target from `LIVEKIT_URL` including TLS, `ws`/`wss` mapping and base path, header rules, 10 second timeout, `502`, and code-only error logs; verify with specs against a fake upstream covering every HTTP scenario of the proxy requirements in the `voice-calls` delta, including traversal paths, the paths `livekit-client` builds, cookie and `Set-Cookie` removal, forwarded `Authorization`, TLS request options, disabled calls and no token in captured logs
+- [x] 3.2 Implement the upgrade side of the proxy; verify with specs that cover frames in both directions, buffered `head` bytes, a relayed non-`101` answer, an unreachable upstream, close from each side, and an established connection that stays open while idle
+- [x] 3.3 Add the upgrade router and set `destroyUpgrade: false` on the realtime gateway; verify with specs on a listening server with the real gateway adapter that `/socket.io/` still connects, a signaling upgrade answered after two seconds succeeds, and any other path gets `404` and a closed socket
+- [x] 3.4 Verify with a spec on a fully initialized Nest application with the request logger that a proxied request and upgrade produce no log line containing the query string
 
 ## 4. Drop `LIVEKIT_PUBLIC_URL`
 

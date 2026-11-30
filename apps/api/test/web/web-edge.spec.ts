@@ -33,7 +33,9 @@ describe("web edge on a Nest application", () => {
       jwtAccessSecret: "x".repeat(32),
       corsOrigins: [],
     };
-    app = await createWebhookApp(calls, config, (nest) => registerWebEdge(nest, { panelDir: dir }));
+    app = await createWebhookApp(calls, config, (nest) =>
+      registerWebEdge(nest, { ...config, panelDir: dir }),
+    );
   });
 
   afterAll(async () => {

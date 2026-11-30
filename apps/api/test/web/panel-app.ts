@@ -44,7 +44,7 @@ export function removePanelDir(dir: string): void {
 export async function createPanelApp(panelDir: string): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ controllers: [ProbeController] }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
-  registerWebEdge(app, { panelDir });
+  registerWebEdge(app, { panelDir, callsEnabled: false, liveKit: { url: "" } });
   app.setGlobalPrefix("api");
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
   app.useGlobalFilters(new AllExceptionsFilter());
