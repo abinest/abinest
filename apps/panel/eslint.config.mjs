@@ -6,12 +6,6 @@ import tseslint from "typescript-eslint";
 /** Panel (Vue 3 SPA) ESLint config — shared base + Vue SFC rules. */
 export default tseslint.config(
   { ignores: ["dist/**", "eslint.config.mjs"] },
-  {
-    files: ["public/**/*.js"],
-    languageOptions: {
-      globals: { window: "readonly" },
-    },
-  },
   ...base,
   ...pluginVue.configs["flat/recommended"],
 

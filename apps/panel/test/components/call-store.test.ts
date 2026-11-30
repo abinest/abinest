@@ -25,7 +25,7 @@ vi.mock("@/lib/call-media", async (original) => ({
 }));
 
 const stamp = "2026-05-01T10:00:00.000Z";
-const connection = { url: "wss://chat.example.com/livekit", token: "jwt" };
+const connection = { token: "jwt" };
 
 function participant(id: string, state: CallParticipantState) {
   return {

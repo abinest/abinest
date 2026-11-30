@@ -125,7 +125,7 @@ describe("useCalls", () => {
   }
 
   async function holdCall(): Promise<void> {
-    api.accept.mockResolvedValue({ call: joined, connection: { url: "ws://lk", token: "t" } });
+    api.accept.mockResolvedValue({ call: joined, connection: { token: "t" } });
     await useCallStore().accept("c1");
   }
 
@@ -194,7 +194,7 @@ describe("useCalls", () => {
   });
 
   describe("navigation", () => {
-    const connection = { url: "ws://lk", token: "t" };
+    const connection = { token: "t" };
     const outgoing = view("c1", "RINGING", { me: "JOINED", bora: "RINGING" });
 
     function shownPath(): string {

@@ -11,9 +11,9 @@
 - The incoming call appears as a card that does not block the page. During a call the panel shows it above the account menu, or in a call bar on narrow screens, with mute and hang up. A second caller can be declined, or answered by ending the current call.
 - Reloading or closing the tab that holds a call ends it, after the browser asks for confirmation where it supports that.
 - Each call leaves an entry in the room. It counts as unread and reveals a hidden room. A missed or cancelled call also creates a `call.missed` notification for the person called.
-- New optional env: `LIVEKIT_URL`, `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Set all four or none; the API does not start with only some of them.
+- New optional env: `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Set all three or none; the API does not start with only some of them.
 - Calls need the panel on HTTPS (or `http://localhost`), and TCP `7881` and UDP `7882` open to users, because call audio goes straight to LiveKit. TURN is not enabled, so networks that allow only port `443` cannot connect audio.
-- Docker Compose has a new `livekit` service in the `calls` profile, with its `livekit.yaml`. Update your Compose file, so that the `LIVEKIT_*` variables reach the API. The panel image proxies `/livekit/` to LiveKit.
+- Docker Compose has a new `livekit` service in the `calls` profile, with its `livekit.yaml`. Update your Compose file, so that the `LIVEKIT_*` variables reach the API. The API proxies LiveKit signaling under `/livekit/`, so browsers need no separate address for LiveKit.
 - **Docker Swarm:** the new `stack.yml` always contains a `livekit` service and reads `livekit.yaml` from the same directory. If you do not use calls, delete the `livekit` service and the `configs` block before you deploy.
 - **Docker Swarm:** deploy with `set -a; . ./.env; set +a` and then `docker stack deploy -c stack.yml abinest`. The earlier `docker compose config` pipeline fails on recent Docker versions.
 - The database migration adds the `calls` and `call_participants` tables, `messages.callId` and the `CALL` system event. Existing data is not changed.

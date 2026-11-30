@@ -1,7 +1,7 @@
 name: Cleanup snapshots
 
 # Deletes every snapshot (pre-release) npm version and every version of the
-# `<service>-snapshot` image packages. Stable versions are never touched.
+# `abinest-snapshot` image package. Stable versions are never touched.
 on:
   push:
     tags:
@@ -43,19 +43,15 @@ jobs:
           delete-only-pre-release-versions: "true"
 
   cleanup-snapshot-images:
-    name: Delete snapshot images (${{ matrix.service }})
+    name: Delete snapshot images
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        service: [api, panel]
     steps:
-      # Snapshots live in dedicated `<service>-snapshot` packages (see snapshot.yml),
-      # so every version of them is disposable.
+      # Snapshots live in their own package (see snapshot.yml), so every version of it is
+      # disposable.
       - name: Delete all snapshot image versions
         uses: actions/delete-package-versions@v5
         with:
-          package-name: ${{ github.event.repository.name }}/${{ matrix.service }}-snapshot
+          package-name: ${{ github.event.repository.name }}-snapshot
           package-type: container
           min-versions-to-keep: 0

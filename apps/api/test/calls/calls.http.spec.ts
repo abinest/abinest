@@ -115,7 +115,7 @@ describe("calls HTTP", () => {
   });
 
   describe("start", () => {
-    const started = { call: { id: "c1" }, connection: { url: "wss://lk", token: "t" } };
+    const started = { call: { id: "c1" }, connection: { token: "t" } };
 
     function start(body: object) {
       return request(app.getHttpServer() as never)

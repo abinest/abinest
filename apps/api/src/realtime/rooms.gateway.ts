@@ -47,6 +47,8 @@ type AuthedSocket = Socket & {
   namespace: "/rooms",
   path: "/socket.io",
   cors: { origin: true, credentials: true },
+  // Socket.IO would otherwise close a signaling upgrade after a second; the web edge ends the rest.
+  destroyUpgrade: false,
 })
 export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(RoomsGateway.name);

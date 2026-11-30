@@ -32,7 +32,7 @@ const call = {
   ],
 };
 
-const connection = { url: "wss://chat.example.com/livekit", token: "jwt" };
+const connection = { token: "jwt" };
 
 describe("callViewSchema", () => {
   it("accepts a ringing call", () => {
@@ -73,6 +73,11 @@ describe("call responses", () => {
     assert.equal(startCallResponseSchema.safeParse({ call, connection }).success, true);
     assert.equal(startCallResponseSchema.safeParse({ call }).success, false);
     assert.equal(callConnectionSchema.safeParse({ ...connection, token: "" }).success, false);
+  });
+
+  it("rejects a media server address in the connection", () => {
+    const addressed = { ...connection, url: "wss://chat.example.com/livekit" };
+    assert.equal(callConnectionSchema.safeParse(addressed).success, false);
   });
 
   it("parses the config and the live list", () => {

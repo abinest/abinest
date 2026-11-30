@@ -37,6 +37,20 @@ describe("AppConfigService.pluginsDir", () => {
   });
 });
 
+describe("AppConfigService.panelDir", () => {
+  const apiRoot = join(__dirname, "../..");
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("is public under the api package root, whatever the working directory", () => {
+    jest.spyOn(process, "cwd").mockReturnValue(join(apiRoot, "../.."));
+
+    expect(configWith({}).panelDir).toBe(join(apiRoot, "public"));
+  });
+});
+
 describe("AppConfigService.pluginsWatch", () => {
   it("defaults to true in development", () => {
     expect(configWith({ NODE_ENV: "development" }).pluginsWatch).toBe(true);
@@ -127,10 +141,15 @@ describe("AppConfigService voice calls", () => {
     expect(() => config.liveKit).toThrow(/Voice calls is disabled/);
   });
 
+  it("stays disabled with only a leftover LIVEKIT_PUBLIC_URL", () => {
+    const leftover = { LIVEKIT_PUBLIC_URL: "wss://chat.example.com/livekit" };
+
+    expect(configWith(leftover as Partial<Record<keyof Env, unknown>>).callsEnabled).toBe(false);
+  });
+
   it("exposes the LiveKit config when enabled", () => {
     const config = configWith({
       LIVEKIT_URL: "http://livekit:7880",
-      LIVEKIT_PUBLIC_URL: "wss://chat.example.com/livekit",
       LIVEKIT_API_KEY: "key",
       LIVEKIT_API_SECRET: "secret",
     });
@@ -138,7 +157,6 @@ describe("AppConfigService voice calls", () => {
     expect(config.callsEnabled).toBe(true);
     expect(config.liveKit).toEqual({
       url: "http://livekit:7880",
-      publicUrl: "wss://chat.example.com/livekit",
       apiKey: "key",
       apiSecret: "secret",
     });

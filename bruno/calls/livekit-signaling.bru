@@ -1,0 +1,23 @@
+meta {
+  name: LiveKit signaling check
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{appUrl}}/livekit/rtc/validate?access_token={{liveKitToken}}
+  body: none
+  auth: none
+}
+
+docs {
+  Proxied to LiveKit by the API, outside `/api/v1`. It needs no session: LiveKit authorizes the
+  token. Set `liveKitToken` to `connection.token` from a start or accept response. Only paths under
+  `/livekit/rtc` are forwarded; WebSocket upgrades use the same paths.
+}
+
+tests {
+  test("returns LiveKit's answer for a valid join token", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

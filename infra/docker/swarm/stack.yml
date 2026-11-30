@@ -1,4 +1,4 @@
-# Docker Swarm stack — application services only.
+# Docker Swarm stack — application services only. The api service also serves the panel, on 3000.
 # Postgres / Redis / MinIO / mail live in a separate infra stack; attach via EXTERNAL_NETWORK.
 #
 # Usage (`docker stack` reads the shell environment, not .env, so load the file first; quote any
@@ -7,14 +7,15 @@
 #   set -a; . infra/docker/swarm/.env; set +a
 #   docker stack deploy -c infra/docker/swarm/stack.yml abinest
 #
-# Voice calls need all four LIVEKIT_* vars. LIVEKIT_URL is http://livekit:7880, and
-# LIVEKIT_PUBLIC_URL is the address browsers use, <panel origin>/livekit with ws or wss. Open
-# TCP 7881 and UDP 7882 on the firewall of the node that runs livekit: call audio goes straight
-# to it. The ports bypass the routing mesh, so keep it on one node (LIVEKIT_NODE_CONSTRAINT).
+# Voice calls need all three LIVEKIT_* vars. LIVEKIT_URL is http://livekit:7880. Browsers reach
+# LiveKit's signaling through the application under /livekit, so it needs no address of its own.
+# Open TCP 7881 and UDP 7882 on the firewall of the node that runs livekit: call audio goes
+# straight to it. The ports bypass the routing mesh, so keep it on one node
+# (LIVEKIT_NODE_CONSTRAINT).
 # Without calls, leave the vars unset and delete the `livekit` service and the `configs` block:
 # livekit exits without keys, so Swarm retries it and leaves it down. The api is not affected.
 #
-# Images must already be built/pushed (see infra/docker/{api,panel}/Dockerfile).
+# The image must already be built/pushed (see infra/docker/api/Dockerfile).
 
 x-deploy-defaults: &deploy_defaults
   restart_policy:
@@ -33,7 +34,7 @@ x-deploy-defaults: &deploy_defaults
 
 services:
   api:
-    image: ${API_IMAGE:-abinest-api:latest}
+    image: ${ABINEST_IMAGE:-abinest:latest}
     networks:
       - infra
     ports:
@@ -64,9 +65,8 @@ services:
       REDIS_URL: ${REDIS_URL:-}
       NOTIFICATION_QUEUE_NAME: ${NOTIFICATION_QUEUE_NAME:-notifications}
       NOTIFICATION_SMS_ENABLED: ${NOTIFICATION_SMS_ENABLED:-false}
-      # Voice calls. All four empty: calls are off. A partial set stops the API from booting.
+      # Voice calls. All three empty: calls are off. A partial set stops the API from booting.
       LIVEKIT_URL: ${LIVEKIT_URL:-}
-      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       # Keep false while replicas=1. If you scale api, set true and migrate out-of-band.
@@ -86,29 +86,7 @@ services:
           cpus: "1.0"
           memory: 512M
 
-  panel:
-    image: ${PANEL_IMAGE:-abinest-panel:latest}
-    networks:
-      - infra
-    ports:
-      - target: 8080
-        published: 8080
-        protocol: tcp
-        mode: ingress
-    environment:
-      # Browser calls same-origin /api/v1; nginx proxies /api → API_PROXY_TARGET.
-      API_BASE_URL: ${PANEL_API_BASE_URL:-/api/v1}
-      API_PROXY_TARGET: ${PANEL_API_PROXY_TARGET:-http://api:3000}
-      APP_ENV: ${APP_ENV:-production}
-    deploy:
-      <<: *deploy_defaults
-      replicas: 1
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 128M
-
-  # Signaling (7880) is reached over the overlay network through the panel's /livekit/ proxy, and
+  # Signaling (7880) is reached over the overlay network through the api's /livekit/ proxy, and
   # its webhooks go to `api` on that network.
   livekit:
     image: ${LIVEKIT_IMAGE:-livekit/livekit-server:v1.13.11}
@@ -152,8 +130,8 @@ volumes:
   api-data:
 
 networks:
-  # Pre-existing overlay network shared with Postgres. Both services join it so the panel can
-  # reach `api` by service name.
+  # Pre-existing overlay network shared with Postgres. Both services join it so that `api` and
+  # `livekit` reach each other by service name.
   infra:
     external: true
     name: ${EXTERNAL_NETWORK:-dokploy-network}

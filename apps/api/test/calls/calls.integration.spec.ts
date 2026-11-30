@@ -38,7 +38,6 @@ describeDb("calls PostgreSQL flows", () => {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const liveKit = {
     url: "http://livekit:7880",
-    publicUrl: "wss://chat.example.com/livekit",
     apiKey: "integration-key",
     apiSecret: "s".repeat(32),
   };

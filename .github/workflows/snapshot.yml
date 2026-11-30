@@ -11,7 +11,7 @@ on:
         default: snapshot
         type: string
       publish_images:
-        description: "Also build and push api/panel Docker images"
+        description: "Also build and push the abinest Docker image"
         required: false
         default: false
         type: boolean
@@ -100,22 +100,13 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   build-and-push-images:
-    name: Build and push ${{ matrix.service }} snapshot
+    name: Build and push abinest snapshot
     if: ${{ inputs.publish_images }}
     needs: publish-packages
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Same approval gate as release.yml.
     environment: docker-release
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - service: api
-            dockerfile: infra/docker/api/Dockerfile
-          - service: panel
-            dockerfile: infra/docker/panel/Dockerfile
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -134,9 +125,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          # Separate `-snapshot` packages keep snapshots out of the release images,
-          # so release.yml can delete every version of them without filtering.
-          images: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.service }}-snapshot
+          # A separate `-snapshot` package keeps snapshots out of the release image,
+          # so cleanup-snapshots.yml can delete every version of it without filtering.
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-snapshot
           # `latest` must never point at a snapshot.
           flavor: |
             latest=false
@@ -148,9 +139,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: infra/docker/api/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          cache-from: type=gha,scope=abinest
+          cache-to: type=gha,mode=max,scope=abinest

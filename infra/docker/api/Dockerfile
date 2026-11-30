@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7
 
-# Production image for @abinest/api (NestJS).
+# Production image of abinest: the api, which also serves the panel.
 # Build from the monorepo root:
-#   docker build -f infra/docker/api/Dockerfile -t abinest-api .
+#   docker build -f infra/docker/api/Dockerfile -t abinest .
 #
 # Skip boot-time migrations:
 #   docker run -e skip_migration=true ...
@@ -42,7 +42,7 @@ WORKDIR /app
 
 COPY . .
 
-RUN turbo prune @abinest/api --docker
+RUN turbo prune @abinest/api @abinest/panel --docker
 
 # Install, then overlay source (cache-friendly order).
 WORKDIR /app/out/json
@@ -53,7 +53,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   && cp -a /app/out/full/. /app/out/json/
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm turbo run build --filter=@abinest/api...
+    pnpm turbo run build --filter=@abinest/api... --filter=@abinest/panel...
 
 # Self-contained production package (includes prisma CLI for migrate-on-boot).
 RUN pnpm --filter=@abinest/api deploy --prod --legacy /prod/api
@@ -76,6 +76,8 @@ ENV NODE_ENV=production \
     PATH="/app/node_modules/.bin:$PATH"
 
 COPY --from=builder --chown=nestjs:nodejs /prod/api ./
+# The api serves the panel from this directory (AppConfigService.panelDir).
+COPY --from=builder --chown=nestjs:nodejs /app/out/json/apps/panel/dist ./public
 COPY --chmod=755 infra/docker/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 # Runtime data: registry-installed plugins live in /app/data/plugins (the default PLUGINS_DIR).

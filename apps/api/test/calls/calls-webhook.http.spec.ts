@@ -21,7 +21,7 @@ describe("LiveKit webhook HTTP", () => {
   const calls = { handleMediaEvent: jest.fn() };
   const config = {
     callsEnabled: true,
-    liveKit: { url: "http://livekit:7880", publicUrl: "ws://localhost", apiKey, apiSecret },
+    liveKit: { url: "http://livekit:7880", apiKey, apiSecret },
     isProduction: true,
     jwtAccessSecret: "x".repeat(32),
     corsOrigins: [],

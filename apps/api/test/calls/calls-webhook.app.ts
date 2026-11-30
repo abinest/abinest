@@ -14,7 +14,11 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { registerWebhookBodyParser } from "../../src/common/webhook-body-parser";
 import { AppConfigService } from "../../src/config/app-config.service";
 
-export async function createWebhookApp(calls: unknown, config: object): Promise<INestApplication> {
+export async function createWebhookApp(
+  calls: unknown,
+  config: object,
+  beforeParsers?: (app: NestExpressApplication) => void,
+): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
     controllers: [CallsWebhookController],
     providers: [
@@ -27,6 +31,7 @@ export async function createWebhookApp(calls: unknown, config: object): Promise<
     ],
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
+  beforeParsers?.(app);
   registerWebhookBodyParser(app);
   app.setGlobalPrefix("api");
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });

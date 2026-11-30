@@ -41,7 +41,12 @@ vi.mock("livekit-client", () => ({
   },
 }));
 
-const connection = { url: "wss://chat.example.com/livekit", token: "jwt" };
+const connection = { token: "jwt" };
+
+function openPageAt(url: string): void {
+  // happy-dom's own control for the page address; the DOM types do not know it.
+  (window as unknown as { happyDOM: { setURL(next: string): void } }).happyDOM.setURL(url);
+}
 
 function remote(identity: string, microphoneMuted?: boolean) {
   return {
@@ -91,10 +96,23 @@ describe("call media", () => {
     expect(Room).toHaveBeenCalledWith({ disconnectOnPageLeave: false });
   });
 
+  it.each([
+    ["https://chat.example.com/rooms/r1", "wss://chat.example.com/livekit"],
+    ["https://chat.example.com:8443/calls/c1?x=1", "wss://chat.example.com:8443/livekit"],
+    ["http://localhost:5173/", "ws://localhost:5173/livekit"],
+    ["http://192.168.1.20:3000/rooms/r1", "ws://192.168.1.20:3000/livekit"],
+  ])("connects a page at %s to %s", async (page, signaling) => {
+    openPageAt(page);
+
+    await connectCallMedia(connection, microphone, onDropped);
+
+    expect(livekit.room.connect).toHaveBeenCalledWith(signaling, connection.token);
+  });
+
   it("connects and publishes the granted microphone", async () => {
     await connectCallMedia(connection, microphone, onDropped);
 
-    expect(livekit.room.connect).toHaveBeenCalledWith(connection.url, connection.token);
+    expect(livekit.room.connect).toHaveBeenCalledWith(expect.any(String), connection.token);
     expect(livekit.room.localParticipant.publishTrack).toHaveBeenCalledWith(microphone.track, {
       source: "microphone",
     });

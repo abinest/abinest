@@ -62,6 +62,12 @@ export async function requestMicrophone(): Promise<CallMicrophone> {
   };
 }
 
+// The API proxies LiveKit signaling on the origin that served the panel.
+function signalingUrl(): string {
+  const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${window.location.host}/livekit`;
+}
+
 /** `onDropped` runs only when the connection ends without `disconnect` being called. */
 export async function connectCallMedia(
   connection: CallConnection,
@@ -174,7 +180,7 @@ export async function connectCallMedia(
   }
 
   try {
-    await room.connect(connection.url, connection.token);
+    await room.connect(signalingUrl(), connection.token);
     // Participants already in the room emit no ParticipantConnected.
     for (const participant of room.remoteParticipants.values()) {
       readMicrophoneMute(participant);

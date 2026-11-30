@@ -71,7 +71,6 @@ const emit = defineEmits<{ submit: [id: string] }>();
 ## Rules
 - No `console.log` and no floating promises (lint enforces this). Use inline type imports and the
   shared import ordering.
-- Runtime config comes from `/env.js` → `window.__ENV__` via `src/config/runtime-env.ts`
-  (Docker entrypoint injects it). Prefer same-origin `API_BASE_URL=/api/v1` — Vite (dev) and
-  nginx (Docker) proxy `/api` to the Nest API. Absolute URLs remain allowed. Never hardcode
-  secrets; never put secrets in `window.__ENV__`.
+- The panel has no runtime or build-time address settings. It calls `/api/v1`, `/socket.io` and
+  `/livekit` on the origin that served it, so never add a configurable base URL. The API serves
+  the build; in development Vite proxies those paths to the API. Never put secrets in the panel.

@@ -44,7 +44,7 @@ describe("IncomingCallDialog", () => {
     media.connectCallMedia.mockResolvedValue({ setMuted: vi.fn(), disconnect: vi.fn() });
     api.accept.mockResolvedValue({
       call: activeCall("in"),
-      connection: { url: "ws://x", token: "t" },
+      connection: { token: "t" },
     });
   });
 
