@@ -44,18 +44,18 @@
 
 ## 8. Integration verification
 
-- [ ] 8.1 Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` and verify they pass
-- [ ] 8.2 Start the built image with Compose and verify with `curl` and a WebSocket client: `/` returns the panel, `/api/v1` answers, an asset is `immutable` and Brotli encoded, an unknown API route is a `404` problem, an unknown upgrade path is `404`, and the realtime endpoint upgrades; repeat with the `calls` profile and verify `/livekit/rtc/validate` returns LiveKit's answer and `/livekit/twirp/livekit.RoomService/ListRooms` is `404`
-- [ ] 8.3 Search `apps/*/src`, `apps/panel/public`, `packages`, `infra`, `.github`, `.claude/rules`, `bruno`, the READMEs, `CONTRIBUTING.md` and `RELEASING.md`, and verify there is no remaining `nginx`, `env.js`, `__ENV__`, `LIVEKIT_PUBLIC_URL`, `PANEL_IMAGE`, `API_IMAGE`, `API_PROXY_TARGET` or `VITE_API_BASE_URL`
+- [x] 8.1 Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` and verify they pass
+- [x] 8.2 Start the built image with Compose and verify with `curl` and a WebSocket client: `/` returns the panel, `/api/v1` answers, an asset is `immutable` and Brotli encoded, an unknown API route is a `404` problem, an unknown upgrade path is `404`, and the realtime endpoint upgrades; repeat with the `calls` profile and verify `/livekit/rtc/validate` returns LiveKit's answer and `/livekit/twirp/livekit.RoomService/ListRooms` is `404`
+- [x] 8.3 Search `apps/*/src`, `apps/panel/public`, `packages`, `infra`, `.github`, `.claude/rules`, `bruno`, the READMEs, `CONTRIBUTING.md` and `RELEASING.md`, and verify there is no remaining `nginx`, `env.js`, `__ENV__`, `LIVEKIT_PUBLIC_URL`, `PANEL_IMAGE`, `API_IMAGE`, `API_PROXY_TARGET` or `VITE_API_BASE_URL`
 
 ## 9. Release notes
 
-- [ ] 9.1 Add `.changeset/serve-panel-from-api.md` for `@abinest/api`, `@abinest/panel` and `@abinest/contracts` with the breaking changes and the upgrade steps from the design's Migration Plan, noting that an API update can interrupt calls; verify `pnpm exec changeset status` accepts it
-- [ ] 9.2 Correct the unreleased `.changeset/voice-calls.md`: three LiveKit variables, signaling proxied by the API, and no panel image; verify it does not contradict the new changeset
+- [x] 9.1 Add `.changeset/serve-panel-from-api.md` for `@abinest/api`, `@abinest/panel` and `@abinest/contracts` with the breaking changes and the upgrade steps from the design's Migration Plan, noting that an API update can interrupt calls; verify `pnpm exec changeset status` accepts it
+- [x] 9.2 Correct the unreleased `.changeset/voice-calls.md`: three LiveKit variables, signaling proxied by the API, and no panel image; verify it does not contradict the new changeset
 
 ## 10. Documentation site
 
-- [ ] 10.1 In `abinest/docs`, update `index.md`, `guide/what-is-abinest.md`, `guide/architecture.md`, `self-hosting/requirements.md`, `self-hosting/docker-compose.md`, `self-hosting/docker-swarm.md`, `self-hosting/upgrading.md`, `self-hosting/first-admin.md` and `reference/environment-variables.md` for the single image, port `3000`, the upgrade steps and voice calls (three variables, the signaling proxy, media ports, TLS, an external load balancer's idle timeout and the missing TURN/TLS), and copy the Compose, Swarm, env example and `livekit.yaml` files into `public/self-hosting/`; verify the docs build passes and the copies match `infra/docker/`. If the repository is unavailable, list these pages in the pull request description
+- [x] 10.1 In `abinest/docs`, update `index.md`, `guide/what-is-abinest.md`, `guide/architecture.md`, `self-hosting/requirements.md`, `self-hosting/docker-compose.md`, `self-hosting/docker-swarm.md`, `self-hosting/upgrading.md`, `self-hosting/first-admin.md` and `reference/environment-variables.md` for the single image, port `3000`, the upgrade steps and voice calls (three variables, the signaling proxy, media ports, TLS, an external load balancer's idle timeout and the missing TURN/TLS), and copy the Compose, Swarm, env example and `livekit.yaml` files into `public/self-hosting/`; verify the docs build passes and the copies match `infra/docker/`. If the repository is unavailable, list these pages in the pull request description
 
 ## 11. Pull request
 
