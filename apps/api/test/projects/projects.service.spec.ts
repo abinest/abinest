@@ -96,7 +96,10 @@ describe("ProjectsService", () => {
         projectRow({ slug: args.data.slug, description: args.data.description }),
     );
 
-    const project = await service.create("user-1", { name: "İş Takibi", description: undefined });
+    const project = await service.create(
+      { userId: "user-1", role: "USER" },
+      { name: "İş Takibi", description: undefined },
+    );
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma.project.create).toHaveBeenCalledWith(
@@ -119,7 +122,7 @@ describe("ProjectsService", () => {
       projectRow({ slug: args.data.slug }),
     );
 
-    const project = await service.create("user-1", { name: "New" });
+    const project = await service.create({ userId: "user-1", role: "USER" }, { name: "New" });
 
     expect(project.slug).toBe("new-2");
   });
@@ -130,7 +133,7 @@ describe("ProjectsService", () => {
       projectRow({ slug: args.data.slug }),
     );
 
-    const project = await service.create("user-1", { name: "İş Takibi" });
+    const project = await service.create({ userId: "user-1", role: "USER" }, { name: "İş Takibi" });
 
     expect(project.slug).toBe("is-takibi-2");
   });
@@ -143,7 +146,7 @@ describe("ProjectsService", () => {
         projectRow({ slug: args.data.slug }),
       );
 
-    const project = await service.create("user-1", { name: "İş Takibi" });
+    const project = await service.create({ userId: "user-1", role: "USER" }, { name: "İş Takibi" });
 
     expect(project.slug).toBe("is-takibi-2");
     expect(prisma.project.create).toHaveBeenCalledTimes(2);

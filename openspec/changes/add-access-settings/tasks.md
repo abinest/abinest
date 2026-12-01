@@ -62,12 +62,12 @@
 
 ## 5. API project creation and public settings
 
-- [ ] 5.1 Pass the caller's platform role from `ProjectsController.create` to `ProjectsService.create`. Reject a non-admin with `PROJECT_CREATION_RESTRICTED` when `access.projectCreation` is `admins`. Verify HTTP tests cover:
+- [x] 5.1 Pass the caller's platform role from `ProjectsController.create` to `ProjectsService.create`. Reject a non-admin with `PROJECT_CREATION_RESTRICTED` when `access.projectCreation` is `admins`. Verify HTTP tests cover:
   - a `USER` rejected with no project created;
   - an `ADMIN` allowed;
   - the default `everyone`;
   - existing project admins can still edit their project and create join links.
-- [ ] 5.2 Return the three `access` fields from `SystemPublicService.read`, picked by name, and update the Bruno public settings and `access` patch requests. Verify HTTP tests cover:
+- [x] 5.2 Return the three `access` fields from `SystemPublicService.read`, picked by name, and update the Bruno public settings and `access` patch requests. Verify HTTP tests cover:
   - the fresh install body without a session;
   - an admin getting the same body;
   - `allowedEmailDomains` absent;

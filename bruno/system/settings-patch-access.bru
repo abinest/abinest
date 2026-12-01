@@ -1,0 +1,43 @@
+meta {
+  name: Patch Access Settings
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/system/settings/access
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "registration": "open",
+    "allowedEmailDomains": null,
+    "projectCreation": "everyone",
+    "maxJoinLinkDuration": "unlimited"
+  }
+}
+
+docs {
+  Admin only. `registration` is open, invitation or closed. `allowedEmailDomains` is null (every
+  domain) or 1 to 100 unique lowercase domains, such as ["acme.com"]; subdomains are not covered.
+  `projectCreation` is everyone or admins. `maxJoinLinkDuration` is unlimited, 30d, 7d, 1d or 1h
+  and also ends older links. Applies to the next request without a restart.
+}
+
+tests {
+  test("returns the resolved group", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({
+      registration: "open",
+      allowedEmailDomains: null,
+      projectCreation: "everyone",
+      maxJoinLinkDuration: "unlimited",
+    });
+  });
+}

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import {
+  type AuthUser,
   type CreateJoinTokenInput,
   type CreateProjectInput,
   ErrorCode,
@@ -71,7 +72,15 @@ export class ProjectsService {
     private readonly settings: SystemSettingsService,
   ) {}
 
-  async create(userId: string, input: CreateProjectInput): Promise<Project> {
+  async create(
+    { userId, role }: Pick<AuthUser, "userId" | "role">,
+    input: CreateProjectInput,
+  ): Promise<Project> {
+    if (this.settings.get("access").projectCreation === "admins" && role !== "ADMIN") {
+      throw new AppException(ErrorCode.PROJECT_CREATION_RESTRICTED, {
+        detail: "Only admins can create projects.",
+      });
+    }
     const reserved = new Set<string>();
 
     for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {

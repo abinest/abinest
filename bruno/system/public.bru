@@ -14,12 +14,19 @@ docs {
   No session needed. Returns only values that are safe to show to anyone. callsEnabled is true
   only when LiveKit is configured and the calls setting is on. uploadLimits holds the `files`
   settings; null means every file type is allowed, or no limit on attachments per message.
+  access holds the registration mode, who can create projects and the longest join link duration.
+  The allowed email domains are never returned here.
 }
 
 tests {
   test("returns only the public settings", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody()).to.have.keys(["appName", "callsEnabled", "uploadLimits"]);
+    expect(res.getBody()).to.have.keys(["appName", "callsEnabled", "uploadLimits", "access"]);
+    expect(res.getBody().access).to.have.all.keys(
+      "registration",
+      "projectCreation",
+      "maxJoinLinkDuration",
+    );
     expect(res.getBody().uploadLimits).to.have.all.keys(
       "maxByteSize",
       "allowedExtensions",
