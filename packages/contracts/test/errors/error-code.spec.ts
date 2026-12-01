@@ -33,6 +33,12 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.CALL_NOT_JOINED), 409);
   });
 
+  it("maps upload limit codes to 422", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.FILE_TOO_LARGE), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.FILE_TYPE_NOT_ALLOWED), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.TOO_MANY_ATTACHMENTS), 422);
+  });
+
   it("maps message token codes to 422", () => {
     assert.equal(defaultStatusForCode(ErrorCode.MENTION_INVALID), 422);
     assert.equal(defaultStatusForCode(ErrorCode.COMMAND_INVALID), 422);

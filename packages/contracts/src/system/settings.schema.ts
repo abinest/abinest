@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { UPLOAD_DEFAULT_MAX_BYTE_SIZE, uploadLimitsSchema } from "../files/upload.schema";
+
 const REGISTRY_REPO_PATTERN = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 
 /** Plaintext secrets are only ever written, never read back. */
@@ -123,6 +125,15 @@ export const SYSTEM_SETTINGS = {
     defaults: { logLevel: null },
     secrets: [],
   }),
+  files: defineGroup({
+    fields: uploadLimitsSchema,
+    defaults: {
+      maxByteSize: UPLOAD_DEFAULT_MAX_BYTE_SIZE,
+      allowedExtensions: null,
+      maxAttachments: null,
+    },
+    secrets: [],
+  }),
 } as const;
 
 type Registry = typeof SYSTEM_SETTINGS;
@@ -218,6 +229,7 @@ export const systemSettingsSchema = z
     updates: resolvedGroupSchema("updates"),
     calls: resolvedGroupSchema("calls"),
     diagnostics: resolvedGroupSchema("diagnostics"),
+    files: resolvedGroupSchema("files"),
   })
   .strict();
 
