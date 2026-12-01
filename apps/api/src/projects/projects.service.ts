@@ -4,7 +4,9 @@ import {
   type CreateJoinTokenInput,
   type CreateProjectInput,
   ErrorCode,
+  isJoinTokenDurationAllowed,
   type JoinToken,
+  type JoinTokenDuration,
   type JoinTokenList,
   type JoinTokenPreview,
   type Project,
@@ -24,8 +26,9 @@ import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { createWorkspaceParticipantsForMember } from "../rooms/room-unread";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
-import { expiresAtFor, joinTokenStatus } from "./join-token";
+import { effectiveExpiresAt, expiresAtFor, joinTokenStatus } from "./join-token";
 import { ProjectNotifier } from "./project-notifier";
 import { type ProjectRow, toJoinToken, toProject, toProjectMember } from "./projects.mapper";
 import { slugifyProjectName } from "./slug";
@@ -65,6 +68,7 @@ export class ProjectsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectNotifier: ProjectNotifier,
+    private readonly settings: SystemSettingsService,
   ) {}
 
   async create(userId: string, input: CreateProjectInput): Promise<Project> {
@@ -276,16 +280,23 @@ export class ProjectsService {
     input: CreateJoinTokenInput,
   ): Promise<JoinToken> {
     const project = await this.findForCaller(userId, slug, { requireAdmin: true });
+    const max = this.maxJoinLinkDuration();
+    if (!isJoinTokenDurationAllowed(input.duration, max)) {
+      throw new AppException(ErrorCode.JOIN_LINK_DURATION_NOT_ALLOWED, {
+        detail: "Join links cannot last that long.",
+      });
+    }
     const now = new Date();
     const row = await this.prisma.joinToken.create({
       data: {
+        createdAt: now,
         projectId: project.id,
         token: randomBytes(32).toString("base64url"),
         expiresAt: expiresAtFor(input.duration, now),
         createdById: userId,
       },
     });
-    return toJoinToken(row, joinTokenStatus(row, now));
+    return presentJoinToken(row, now, max);
   }
 
   async listJoinTokens(userId: string, slug: string): Promise<JoinTokenList> {
@@ -295,7 +306,8 @@ export class ProjectsService {
       where: { projectId: project.id, revokedAt: null },
       orderBy: { createdAt: "desc" },
     });
-    return { data: rows.map((row) => toJoinToken(row, joinTokenStatus(row, now))) };
+    const max = this.maxJoinLinkDuration();
+    return { data: rows.map((row) => presentJoinToken(row, now, max)) };
   }
 
   async revokeJoinToken(userId: string, slug: string, tokenId: string): Promise<JoinToken> {
@@ -307,7 +319,8 @@ export class ProjectsService {
     if (!row) {
       throw new AppException(ErrorCode.JOIN_TOKEN_NOT_FOUND, { detail: "Join token not found." });
     }
-    if (joinTokenStatus(row, now) !== "active") {
+    const max = this.maxJoinLinkDuration();
+    if (joinTokenStatus(row, now, max) !== "active") {
       throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
         detail: "Join token is not active.",
       });
@@ -316,7 +329,7 @@ export class ProjectsService {
       where: { id: row.id },
       data: { revokedAt: now },
     });
-    return toJoinToken(updated, "revoked");
+    return presentJoinToken(updated, now, max);
   }
 
   async previewJoinToken(token: string): Promise<JoinTokenPreview> {
@@ -326,6 +339,7 @@ export class ProjectsService {
 
   async acceptJoinToken(userId: string, token: string): Promise<Project> {
     const now = new Date();
+    const max = this.maxJoinLinkDuration();
     const accepted = await this.prisma.$transaction(async (tx) => {
       const row = await tx.joinToken.findUnique({
         where: { token },
@@ -334,7 +348,7 @@ export class ProjectsService {
       if (!row) {
         throw new AppException(ErrorCode.JOIN_TOKEN_NOT_FOUND, { detail: "Join token not found." });
       }
-      if (joinTokenStatus(row, now) !== "active") {
+      if (joinTokenStatus(row, now, max) !== "active") {
         throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
           detail: "Join token is not active.",
         });
@@ -415,6 +429,10 @@ export class ProjectsService {
     }
   }
 
+  private maxJoinLinkDuration(): JoinTokenDuration {
+    return this.settings.get("access").maxJoinLinkDuration;
+  }
+
   private async findActiveToken(token: string) {
     const now = new Date();
     const row = await this.prisma.joinToken.findUnique({
@@ -424,7 +442,7 @@ export class ProjectsService {
     if (!row) {
       throw new AppException(ErrorCode.JOIN_TOKEN_NOT_FOUND, { detail: "Join token not found." });
     }
-    if (joinTokenStatus(row, now) !== "active") {
+    if (joinTokenStatus(row, now, this.maxJoinLinkDuration()) !== "active") {
       throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
         detail: "Join token is not active.",
       });
@@ -494,6 +512,14 @@ export class ProjectsService {
     reserved.add(slug);
     return slug;
   }
+}
+
+function presentJoinToken(
+  row: Parameters<typeof toJoinToken>[0] & { revokedAt: Date | null },
+  now: Date,
+  max: JoinTokenDuration,
+): JoinToken {
+  return toJoinToken(row, effectiveExpiresAt(row, max), joinTokenStatus(row, now, max));
 }
 
 function toOrderBy(

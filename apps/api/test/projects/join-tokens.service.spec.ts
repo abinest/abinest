@@ -4,6 +4,7 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { type ProjectNotifier } from "../../src/projects/project-notifier";
 import { ProjectsService } from "../../src/projects/projects.service";
+import { fakeAccessSettings } from "../system-settings/access-settings.fake";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -68,7 +69,11 @@ describe("ProjectsService join tokens", () => {
   };
   const memberJoined = jest.fn();
   const projectNotifier = { memberJoined } as unknown as ProjectNotifier;
-  const service = new ProjectsService(prisma as unknown as PrismaService, projectNotifier);
+  const service = new ProjectsService(
+    prisma as unknown as PrismaService,
+    projectNotifier,
+    fakeAccessSettings(),
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();

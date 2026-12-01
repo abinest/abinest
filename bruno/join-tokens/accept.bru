@@ -15,6 +15,10 @@ headers {
 }
 
 
+docs {
+  A link older than `access.maxJoinLinkDuration` answers 409 `JOIN_TOKEN_INACTIVE`.
+}
+
 tests {
   test("accepts a join token and returns the project", function () {
     expect(res.getStatus()).to.equal(201);

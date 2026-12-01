@@ -11,6 +11,10 @@ get {
 }
 
 
+docs {
+  `expiresAt` and `status` follow `access.maxJoinLinkDuration`: a link ends at its own expiry or at its creation time plus the limit, whichever comes first.
+}
+
 tests {
   test("lists join tokens including the raw token", function () {
     expect(res.getStatus()).to.equal(200);

@@ -27,7 +27,7 @@
 
 ## 3. API join link limit
 
-- [ ] 3.1 In `join-token.ts`:
+- [x] 3.1 In `join-token.ts`:
   - build `expiresAtFor` on `JOIN_TOKEN_DURATION_MS`;
   - add `effectiveExpiresAt`;
   - make `joinTokenStatus` take the limit.
@@ -40,7 +40,7 @@
   - a revoked token stays revoked;
   - revoking a token the limit expired gives `JOIN_TOKEN_INACTIVE`;
   - no `join_tokens` row changes when the limit changes.
-- [ ] 3.2 Reject a create whose duration is longer than `access.maxJoinLinkDuration` with `JOIN_LINK_DURATION_NOT_ALLOWED`, and update the Bruno join token requests. Verify HTTP tests cover `30d` and `unlimited` rejected under `7d`, `7d` accepted, and `unlimited` accepted by default.
+- [x] 3.2 Reject a create whose duration is longer than `access.maxJoinLinkDuration` with `JOIN_LINK_DURATION_NOT_ALLOWED`, and update the Bruno join token requests. Verify HTTP tests cover `30d` and `unlimited` rejected under `7d`, `7d` accepted, and `unlimited` accepted by default.
 
 ## 4. API registration
 
