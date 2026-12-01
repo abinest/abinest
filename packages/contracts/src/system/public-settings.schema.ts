@@ -11,6 +11,9 @@ export const publicSettingsSchema = z
     /** Effective value: LiveKit is configured and the `calls` setting is on. */
     callsEnabled: z.boolean(),
     uploadLimits: uploadLimitsSchema,
+    access: SYSTEM_SETTINGS.access.fields
+      .pick({ registration: true, projectCreation: true, maxJoinLinkDuration: true })
+      .strict(),
   })
   .strict();
 

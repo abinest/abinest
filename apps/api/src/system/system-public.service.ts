@@ -15,10 +15,12 @@ export class SystemPublicService {
   read(): PublicSettings {
     // Never spread a settings group here: a field added to it later would become public.
     const { maxByteSize, allowedExtensions, maxAttachments } = this.settings.get("files");
+    const { registration, projectCreation, maxJoinLinkDuration } = this.settings.get("access");
     return {
       appName: this.settings.get("general").appName,
       callsEnabled: areCallsEnabled(this.config, this.settings),
       uploadLimits: { maxByteSize, allowedExtensions, maxAttachments },
+      access: { registration, projectCreation, maxJoinLinkDuration },
     };
   }
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { UPLOAD_DEFAULT_MAX_BYTE_SIZE, uploadLimitsSchema } from "../files/upload.schema";
+import { joinTokenDurationSchema } from "../projects/join-token.schema";
 
 const REGISTRY_REPO_PATTERN = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 
@@ -10,6 +11,21 @@ const secretInputSchema = z.string().min(1).max(4096);
 export const settingLogLevelSchema = z.enum(["fatal", "error", "warn", "info", "debug", "trace"]);
 
 export type SettingLogLevel = z.infer<typeof settingLogLevelSchema>;
+
+export const registrationModeSchema = z.enum(["open", "invitation", "closed"]);
+
+export type RegistrationMode = z.infer<typeof registrationModeSchema>;
+
+export const projectCreationModeSchema = z.enum(["everyone", "admins"]);
+
+export type ProjectCreationMode = z.infer<typeof projectCreationModeSchema>;
+
+export const MAX_ALLOWED_EMAIL_DOMAINS = 100;
+
+export const allowedEmailDomainSchema = z
+  .string()
+  .max(253)
+  .regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/);
 
 export const secretStateSchema = z
   .object({ state: z.enum(["unset", "set", "unreadable"]) })
@@ -134,6 +150,31 @@ export const SYSTEM_SETTINGS = {
     },
     secrets: [],
   }),
+  access: defineGroup({
+    fields: z
+      .object({
+        registration: registrationModeSchema,
+        /** `null` allows every domain. */
+        allowedEmailDomains: z
+          .array(allowedEmailDomainSchema)
+          .min(1)
+          .max(MAX_ALLOWED_EMAIL_DOMAINS)
+          .refine((entries) => new Set(entries).size === entries.length, {
+            message: "domains must be unique",
+          })
+          .nullable(),
+        projectCreation: projectCreationModeSchema,
+        maxJoinLinkDuration: joinTokenDurationSchema,
+      })
+      .strict(),
+    defaults: {
+      registration: "open",
+      allowedEmailDomains: null,
+      projectCreation: "everyone",
+      maxJoinLinkDuration: "unlimited",
+    },
+    secrets: [],
+  }),
 } as const;
 
 type Registry = typeof SYSTEM_SETTINGS;
@@ -230,6 +271,7 @@ export const systemSettingsSchema = z
     calls: resolvedGroupSchema("calls"),
     diagnostics: resolvedGroupSchema("diagnostics"),
     files: resolvedGroupSchema("files"),
+    access: resolvedGroupSchema("access"),
   })
   .strict();
 

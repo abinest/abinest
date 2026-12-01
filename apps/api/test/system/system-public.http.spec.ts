@@ -30,7 +30,12 @@ const DEFAULT_LIMITS = {
   allowedExtensions: null,
   maxAttachments: null,
 };
-const DEFAULT_PUBLIC = { appName: "abinest", callsEnabled: false, uploadLimits: DEFAULT_LIMITS };
+const DEFAULT_PUBLIC = {
+  appName: "abinest",
+  callsEnabled: false,
+  uploadLimits: DEFAULT_LIMITS,
+  access: { registration: "open", projectCreation: "everyone", maxJoinLinkDuration: "unlimited" },
+};
 
 describe("public settings HTTP", () => {
   let app: INestApplication;

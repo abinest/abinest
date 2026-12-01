@@ -33,6 +33,14 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.CALL_NOT_JOINED), 409);
   });
 
+  it("maps access rule codes to their statuses", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.REGISTRATION_CLOSED), 403);
+    assert.equal(defaultStatusForCode(ErrorCode.REGISTRATION_INVITE_REQUIRED), 403);
+    assert.equal(defaultStatusForCode(ErrorCode.EMAIL_DOMAIN_NOT_ALLOWED), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.PROJECT_CREATION_RESTRICTED), 403);
+    assert.equal(defaultStatusForCode(ErrorCode.JOIN_LINK_DURATION_NOT_ALLOWED), 422);
+  });
+
   it("maps upload limit codes to 422", () => {
     assert.equal(defaultStatusForCode(ErrorCode.FILE_TOO_LARGE), 422);
     assert.equal(defaultStatusForCode(ErrorCode.FILE_TYPE_NOT_ALLOWED), 422);
