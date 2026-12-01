@@ -62,7 +62,7 @@ flowchart TD
   C --> H["file response headers:<br/>nosniff, inline for 4 image types,<br/>text/plain for HTML and script"]
   S -. "files.maxAttachments" .-> MC["message create"]
   MC -- "too many fileIds" --> E4["422 TOO_MANY_ATTACHMENTS"]
-  S --> G["GET /files/limits"] --> PN["panel: pick check and send check"]
+  S --> G["GET /system/public<br/>uploadLimits"] --> PN["panel: pick check and send check"]
   P --> PN
 ```
 
@@ -83,9 +83,9 @@ Presets keep matching the declared MIME type, as the avatar upload does today. T
 
 All content routes use one `@ServeFile()` decorator: the handler returns the stored file's data, and the decorator's interceptor builds the headers and the stream. The handler's return type is checked. Calling a header helper in each controller was rejected because it repeats the same response code in four places. The decorator sets `nosniff`, the disposition from `INLINE_MIME_TYPES` (shared with the panel preview check) and the `text/plain` override for HTML, XHTML, JavaScript and ECMAScript types. It works from the stored type at response time, so no row needs rewriting. SVG and XML keep their type and are downloaded.
 
-### Limits endpoint
+### Limits in the public settings
 
-`GET /files/limits` is declared before `GET /files/:id` in `FilesController`, otherwise `:id` captures it. Generated file ids cannot equal `limits`. It is separate from `GET /system/public`, where every field is readable without a session. It copies the three fields one by one instead of spreading the settings group.
+`GET /system/public` returns the three limits as a nested `uploadLimits` object that reuses the contracts' upload limits schema. The panel already reads and refreshes this response. The service copies the three fields one by one instead of spreading the settings group, so a field added to the group later does not become public. As a result the limits, including the extension list, are readable without a session; they hold no secret. A separate signed-in route, `GET /files/limits`, was rejected: it adds a second endpoint and query for the same kind of data.
 
 ### Attachment limit
 
@@ -93,7 +93,7 @@ All content routes use one `@ServeFile()` decorator: the handler returns the sto
 
 ### Panel
 
-A limits query refetches on window focus. The composers check on pick with the cached value, and `createPendingFiles` receives a fresh read before it uploads anything. A failed read never blocks: the API decides. A limit error from the API also invalidates the query. `localIssue` returns which rule broke, and the message names the limit.
+The limits come from the public settings query, which refetches on window focus. The composers check on pick with the cached value, and `createPendingFiles` receives a fresh read before it uploads anything. A failed read never blocks: the API decides. A limit error from the API also invalidates the query. `localIssue` returns which rule broke, and the message names the limit.
 
 Attachment chips label a type the panel has no name for with the uppercased file extension, and `FILE` when there is none.
 

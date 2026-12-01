@@ -17,7 +17,9 @@ import { MessagesController } from "../../src/messages/messages.controller";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { STORAGE_SERVICE } from "../../src/storage/storage.constants";
+import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
 import { UsersAvatarController } from "../../src/users/users-avatar.controller";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -87,6 +89,7 @@ describe("stored byte responses", () => {
         { provide: MessagesService, useValue: {} },
         { provide: SessionService, useValue: {} },
         { provide: ImageProcessService, useValue: {} },
+        { provide: SystemSettingsService, useValue: fakeFilesSettings() },
         FilesService,
         MessageFilesService,
         AuthService,

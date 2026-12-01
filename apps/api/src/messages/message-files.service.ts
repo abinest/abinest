@@ -10,6 +10,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { departureOf, loadReadableRoom } from "../rooms/room-access";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 export interface StoredFileRef {
   id: string;
@@ -33,6 +34,7 @@ export class MessageFilesService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
+    private readonly settings: SystemSettingsService,
   ) {}
 
   prepareFileIds(fileIds: string[] | undefined): string[] {
@@ -43,6 +45,12 @@ export class MessageFilesService {
     if (new Set(ids).size !== ids.length) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "Duplicate file ids.",
+      });
+    }
+    const { maxAttachments } = this.settings.get("files");
+    if (maxAttachments !== null && ids.length > maxAttachments) {
+      throw new AppException(ErrorCode.TOO_MANY_ATTACHMENTS, {
+        detail: "Too many attachments.",
       });
     }
     return ids;

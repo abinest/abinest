@@ -6,6 +6,7 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -48,6 +49,7 @@ describe("MessageFilesService content", () => {
   const service = new MessageFilesService(
     prisma as unknown as PrismaService,
     storage as unknown as StorageService,
+    fakeFilesSettings(),
   );
 
   beforeEach(() => {

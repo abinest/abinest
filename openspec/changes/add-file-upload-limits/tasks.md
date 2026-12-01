@@ -19,14 +19,14 @@
 - [x] 4.1 Add `mime-types` and its types to the API with pnpm, and store the MIME type derived from the full original file name, falling back to `application/octet-stream`; verify tests cover a spoofed declared type, an unknown extension, no extension and a name longer than 255 characters
 - [x] 4.2 Add one helper for file response headers (`nosniff`, `inline` only for `INLINE_MIME_TYPES`, `text/plain` for HTML, XHTML, JavaScript and ECMAScript) and use it for file content, message attachment content and both avatar read routes; verify tests cover PNG, SVG, HTML, JavaScript and PDF, that metadata keeps the stored type, and that every content route sends `nosniff`
 
-## 5. API attachment limit and limits endpoint
+## 5. API attachment limit and public limits
 
-- [ ] 5.1 Enforce `files.maxAttachments` in `MessageFilesService.prepareFileIds` with `TOO_MANY_ATTACHMENTS`; verify tests cover chat, announcement root and announcement reply, a count at the limit, and no limit by default, with nothing persisted on rejection
-- [ ] 5.2 Add `GET /files/limits`, declared before `:id`, returning exactly the three fields, plus Bruno requests for it and for patching the `files` group; verify HTTP tests cover the defaults as a `USER`, `401` without a session, a changed setting on the next read, and that `GET /system/public` is unchanged
+- [x] 5.1 Enforce `files.maxAttachments` in `MessageFilesService.prepareFileIds` with `TOO_MANY_ATTACHMENTS`; verify tests cover chat, announcement root and announcement reply, a count at the limit, and no limit by default, with nothing persisted on rejection
+- [x] 5.2 Add `uploadLimits` with exactly the three fields to the public settings schema and `GET /system/public`, and add or update the Bruno requests for it and for patching the `files` group; verify contracts tests reject a body without it and HTTP tests cover the defaults without a session and changed and cleared settings on the next read
 
 ## 6. Panel upload checks
 
-- [ ] 6.1 Add the limits API call and query, make `localFileIssue` and the file picker `accept` follow the limits, and make pending files check type, size and count on add and again on a fresh read before uploading, without blocking when the limits are unknown; show a message that names the broken rule in the compact, thread and reply composers (`en`/`tr`) and refresh the limits after a limit error from the API; verify panel tests cover each rule, a partly accepted selection, a limit lowered before send that uploads nothing and keeps the files, and a failed limits read
+- [ ] 6.1 Read the limits from the public settings query, make `localFileIssue` and the file picker `accept` follow the limits, and make pending files check type, size and count on add and again on a fresh read before uploading, without blocking when the limits are unknown; show a message that names the broken rule in the compact, thread and reply composers (`en`/`tr`) and refresh the public settings after a limit error from the API; verify panel tests cover each rule, a partly accepted selection, a limit lowered before send that uploads nothing and keeps the files, and a failed public settings read
 - [ ] 6.2 Use `UPLOAD_PRESETS.image` for the avatar picker and its type check with translated type and size errors, and label attachment types without a known name by uppercased extension or `FILE`; verify panel tests cover the labels and the preset checks
 
 ## 7. Panel Files tab
@@ -39,8 +39,8 @@
 
 ## 9. Docs and release notes
 
-- [ ] 9.1 Update `abinest/docs`: `guide/concepts.md` (attachments: any type by default, 10 MiB default, what is shown inline, the count limit), `self-hosting/system-settings.md` (the Files tab and its settings; the allowlist is not malware protection), `self-hosting/requirements.md`, `self-hosting/docker-compose.md` and `self-hosting/docker-swarm.md` (a reverse proxy must allow request bodies a little over the configured size, up to 50 MiB, and what large uploads cost in memory) and `self-hosting/upgrading.md` (every file type is accepted after the upgrade). If the docs repository is not available, list these pages in the PR description; verify the docs build passes when edited
-- [ ] 9.2 Add a changeset in `.changeset/` for contracts, API and panel that states the breaking change in accepted file types, the new settings, endpoint and error codes, the removed contract exports and the oversize status fix; verify `pnpm exec changeset status` lists it
+- [ ] 9.1 Update `abinest/docs`: `guide/concepts.md` (attachments: any type by default, 10 MiB default, what is shown inline, the count limit), `self-hosting/system-settings.md` (the Files tab and its settings; the public settings now include the upload limits; the allowlist is not malware protection), `self-hosting/requirements.md`, `self-hosting/docker-compose.md` and `self-hosting/docker-swarm.md` (a reverse proxy must allow request bodies a little over the configured size, up to 50 MiB, and what large uploads cost in memory) and `self-hosting/upgrading.md` (every file type is accepted after the upgrade). If the docs repository is not available, list these pages in the PR description; verify the docs build passes when edited
+- [ ] 9.2 Add a changeset in `.changeset/` for contracts, API and panel that states the breaking change in accepted file types, the new settings, the new public settings field and error codes, the removed contract exports and the oversize status fix; verify `pnpm exec changeset status` lists it
 
 ## 10. Pull request
 

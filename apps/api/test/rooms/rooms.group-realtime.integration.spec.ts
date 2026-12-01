@@ -15,6 +15,7 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -148,9 +149,13 @@ describeDb("group chat realtime delivery", () => {
     await new Promise<void>((done) => httpServer.listen(0, "127.0.0.1", done));
     port = (httpServer.address() as AddressInfo).port;
 
-    const messageFiles = new MessageFilesService(prisma, {
-      deleteObjects: () => Promise.resolve(),
-    } as unknown as StorageService);
+    const messageFiles = new MessageFilesService(
+      prisma,
+      {
+        deleteObjects: () => Promise.resolve(),
+      } as unknown as StorageService,
+      fakeFilesSettings(),
+    );
     rooms = new RoomsService(prisma, publisher, messageFiles);
     messages = new MessagesService(
       prisma,

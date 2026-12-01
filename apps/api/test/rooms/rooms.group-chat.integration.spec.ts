@@ -25,6 +25,7 @@ import { RoomsGateway } from "../../src/realtime/rooms.gateway";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { SearchService } from "../../src/search/search.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -114,7 +115,11 @@ describeDb("group chat PostgreSQL flows", () => {
   beforeAll(async () => {
     prisma = new PrismaService({ databaseUrl } as AppConfigService);
     await prisma.$connect();
-    const messageFiles = new MessageFilesService(prisma, storage as unknown as StorageService);
+    const messageFiles = new MessageFilesService(
+      prisma,
+      storage as unknown as StorageService,
+      fakeFilesSettings(),
+    );
     files = messageFiles;
     rooms = new RoomsService(prisma, realtime as unknown as RealtimePublisher, messageFiles);
     messages = new MessagesService(

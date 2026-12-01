@@ -14,7 +14,7 @@ The maximum upload size and the allowed file types are fixed in `@abinest/contra
 - An attachment's stored MIME type comes from its file extension. The type the client declares is ignored on `POST /files`.
 - Every file response sends `nosniff`. Only JPEG, PNG, GIF and WebP are served `inline`; HTML and JavaScript are served with a harmless `Content-Type`.
 - Upload routes use one decorator. By default it applies the admin settings. A preset replaces them with fixed rules; the only preset is `image`, used by the avatar upload. Avatar limits do not change.
-- A signed-in endpoint, `GET /files/limits`, returns the three limits. The panel validates with them and with the shared presets, and says which limit was broken.
+- The public settings, `GET /system/public`, also return the three limits as `uploadLimits`, so they can be read without a session. The panel validates with them and with the shared presets, and says which limit was broken.
 - New error codes `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED` and `TOO_MANY_ATTACHMENTS`, all with status `422`. This also fixes a bug: an oversize upload is currently answered with `413`, not the documented `422`, because Nest converts the multer error before the API's exception filter sees it.
 - The admin settings page gains a Files tab. New text ships in English and Turkish.
 - Lowering or tightening a limit never removes or hides existing files or messages.
@@ -32,7 +32,7 @@ Out of scope:
 
 ### New Capabilities
 
-- `upload-policy`: the rules an upload and a message must satisfy, the upload presets, the signed-in limits endpoint and how the panel validates against them.
+- `upload-policy`: the rules an upload and a message must satisfy, the upload presets, how clients learn the limits and how the panel validates against them.
 
 ### Modified Capabilities
 
@@ -40,6 +40,7 @@ Out of scope:
 - `message-attachments`: message create enforces the attachment limit, the `inline` rule narrows to four image types, and the composer requirement matches upload on send.
 - `user-profile`: avatar upload rejections use the new error codes.
 - `system-settings`: the closed group set gains `files`.
+- `public-settings`: the public response gains `uploadLimits`.
 - `panel-system-settings`: a Files tab.
 
 ## Impact

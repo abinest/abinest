@@ -70,16 +70,12 @@ A route that uses a preset MUST apply only the preset's size and declared MIME t
 - **WHEN** a caller uploads `application/pdf` to a route with the `image` preset
 - **THEN** the system responds with `422` and `FILE_TYPE_NOT_ALLOWED`
 
-### Requirement: Signed-in callers read the upload limits
-`GET /files/limits` MUST require a valid session and MUST return `200` with exactly `{ "maxByteSize": number, "allowedExtensions": string[] | null, "maxAttachments": number | null }`, the resolved `files` settings. A successful settings write MUST be reflected without a restart. These values MUST NOT be added to `GET /system/public`.
+### Requirement: Clients learn the limits from the public settings
+The resolved `files` settings MUST be published as `uploadLimits` in the public settings, as the public-settings capability defines. The API MUST NOT add a separate route for them.
 
-#### Scenario: Defaults
-- **WHEN** a signed-in `USER` requests the limits on a fresh install
-- **THEN** the response is `{ "maxByteSize": 10485760, "allowedExtensions": null, "maxAttachments": null }`
-
-#### Scenario: No session
-- **WHEN** a caller without a session requests the limits
-- **THEN** the system responds with `401`
+#### Scenario: Before signing in
+- **WHEN** a caller without a session reads the public settings on a fresh install
+- **THEN** `uploadLimits` is `{ "maxByteSize": 10485760, "allowedExtensions": null, "maxAttachments": null }`
 
 ### Requirement: The panel checks attachments early
 The composers MUST check each chosen, pasted or dropped file against the current limits. A file that breaks a rule MUST NOT enter the pending rail. The panel MUST say which rule broke, with the maximum size, the allowed extensions or the attachment count. With an allowlist the file picker MUST be restricted to it; with none it MUST accept any file. While the limits are unknown the panel MUST NOT block a file.
@@ -97,7 +93,7 @@ The composers MUST check each chosen, pasted or dropped file against the current
 - **THEN** two files are added and the message names the limit of 2
 
 #### Scenario: Limits unavailable
-- **WHEN** the limits request has failed and a member picks a file
+- **WHEN** the public settings request has failed and a member picks a file
 - **THEN** the file is added and the API decides when it is uploaded
 
 ### Requirement: The panel rechecks before sending

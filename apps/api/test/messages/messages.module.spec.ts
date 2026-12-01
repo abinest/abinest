@@ -10,6 +10,8 @@ import { MessagesModule } from "../../src/messages/messages.module";
 import { PluginHostModule } from "../../src/plugins/plugin-host.module";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { StorageModule } from "../../src/storage/storage.module";
+import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -40,7 +42,11 @@ describe("MessagesModule", () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [TestConfigModule, StorageModule],
-      providers: [MessageFilesService, { provide: PrismaService, useValue: {} }],
+      providers: [
+        MessageFilesService,
+        { provide: PrismaService, useValue: {} },
+        { provide: SystemSettingsService, useValue: fakeFilesSettings() },
+      ],
     }).compile();
 
     expect(moduleRef.get(MessageFilesService).prepareFileIds(["file-1"])).toEqual(["file-1"]);
