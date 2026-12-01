@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { type JoinToken, type JoinTokenDuration } from "@abinest/contracts";
+import {
+  allowedJoinTokenDurations,
+  ErrorCode,
+  type JoinToken,
+  type JoinTokenDuration,
+} from "@abinest/contracts";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import {
   NButton,
@@ -20,7 +25,9 @@ import { useRouter } from "vue-router";
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { usePublicSettings } from "@/composables/usePublicSettings";
 import { joinUrl } from "@/lib/join-url";
+import { normalizeError } from "@/lib/problem-detail";
 
 const props = defineProps<{
   show: boolean;
@@ -31,21 +38,21 @@ const emit = defineEmits<{
   "update:show": [value: boolean];
 }>();
 
-const durations = [
-  "unlimited",
-  "30d",
-  "7d",
-  "1d",
-  "1h",
-] as const satisfies readonly JoinTokenDuration[];
-
 const { t } = useI18n();
 const router = useRouter();
 const message = useMessage();
 const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
+const { access, refresh: refreshPublicSettings } = usePublicSettings();
 
-const duration = ref<JoinTokenDuration>("7d");
+const durations = computed(() => allowedJoinTokenDurations(access.value.maxJoinLinkDuration));
+
+function preferredDuration(): JoinTokenDuration {
+  // The list runs longest first and always holds at least "1h".
+  return durations.value.includes("7d") ? "7d" : (durations.value[0] ?? "1h");
+}
+
+const duration = ref<JoinTokenDuration>(preferredDuration());
 const createdLink = ref<JoinToken | null>(null);
 const createError = ref<string | null>(null);
 const copyError = ref<string | null>(null);
@@ -59,7 +66,7 @@ const durationLabels = computed<Record<JoinTokenDuration, string>>(() => ({
 }));
 
 const durationOptions = computed(() =>
-  durations.map((value) => ({ value, label: durationLabels.value[value] })),
+  durations.value.map((value) => ({ value, label: durationLabels.value[value] })),
 );
 
 const createdUrl = computed(() =>
@@ -75,16 +82,26 @@ const createMutation = useMutation({
       queryKey: queryKeys.projects.joinTokens(props.projectSlug),
     });
   },
-  onError: (error) => {
+  onError: async (error) => {
     createError.value = messageFor(error);
+    if (normalizeError(error).code === ErrorCode.JOIN_LINK_DURATION_NOT_ALLOWED) {
+      await refreshPublicSettings();
+    }
   },
+});
+
+// The limit can arrive or tighten while the dialog is open.
+watch(durations, (offered) => {
+  if (!offered.includes(duration.value)) {
+    duration.value = preferredDuration();
+  }
 });
 
 watch(
   () => props.show,
   (open) => {
     if (open) {
-      duration.value = "7d";
+      duration.value = preferredDuration();
       createdLink.value = null;
       createError.value = null;
       copyError.value = null;

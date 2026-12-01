@@ -1,7 +1,8 @@
-import { ErrorCode, type JoinToken } from "@abinest/contracts";
+import { ErrorCode, type JoinToken, type JoinTokenDuration } from "@abinest/contracts";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { AxiosError, type AxiosResponse } from "axios";
+import { NSelect } from "naive-ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -10,9 +11,11 @@ import ProjectInviteDialog from "@/components/projects/ProjectInviteDialog.vue";
 import { i18n } from "@/plugins/i18n";
 
 const api = vi.hoisted(() => ({ createJoinToken: vi.fn() }));
+const publicApi = vi.hoisted(() => ({ read: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn() }));
 
 vi.mock("@/api/projects.api", () => ({ projectsApi: api }));
+vi.mock("@/api/public-settings.api", () => ({ publicSettingsApi: publicApi }));
 vi.mock("naive-ui", async (original) => ({
   ...(await original<object>()),
   useMessage: () => toast,
@@ -81,7 +84,24 @@ async function submit(): Promise<void> {
   await settle();
 }
 
+function publicSettings(maxJoinLinkDuration: JoinTokenDuration) {
+  return {
+    appName: "abinest",
+    callsEnabled: false,
+    uploadLimits: { maxByteSize: 10_485_760, allowedExtensions: null, maxAttachments: null },
+    access: { registration: "open", projectCreation: "everyone", maxJoinLinkDuration },
+  };
+}
+
+const select = () => wrapper!.findComponent(NSelect);
+const offered = () =>
+  select()
+    .props("options")
+    .map((option) => option.value);
+const selected = () => select().props("value");
+
 beforeEach(() => {
+  publicApi.read.mockReset().mockResolvedValue(publicSettings("unlimited"));
   show.value = false;
   api.createJoinToken.mockReset();
   toast.success.mockReset();
@@ -148,5 +168,57 @@ describe("ProjectInviteDialog", () => {
 
     expect(body().find(".project-invite-url").exists()).toBe(false);
     expect(body().find(".project-invite-submit").exists()).toBe(true);
+  });
+
+  it("offers every duration with 7d selected by default", async () => {
+    await openDialog();
+
+    expect(offered()).toEqual(["unlimited", "30d", "7d", "1d", "1h"]);
+    expect(selected()).toBe("7d");
+  });
+
+  it.each<[JoinTokenDuration, JoinTokenDuration[], JoinTokenDuration]>([
+    ["30d", ["30d", "7d", "1d", "1h"], "7d"],
+    ["7d", ["7d", "1d", "1h"], "7d"],
+    ["1d", ["1d", "1h"], "1d"],
+    ["1h", ["1h"], "1h"],
+  ])("under %s offers only the allowed durations", async (limit, options, preselected) => {
+    publicApi.read.mockResolvedValue(publicSettings(limit));
+    api.createJoinToken.mockResolvedValue(token);
+    await openDialog();
+
+    expect(offered()).toEqual(options);
+    expect(selected()).toBe(preselected);
+
+    await submit();
+    expect(api.createJoinToken).toHaveBeenCalledWith("acme", { duration: preselected });
+  });
+
+  it("moves the selection when the limit arrives after the dialog opened", async () => {
+    let arrive!: (value: unknown) => void;
+    publicApi.read.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    await openDialog();
+    expect(selected()).toBe("7d");
+
+    arrive(publicSettings("1d"));
+    await settle();
+
+    expect(offered()).toEqual(["1d", "1h"]);
+    expect(selected()).toBe("1d");
+  });
+
+  it("shows a rejected duration and reads the limit again", async () => {
+    api.createJoinToken.mockRejectedValue(problem(ErrorCode.JOIN_LINK_DURATION_NOT_ALLOWED, 422));
+    await openDialog();
+    publicApi.read.mockResolvedValue(publicSettings("1d"));
+
+    await submit();
+
+    expect(body().find(".project-invite-error").text()).toBe(
+      i18n.global.t("errors.JOIN_LINK_DURATION_NOT_ALLOWED"),
+    );
+    expect(body().find(".project-invite-url").exists()).toBe(false);
+    expect(offered()).toEqual(["1d", "1h"]);
+    expect(selected()).toBe("1d");
   });
 });

@@ -104,7 +104,7 @@
 
 ## 8. Panel invite dialog
 
-- [ ] 8.1 Build the invite dialog options from `allowedJoinTokenDurations(access.maxJoinLinkDuration)`. Preselect `7d` when it is offered, otherwise the longest offered duration. Show `JOIN_LINK_DURATION_NOT_ALLOWED` in the dialog. Verify panel tests cover:
+- [x] 8.1 Build the invite dialog options from `allowedJoinTokenDurations(access.maxJoinLinkDuration)`. Preselect `7d` when it is offered, otherwise the longest offered duration. Show `JOIN_LINK_DURATION_NOT_ALLOWED` in the dialog. Verify panel tests cover:
   - the default options with `7d` selected;
   - `1d` offering `1d` and `1h` with `1d` selected;
   - `1h`;
@@ -112,7 +112,7 @@
 
 ## 9. Panel Access tab
 
-- [ ] 9.1 Make `ExtensionListEditor.vue` take its normalizer, schema, maximum and message keys as props, and keep the Files tab behaviour. Verify the existing Files tab tests pass unchanged.
+- [x] 9.1 Make `ExtensionListEditor.vue` take its normalizer, schema, maximum and message keys as props, and keep the Files tab behaviour. Verify the existing Files tab tests pass unchanged.
 - [ ] 9.2 Add `AccessSettingsTab.vue` after General with:
   - the registration mode, the domain list with its all-domains choice and the reused list editor (trim, lowercase, strip a leading `@`), project creation, and the join link limit;
   - the explanations from the `panel-system-settings` spec, in `en` and `tr`.
