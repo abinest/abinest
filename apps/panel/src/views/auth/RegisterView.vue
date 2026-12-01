@@ -8,7 +8,9 @@ import { z } from "zod";
 
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { usePublicSettings } from "@/composables/usePublicSettings";
 import { useZodFieldRule } from "@/composables/useZodForm";
+import { joinTokenFromRedirect } from "@/lib/join-url";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -20,6 +22,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
+const { access } = usePublicSettings();
 
 const formRef = ref<FormInst | null>(null);
 const submitting = ref(false);
@@ -35,6 +38,21 @@ const loginTo = computed(() =>
     ? { name: "login" as const, query: { redirect: route.query.redirect } }
     : { name: "login" as const },
 );
+
+const joinToken = computed(() => joinTokenFromRedirect(route.query.redirect));
+
+const unavailable = computed(() => {
+  if (joinToken.value !== null) {
+    return null;
+  }
+  if (access.value.registration === "closed") {
+    return { title: t("auth.registrationClosedTitle"), body: t("auth.registrationClosedBody") };
+  }
+  if (access.value.registration === "invitation") {
+    return { title: t("auth.invitationNeededTitle"), body: t("auth.invitationNeededBody") };
+  }
+  return null;
+});
 
 const rules = {
   email: useZodFieldRule(registerSchema.shape.email, "email"),
@@ -53,6 +71,7 @@ async function onSubmit(): Promise<void> {
     email: model.email,
     password: model.password,
     name: model.name.trim() || undefined,
+    joinToken: joinToken.value ?? undefined,
   });
   if (!parsed.success) {
     return;
@@ -73,7 +92,16 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <NForm ref="formRef" :model="model" :rules="rules" @submit.prevent="onSubmit">
+  <template v-if="unavailable">
+    <PageTitle :title="unavailable.title" :description="unavailable.body" />
+
+    <NText depth="3" tag="p">
+      {{ t("auth.hasAccount") }}
+      <RouterLink :to="loginTo">{{ t("common.signIn") }}</RouterLink>
+    </NText>
+  </template>
+
+  <NForm v-else ref="formRef" :model="model" :rules="rules" @submit.prevent="onSubmit">
     <PageTitle :title="t('auth.registerTitle')" :description="t('auth.registerSubtitle')" />
 
     <NFormItem path="email" :label="t('common.email')">

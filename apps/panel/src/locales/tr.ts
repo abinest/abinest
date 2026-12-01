@@ -72,6 +72,11 @@ const tr: MessageSchema = {
     signedIn: "Giriş yapıldı.",
     signedUp: "Hesap oluşturuldu.",
     signedOut: "Çıkış yapıldı.",
+    registrationClosedTitle: "Yeni kayıt kapalı",
+    registrationClosedBody: "Şu anda yeni hesap açılamıyor.",
+    invitationNeededTitle: "Davet linki gerekiyor",
+    invitationNeededBody:
+      "Bir proje yöneticisinin gönderdiği davet linkini aç, ardından kayıt ol seçeneğini kullan.",
   },
   profile: {
     menu: "Profil",
@@ -227,6 +232,7 @@ const tr: MessageSchema = {
     joinEyebrow: "Davet",
     joinBody: "Projenin üyesi olmak için bu daveti kabul et.",
     joinSignInRequired: "Bu projeye katılmak için giriş yap veya hesap oluştur.",
+    joinSignInOnly: "Bu projeye katılmak için giriş yap.",
     joinUnavailable: "Bu davet kullanılamıyor",
   },
   time: {

@@ -70,6 +70,10 @@ export default {
     signedIn: "Signed in.",
     signedUp: "Account created.",
     signedOut: "Signed out.",
+    registrationClosedTitle: "Sign-up is closed",
+    registrationClosedBody: "New accounts can't be created right now.",
+    invitationNeededTitle: "You need an invitation",
+    invitationNeededBody: "Open the invitation link a project admin sent you, then choose Sign up.",
   },
   profile: {
     menu: "Profile",
@@ -225,6 +229,7 @@ export default {
     joinEyebrow: "Invitation",
     joinBody: "Accept this invitation to become a member of the project.",
     joinSignInRequired: "Sign in or create an account to join this project.",
+    joinSignInOnly: "Sign in to join this project.",
     joinUnavailable: "This invitation is unavailable",
   },
   time: {

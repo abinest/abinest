@@ -7,7 +7,9 @@ import { useRoute, useRouter } from "vue-router";
 
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { usePublicSettings } from "@/composables/usePublicSettings";
 import { useZodFieldRule } from "@/composables/useZodForm";
+import { joinTokenFromRedirect } from "@/lib/join-url";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -17,6 +19,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
+const { access } = usePublicSettings();
 
 const formRef = ref<FormInst | null>(null);
 const submitting = ref(false);
@@ -30,6 +33,13 @@ const registerTo = computed(() =>
   typeof route.query.redirect === "string"
     ? { name: "register" as const, query: { redirect: route.query.redirect } }
     : { name: "register" as const },
+);
+
+const canSignUp = computed(
+  () =>
+    access.value.registration === "open" ||
+    (access.value.registration === "invitation" &&
+      joinTokenFromRedirect(route.query.redirect) !== null),
 );
 
 const rules = {
@@ -92,7 +102,7 @@ async function onSubmit(): Promise<void> {
       {{ t("common.signIn") }}
     </NButton>
 
-    <NText depth="3" tag="p">
+    <NText v-if="canSignUp" depth="3" tag="p">
       {{ t("auth.noAccount") }}
       <RouterLink :to="registerTo">{{ t("common.signUp") }}</RouterLink>
     </NText>

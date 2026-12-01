@@ -75,11 +75,11 @@
 
 ## 6. Panel sign-up
 
-- [ ] 6.1 Expose `access` from `usePublicSettings`, using the defaults while it is unknown. Invalidate the public settings query after saving the `access` group. Verify panel tests cover:
+- [x] 6.1 Expose `access` from `usePublicSettings`, using the defaults while it is unknown. Invalidate the public settings query after saving the `access` group. Verify panel tests cover:
   - a pending read;
   - a failed read;
   - the invalidation after an `access` save.
-- [ ] 6.2 Show sign-up on the sign-in page only when it can succeed, and hide it on the join screen when registration is `closed`. Add `joinTokenFromRedirect`. On the registration page:
+- [x] 6.2 Show sign-up on the sign-in page only when it can succeed, and hide it on the join screen when registration is `closed`. Add `joinTokenFromRedirect`. On the registration page:
   - send the token from the redirect;
   - without one in `invitation` or `closed`, show the translated explanation and no form;
   - show translated messages for the new error codes and keep the input.
