@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { AVATAR_MAX_BYTE_SIZE, defaultStatusForCode, ErrorCode } from "@abinest/contracts";
+import { defaultStatusForCode, ErrorCode } from "@abinest/contracts";
 
 import { AuthService, type UploadedAvatarPart } from "../../src/auth/auth.service";
 import { type SessionService } from "../../src/auth/session.service";
@@ -369,17 +369,11 @@ describe("AuthService avatar", () => {
     expect(result.avatarUpdatedAt).toEqual(stamped.avatarUpdatedAt);
   });
 
-  it("rejects disallowed mime type", async () => {
-    await expect(
-      service.uploadAvatar("user-1", pngPart({ mimetype: "application/pdf" })),
-    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+  it("rejects a missing avatar file without processing", async () => {
+    await expect(service.uploadAvatar("user-1", undefined)).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+    });
     expect(imageProcess.process).not.toHaveBeenCalled();
-  });
-
-  it("rejects oversize avatar", async () => {
-    await expect(
-      service.uploadAvatar("user-1", pngPart({ size: AVATAR_MAX_BYTE_SIZE + 1 })),
-    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
   });
 
   it("does not bump avatarUpdatedAt when process fails", async () => {

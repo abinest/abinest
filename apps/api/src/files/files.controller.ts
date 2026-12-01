@@ -1,4 +1,4 @@
-import { type AuthUser, FILE_MAX_BYTE_SIZE } from "@abinest/contracts";
+import { type AuthUser } from "@abinest/contracts";
 import {
   Controller,
   Delete,
@@ -9,12 +9,11 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
-  UseInterceptors,
 } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { type Response } from "express";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
+import { FileUpload } from "../upload/file-upload.decorator";
 
 import { FilesService } from "./files.service";
 
@@ -23,11 +22,7 @@ export class FilesController {
   constructor(private readonly files: FilesService) {}
 
   @Post()
-  @UseInterceptors(
-    FileInterceptor("file", {
-      limits: { fileSize: FILE_MAX_BYTE_SIZE },
-    }),
-  )
+  @FileUpload()
   upload(@CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined) {
     return this.files.upload(
       user.userId,

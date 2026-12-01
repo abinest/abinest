@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { defaultStatusForCode, ErrorCode, FILE_MAX_BYTE_SIZE } from "@abinest/contracts";
+import { defaultStatusForCode, ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../../src/common/errors/app.exception";
 import { FilesService, type UploadedFilePart } from "../../src/files/files.service";
@@ -101,13 +101,7 @@ describe("FilesService", () => {
     expect(result).not.toHaveProperty("roomId");
   });
 
-  it("rejects oversize and disallowed mime without writing", async () => {
-    await expect(
-      service.upload("user-a", pngPart({ size: FILE_MAX_BYTE_SIZE + 1 })),
-    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
-    await expect(
-      service.upload("user-a", pngPart({ mimetype: "application/x-executable" })),
-    ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+  it("rejects a missing file without writing", async () => {
     await expect(service.upload("user-a", undefined)).rejects.toMatchObject({
       code: ErrorCode.VALIDATION_FAILED,
     });

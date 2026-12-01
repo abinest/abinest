@@ -1,4 +1,4 @@
-import { type AuthUser, AVATAR_MAX_BYTE_SIZE } from "@abinest/contracts";
+import { type AuthUser } from "@abinest/contracts";
 import {
   Controller,
   Delete,
@@ -9,10 +9,10 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
-  UseInterceptors,
 } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { type Response } from "express";
+
+import { FileUpload } from "../upload/file-upload.decorator";
 
 import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
@@ -23,11 +23,7 @@ export class AuthAvatarController {
   constructor(private readonly auth: AuthService) {}
 
   @Post()
-  @UseInterceptors(
-    FileInterceptor("file", {
-      limits: { fileSize: AVATAR_MAX_BYTE_SIZE },
-    }),
-  )
+  @FileUpload("image")
   upload(@CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined) {
     return this.auth.uploadAvatar(
       user.userId,

@@ -1,12 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type Readable } from "node:stream";
 
-import {
-  ErrorCode,
-  FILE_ALLOWED_MIME_TYPES,
-  FILE_MAX_BYTE_SIZE,
-  type File as FileContract,
-} from "@abinest/contracts";
+import { ErrorCode, type File as FileContract } from "@abinest/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
@@ -15,8 +10,6 @@ import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
 
 import { toFile } from "./files.mapper";
-
-const ALLOWED_MIME = new Set<string>(FILE_ALLOWED_MIME_TYPES);
 
 export interface UploadedFilePart {
   buffer: Buffer;
@@ -126,16 +119,6 @@ export class FilesService {
     if (!file) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "A file part is required.",
-      });
-    }
-    if (file.size > FILE_MAX_BYTE_SIZE) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "File exceeds the maximum size of 10485760 bytes.",
-      });
-    }
-    if (!ALLOWED_MIME.has(file.mimetype)) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "File MIME type is not allowed.",
       });
     }
   }
