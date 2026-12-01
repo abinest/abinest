@@ -38,7 +38,7 @@ const emit = defineEmits<{ inspect: [] }>();
 
 const { locale, t } = useI18n();
 
-const meta = computed(() => attachmentMeta(props.mimeType, props.byteSize, locale.value));
+const meta = computed(() => attachmentMeta(props, locale.value));
 const icon = computed<Component>(() => {
   if (isPreviewImage(props.mimeType)) {
     return ImageIcon;

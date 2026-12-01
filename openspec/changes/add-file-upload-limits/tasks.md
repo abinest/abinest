@@ -26,8 +26,8 @@
 
 ## 6. Panel upload checks
 
-- [ ] 6.1 Read the limits from the public settings query, make `localFileIssue` and the file picker `accept` follow the limits, and make pending files check type, size and count on add and again on a fresh read before uploading, without blocking when the limits are unknown; show a message that names the broken rule in the compact, thread and reply composers (`en`/`tr`) and refresh the public settings after a limit error from the API; verify panel tests cover each rule, a partly accepted selection, a limit lowered before send that uploads nothing and keeps the files, and a failed public settings read
-- [ ] 6.2 Use `UPLOAD_PRESETS.image` for the avatar picker and its type check with translated type and size errors, and label attachment types without a known name by uppercased extension or `FILE`; verify panel tests cover the labels and the preset checks
+- [x] 6.1 Read the limits from the public settings query, make `localFileIssue` and the file picker `accept` follow the limits, and make pending files check type, size and count on add and again on a fresh read before uploading, without blocking when the limits are unknown; show a message that names the broken rule in the compact, thread and reply composers (`en`/`tr`) and refresh the public settings after a limit error from the API; verify panel tests cover each rule, a partly accepted selection, a limit lowered before send that uploads nothing and keeps the files, and a failed public settings read
+- [x] 6.2 Use `UPLOAD_PRESETS.image` for the avatar picker and its type check with translated type and size errors, and label attachment types without a known name by uppercased extension or `FILE`; verify panel tests cover the labels and the preset checks
 
 ## 7. Panel Files tab
 

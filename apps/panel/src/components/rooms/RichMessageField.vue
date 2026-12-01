@@ -43,7 +43,6 @@ import {
   PLUGIN_EMBED_NODE,
 } from "@/components/rooms/messagePluginEmbed";
 import { isAllowedMessageLink } from "@/components/rooms/renderMessageMarkdown";
-import { attachmentAccept } from "@/lib/message-file";
 
 /** One host-drawn control for a plugin composer action. */
 export interface ComposerActionControl {
@@ -66,6 +65,8 @@ const props = withDefaults(
     mentionLabels?: Readonly<Record<string, string>>;
     /** When false, file paste and drop stay swallowed and no attach control is shown. */
     attachmentsEnabled?: boolean;
+    /** Native file picker filter; omitted, the picker offers every file. */
+    accept?: string;
     /** Plugin action controls, shown after the attach control. Empty renders nothing extra. */
     actions?: readonly ComposerActionControl[];
     /** embedId → kind map used when parsing stored `<plugin:id>` tokens into the editor. */
@@ -77,6 +78,7 @@ const props = withDefaults(
     commandsEnabled: false,
     mentionLabels: () => ({}),
     attachmentsEnabled: false,
+    accept: undefined,
     actions: () => [],
     embedKinds: () => ({}),
   },
@@ -822,7 +824,7 @@ function toggleExpanded(): void {
           class="rich-message-file-input"
           type="file"
           multiple
-          :accept="attachmentAccept()"
+          :accept="accept"
           :disabled="disabled"
           tabindex="-1"
           @change="onPicked"

@@ -457,7 +457,10 @@ export default {
     downloadAttachment: "Download {name}",
     openAttachment: "Open {name}",
     inspectAttachment: "Inspect {name}",
-    attachmentRejected: "That file cannot be attached.",
+    attachmentTooLarge: "Files can be at most {size}.",
+    attachmentTypeNotAllowed: "Only these file types can be attached: {extensions}.",
+    attachmentTooMany:
+      "A message can have at most {count} file. | A message can have at most {count} files.",
     mentionEveryone: "\\@everyone",
     mentionEmpty: "No matches.",
     mentionHint: "Mention someone",

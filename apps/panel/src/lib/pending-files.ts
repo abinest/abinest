@@ -1,4 +1,7 @@
-import { type File as UploadedFile } from "@abinest/contracts";
+import { type File as UploadedFile, type UploadLimits } from "@abinest/contracts";
+
+// `import type`: node:test strips an inline type import to a runtime import it cannot resolve.
+import type { UploadRuleViolation } from "./message-file";
 
 export interface PendingFile {
   clientKey: string;
@@ -19,7 +22,9 @@ export interface FileUploadRequest {
 export interface PendingFilesSnapshot {
   files: PendingFile[];
   errorCode: string | null;
-  rejected: boolean;
+  rejected: UploadRuleViolation | null;
+  /** True from the start of a send until it settles, including before the first upload. */
+  claiming: boolean;
 }
 
 export interface ClaimedPendingFile {
@@ -33,7 +38,11 @@ export interface ClaimedPendingFile {
 export interface PendingFilesClient {
   upload(file: File, options?: FileUploadRequest): Promise<UploadedFile>;
   remove(id: string): Promise<void>;
-  localIssue(file: File): "mime" | "size" | null;
+  /** The last known limits, or null while they are unknown. */
+  limits(): UploadLimits | null;
+  /** A current read, resolving to null when it fails. */
+  readLimits(): Promise<UploadLimits | null>;
+  localIssue(file: File, limits: UploadLimits | null): UploadRuleViolation | null;
   previewUrl(file: File): string | null;
   errorCode(error: unknown): string;
 }
@@ -61,13 +70,22 @@ function clampPercent(percent: number): number {
   return Math.min(100, Math.max(0, Math.round(percent)));
 }
 
+function countIssue(count: number, limits: UploadLimits | null): UploadRuleViolation | null {
+  const maxAttachments = limits?.maxAttachments ?? null;
+  return maxAttachments !== null && count > maxAttachments
+    ? { rule: "count", maxAttachments }
+    : null;
+}
+
 export function createPendingFiles(
   client: PendingFilesClient,
   onChange?: (state: PendingFilesSnapshot) => void,
 ) {
   let files: PendingFile[] = [];
   let errorCode: string | null = null;
-  let rejected = false;
+  let rejected: UploadRuleViolation | null = null;
+  let claiming = false;
+  let clearCount = 0;
   const sources = new Map<string, File>();
   const aborts = new Map<string, AbortController>();
 
@@ -76,6 +94,7 @@ export function createPendingFiles(
       files: files.map((file) => ({ ...file })),
       errorCode,
       rejected,
+      claiming,
     };
   }
 
@@ -94,14 +113,16 @@ export function createPendingFiles(
   }
 
   function add(incoming: File[]): void {
-    if (files.some((file) => file.uploading)) {
+    if (claiming) {
       return;
     }
-    rejected = false;
+    rejected = null;
     errorCode = null;
+    const limits = client.limits();
     for (const file of incoming) {
-      if (client.localIssue(file)) {
-        rejected = true;
+      const issue = client.localIssue(file, limits) ?? countIssue(files.length + 1, limits);
+      if (issue) {
+        rejected ??= issue;
         continue;
       }
       const clientKey = crypto.randomUUID();
@@ -125,6 +146,7 @@ export function createPendingFiles(
 
   function remove(clientKey: string): void {
     const current = dropLocal(clientKey);
+    rejected = null;
     if (current?.fileId) {
       forgetUpload(client, current.fileId);
     }
@@ -141,23 +163,55 @@ export function createPendingFiles(
     sources.clear();
     aborts.clear();
     errorCode = null;
-    rejected = false;
+    rejected = null;
+    clearCount += 1;
     emit();
     for (const fileId of leftoverIds) {
       forgetUpload(client, fileId);
     }
   }
 
+  function brokenRule(limits: UploadLimits | null): UploadRuleViolation | null {
+    for (const file of files) {
+      const source = sources.get(file.clientKey);
+      const issue = source ? client.localIssue(source, limits) : null;
+      if (issue) {
+        return issue;
+      }
+    }
+    return countIssue(files.length, limits);
+  }
+
   async function claimReady(): Promise<ClaimedPendingFile[] | null> {
     if (files.length === 0) {
       return [];
     }
-    if (files.some((file) => file.uploading)) {
+    if (claiming) {
       return null;
     }
 
+    claiming = true;
     errorCode = null;
-    rejected = false;
+    rejected = null;
+    emit();
+    try {
+      return await uploadAll(clearCount);
+    } finally {
+      claiming = false;
+      emit();
+    }
+  }
+
+  async function uploadAll(startedAt: number): Promise<ClaimedPendingFile[] | null> {
+    const limits = await client.readLimits();
+    // A cleared queue belongs to another room by now, so nothing may be sent.
+    if (clearCount !== startedAt) {
+      return null;
+    }
+    rejected = brokenRule(limits);
+    if (rejected) {
+      return null;
+    }
 
     const keys = files.map((file) => file.clientKey);
     for (const clientKey of keys) {
@@ -207,7 +261,6 @@ export function createPendingFiles(
         row.originalName = uploaded.originalName;
         row.mimeType = uploaded.mimeType;
         row.byteSize = uploaded.byteSize;
-        sources.delete(clientKey);
         emit();
       } catch (error: unknown) {
         aborts.delete(clientKey);
@@ -226,7 +279,7 @@ export function createPendingFiles(
       }
     }
 
-    if (files.some((file) => file.uploading || !file.fileId)) {
+    if (clearCount !== startedAt || files.some((file) => file.uploading || !file.fileId)) {
       return null;
     }
 
@@ -241,7 +294,6 @@ export function createPendingFiles(
     sources.clear();
     aborts.clear();
     errorCode = null;
-    rejected = false;
     emit();
     return claimed;
   }

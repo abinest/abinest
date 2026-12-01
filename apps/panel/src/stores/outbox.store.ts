@@ -6,6 +6,7 @@ import { ref, watch } from "vue";
 import { messagesApi } from "@/api/messages.api";
 import { queryKeys } from "@/api/query-keys";
 import { prependConfirmedMessage } from "@/lib/message-cache";
+import { isUploadLimitError } from "@/lib/message-file";
 import {
   chatCreatePayload,
   type OutboxFileRef,
@@ -363,6 +364,9 @@ export const useOutboxStore = defineStore("outbox", () => {
       return;
     }
     const errorCode = normalizeError(error).code;
+    if (isUploadLimitError(errorCode)) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.system.public });
+    }
     items.value = items.value.map((item) =>
       item.clientId === clientId ? { ...item, status: "failed", errorCode } : item,
     );

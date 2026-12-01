@@ -96,7 +96,7 @@ const actionControls = computed<ComposerActionControl[]>(() =>
 );
 
 const attachmentsEnabled = computed(() => !isEditing.value);
-const uploading = computed(() => pending.files.value.some((file) => file.uploading));
+const uploading = computed(() => pending.claiming.value);
 const hasPendingFiles = computed(() => pending.files.value.length > 0);
 
 const canSubmit = computed(() => {
@@ -114,8 +114,8 @@ const canSubmit = computed(() => {
 });
 
 const shownError = computed(() => {
-  if (pending.rejected.value) {
-    return t("rooms.attachmentRejected");
+  if (pending.rejectionMessage.value) {
+    return pending.rejectionMessage.value;
   }
   if (pending.errorCode.value) {
     return t(`errors.${pending.errorCode.value}`);
@@ -284,6 +284,7 @@ function onEscape(): void {
         :room-id="roomId"
         :disabled="disabled || busy"
         :attachments-enabled="attachmentsEnabled && !uploading"
+        :accept="pending.accept.value"
         :mentions-enabled="mentionsEnabled"
         :commands-enabled="commandsEnabled && !isEditing"
         :mention-labels="mentionLabels"
@@ -328,7 +329,7 @@ function onEscape(): void {
         </template>
       </RichMessageField>
     </NFormItem>
-    <NText v-if="shownError" type="error">{{ shownError }}</NText>
+    <NText v-if="shownError" class="message-composer-error" type="error">{{ shownError }}</NText>
   </NForm>
 </template>
 
@@ -355,5 +356,12 @@ function onEscape(): void {
 
 .message-composer-send {
   flex-shrink: 0;
+}
+
+/* An allowlist can name 200 extensions; the dock must not push the stream away. */
+.message-composer-error {
+  max-height: 4.5em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 </style>
