@@ -32,6 +32,7 @@ describe("system settings registry", () => {
       "general",
       "mail",
       "notifications",
+      "passwordPolicy",
       "plugins",
       "updates",
     ]);
@@ -67,6 +68,15 @@ describe("system settings registry", () => {
       allowedEmailDomains: null,
       projectCreation: "everyone",
       maxJoinLinkDuration: "unlimited",
+    });
+    assert.deepEqual(systemSettingDefaults("passwordPolicy"), {
+      minLength: 8,
+      requireUppercase: false,
+      requireLowercase: false,
+      requireDigit: false,
+      requireSymbol: false,
+      historyCount: 5,
+      expiryDays: 90,
     });
     for (const group of SYSTEM_SETTING_GROUPS) {
       assert.equal(valid(group, {}), true, group);
@@ -248,6 +258,42 @@ describe("system settings validation bounds", () => {
 
   it("rejects unknown fields on the full schema", () => {
     assert.equal(valid("updates", { interval: 5 }), false);
+  });
+});
+
+describe("passwordPolicy bounds", () => {
+  it("minLength stays within the fixed 8 to 128 limit", () => {
+    assert.equal(valid("passwordPolicy", { minLength: 7 }), false);
+    assert.equal(valid("passwordPolicy", { minLength: 8 }), true);
+    assert.equal(valid("passwordPolicy", { minLength: 128 }), true);
+    assert.equal(valid("passwordPolicy", { minLength: 129 }), false);
+  });
+
+  it("historyCount is 0 to 24", () => {
+    assert.equal(valid("passwordPolicy", { historyCount: -1 }), false);
+    assert.equal(valid("passwordPolicy", { historyCount: 0 }), true);
+    assert.equal(valid("passwordPolicy", { historyCount: 24 }), true);
+    assert.equal(valid("passwordPolicy", { historyCount: 25 }), false);
+  });
+
+  it("expiryDays is 1 to 3650 or null", () => {
+    assert.equal(valid("passwordPolicy", { expiryDays: 0 }), false);
+    assert.equal(valid("passwordPolicy", { expiryDays: 1 }), true);
+    assert.equal(valid("passwordPolicy", { expiryDays: 3650 }), true);
+    assert.equal(valid("passwordPolicy", { expiryDays: 3651 }), false);
+    assert.equal(valid("passwordPolicy", { expiryDays: null }), true);
+  });
+
+  it("requires booleans and rejects unknown fields", () => {
+    assert.equal(valid("passwordPolicy", { requireDigit: "yes" }), false);
+    assert.equal(valid("passwordPolicy", { requireEmoji: true }), false);
+  });
+
+  it("patches null expiry and partial bodies", () => {
+    const patch = systemSettingPatchSchema("passwordPolicy");
+    assert.equal(patch.safeParse({ expiryDays: null }).success, true);
+    assert.equal(patch.safeParse({ requireDigit: true }).success, true);
+    assert.equal(patch.safeParse({ historyCount: null }).success, false);
   });
 });
 

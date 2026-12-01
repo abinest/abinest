@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { passwordComplexitySchema } from "../auth/password-policy.schema";
 import { UPLOAD_DEFAULT_MAX_BYTE_SIZE, uploadLimitsSchema } from "../files/upload.schema";
 import { joinTokenDurationSchema } from "../projects/join-token.schema";
 
@@ -175,6 +176,24 @@ export const SYSTEM_SETTINGS = {
     },
     secrets: [],
   }),
+  passwordPolicy: defineGroup({
+    fields: passwordComplexitySchema.extend({
+      /** 0 turns the history check off. */
+      historyCount: z.number().int().min(0).max(24),
+      /** `null` turns expiry off. */
+      expiryDays: z.number().int().min(1).max(3650).nullable(),
+    }),
+    defaults: {
+      minLength: 8,
+      requireUppercase: false,
+      requireLowercase: false,
+      requireDigit: false,
+      requireSymbol: false,
+      historyCount: 5,
+      expiryDays: 90,
+    },
+    secrets: [],
+  }),
 } as const;
 
 type Registry = typeof SYSTEM_SETTINGS;
@@ -272,6 +291,7 @@ export const systemSettingsSchema = z
     diagnostics: resolvedGroupSchema("diagnostics"),
     files: resolvedGroupSchema("files"),
     access: resolvedGroupSchema("access"),
+    passwordPolicy: resolvedGroupSchema("passwordPolicy"),
   })
   .strict();
 
