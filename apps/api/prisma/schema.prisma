@@ -40,17 +40,18 @@ enum NotificationDeliveryStatus {
 }
 
 model User {
-  id              String           @id @default(cuid())
-  email           String           @unique
-  passwordHash    String
-  name            String?
-  role            UserRole         @default(USER)
-  emailVerified   Boolean          @default(false)
+  id                String           @id @default(cuid())
+  email             String           @unique
+  passwordHash      String
+  passwordChangedAt DateTime         @default(now())
+  name              String?
+  role              UserRole         @default(USER)
+  emailVerified     Boolean          @default(false)
   /// Null = no avatar; set when profile-owned avatar objects exist.
-  avatarUpdatedAt DateTime?
-  availability    UserAvailability @default(AVAILABLE)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  avatarUpdatedAt   DateTime?
+  availability      UserAvailability @default(AVAILABLE)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   sessions          Session[]
   notifications     Notification[]
@@ -67,10 +68,24 @@ model User {
   systemSettings    SystemSetting[]
   startedCalls      Call[]            @relation("CallCaller")
   callParticipants  CallParticipant[]
+  passwordHistories PasswordHistory[]
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("users")
+}
+
+/// One row per password a user chose, including the current one; pruned to the newest 24.
+model PasswordHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_histories")
 }
 
 // Opaque browser sessions. Only the SHA-256 hash is persisted; the raw id is

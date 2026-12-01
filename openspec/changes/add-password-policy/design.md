@@ -69,7 +69,7 @@ flowchart TD
 
 ## Migration Plan
 
-One Prisma migration, created with the API create-only migration script: add `users.passwordChangedAt` with a default of now, which stamps every existing row with the migration time, and create `password_history`. No data backfill. Rollback is the reverse migration; the settings row is only written on first save and can stay.
+One Prisma migration, created with the API create-only migration script: add `users.passwordChangedAt` with a default of now, which stamps every existing row with the migration time, and create `password_histories`. No data backfill. Rollback is the reverse migration; the settings row is only written on first save and can stay.
 
 ## Open Questions
 

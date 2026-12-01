@@ -76,15 +76,15 @@ The system MUST keep one `PasswordHistory` row for every password a user chooses
 - **THEN** exactly 24 `PasswordHistory` rows exist for that user
 
 ### Requirement: Password storage
-The Prisma schema MUST add `User.passwordChangedAt` (`DateTime`, required, `@default(now())`) and a `PasswordHistory` model mapped to `password_history` with `id` (`String`, `@id`, `@default(cuid())`), `userId` (`String`), `passwordHash` (`String`) and `createdAt` (`DateTime`, `@default(now())`). `PasswordHistory.user` MUST relate to `User` on `userId` with `onDelete: Cascade`, and the model MUST have `@@index([userId, createdAt])`. `User.passwordHistory` MUST be the back relation. Every other model, field, index, relation and cascade MUST stay unchanged. The migration MUST be created through the API create-only migration script. Existing users MUST get `passwordChangedAt` equal to the migration time, and this change MUST NOT backfill `PasswordHistory`. Registration and a successful password change MUST set `passwordChangedAt` to the current time. The bootstrap admin MUST keep the column default.
+The Prisma schema MUST add `User.passwordChangedAt` (`DateTime`, required, `@default(now())`) and a `PasswordHistory` model mapped to `password_histories` with `id` (`String`, `@id`, `@default(cuid())`), `userId` (`String`), `passwordHash` (`String`) and `createdAt` (`DateTime`, `@default(now())`). `PasswordHistory.user` MUST relate to `User` on `userId` with `onDelete: Cascade`, and the model MUST have `@@index([userId, createdAt])`. `User.passwordHistories` MUST be the back relation. Every other model, field, index, relation and cascade MUST stay unchanged. The migration MUST be created through the API create-only migration script. Existing users MUST get `passwordChangedAt` equal to the migration time, and this change MUST NOT backfill `PasswordHistory`. Registration and a successful password change MUST set `passwordChangedAt` to the current time. The bootstrap admin MUST keep the column default.
 
 #### Scenario: Upgrade
 - **WHEN** an instance with existing users applies the migration
-- **THEN** every user has `passwordChangedAt` set to the migration time and `password_history` is empty
+- **THEN** every user has `passwordChangedAt` set to the migration time and `password_histories` is empty
 
 #### Scenario: Cascade delete
 - **WHEN** a user row is deleted
-- **THEN** that user's `password_history` rows are deleted
+- **THEN** that user's `password_histories` rows are deleted
 
 #### Scenario: Change writes both
 - **WHEN** a user changes their password
