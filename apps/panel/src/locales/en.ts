@@ -531,11 +531,46 @@ export default {
     saved: "Settings saved.",
     tabs: {
       general: "General",
+      access: "Access",
       email: "Email",
       notifications: "Notifications",
       files: "Files",
       plugins: "Plugins",
       about: "About",
+    },
+    access: {
+      registrationTitle: "Sign-up",
+      registrationDescription:
+        "Who can create an account. People who already have one can still sign in.",
+      registration: "New accounts",
+      registrationOpen: "Open",
+      registrationInvitation: "Invitation only",
+      registrationClosed: "Closed",
+      registrationNote:
+        "With invitation only, anyone with an active join link can sign up, and every project admin can create these links. Closed stops all new accounts. People who already have one can still join projects with a link.",
+      domainsTitle: "Email domains",
+      domainsDescription:
+        "Which email addresses can be used to sign up. This also applies to people who use a join link.",
+      domains: "Allowed domains",
+      domainsAll: "All domains",
+      domainsListed: "Only these domains",
+      domainList: "Domains",
+      domainHint: "The part after {'@'}. Add each subdomain separately.",
+      domainPlaceholder: "example.com",
+      addDomain: "Add",
+      removeDomain: "Remove {entry}",
+      verificationNote:
+        "Email addresses are not verified, so this list does not prove that a person owns the address.",
+      projectsTitle: "New projects",
+      projectsDescription: "Who can start a project. Existing projects stay as they are.",
+      projectCreation: "Who can create projects",
+      projectEveryone: "Every user",
+      projectAdmins: "Admins only",
+      linksTitle: "Join links",
+      linksDescription: "How long a link that adds people to a project can work.",
+      maxDuration: "Longest link duration",
+      maxDurationHint: "Also ends older links. A link older than this stops working.",
+      saveNote: "Save covers all access settings.",
     },
     general: {
       title: "App name",
@@ -637,7 +672,7 @@ export default {
       extensionsHint: "The part after the last dot. For backup.tar.gz, add gz.",
       extensionPlaceholder: "pdf",
       addExtension: "Add",
-      removeExtension: "Remove {extension}",
+      removeExtension: "Remove {entry}",
     },
     plugins: {
       title: "Plugin registry",
@@ -690,6 +725,9 @@ export default {
       undo: "Undo",
     },
     validation: {
+      domainEmpty: "Add at least one domain.",
+      domainEntry: "Enter a domain such as example.com, without {'@'} or *.",
+      domainMax: "A list can hold at most 100 domains.",
       appName: "Enter a name of 1 to 60 characters.",
       ttlDays: "Enter a whole number from 1 to 365.",
       idleHours:

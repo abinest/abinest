@@ -875,3 +875,152 @@ describe("files tab", () => {
     },
   );
 });
+
+describe("access tab", () => {
+  const accessWith = (access: Overrides["access"]) => response({ access });
+  const radios = (group: string) =>
+    find(`.${group}`)
+      .findAll("input[type='radio']")
+      .map((radio) => (radio.element as HTMLInputElement).checked);
+  const listed = () =>
+    wrapper?.findAll(".access-domains .extension-item").map((item) => item.text()) ?? [];
+  const text = () => wrapper?.text() ?? "";
+  const duration = () => find(".field-max-duration").text();
+
+  async function choose(group: string, index: number): Promise<void> {
+    await find(`.${group}`).findAll("input[type='radio']")[index]?.setValue();
+    await settle();
+  }
+
+  async function addDomain(entry: string): Promise<void> {
+    await type("field-extension", entry);
+    await click("extension-add");
+  }
+
+  beforeEach(() => {
+    i18n.global.locale.value = "en";
+  });
+
+  it("shows the defaults with Save off", async () => {
+    await open("access");
+
+    expect(radios("field-registration")).toEqual([true, false, false]);
+    expect(radios("field-domains-mode")).toEqual([true, false]);
+    expect(radios("field-project-creation")).toEqual([true, false]);
+    expect(duration()).toBe("Unlimited");
+    expect(wrapper?.find(".access-domains").exists()).toBe(false);
+    expect(saveDisabled("field-registration")).toBe(true);
+    expect(wrapper?.findAll(".settings-save").filter((item) => item.isVisible())).toHaveLength(1);
+  });
+
+  it("is reachable from its tab after General, which stays in the URL", async () => {
+    const { router } = await open("general");
+
+    await selectTab("Access");
+
+    expect(router.currentRoute.value.query.tab).toBe("access");
+    expect(find(".field-registration").isVisible()).toBe(true);
+    expect(
+      wrapper
+        ?.findAll(".n-tabs-tab__label")
+        .map((item) => item.text())
+        .slice(0, 2),
+    ).toEqual(["General", "Access"]);
+  });
+
+  it.each([
+    ["en", "The part after @.", "without @ or *."],
+    ["tr", "@ işaretinden sonraki kısım.", "@ veya * kullanma."],
+  ])("shows the @ sign in the %s domain texts", async (locale, hint, rejection) => {
+    i18n.global.locale.value = locale as "en" | "tr";
+    await open("access", accessWith({ allowedEmailDomains: ["acme.com"] }));
+    expect(text()).toContain(hint);
+
+    await addDomain("*.acme.com");
+
+    expect(text()).toContain(rejection);
+  });
+
+  it("explains what each setting does not do", async () => {
+    await open("access");
+    await choose("field-registration", 1);
+
+    expect(text()).toContain("every project admin can create these links");
+    expect(text()).toContain("People who already have one can still join projects with a link.");
+    expect(text()).toContain("Email addresses are not verified");
+    expect(text()).toContain("Also ends older links.");
+  });
+
+  it("sends only the changed fields and reads the public settings again", async () => {
+    const { queryClient } = await open("access");
+    queryClient.setQueryData(["system", "public"], {});
+    api.patchSystemSettings.mockResolvedValue({
+      ...response().settings.access,
+      registration: "closed",
+      projectCreation: "admins",
+      maxJoinLinkDuration: "7d",
+    });
+
+    await choose("field-registration", 2);
+    await choose("field-project-creation", 1);
+    wrapper!.findComponent(NSelect).vm.$emit("update:value", "7d");
+    await settle();
+    await save("field-registration");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["access", { registration: "closed", projectCreation: "admins", maxJoinLinkDuration: "7d" }],
+    ]);
+    expect(queryClient.getQueryState(["system", "public"])?.isInvalidated).toBe(true);
+  });
+
+  it("normalizes domains and sends the list", async () => {
+    await open("access");
+    api.patchSystemSettings.mockResolvedValue({
+      ...response().settings.access,
+      allowedEmailDomains: ["acme.com"],
+    });
+
+    await choose("field-domains-mode", 1);
+    await addDomain(" @ACME.com");
+    await addDomain("acme.com");
+
+    expect(listed()).toEqual(["acme.com"]);
+    await save("field-registration");
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["access", { allowedEmailDomains: ["acme.com"] }],
+    ]);
+  });
+
+  it.each(["*.acme.com", "acme", "ali@acme.com", "acme..com"])(
+    "rejects the domain '%s' and keeps it for editing",
+    async (entry) => {
+      await open("access", accessWith({ allowedEmailDomains: ["acme.com"] }));
+
+      await addDomain(entry);
+
+      expect(listed()).toEqual(["acme.com"]);
+      expect(input("field-extension").element.value).toBe(entry);
+      expect(text()).toContain("Enter a domain such as example.com");
+      expect(saveDisabled("field-registration")).toBe(true);
+    },
+  );
+
+  it("blocks an empty list and says one domain is needed", async () => {
+    await open("access");
+
+    await choose("field-domains-mode", 1);
+
+    expect(text()).toContain("Add at least one domain.");
+    expect(saveDisabled("field-registration")).toBe(true);
+  });
+
+  it("sends null when a stored list goes back to all domains", async () => {
+    await open("access", accessWith({ allowedEmailDomains: ["acme.com"] }));
+    api.patchSystemSettings.mockResolvedValue(response().settings.access);
+
+    await choose("field-domains-mode", 0);
+    await save("field-registration");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["access", { allowedEmailDomains: null }]]);
+  });
+});
