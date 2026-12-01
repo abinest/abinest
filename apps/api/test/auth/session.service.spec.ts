@@ -30,7 +30,12 @@ function firstCallData<T>(mock: jest.Mock): T {
 
 function createSettingsMock() {
   const auth = { sessionTtlDays: 7, sessionIdleHours: 12 };
-  return { auth, get: jest.fn(() => auth) };
+  const passwordPolicy: { expiryDays: number | null } = { expiryDays: 90 };
+  return {
+    auth,
+    passwordPolicy,
+    get: jest.fn((group: string) => (group === "passwordPolicy" ? passwordPolicy : auth)),
+  };
 }
 
 describe("SessionService", () => {
@@ -42,6 +47,7 @@ describe("SessionService", () => {
     jest.clearAllMocks();
     settings.auth.sessionTtlDays = 7;
     settings.auth.sessionIdleHours = 12;
+    settings.passwordPolicy.expiryDays = 90;
   });
 
   it("applies a changed TTL to the next session without a restart", async () => {
@@ -89,7 +95,7 @@ describe("SessionService", () => {
       revokedAt: null,
       expiresAt,
       idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
-      user: { id: "user-1", email: "a@b.com", role: "USER" },
+      user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
     });
     prisma.session.update.mockResolvedValue({});
 
@@ -100,6 +106,7 @@ describe("SessionService", () => {
       userId: "user-1",
       email: "a@b.com",
       role: "USER",
+      passwordExpired: false,
     });
     const update = firstCallData<{ idleExpiresAt: Date }>(prisma.session.update);
     expect(update.idleExpiresAt.getTime()).toBeLessThanOrEqual(expiresAt.getTime());
@@ -112,7 +119,7 @@ describe("SessionService", () => {
       revokedAt: null,
       expiresAt,
       idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
-      user: { id: "user-1", email: "a@b.com", role: "USER" },
+      user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
     });
     prisma.session.update.mockResolvedValue({});
     settings.auth.sessionTtlDays = 1;
@@ -133,13 +140,71 @@ describe("SessionService", () => {
       revokedAt: null,
       expiresAt: new Date(Date.now() + DAY_IN_MS),
       idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
-      user: { id: "user-1", email: "a@b.com", role: "USER" },
+      user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
     });
 
     const auth = await service.authenticate("raw-token", { slideIdle: false });
 
     expect(auth.sessionId).toBe("sess-1");
     expect(prisma.session.update).not.toHaveBeenCalled();
+  });
+
+  describe("password expiry", () => {
+    const DAY = DAY_IN_MS;
+
+    function sessionOf(passwordChangedAt: Date) {
+      return {
+        id: "sess-1",
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + DAY),
+        idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
+        user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt },
+      };
+    }
+
+    it("reports a password older than expiryDays as expired and keeps the session valid", async () => {
+      prisma.session.findUnique.mockResolvedValue(sessionOf(new Date(Date.now() - 91 * DAY)));
+      prisma.session.update.mockResolvedValue({});
+
+      const auth = await service.authenticate("raw");
+
+      expect(auth.passwordExpired).toBe(true);
+      expect(prisma.session.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a recent password as not expired", async () => {
+      prisma.session.findUnique.mockResolvedValue(sessionOf(new Date(Date.now() - 10 * DAY)));
+      prisma.session.update.mockResolvedValue({});
+
+      expect((await service.authenticate("raw")).passwordExpired).toBe(false);
+    });
+
+    it("never expires when expiryDays is null", async () => {
+      settings.passwordPolicy.expiryDays = null;
+      prisma.session.findUnique.mockResolvedValue(sessionOf(new Date(Date.now() - 4000 * DAY)));
+      prisma.session.update.mockResolvedValue({});
+
+      expect((await service.authenticate("raw")).passwordExpired).toBe(false);
+    });
+
+    it("applies a shortened limit on the next check", async () => {
+      prisma.session.findUnique.mockResolvedValue(sessionOf(new Date(Date.now() - 40 * DAY)));
+      prisma.session.update.mockResolvedValue({});
+      expect((await service.authenticate("raw")).passwordExpired).toBe(false);
+
+      settings.passwordPolicy.expiryDays = 30;
+
+      expect((await service.authenticate("raw")).passwordExpired).toBe(true);
+    });
+
+    it("reports expiry on a re-check that does not slide idle", async () => {
+      prisma.session.findUnique.mockResolvedValue(sessionOf(new Date(Date.now() - 91 * DAY)));
+
+      const auth = await service.authenticate("raw", { slideIdle: false });
+
+      expect(auth.passwordExpired).toBe(true);
+      expect(prisma.session.update).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects a BOT session without sliding idle", async () => {
@@ -175,7 +240,7 @@ describe("SessionService", () => {
       revokedAt: new Date(),
       expiresAt: new Date(Date.now() + DAY_IN_MS),
       idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
-      user: { id: "user-1", email: "a@b.com", role: "USER" },
+      user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
     });
     await expect(service.authenticate("raw")).rejects.toMatchObject({
       code: ErrorCode.UNAUTHORIZED,
@@ -189,7 +254,7 @@ describe("SessionService", () => {
       revokedAt: null,
       expiresAt: new Date(Date.now() + DAY_IN_MS),
       idleExpiresAt: new Date(Date.now() - 1000),
-      user: { id: "user-1", email: "a@b.com", role: "USER" },
+      user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
     });
     await expect(service.authenticate("raw")).rejects.toMatchObject({
       code: ErrorCode.UNAUTHORIZED,
@@ -203,7 +268,7 @@ describe("SessionService", () => {
       revokedAt: null,
       expiresAt: new Date(Date.now() - 1000),
       idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
-      user: { id: "user-1", email: "a@b.com", role: "USER" },
+      user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
     });
     await expect(service.authenticate("raw")).rejects.toMatchObject({
       code: ErrorCode.UNAUTHORIZED,

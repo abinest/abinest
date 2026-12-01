@@ -48,6 +48,7 @@ const userRow = {
   name: "Admin",
   role: "ADMIN",
   emailVerified: true,
+  passwordChangedAt: new Date(),
   avatarUpdatedAt: null,
   availability: "AVAILABLE",
   createdAt: new Date("2026-01-01T00:00:00.000Z"),

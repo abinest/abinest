@@ -1,6 +1,7 @@
 import { ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../../src/common/errors/app.exception";
+import { PRESENCE_SESSION_RECHECK_MS } from "../../src/realtime/presence.service";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsGateway } from "../../src/realtime/rooms.gateway";
 import { loadVisibleRoom } from "../../src/rooms/room-access";
@@ -52,5 +53,89 @@ describe("RoomsGateway room.subscribe", () => {
 
     await expect(subscribe()).resolves.toEqual({ roomId: "r1", code: "ROOM_NOT_FOUND" });
     expect(client.leave).toHaveBeenCalledWith("room:r1");
+  });
+});
+
+describe("RoomsGateway expired password", () => {
+  const session = (passwordExpired: boolean) => ({
+    sessionId: "s1",
+    userId: "u1",
+    email: "ali@acme.com",
+    role: "USER",
+    passwordExpired,
+  });
+  const sessions = { authenticate: jest.fn(), onSessionsRevoked: jest.fn() };
+  const presence = {
+    onOccupancyUp: jest.fn(),
+    onOccupancyDown: jest.fn(),
+    isOccupied: jest.fn(),
+  };
+  const gateway = new RoomsGateway(
+    sessions as never,
+    {} as never,
+    new RealtimePublisher(),
+    presence as never,
+    {} as never,
+  );
+  const connect = () => ({
+    data: {} as Record<string, unknown>,
+    handshake: { headers: { cookie: "sid=raw" } },
+    join: jest.fn(),
+    disconnect: jest.fn(),
+  });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("refuses the handshake of a user with an expired password", async () => {
+    sessions.authenticate.mockResolvedValue(session(true));
+    const client = connect();
+
+    await gateway.handleConnection(client as never);
+
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+    expect(client.join).not.toHaveBeenCalled();
+    expect(presence.onOccupancyUp).not.toHaveBeenCalled();
+  });
+
+  it("accepts the handshake once the password is not expired", async () => {
+    sessions.authenticate.mockResolvedValue(session(false));
+    const client = connect();
+
+    await gateway.handleConnection(client as never);
+
+    expect(client.disconnect).not.toHaveBeenCalled();
+    expect(presence.onOccupancyUp).toHaveBeenCalledWith("u1");
+    await gateway.handleDisconnect(client as never);
+  });
+
+  it("drops an open connection at the next re-check after the password expires", async () => {
+    sessions.authenticate.mockResolvedValue(session(false));
+    const client = connect();
+    await gateway.handleConnection(client as never);
+
+    sessions.authenticate.mockResolvedValue(session(true));
+    await jest.advanceTimersByTimeAsync(PRESENCE_SESSION_RECHECK_MS);
+
+    expect(sessions.authenticate).toHaveBeenLastCalledWith("raw", { slideIdle: false });
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+    await gateway.handleDisconnect(client as never);
+  });
+
+  it("keeps the connection while the re-check finds a valid password", async () => {
+    sessions.authenticate.mockResolvedValue(session(false));
+    const client = connect();
+    await gateway.handleConnection(client as never);
+
+    await jest.advanceTimersByTimeAsync(PRESENCE_SESSION_RECHECK_MS);
+
+    expect(client.disconnect).not.toHaveBeenCalled();
+    await gateway.handleDisconnect(client as never);
   });
 });

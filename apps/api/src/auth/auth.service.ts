@@ -5,7 +5,10 @@ import {
   type AvatarSize,
   type ChangePasswordInput,
   ErrorCode,
+  evaluatePasswordPolicy,
   type JoinTokenDuration,
+  PASSWORD_HISTORY_MAX,
+  type PasswordViolation,
   type PublicUser,
   type UpdateAvailabilityInput,
   type UpdateProfileInput,
@@ -26,6 +29,7 @@ import { SystemSettingsService } from "../system-settings/system-settings.servic
 
 import { type LoginDto } from "./dto/login.dto";
 import { type RegisterDto } from "./dto/register.dto";
+import { passwordExpiresAt } from "./password-expiry";
 import { type SessionMeta, SessionService } from "./session.service";
 
 const AVATAR_PROFILES = ["thumb", "sm"] as const satisfies readonly AvatarSize[];
@@ -76,12 +80,15 @@ export class AuthService {
       throw new AppException(ErrorCode.AUTH_EMAIL_IN_USE, { detail: "Email already in use." });
     }
 
+    this.assertPasswordPolicy("password", evaluatePasswordPolicy(this.policy(), dto.password));
+
     const passwordHash = await argon2.hash(dto.password);
     const user = await this.prisma.user.create({
       data: {
         email,
         passwordHash,
         name: dto.name,
+        passwordHistories: { create: { passwordHash } },
       },
     });
 
@@ -145,10 +152,29 @@ export class AuthService {
       });
     }
 
+    const policy = this.policy();
+    const violations: PasswordViolation[] = evaluatePasswordPolicy(policy, input.newPassword);
+    if (await this.matchesHistory(userId, input.newPassword, policy.historyCount)) {
+      violations.push("history");
+    }
+    this.assertPasswordPolicy("newPassword", violations);
+
     const passwordHash = await argon2.hash(input.newPassword);
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { passwordHash },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash, passwordChangedAt: new Date() },
+      });
+      await tx.passwordHistory.create({ data: { userId, passwordHash } });
+      const stale = await tx.passwordHistory.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: PASSWORD_HISTORY_MAX,
+        select: { id: true },
+      });
+      if (stale.length > 0) {
+        await tx.passwordHistory.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
+      }
     });
     await this.sessions.revokeOthers(userId, sessionId);
   }
@@ -282,6 +308,42 @@ export class AuthService {
     }
   }
 
+  private policy() {
+    return this.settings.get("passwordPolicy");
+  }
+
+  private assertPasswordPolicy(field: string, violations: PasswordViolation[]): void {
+    if (violations.length === 0) {
+      return;
+    }
+    throw new AppException(ErrorCode.PASSWORD_POLICY_VIOLATION, {
+      detail: "The password does not meet the password policy.",
+      errors: violations.map((rule) => ({ path: field, message: rule })),
+    });
+  }
+
+  private async matchesHistory(
+    userId: string,
+    password: string,
+    historyCount: number,
+  ): Promise<boolean> {
+    if (historyCount === 0) {
+      return false;
+    }
+    const recent = await this.prisma.passwordHistory.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: historyCount,
+      select: { passwordHash: true },
+    });
+    for (const row of recent) {
+      if (await argon2.verify(row.passwordHash, password)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private async requireUser(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
@@ -305,12 +367,12 @@ export class AuthService {
   }
 
   private present(user: User): PublicUser {
-    return toPublicUser(user);
+    return toPublicUser(user, passwordExpiresAt(user.passwordChangedAt, this.policy().expiryDays));
   }
 }
 
 /** Explicit public fields. Never rest-spreads the row. */
-function toPublicUser(user: User): PublicUser {
+function toPublicUser(user: User, expiresAt: Date | null): PublicUser {
   return {
     id: user.id,
     email: user.email,
@@ -319,6 +381,7 @@ function toPublicUser(user: User): PublicUser {
     emailVerified: user.emailVerified,
     avatarUpdatedAt: user.avatarUpdatedAt,
     availability: user.availability,
+    passwordExpiresAt: expiresAt,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };

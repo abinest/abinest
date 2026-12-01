@@ -65,6 +65,7 @@ describe("registration HTTP", () => {
     name: null,
     role: "USER" as const,
     emailVerified: false,
+    passwordChangedAt: new Date(),
     avatarUpdatedAt: null,
     availability: "AVAILABLE" as const,
     createdAt: new Date(),

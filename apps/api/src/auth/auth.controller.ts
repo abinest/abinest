@@ -13,6 +13,7 @@ import {
 } from "./auth-cookies";
 import { AuthService } from "./auth.service";
 import { createCsrfToken } from "./csrf";
+import { AllowExpiredPassword } from "./decorators/allow-expired-password.decorator";
 import { CurrentSessionId } from "./decorators/current-session-id.decorator";
 import { CurrentUser } from "./decorators/current-user.decorator";
 import { Public } from "./decorators/public.decorator";
@@ -74,6 +75,7 @@ export class AuthController {
     clearAuthCookies(res, this.secure(req));
   }
 
+  @AllowExpiredPassword()
   @Get("me")
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.userId);
@@ -89,6 +91,7 @@ export class AuthController {
     return this.auth.updateAvailability(user.userId, dto);
   }
 
+  @AllowExpiredPassword()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post("change-password")
   async changePassword(

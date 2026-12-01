@@ -6,8 +6,9 @@ import { type Request, type Response } from "express";
 import { AppException } from "../../common/errors/app.exception";
 import { AppConfigService } from "../../config/app-config.service";
 import { SID_COOKIE, clearSidCookie, cookieSecureFlag } from "../auth-cookies";
+import { ALLOW_EXPIRED_PASSWORD_KEY } from "../decorators/allow-expired-password.decorator";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
-import { SessionService } from "../session.service";
+import { type AuthenticatedSession, SessionService } from "../session.service";
 
 type AuthedRequest = Request & {
   user?: AuthUser;
@@ -41,15 +42,15 @@ export class SessionGuard implements CanActivate {
     const cookies = req.cookies as Partial<Record<string, string>> | undefined;
     const raw = cookies?.[SID_COOKIE];
 
+    let session: AuthenticatedSession;
     try {
-      const session = await this.sessions.authenticate(raw);
+      session = await this.sessions.authenticate(raw);
       req.user = {
         userId: session.userId,
         email: session.email,
         role: session.role,
       };
       req.sessionId = session.sessionId;
-      return true;
     } catch (error) {
       if (raw) {
         clearSidCookie(
@@ -65,5 +66,17 @@ export class SessionGuard implements CanActivate {
       }
       throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Invalid session." });
     }
+
+    const allowExpired = this.reflector.getAllAndOverride<boolean>(ALLOW_EXPIRED_PASSWORD_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (session.passwordExpired && !allowExpired) {
+      throw new AppException(ErrorCode.AUTH_PASSWORD_EXPIRED, {
+        detail: "Your password has expired. Change it to continue.",
+      });
+    }
+
+    return true;
   }
 }

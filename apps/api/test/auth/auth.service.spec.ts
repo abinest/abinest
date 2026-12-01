@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { defaultStatusForCode, ErrorCode } from "@abinest/contracts";
+import { defaultStatusForCode, ErrorCode, type ResolvedSystemSettings } from "@abinest/contracts";
 
 import { AuthService, type UploadedAvatarPart } from "../../src/auth/auth.service";
 import { type SessionService } from "../../src/auth/session.service";
@@ -20,6 +20,7 @@ const userRow = {
   id: "user-1",
   email: "ada@example.com",
   passwordHash: "hash",
+  passwordChangedAt: new Date("2026-01-01T00:00:00.000Z"),
   name: "Ada",
   role: "USER" as const,
   emailVerified: false,
@@ -235,6 +236,12 @@ describe("AuthService changePassword", () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    passwordHistory: {
+      findMany: jest.fn(),
+      create: jest.fn(),
+      deleteMany: jest.fn(),
+    },
+    $transaction: jest.fn(),
   };
 
   const sessions = {
@@ -261,15 +268,21 @@ describe("AuthService changePassword", () => {
     prisma.user.findUnique.mockResolvedValue({ ...userRow, passwordHash: "old-hash" });
     prisma.user.update.mockResolvedValue({ ...userRow, passwordHash: "new-hash" });
     sessions.revokeOthers.mockResolvedValue(undefined);
+    prisma.passwordHistory.findMany.mockResolvedValue([]);
+    prisma.$transaction.mockImplementation((fn: (tx: typeof prisma) => unknown) => fn(prisma));
 
-    service = new AuthService(
+    service = serviceWith();
+  });
+
+  function serviceWith(policy: Partial<ResolvedSystemSettings<"passwordPolicy">> = {}) {
+    return new AuthService(
       prisma as unknown as PrismaService,
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
-      fakeAccessSettings(),
+      fakeAccessSettings({}, policy),
     );
-  });
+  }
 
   afterEach(() => {
     verifyMock.mockRestore();
@@ -309,6 +322,203 @@ describe("AuthService changePassword", () => {
       }),
     ).rejects.toMatchObject({ code: ErrorCode.UNAUTHORIZED });
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("AuthService password policy", () => {
+  const prisma = {
+    user: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn() },
+    passwordHistory: { findMany: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
+    $transaction: jest.fn(),
+  };
+  const sessions = { create: jest.fn(), revokeOthers: jest.fn() };
+  let verifyMock: jest.SpyInstance;
+  let hashMock: jest.SpyInstance;
+
+  function serviceWith(policy: Partial<ResolvedSystemSettings<"passwordPolicy">> = {}) {
+    return new AuthService(
+      prisma as unknown as PrismaService,
+      sessions as unknown as SessionService,
+      { process: jest.fn() } as unknown as ImageProcessService,
+      {} as unknown as StorageService,
+      fakeAccessSettings({}, policy),
+    );
+  }
+
+  const change = (service: AuthService, newPassword = "New-password-9") =>
+    service.changePassword("user-1", "sess-keep", {
+      currentPassword: "old-password-1",
+      newPassword,
+    });
+
+  async function violations(promise: Promise<unknown>): Promise<string[]> {
+    const error = (await promise.catch((caught: unknown) => caught)) as AppException;
+    expect(error).toMatchObject({ code: ErrorCode.PASSWORD_POLICY_VIOLATION });
+    return (error.fieldErrors ?? []).map((entry) => entry.message);
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest spy on CJS export
+    const argon2 = require("argon2") as typeof Argon2;
+    verifyMock = jest.spyOn(argon2, "verify");
+    hashMock = jest.spyOn(argon2, "hash").mockResolvedValue("new-hash");
+    prisma.user.findUnique.mockResolvedValue({ ...userRow, passwordHash: "old-hash" });
+    prisma.user.update.mockResolvedValue(userRow);
+    prisma.passwordHistory.findMany.mockResolvedValue([]);
+    prisma.$transaction.mockImplementation((fn: (tx: typeof prisma) => unknown) => fn(prisma));
+    sessions.revokeOthers.mockResolvedValue(undefined);
+    sessions.create.mockResolvedValue({ rawToken: "raw", sessionId: "s1" });
+  });
+
+  afterEach(() => {
+    verifyMock.mockRestore();
+    hashMock.mockRestore();
+  });
+
+  describe("registration", () => {
+    const register = (service: AuthService, password: string) =>
+      service.register({ email: "ada@example.com", password }, {});
+
+    beforeEach(() => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue(userRow);
+    });
+
+    it("lists every failed rule and creates nothing", async () => {
+      const service = serviceWith({ requireDigit: true, requireSymbol: true });
+
+      expect(await violations(register(service, "password"))).toEqual(["digit", "symbol"]);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(sessions.create).not.toHaveBeenCalled();
+    });
+
+    it("records the first history row with the user", async () => {
+      await register(serviceWith({ requireDigit: true }), "password-1");
+
+      expect(prisma.user.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          passwordHistories: { create: { passwordHash: "new-hash" } },
+        }),
+      });
+    });
+
+    it("returns the caller's expiry date", async () => {
+      const issued = await register(serviceWith({ expiryDays: 90 }), "password-1");
+
+      expect(issued.session.user.passwordExpiresAt).toEqual(new Date("2026-04-01T00:00:00.000Z"));
+    });
+
+    it("returns null when expiry is off", async () => {
+      const issued = await register(serviceWith({ expiryDays: null }), "password-1");
+
+      expect(issued.session.user.passwordExpiresAt).toBeNull();
+    });
+  });
+
+  describe("password change", () => {
+    it("checks the current password before the policy", async () => {
+      verifyMock.mockResolvedValue(false);
+
+      await expect(change(serviceWith({ requireSymbol: true }), "password1")).rejects.toMatchObject(
+        { code: ErrorCode.AUTH_INVALID_CREDENTIALS },
+      );
+      expect(prisma.passwordHistory.findMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects a weak password without touching the hash or sessions", async () => {
+      verifyMock.mockResolvedValue(true);
+
+      expect(
+        await violations(change(serviceWith({ requireUppercase: true }), "password-9")),
+      ).toEqual(["uppercase"]);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(sessions.revokeOthers).not.toHaveBeenCalled();
+    });
+
+    it("rejects a password found in the newest history rows", async () => {
+      prisma.passwordHistory.findMany.mockResolvedValue([{ passwordHash: "h-1" }]);
+      verifyMock.mockResolvedValue(true);
+
+      expect(await violations(change(serviceWith({ historyCount: 3 })))).toEqual(["history"]);
+      expect(prisma.passwordHistory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: "user-1" }, take: 3 }),
+      );
+    });
+
+    it("accepts a password that is not in the window", async () => {
+      prisma.passwordHistory.findMany.mockResolvedValue([{ passwordHash: "h-1" }]);
+      verifyMock.mockImplementation((hash: string) => Promise.resolve(hash === "old-hash"));
+
+      await change(serviceWith({ historyCount: 2 }));
+
+      expect(prisma.user.update).toHaveBeenCalled();
+    });
+
+    it("skips the history check when historyCount is 0", async () => {
+      verifyMock.mockResolvedValue(true);
+
+      await change(serviceWith({ historyCount: 0 }));
+
+      expect(prisma.passwordHistory.findMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({ take: expect.anything() }),
+      );
+      expect(prisma.passwordHistory.create).toHaveBeenCalledWith({
+        data: { userId: "user-1", passwordHash: "new-hash" },
+      });
+    });
+
+    it("reports complexity and history failures together", async () => {
+      prisma.passwordHistory.findMany.mockResolvedValue([{ passwordHash: "h-1" }]);
+      verifyMock.mockResolvedValue(true);
+
+      expect(
+        await violations(change(serviceWith({ requireDigit: true }), "Password-without")),
+      ).toEqual(["digit", "history"]);
+    });
+
+    it("writes hash, change time and history in one transaction and revokes other sessions", async () => {
+      verifyMock.mockResolvedValue(true);
+      const before = Date.now();
+
+      await change(serviceWith());
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      const update = (
+        prisma.user.update.mock.calls as [
+          { data: { passwordHash: string; passwordChangedAt: Date } },
+        ][]
+      )[0][0];
+      expect(update.data.passwordHash).toBe("new-hash");
+      expect(update.data.passwordChangedAt.getTime()).toBeGreaterThanOrEqual(before);
+      expect(prisma.passwordHistory.create).toHaveBeenCalledWith({
+        data: { userId: "user-1", passwordHash: "new-hash" },
+      });
+      expect(sessions.revokeOthers).toHaveBeenCalledWith("user-1", "sess-keep");
+    });
+
+    it("prunes history beyond the newest 24 rows", async () => {
+      verifyMock.mockResolvedValue(true);
+      prisma.passwordHistory.findMany.mockResolvedValue([{ id: "old-1" }, { id: "old-2" }]);
+
+      await change(serviceWith({ historyCount: 0 }));
+
+      expect(prisma.passwordHistory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 24, where: { userId: "user-1" } }),
+      );
+      expect(prisma.passwordHistory.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ["old-1", "old-2"] } },
+      });
+    });
+
+    it("does not delete when nothing is stale", async () => {
+      verifyMock.mockResolvedValue(true);
+
+      await change(serviceWith({ historyCount: 0 }));
+
+      expect(prisma.passwordHistory.deleteMany).not.toHaveBeenCalled();
+    });
   });
 });
 

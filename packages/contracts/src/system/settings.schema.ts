@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { passwordComplexitySchema } from "../auth/password-policy.schema";
+import { PASSWORD_HISTORY_MAX, passwordComplexitySchema } from "../auth/password-policy.schema";
 import { UPLOAD_DEFAULT_MAX_BYTE_SIZE, uploadLimitsSchema } from "../files/upload.schema";
 import { joinTokenDurationSchema } from "../projects/join-token.schema";
 
@@ -179,7 +179,7 @@ export const SYSTEM_SETTINGS = {
   passwordPolicy: defineGroup({
     fields: passwordComplexitySchema.extend({
       /** 0 turns the history check off. */
-      historyCount: z.number().int().min(0).max(24),
+      historyCount: z.number().int().min(0).max(PASSWORD_HISTORY_MAX),
       /** `null` turns expiry off. */
       expiryDays: z.number().int().min(1).max(3650).nullable(),
     }),

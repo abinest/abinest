@@ -7,6 +7,8 @@ import { AppException } from "../common/errors/app.exception";
 import { PrismaService } from "../prisma/prisma.service";
 import { SystemSettingsService } from "../system-settings/system-settings.service";
 
+import { isPasswordExpired } from "./password-expiry";
+
 /** Server-only request metadata captured when a session is created. */
 export interface SessionMeta {
   userAgent?: string;
@@ -19,6 +21,7 @@ const HOUR_IN_MS = 60 * 60 * 1000;
 /** Authenticated session after a successful cookie lookup. */
 export interface AuthenticatedSession extends AuthUser {
   sessionId: string;
+  passwordExpired: boolean;
 }
 
 export interface AuthenticateOptions {
@@ -127,6 +130,10 @@ export class SessionService {
       userId: existing.user.id,
       email: existing.user.email,
       role: userRoleSchema.parse(existing.user.role),
+      passwordExpired: isPasswordExpired(
+        existing.user.passwordChangedAt,
+        this.settings.get("passwordPolicy").expiryDays,
+      ),
     };
   }
 

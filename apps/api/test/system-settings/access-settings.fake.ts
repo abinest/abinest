@@ -4,8 +4,12 @@ import { type SystemSettingsService } from "../../src/system-settings/system-set
 
 export function fakeAccessSettings(
   overrides: Partial<ResolvedSystemSettings<"access">> = {},
+  passwordPolicy: Partial<ResolvedSystemSettings<"passwordPolicy">> = {},
 ): SystemSettingsService {
   return {
-    get: () => ({ ...systemSettingDefaults("access"), ...overrides }),
+    get: (group: string) =>
+      group === "passwordPolicy"
+        ? { ...systemSettingDefaults("passwordPolicy"), ...passwordPolicy }
+        : { ...systemSettingDefaults("access"), ...overrides },
   } as unknown as SystemSettingsService;
 }

@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
+/** Most history rows the API keeps per user, and the largest `historyCount` an admin can set. */
+export const PASSWORD_HISTORY_MAX = 24;
 
 export const passwordComplexitySchema = z
   .object({
