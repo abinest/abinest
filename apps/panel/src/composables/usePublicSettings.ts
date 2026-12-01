@@ -1,4 +1,4 @@
-import { type UploadLimits } from "@abinest/contracts";
+import { type PublicSettings, systemSettingDefaults, type UploadLimits } from "@abinest/contracts";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, type ComputedRef } from "vue";
 
@@ -7,6 +7,11 @@ import { queryKeys } from "@/api/query-keys";
 
 export const APP_NAME_STORAGE_KEY = "abinest.appName";
 const DEFAULT_APP_NAME = "abinest";
+
+function defaultAccess(): PublicSettings["access"] {
+  const { registration, projectCreation, maxJoinLinkDuration } = systemSettingDefaults("access");
+  return { registration, projectCreation, maxJoinLinkDuration };
+}
 
 // Storage can throw in private windows or when site data is blocked.
 function readStoredName(): string | null {
@@ -38,6 +43,8 @@ export function usePublicSettings(): {
   appName: ComputedRef<string>;
   /** Not stored like the name: offering a call needs a current answer. */
   callsEnabled: ComputedRef<boolean>;
+  /** The defaults while unknown: the API still rejects what a setting forbids. */
+  access: ComputedRef<PublicSettings["access"]>;
   /** Null while unknown. */
   uploadLimits: ComputedRef<UploadLimits | null>;
   /** Reads again, resolving to null when the read fails. */
@@ -50,6 +57,7 @@ export function usePublicSettings(): {
   return {
     appName: computed(() => settings.data.value?.appName ?? stored ?? DEFAULT_APP_NAME),
     callsEnabled: computed(() => settings.data.value?.callsEnabled === true),
+    access: computed(() => settings.data.value?.access ?? defaultAccess()),
     uploadLimits: computed(() => settings.data.value?.uploadLimits ?? null),
     async readUploadLimits() {
       try {

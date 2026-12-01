@@ -5,15 +5,23 @@ import { publicSettingsSchema } from "../../src/system/public-settings.schema";
 
 describe("public settings", () => {
   const uploadLimits = { maxByteSize: 10_485_760, allowedExtensions: null, maxAttachments: null };
-  const settings = { appName: "Acme Chat", callsEnabled: false, uploadLimits };
+  const access = {
+    registration: "open",
+    projectCreation: "everyone",
+    maxJoinLinkDuration: "unlimited",
+  };
+  const settings = { appName: "Acme Chat", callsEnabled: false, uploadLimits, access };
 
   it("accepts exactly the public fields", () => {
     assert.equal(publicSettingsSchema.safeParse(settings).success, true);
     for (const body of [
       {},
-      { appName: "Acme Chat", uploadLimits },
-      { callsEnabled: true, uploadLimits },
-      { appName: "Acme Chat", callsEnabled: false },
+      { appName: "Acme Chat", uploadLimits, access },
+      { callsEnabled: true, uploadLimits, access },
+      { appName: "Acme Chat", callsEnabled: false, access },
+      { appName: "Acme Chat", callsEnabled: false, uploadLimits },
+      { ...settings, access: { ...access, allowedEmailDomains: null } },
+      { ...settings, allowedEmailDomains: ["acme.com"] },
       { ...settings, uploadLimits: { ...uploadLimits, extra: 1 } },
       { ...settings, appName: "" },
       { ...settings, appName: "a".repeat(61) },

@@ -101,7 +101,7 @@ export function useSettingsGroup<G extends SystemSettingGroup>(
   return { group, values, secrets, patch, invalidFields, set, setSecret, reset };
 }
 
-/** The only list setting is a set, so a re-added entry in another position is no change. */
+/** List settings are sets, so a re-added entry in another position is no change. */
 function sameValue(next: unknown, stored: unknown): boolean {
   if (Array.isArray(next) && Array.isArray(stored)) {
     return next.length === stored.length && next.every((item) => stored.includes(item));

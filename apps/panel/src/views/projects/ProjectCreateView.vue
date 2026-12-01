@@ -11,7 +11,7 @@ import {
   NText,
   useMessage,
 } from "naive-ui";
-import { reactive, ref } from "vue";
+import { reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import { z } from "zod";
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import PageTitle from "@/components/page-title/PageTitle.vue";
+import { useCanCreateProjects } from "@/composables/useCanCreateProjects";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 
@@ -30,6 +31,18 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
+const canCreate = useCanCreateProjects();
+
+// Watched rather than guarded in the router, which would have to wait for the settings read.
+watch(
+  canCreate,
+  (allowed) => {
+    if (!allowed) {
+      void router.replace({ name: "projects" });
+    }
+  },
+  { immediate: true },
+);
 
 const formRef = ref<FormInst | null>(null);
 const writeError = ref<string | null>(null);
@@ -74,7 +87,7 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <NFlex vertical>
+  <NFlex v-if="canCreate" vertical>
     <PageTitle :title="t('projects.createTitle')">
       <template #leading>
         <RouterLink :to="{ name: 'projects' }">{{ t("projects.back") }}</RouterLink>

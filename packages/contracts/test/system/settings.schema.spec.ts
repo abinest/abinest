@@ -24,6 +24,7 @@ function valid<G extends (typeof SYSTEM_SETTING_GROUPS)[number]>(
 describe("system settings registry", () => {
   it("has exactly the closed group set", () => {
     assert.deepEqual([...SYSTEM_SETTING_GROUPS].sort(), [
+      "access",
       "auth",
       "calls",
       "diagnostics",
@@ -60,6 +61,12 @@ describe("system settings registry", () => {
       maxByteSize: 10_485_760,
       allowedExtensions: null,
       maxAttachments: null,
+    });
+    assert.deepEqual(systemSettingDefaults("access"), {
+      registration: "open",
+      allowedEmailDomains: null,
+      projectCreation: "everyone",
+      maxJoinLinkDuration: "unlimited",
     });
     for (const group of SYSTEM_SETTING_GROUPS) {
       assert.equal(valid(group, {}), true, group);
@@ -175,6 +182,67 @@ describe("system settings validation bounds", () => {
         maxAttachments: null,
       }).success,
       true,
+    );
+  });
+
+  it("access modes and join link limit are closed sets", () => {
+    for (const registration of ["open", "invitation", "closed"]) {
+      assert.equal(valid("access", { registration }), true, registration);
+    }
+    assert.equal(valid("access", { registration: "approval" }), false);
+    assert.equal(valid("access", { projectCreation: "admins" }), true);
+    assert.equal(valid("access", { projectCreation: "nobody" }), false);
+    assert.equal(valid("access", { maxJoinLinkDuration: "7d" }), true);
+    assert.equal(valid("access", { maxJoinLinkDuration: "2d" }), false);
+    assert.equal(valid("access", { maxJoinLinkDuration: null }), false);
+    assert.equal(
+      systemSettingPatchSchema("access").safeParse({ projectCreation: "admins" }).success,
+      true,
+    );
+  });
+
+  it("access.allowedEmailDomains holds unique bare lowercase domains, or null", () => {
+    const entries = (count: number) => Array.from({ length: count }, (_, index) => `d${index}.com`);
+    const longest = `${"a".repeat(249)}.com`;
+    for (const allowedEmailDomains of [
+      null,
+      ["acme.com", "mail.acme.com", "a-b.co.uk", "xn--bcher-kva.example"],
+      [longest],
+      entries(100),
+    ]) {
+      assert.equal(
+        valid("access", { allowedEmailDomains }),
+        true,
+        JSON.stringify(allowedEmailDomains).slice(0, 60),
+      );
+    }
+    for (const allowedEmailDomains of [
+      [],
+      ["@acme.com"],
+      ["*.acme.com"],
+      ["ACME.com"],
+      [" acme.com"],
+      ["acme.com", "acme.com"],
+      ["acme"],
+      ["acme..com"],
+      [".acme.com"],
+      ["acme.com."],
+      ["-acme.com"],
+      ["acme-.com"],
+      ["ali@acme.com"],
+      [""],
+      [`a${longest}`],
+      entries(101),
+    ]) {
+      assert.equal(
+        valid("access", { allowedEmailDomains }),
+        false,
+        JSON.stringify(allowedEmailDomains).slice(0, 60),
+      );
+    }
+    assert.equal(
+      systemSettingPatchSchema("access").safeParse({ allowedEmailDomains: [] }).success,
+      false,
     );
   });
 

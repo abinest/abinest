@@ -16,7 +16,7 @@ export class ProjectsController {
 
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateProjectDto) {
-    return this.projects.create(user.userId, dto);
+    return this.projects.create(user, dto);
   }
 
   @Get()

@@ -1,23 +1,36 @@
 <script setup lang="ts">
-import { allowedExtensionSchema, UPLOAD_MAX_ALLOWED_EXTENSIONS } from "@abinest/contracts";
 import { XIcon } from "@lucide/vue";
 import { NButton, NFlex, NInput } from "naive-ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { type z } from "zod";
 
 import SettingsField from "@/components/settings/SettingsField.vue";
 
-const props = defineProps<{ extensions: string[]; disabled: boolean }>();
+const props = defineProps<{
+  entries: string[];
+  disabled: boolean;
+  normalize: (typed: string) => string;
+  schema: z.ZodType<string>;
+  max: number;
+  /** Locale keys. `remove` receives the entry as `{entry}`. */
+  messages: { label: string; hint: string; placeholder: string; add: string; remove: string };
+  /** Keys under `systemSettings.validation`. */
+  rules: { empty: string; entry: string; max: string };
+}>();
 
-const emit = defineEmits<{ change: [extensions: string[]] }>();
+const emit = defineEmits<{ change: [entries: string[]] }>();
 
 const { t } = useI18n();
 const entry = ref("");
-const rejection = ref<"extensionEntry" | "extensionMax" | null>(null);
+const rejection = ref<"entry" | "max" | null>(null);
 
-const rule = computed(
-  () => rejection.value ?? (props.extensions.length === 0 ? "extensionEmpty" : undefined),
-);
+const rule = computed(() => {
+  if (rejection.value) {
+    return props.rules[rejection.value];
+  }
+  return props.entries.length === 0 ? props.rules.empty : undefined;
+});
 
 function onInput(value: string): void {
   entry.value = value;
@@ -25,30 +38,30 @@ function onInput(value: string): void {
 }
 
 function add(): void {
-  const extension = entry.value.trim().toLowerCase().replace(/^\./, "");
-  if (extension === "" || props.disabled) {
+  const next = props.normalize(entry.value);
+  if (next === "" || props.disabled) {
     return;
   }
-  if (!allowedExtensionSchema.safeParse(extension).success) {
-    rejection.value = "extensionEntry";
+  if (!props.schema.safeParse(next).success) {
+    rejection.value = "entry";
     return;
   }
-  if (!props.extensions.includes(extension)) {
-    if (props.extensions.length >= UPLOAD_MAX_ALLOWED_EXTENSIONS) {
-      rejection.value = "extensionMax";
+  if (!props.entries.includes(next)) {
+    if (props.entries.length >= props.max) {
+      rejection.value = "max";
       return;
     }
-    emit("change", [...props.extensions, extension]);
+    emit("change", [...props.entries, next]);
   }
   entry.value = "";
   rejection.value = null;
 }
 
-function remove(extension: string): void {
+function remove(removed: string): void {
   rejection.value = null;
   emit(
     "change",
-    props.extensions.filter((item) => item !== extension),
+    props.entries.filter((item) => item !== removed),
   );
 }
 
@@ -63,25 +76,25 @@ function onEnter(event: KeyboardEvent): void {
 
 <template>
   <SettingsField
-    :label="t('systemSettings.files.extensions')"
-    :hint="t('systemSettings.files.extensionsHint')"
+    :label="t(messages.label)"
+    :hint="t(messages.hint)"
     :rule="rule"
     :invalid="rule !== undefined"
   >
     <NFlex class="extension-editor" vertical :size="8">
-      <NFlex v-if="extensions.length > 0" class="extension-list" :size="8">
+      <NFlex v-if="entries.length > 0" class="extension-list" :size="8">
         <NButton
-          v-for="extension in extensions"
-          :key="extension"
+          v-for="item in entries"
+          :key="item"
           class="extension-item"
           size="small"
           secondary
           icon-placement="right"
           :disabled="disabled"
-          :aria-label="t('systemSettings.files.removeExtension', { extension })"
-          @click="remove(extension)"
+          :aria-label="t(messages.remove, { entry: item })"
+          @click="remove(item)"
         >
-          {{ extension }}
+          {{ item }}
           <template #icon><XIcon :size="12" /></template>
         </NButton>
       </NFlex>
@@ -90,14 +103,14 @@ function onEnter(event: KeyboardEvent): void {
           class="field-extension"
           :value="entry"
           :disabled="disabled"
-          :placeholder="t('systemSettings.files.extensionPlaceholder')"
+          :placeholder="t(messages.placeholder)"
           :input-props="{ autocapitalize: 'off', autocomplete: 'off', spellcheck: false }"
-          :aria-label="t('systemSettings.files.extensions')"
+          :aria-label="t(messages.label)"
           @update:value="onInput"
           @keydown.enter="onEnter"
         />
         <NButton class="extension-add" :disabled="disabled || entry.trim() === ''" @click="add">
-          {{ t("systemSettings.files.addExtension") }}
+          {{ t(messages.add) }}
         </NButton>
       </NFlex>
     </NFlex>

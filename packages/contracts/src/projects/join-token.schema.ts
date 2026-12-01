@@ -7,6 +7,31 @@ export const joinTokenDurationSchema = z.enum(["unlimited", "30d", "7d", "1d", "
 
 export type JoinTokenDuration = z.infer<typeof joinTokenDurationSchema>;
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+export const JOIN_TOKEN_DURATION_MS: Readonly<Record<JoinTokenDuration, number | null>> = {
+  unlimited: null,
+  "30d": 30 * DAY_MS,
+  "7d": 7 * DAY_MS,
+  "1d": DAY_MS,
+  "1h": HOUR_MS,
+};
+
+export function isJoinTokenDurationAllowed(
+  duration: JoinTokenDuration,
+  max: JoinTokenDuration,
+): boolean {
+  const lengthOf = (value: JoinTokenDuration) => JOIN_TOKEN_DURATION_MS[value] ?? Infinity;
+  return lengthOf(duration) <= lengthOf(max);
+}
+
+export function allowedJoinTokenDurations(max: JoinTokenDuration): JoinTokenDuration[] {
+  return joinTokenDurationSchema.options.filter((duration) =>
+    isJoinTokenDurationAllowed(duration, max),
+  );
+}
+
 export const createJoinTokenSchema = z
   .object({
     duration: joinTokenDurationSchema,

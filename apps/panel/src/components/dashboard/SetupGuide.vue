@@ -29,6 +29,7 @@ import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import { workspacesApi } from "@/api/workspaces.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
+import { useCanCreateProjects } from "@/composables/useCanCreateProjects";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
 import { type SetupStep } from "@/lib/panel-landing";
@@ -42,6 +43,17 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
+const canCreateProjects = useCanCreateProjects();
+
+const notice = computed(() => {
+  if (props.step.kind === "member") {
+    return t("dashboard.setup.member");
+  }
+  if (props.step.kind === "project" && !canCreateProjects.value) {
+    return t("dashboard.setup.invitation");
+  }
+  return null;
+});
 
 const formRef = ref<FormInst | null>(null);
 const writeError = ref<string | null>(null);
@@ -60,7 +72,7 @@ const lead = computed(() => {
   if (props.step.kind === "room") {
     return t("dashboard.setup.roomLead");
   }
-  if (props.step.kind === "project") {
+  if (props.step.kind === "project" && canCreateProjects.value) {
     return t("dashboard.setup.projectLead");
   }
   return undefined;
@@ -178,7 +190,7 @@ async function onSubmit(): Promise<void> {
   <NFlex vertical :size="16">
     <PageTitle :title="t('dashboard.setup.title')" :description="lead" />
     <NCard>
-      <NText v-if="step.kind === 'member'">{{ t("dashboard.setup.member") }}</NText>
+      <NText v-if="notice">{{ notice }}</NText>
       <NForm v-else ref="formRef" :model="model" :rules="rules" @submit.prevent="onSubmit">
         <NFormItem path="name" :label="t('projects.name')">
           <NInput

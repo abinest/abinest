@@ -33,6 +33,10 @@ script:post-res {
   }
 }
 
+docs {
+  `duration` is one of `unlimited`, `30d`, `7d`, `1d` or `1h`. One longer than the instance `access.maxJoinLinkDuration` answers 422 `JOIN_LINK_DURATION_NOT_ALLOWED`.
+}
+
 tests {
   test("creates a join token with only a duration", function () {
     expect(res.getStatus()).to.equal(201);

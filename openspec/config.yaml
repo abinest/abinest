@@ -33,28 +33,67 @@ context: |
 #       - Break tasks into chunks of max 2 hours
 rules:
   proposal:
-    - Write the entire proposal in English. The project language is English, regardless of the language used in conversation.
-    - If the change alters persisted data, name that database work in the proposal and require the delta specs to enumerate every schema and data change.
-    - If the planned implementation needs a diagram to be understood, require that diagram in design.md and do not treat design as optional.
+    - Write the entire proposal in English. The project language is English,
+      regardless of the language used in conversation.
+    - If the change alters persisted data, name that database work in the
+      proposal and require the delta specs to enumerate every schema and data
+      change.
+    - If the planned implementation needs a diagram to be understood, require
+      that diagram in design.md and do not treat design as optional.
   specs:
     - Write the delta specs in English. The project language is English.
-    - If the change alters the database, the delta specs MUST state every database change as a requirement. Cover Prisma models, fields, enums, relations, indexes, uniqueness, nullability, defaults, cascades, migrations, and data backfills. A schema or data change that appears only in design.md, tasks.md, or code is incomplete.
+    - If the change alters the database, the delta specs MUST state every
+      database change as a requirement. Cover Prisma models, fields, enums,
+      relations, indexes, uniqueness, nullability, defaults, cascades,
+      migrations, and data backfills. A schema or data change that appears only
+      in design.md, tasks.md, or code is incomplete.
   design:
     - Write design.md in English. The project language is English.
-    - Database changes belong in the delta specs. Design may explain how a migration or backfill runs, but it MUST NOT be the only place those schema or data changes are defined.
-    - When a diagram is needed to understand the implementation (control flow, sequence, state, or how components interact), design.md MUST include a Mermaid diagram of the implementation that will be built. The diagram MUST show the components, data, and control flow that will actually be implemented.
-    - Prefer the Prisma Client query API over `$queryRaw` and `$executeRaw`. Design a raw SQL query only when Prisma cannot express it (row locks, window functions, Postgres-specific operators), and say why the client API is insufficient.
-    - Browser and rendered UI verification is manual. If a visual checklist would help a human, put it in design.md under Manual verification. Do not treat that checklist as implementation work.
+    - Database changes belong in the delta specs. Design may explain how a
+      migration or backfill runs, but it MUST NOT be the only place those schema
+      or data changes are defined.
+    - When a diagram is needed to understand the implementation (control flow,
+      sequence, state, or how components interact), design.md MUST include a
+      Mermaid diagram of the implementation that will be built. The diagram MUST
+      show the components, data, and control flow that will actually be
+      implemented.
+    - Prefer the Prisma Client query API over `$queryRaw` and `$executeRaw`.
+      Design a raw SQL query only when Prisma cannot express it (row locks,
+      window functions, Postgres-specific operators), and say why the client API
+      is insufficient.
+    - Browser and rendered UI verification is manual. If a visual checklist
+      would help a human, put it in design.md under Manual verification. Do not
+      treat that checklist as implementation work.
   tasks:
     - Write tasks.md in English. The project language is English.
-    - A task that changes the database MUST implement a requirement already written in the delta specs. Do not add schema, migration, or backfill work that the specs do not describe.
-    - Tasks that read or write the database MUST use the Prisma Client query API. Do not prescribe `$queryRaw` or `$executeRaw` unless the design already shows that Prisma cannot express the query.
-    - Do not add tasks that verify UI in a browser, at specific viewports, in light/dark, via Computer Use, or via screenshots. Browser verification is manual and happens after implementation.
-    - If the change alters behaviour that self-hosters or plugin developers rely on (env vars, images, Compose/Swarm files, `plugin.json`, plugin SDKs, the `abinest` CLI, plugin admin API), add a final task that names the `abinest/docs` pages to update. See `.claude/rules/docs.md`.
-    - BEFORE writing tasks.md, stop and ask the user whether to create a git branch for this change (default `feat/<change-name>`; accept a custom name). This question is mandatory, not a minor detail. Do not create the branch during propose. If yes, make the first task "Create git branch `<name>` from the current HEAD"; if no, add no branch task.
-    - Agent verification tasks are lint, typecheck, unit/integration tests, and package builds for the touched packages. Do not add a checkbox the implementer must tick for rendered UI.
-    - If the change touches a published or versioned package, add a task that creates the changeset in `.changeset/`. It comes before the "Pull request" task block so the changeset is part of the pull request.
-    - 'Always end tasks.md with a "Pull request" task block, placed after every other block, including verification, docs and changeset tasks. It holds one task: "Commit the remaining work, push the branch, and open a pull request against `main`". Write the PR title and description in English.'
+    - A task that changes the database MUST implement a requirement already
+      written in the delta specs. Do not add schema, migration, or backfill work
+      that the specs do not describe.
+    - Tasks that read or write the database MUST use the Prisma Client query
+      API. Do not prescribe `$queryRaw` or `$executeRaw` unless the design
+      already shows that Prisma cannot express the query.
+    - Do not add tasks that verify UI in a browser, at specific viewports, in
+      light/dark, via Computer Use, or via screenshots. Browser verification is
+      manual and happens after implementation.
+    - If the change alters behaviour that self-hosters or plugin developers rely
+      on (env vars, images, Compose/Swarm files, `plugin.json`, plugin SDKs, the
+      `abinest` CLI, plugin admin API), add a final task that names the
+      `abinest/docs` pages to update. See `.claude/rules/docs.md`.
+    - BEFORE writing tasks.md, stop and ask the user whether to create a git
+      branch for this change (default `feat/<change-name>`; accept a custom
+      name). This question is mandatory, not a minor detail. Do not create the
+      branch during propose. If yes, make the first task "Create git branch
+      `<name>` from the current HEAD"; if no, add no branch task.
+    - Agent verification tasks are lint, typecheck, unit/integration tests, and
+      package builds for the touched packages. Do not add a checkbox the
+      implementer must tick for rendered UI.
+    - If the change touches a published or versioned package, add a task that
+      creates the changeset in `.changeset/`. It comes before the "Pull request"
+      task block so the changeset is part of the pull request.
+    - 'Always end tasks.md with a "Pull request" task block, placed after every
+      other block, including verification, docs and changeset tasks. It holds
+      one task: "Commit the remaining work, push the branch, and open a pull
+      request against `main`". Write the PR title and description in English.'
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
@@ -70,17 +109,58 @@ rules:
 operations:
   apply:
     guidance:
-      - 'If tasks.md starts with a "Create git branch" task, run it before any investigation or code edit: create the branch with `git switch -c <name>` and tick the checkbox. The user approved this during propose, so apart from the "Pull request" task block it is the only git state change you may make. If tasks.md has no such task, stay on the current branch and do not create one.'
-      - 'Run the "Pull request" task block only after every other task is ticked and the user says to continue. If the current branch is `main`, stop and ask which branch to use. If the branch already has an open pull request, push to it instead of opening another. Once the pull request exists, tick the checkbox, then commit and push that tasks.md update. Do not merge the pull request.'
-      - Work one task at a time. Before editing, investigate read-only. Read the code, spec and design sections the task touches, then report a short summary (files to change, patterns to follow, any mismatch with the spec). If the task is wrong or too large, stop and suggest updating the change instead of working around it.
-      - After implementing a task, run lint, typecheck and tests through Turbo filtered to the touched packages, then tick the checkbox in tasks.md.
-      - After each task, STOP, list the changed files. Continue to the next task only when the user says so.
-      - If implementation changes the database, those schema, migration, and backfill changes MUST already be requirements in the delta specs. If they are missing, stop and add them to the specs before continuing.
-      - Read and write the database through the Prisma Client query API. Do not add `$queryRaw` or `$executeRaw` when `findMany`, `create`, `update`, `upsert`, `delete`, `groupBy`, `aggregate`, relations, or an interactive transaction can express the query. Use a parameterized tagged template only when Prisma cannot express it, and leave a short comment saying why.
-      - For tasks that edit apps/panel UI, use the Impeccable workflow for Operate-mode craft. Run Impeccable context once per session against a concrete target file, read apps/panel/PRODUCT.md and apps/panel/DESIGN.md, and load the Impeccable craft-floor guidance immediately before editing UI. Do not run Impeccable live/generate, screenshot inspection, finish-reviewer capture, or Computer Use during apply.
-      - Treat apps/panel UI work as an Operate-mode refinement unless the change explicitly authorizes a redesign. Use named Naive UI components and their public props before custom HTML or CSS, preserve the default light/dark themes, and do not add themeOverrides.
-      - The Impeccable detector hook is a post-edit safety net, not a substitute for the workflow. Browser and rendered UI verification is manual. Do not open a browser or Computer Use to verify UI. Mark UI tasks complete after the code change and the automated checks the tasks name.
+      - 'If tasks.md starts with a "Create git branch" task, run it before any
+        investigation or code edit: create the branch with `git switch -c
+        <name>` and tick the checkbox. The user approved this during propose, so
+        apart from the "Pull request" task block it is the only git state change
+        you may make. If tasks.md has no such task, stay on the current branch
+        and do not create one.'
+      - 'Run the "Pull request" task block only after every other task is ticked
+        and the user says to continue. If the current branch is `main`, stop and
+        ask which branch to use. If the branch already has an open pull request,
+        push to it instead of opening another. Once the pull request exists,
+        tick the checkbox, then commit and push that tasks.md update. Do not
+        merge the pull request.'
+      - Work one task at a time. Before editing, investigate read-only. Read the
+        code, spec and design sections the task touches, then report a short
+        summary (files to change, patterns to follow, any mismatch with the
+        spec). If the task is wrong or too large, stop and suggest updating the
+        change instead of working around it.
+      - After implementing a task, run lint, typecheck and tests through Turbo
+        filtered to the touched packages, then tick the checkbox in tasks.md.
+      - After each task, STOP, list the changed files. Continue to the next task
+        only when the user says so.
+      - If implementation changes the database, those schema, migration, and
+        backfill changes MUST already be requirements in the delta specs. If
+        they are missing, stop and add them to the specs before continuing.
+      - Read and write the database through the Prisma Client query API. Do not
+        add `$queryRaw` or `$executeRaw` when `findMany`, `create`, `update`,
+        `upsert`, `delete`, `groupBy`, `aggregate`, relations, or an interactive
+        transaction can express the query. Use a parameterized tagged template
+        only when Prisma cannot express it, and leave a short comment saying
+        why.
+      - For tasks that edit apps/panel UI, use the Impeccable workflow for
+        Operate-mode craft. Run Impeccable context once per session against a
+        concrete target file, read apps/panel/PRODUCT.md and
+        apps/panel/DESIGN.md, and load the Impeccable craft-floor guidance
+        immediately before editing UI. Do not run Impeccable live/generate,
+        screenshot inspection, finish-reviewer capture, or Computer Use during
+        apply.
+      - Treat apps/panel UI work as an Operate-mode refinement unless the change
+        explicitly authorizes a redesign. Use named Naive UI components and
+        their public props before custom HTML or CSS, preserve the default
+        light/dark themes, and do not add themeOverrides.
+      - The Impeccable detector hook is a post-edit safety net, not a substitute
+        for the workflow. Browser and rendered UI verification is manual. Do not
+        open a browser or Computer Use to verify UI. Mark UI tasks complete
+        after the code change and the automated checks the tasks name.
   archive:
     guidance:
-      - If the change requires a changeset (it touches a published or versioned package), the changeset MUST be created in `.changeset/` before the change is archived. Do not archive until it exists.
-      - If the change alters behaviour that self-hosters or plugin developers rely on, confirm the matching `abinest/docs` pages were updated, or that an issue exists in `abinest/docs`, before archiving. Say which in the archive summary. See `.claude/rules/docs.md`.
+      - If the change requires a changeset (it touches a published or versioned
+        package), the changeset MUST be created in `.changeset/` before the
+        change is archived. Do not archive until it exists.
+      - If the change alters behaviour that self-hosters or plugin developers
+        rely on, confirm the matching `abinest/docs` pages were updated, or that
+        an issue exists in `abinest/docs`, before archiving. Say which in the
+        archive summary. See `.claude/rules/docs.md`.
+skillsScope: project

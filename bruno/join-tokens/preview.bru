@@ -11,6 +11,10 @@ get {
 }
 
 
+docs {
+  A link older than `access.maxJoinLinkDuration` answers 409 `JOIN_TOKEN_INACTIVE`.
+}
+
 tests {
   test("returns the project name without joining", function () {
     expect(res.getStatus()).to.equal(200);

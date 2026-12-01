@@ -31,6 +31,10 @@ script:post-res {
   }
 }
 
+docs {
+  When the instance `access.projectCreation` is `admins`, a caller who is not a platform admin gets 403 `PROJECT_CREATION_RESTRICTED`.
+}
+
 tests {
   test("creates a project with a generated slug", function () {
     expect(res.getStatus()).to.equal(201);

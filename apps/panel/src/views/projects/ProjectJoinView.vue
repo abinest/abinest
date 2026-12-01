@@ -10,6 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { usePublicSettings } from "@/composables/usePublicSettings";
 import { useAuthStore } from "@/stores/auth.store";
 
 const { t } = useI18n();
@@ -18,10 +19,16 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
+const { access } = usePublicSettings();
 const { isAuthenticated } = storeToRefs(useAuthStore());
 
 const token = computed(() => String(route.params.token));
 const joinError = ref<string | null>(null);
+
+const canSignUp = computed(() => access.value.registration !== "closed");
+const signedOutHint = computed(() =>
+  canSignUp.value ? t("projects.joinSignInRequired") : t("projects.joinSignInOnly"),
+);
 
 const previewQuery = useQuery({
   queryKey: computed(() => queryKeys.joinTokens.preview(token.value)),
@@ -83,7 +90,9 @@ function goToAuth(name: "login" | "register"): void {
       <NButton v-if="isAuthenticated" @click="goToProjects">{{ t("projects.back") }}</NButton>
       <template v-else>
         <NButton type="primary" @click="goToAuth('login')">{{ t("common.signIn") }}</NButton>
-        <NButton @click="goToAuth('register')">{{ t("common.signUp") }}</NButton>
+        <NButton v-if="access.registration === 'open'" @click="goToAuth('register')">
+          {{ t("common.signUp") }}
+        </NButton>
       </template>
     </NFlex>
 
@@ -99,7 +108,7 @@ function goToAuth(name: "login" | "register"): void {
           {{ previewQuery.data.value?.projectName }}
         </NH1>
         <NText class="join-description" depth="3" tag="p">
-          {{ isAuthenticated ? t("projects.joinBody") : t("projects.joinSignInRequired") }}
+          {{ isAuthenticated ? t("projects.joinBody") : signedOutHint }}
         </NText>
       </NFlex>
 
@@ -120,7 +129,7 @@ function goToAuth(name: "login" | "register"): void {
         <NButton type="primary" size="large" block @click="goToAuth('login')">
           {{ t("common.signIn") }}
         </NButton>
-        <NButton size="large" block @click="goToAuth('register')">
+        <NButton v-if="canSignUp" size="large" block @click="goToAuth('register')">
           {{ t("common.signUp") }}
         </NButton>
       </NFlex>

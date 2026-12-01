@@ -38,11 +38,15 @@ export interface JoinTokenRow {
   createdAt: Date;
 }
 
-export function toJoinToken(row: JoinTokenRow, status: JoinTokenStatus): JoinToken {
+export function toJoinToken(
+  row: JoinTokenRow,
+  expiresAt: Date | null,
+  status: JoinTokenStatus,
+): JoinToken {
   return {
     id: row.id,
     token: row.token,
-    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+    expiresAt: expiresAt ? expiresAt.toISOString() : null,
     status,
     createdAt: row.createdAt.toISOString(),
   };

@@ -1,6 +1,8 @@
-import { expiresAtFor, joinTokenStatus } from "../../src/projects/join-token";
+import { effectiveExpiresAt, expiresAtFor, joinTokenStatus } from "../../src/projects/join-token";
 
 const now = new Date("2026-06-01T12:00:00.000Z");
+const DAY_MS = 86_400_000;
+const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS);
 
 describe("expiresAtFor", () => {
   it("stores no expiry for unlimited", () => {
@@ -15,30 +17,61 @@ describe("expiresAtFor", () => {
   });
 });
 
+describe("effectiveExpiresAt", () => {
+  it("keeps the stored expiry without a limit", () => {
+    const expiresAt = expiresAtFor("30d", now);
+    expect(effectiveExpiresAt({ createdAt: now, expiresAt }, "unlimited")).toEqual(expiresAt);
+    expect(effectiveExpiresAt({ createdAt: now, expiresAt: null }, "unlimited")).toBeNull();
+  });
+
+  it("counts the limit from the creation time", () => {
+    const createdAt = daysAgo(2);
+    expect(effectiveExpiresAt({ createdAt, expiresAt: null }, "7d")).toEqual(
+      new Date(createdAt.getTime() + 7 * DAY_MS),
+    );
+    expect(
+      effectiveExpiresAt({ createdAt, expiresAt: expiresAtFor("30d", createdAt) }, "7d"),
+    ).toEqual(new Date(createdAt.getTime() + 7 * DAY_MS));
+  });
+
+  it("keeps a shorter stored expiry", () => {
+    const createdAt = new Date(now.getTime() - 30 * 60 * 1000);
+    const expiresAt = expiresAtFor("1h", createdAt);
+    expect(effectiveExpiresAt({ createdAt, expiresAt }, "7d")).toEqual(expiresAt);
+  });
+});
+
 describe("joinTokenStatus", () => {
+  const status = (
+    token: { revokedAt?: Date | null; expiresAt?: Date | null; createdAt?: Date },
+    max: "unlimited" | "7d" = "unlimited",
+  ) => joinTokenStatus({ revokedAt: null, expiresAt: null, createdAt: now, ...token }, now, max);
+
   it("is revoked when a revoke time is set, even if the expiry has passed", () => {
     expect(
-      joinTokenStatus(
-        {
-          revokedAt: new Date("2026-06-01T11:00:00.000Z"),
-          expiresAt: new Date("2026-05-01T00:00:00.000Z"),
-        },
-        now,
-      ),
+      status({
+        revokedAt: new Date("2026-06-01T11:00:00.000Z"),
+        expiresAt: new Date("2026-05-01T00:00:00.000Z"),
+      }),
     ).toBe("revoked");
   });
 
   it("is expired when the expiry is at or before now", () => {
-    expect(joinTokenStatus({ revokedAt: null, expiresAt: now }, now)).toBe("expired");
-    expect(
-      joinTokenStatus({ revokedAt: null, expiresAt: new Date("2026-06-01T11:59:00.000Z") }, now),
-    ).toBe("expired");
+    expect(status({ expiresAt: now })).toBe("expired");
+    expect(status({ expiresAt: new Date("2026-06-01T11:59:00.000Z") })).toBe("expired");
   });
 
   it("is active when it is not revoked and has no expiry or a future expiry", () => {
-    expect(joinTokenStatus({ revokedAt: null, expiresAt: null }, now)).toBe("active");
-    expect(
-      joinTokenStatus({ revokedAt: null, expiresAt: new Date("2026-06-01T12:00:01.000Z") }, now),
-    ).toBe("active");
+    expect(status({})).toBe("active");
+    expect(status({ expiresAt: new Date("2026-06-01T12:00:01.000Z") })).toBe("active");
+  });
+
+  it("expires a token once the limit has passed, and restores it when relaxed", () => {
+    const old = { createdAt: daysAgo(10) };
+    expect(status(old, "7d")).toBe("expired");
+    expect(status({ createdAt: daysAgo(7) }, "7d")).toBe("expired");
+    expect(status({ createdAt: daysAgo(2) }, "7d")).toBe("active");
+    expect(status(old, "unlimited")).toBe("active");
+    expect(status({ ...old, revokedAt: now }, "unlimited")).toBe("revoked");
   });
 });

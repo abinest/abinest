@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { type SystemSettings } from "@abinest/contracts";
+import {
+  allowedExtensionSchema,
+  type SystemSettings,
+  UPLOAD_MAX_ALLOWED_EXTENSIONS,
+} from "@abinest/contracts";
 import { NAlert, NInputNumber, NRadio, NRadioGroup, NSpace, NText } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -48,6 +52,19 @@ function limitAttachments(limited: boolean): void {
 function setAttachmentLimit(limit: number | null): void {
   // `null` means no limit here, so a cleared input needs a value the contract rejects.
   files.set("maxAttachments", limit ?? Number.NaN);
+}
+
+const extensionMessages = {
+  label: "systemSettings.files.extensions",
+  hint: "systemSettings.files.extensionsHint",
+  placeholder: "systemSettings.files.extensionPlaceholder",
+  add: "systemSettings.files.addExtension",
+  remove: "systemSettings.files.removeExtension",
+};
+const extensionRules = { empty: "extensionEmpty", entry: "extensionEntry", max: "extensionMax" };
+
+function normalizeExtension(typed: string): string {
+  return typed.trim().toLowerCase().replace(/^\./, "");
 }
 
 const extensions = computed(() => files.values.value.allowedExtensions);
@@ -133,8 +150,13 @@ function limitTypes(limited: boolean): void {
       </NAlert>
       <ExtensionListEditor
         v-else
-        :extensions="extensions"
+        :entries="extensions"
         :disabled="saving"
+        :normalize="normalizeExtension"
+        :schema="allowedExtensionSchema"
+        :max="UPLOAD_MAX_ALLOWED_EXTENSIONS"
+        :messages="extensionMessages"
+        :rules="extensionRules"
         @change="files.set('allowedExtensions', $event)"
       />
       <NText class="files-name-check" depth="3" tag="p">

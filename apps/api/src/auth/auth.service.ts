@@ -5,6 +5,7 @@ import {
   type AvatarSize,
   type ChangePasswordInput,
   ErrorCode,
+  type JoinTokenDuration,
   type PublicUser,
   type UpdateAvailabilityInput,
   type UpdateProfileInput,
@@ -17,9 +18,11 @@ import { AppException } from "../common/errors/app.exception";
 import { type User } from "../generated/prisma/client";
 import { ImageProcessService } from "../image-process/image-process.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { joinTokenStatus } from "../projects/join-token";
 import { PresenceService } from "../realtime/presence.service";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 import { type LoginDto } from "./dto/login.dto";
 import { type RegisterDto } from "./dto/register.dto";
@@ -57,6 +60,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly imageProcess: ImageProcessService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
+    private readonly settings: SystemSettingsService,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -64,6 +68,8 @@ export class AuthService {
 
   async register(dto: RegisterDto, meta: SessionMeta): Promise<AuthSessionIssue> {
     const email = dto.email.toLowerCase();
+    // Must stay ahead of the email lookup, so a rejected visitor cannot probe for accounts.
+    await this.assertRegistrationAllowed(email, dto.joinToken);
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -234,6 +240,46 @@ export class AuthService {
       where: { id: userId },
       data: { avatarUpdatedAt: null },
     });
+  }
+
+  private async assertRegistrationAllowed(
+    email: string,
+    joinToken: string | undefined,
+  ): Promise<void> {
+    const { registration, allowedEmailDomains, maxJoinLinkDuration } = this.settings.get("access");
+
+    if (registration === "closed") {
+      throw new AppException(ErrorCode.REGISTRATION_CLOSED, { detail: "Registration is closed." });
+    }
+    if (registration === "invitation") {
+      await this.assertInvitation(joinToken, maxJoinLinkDuration);
+    }
+    const domain = email.slice(email.lastIndexOf("@") + 1);
+    if (allowedEmailDomains && !allowedEmailDomains.includes(domain)) {
+      throw new AppException(ErrorCode.EMAIL_DOMAIN_NOT_ALLOWED, {
+        detail: "This email domain cannot register.",
+      });
+    }
+  }
+
+  private async assertInvitation(
+    joinToken: string | undefined,
+    maxJoinLinkDuration: JoinTokenDuration,
+  ): Promise<void> {
+    if (!joinToken) {
+      throw new AppException(ErrorCode.REGISTRATION_INVITE_REQUIRED, {
+        detail: "An invitation is required to register.",
+      });
+    }
+    const row = await this.prisma.joinToken.findUnique({ where: { token: joinToken } });
+    if (!row) {
+      throw new AppException(ErrorCode.JOIN_TOKEN_NOT_FOUND, { detail: "Join token not found." });
+    }
+    if (joinTokenStatus(row, new Date(), maxJoinLinkDuration) !== "active") {
+      throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
+        detail: "Join token is not active.",
+      });
+    }
   }
 
   private async requireUser(userId: string) {

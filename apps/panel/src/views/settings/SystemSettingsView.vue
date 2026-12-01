@@ -9,6 +9,7 @@ import { queryKeys } from "@/api/query-keys";
 import { systemApi } from "@/api/system.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import AboutSettingsTab from "@/components/settings/AboutSettingsTab.vue";
+import AccessSettingsTab from "@/components/settings/AccessSettingsTab.vue";
 import EmailSettingsTab from "@/components/settings/EmailSettingsTab.vue";
 import FilesSettingsTab from "@/components/settings/FilesSettingsTab.vue";
 import GeneralSettingsTab from "@/components/settings/GeneralSettingsTab.vue";
@@ -16,7 +17,7 @@ import NotificationsSettingsTab from "@/components/settings/NotificationsSetting
 import PluginsSettingsTab from "@/components/settings/PluginsSettingsTab.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
-const TABS = ["general", "email", "notifications", "files", "plugins", "about"] as const;
+const TABS = ["general", "access", "email", "notifications", "files", "plugins", "about"] as const;
 type Tab = (typeof TABS)[number];
 
 const { t } = useI18n();
@@ -58,6 +59,14 @@ function selectTab(name: string): void {
           :settings="settingsQuery.data.value.settings"
           :runtime="settingsQuery.data.value.runtime"
         />
+      </NTabPane>
+      <NTabPane
+        key="access"
+        name="access"
+        :tab="t('systemSettings.tabs.access')"
+        display-directive="show:lazy"
+      >
+        <AccessSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
         key="email"

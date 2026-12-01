@@ -30,7 +30,12 @@ const DEFAULT_LIMITS = {
   allowedExtensions: null,
   maxAttachments: null,
 };
-const DEFAULT_PUBLIC = { appName: "abinest", callsEnabled: false, uploadLimits: DEFAULT_LIMITS };
+const DEFAULT_PUBLIC = {
+  appName: "abinest",
+  callsEnabled: false,
+  uploadLimits: DEFAULT_LIMITS,
+  access: { registration: "open", projectCreation: "everyone", maxJoinLinkDuration: "unlimited" },
+};
 
 describe("public settings HTTP", () => {
   let app: INestApplication;
@@ -147,6 +152,33 @@ describe("public settings HTTP", () => {
     sessions.authenticate.mockResolvedValue(null);
     const restored = await server().get("/api/v1/system/public").expect(200);
     expect(restored.body).toStrictEqual(DEFAULT_PUBLIC);
+  });
+
+  it("keeps the email domain list private", async () => {
+    await patch("access", { allowedEmailDomains: ["acme.com"] });
+
+    for (const cookie of ["", "sid=raw"]) {
+      const res = await server().get("/api/v1/system/public").set("Cookie", cookie).expect(200);
+
+      expect(res.body).toStrictEqual(DEFAULT_PUBLIC);
+      expect(res.text).not.toContain("acme.com");
+    }
+    await patch("access", { allowedEmailDomains: null });
+  });
+
+  it("reflects changed access settings on the next read", async () => {
+    const changed = {
+      registration: "invitation",
+      projectCreation: "admins",
+      maxJoinLinkDuration: "7d",
+    };
+
+    await patch("access", changed);
+    sessions.authenticate.mockResolvedValue(null);
+    const res = await server().get("/api/v1/system/public").expect(200);
+    expect(res.body).toStrictEqual({ ...DEFAULT_PUBLIC, access: changed });
+
+    await patch("access", DEFAULT_PUBLIC.access);
   });
 
   it("reflects a rename without a restart", async () => {

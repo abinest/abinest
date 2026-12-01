@@ -72,6 +72,11 @@ const tr: MessageSchema = {
     signedIn: "Giriş yapıldı.",
     signedUp: "Hesap oluşturuldu.",
     signedOut: "Çıkış yapıldı.",
+    registrationClosedTitle: "Yeni kayıt kapalı",
+    registrationClosedBody: "Şu anda yeni hesap açılamıyor.",
+    invitationNeededTitle: "Davet linki gerekiyor",
+    invitationNeededBody:
+      "Bir proje yöneticisinin gönderdiği davet linkini aç, ardından kayıt ol seçeneğini kullan.",
   },
   profile: {
     menu: "Profil",
@@ -148,6 +153,8 @@ const tr: MessageSchema = {
       workspaceLead: "Odaların duracağı çalışma alanını adlandır.",
       roomLead: "İlk odayı adlandır ve sohbet ya da konu seç.",
       member: "Çalışma alanını veya odayı bir proje yöneticisinin eklemesi gerekir.",
+      invitation:
+        "Bir projeye davet edilmen gerekiyor. Bir proje yöneticisinden katılım linki iste.",
     },
   },
   users: {
@@ -227,6 +234,7 @@ const tr: MessageSchema = {
     joinEyebrow: "Davet",
     joinBody: "Projenin üyesi olmak için bu daveti kabul et.",
     joinSignInRequired: "Bu projeye katılmak için giriş yap veya hesap oluştur.",
+    joinSignInOnly: "Bu projeye katılmak için giriş yap.",
     joinUnavailable: "Bu davet kullanılamıyor",
   },
   time: {
@@ -526,11 +534,46 @@ const tr: MessageSchema = {
     saved: "Ayarlar kaydedildi.",
     tabs: {
       general: "Genel",
+      access: "Erişim",
       email: "E-posta",
       notifications: "Bildirimler",
       files: "Dosyalar",
       plugins: "Eklentiler",
       about: "Hakkında",
+    },
+    access: {
+      registrationTitle: "Kayıt",
+      registrationDescription:
+        "Kimlerin hesap açabileceği. Hesabı olanlar giriş yapmaya devam eder.",
+      registration: "Yeni hesaplar",
+      registrationOpen: "Açık",
+      registrationInvitation: "Yalnızca davetle",
+      registrationClosed: "Kapalı",
+      registrationNote:
+        "Yalnızca davetle seçeneğinde, geçerli bir katılım linki olan herkes kayıt olabilir ve her proje yöneticisi bu linklerden oluşturabilir. Kapalı seçeneği tüm yeni hesapları durdurur. Hesabı olanlar linkle projelere katılmaya devam eder.",
+      domainsTitle: "E-posta alan adları",
+      domainsDescription:
+        "Hangi e-posta adresleriyle kayıt olunabileceği. Katılım linkiyle gelenler için de geçerlidir.",
+      domains: "İzin verilen alan adları",
+      domainsAll: "Tüm alan adları",
+      domainsListed: "Yalnızca bu alan adları",
+      domainList: "Alan adları",
+      domainHint: "{'@'} işaretinden sonraki kısım. Her alt alan adını ayrıca ekle.",
+      domainPlaceholder: "example.com",
+      addDomain: "Ekle",
+      removeDomain: "{entry} alan adını kaldır",
+      verificationNote:
+        "E-posta adresleri doğrulanmaz; bu liste bir kişinin adresin sahibi olduğunu kanıtlamaz.",
+      projectsTitle: "Yeni projeler",
+      projectsDescription: "Kimlerin proje açabileceği. Mevcut projeler olduğu gibi kalır.",
+      projectCreation: "Kimler proje oluşturabilir",
+      projectEveryone: "Her kullanıcı",
+      projectAdmins: "Yalnızca yöneticiler",
+      linksTitle: "Katılım linkleri",
+      linksDescription: "Bir projeye kişi ekleyen linkin ne kadar süre çalışabileceği.",
+      maxDuration: "En uzun link süresi",
+      maxDurationHint: "Eski linkleri de sonlandırır. Bu süreden eski bir link çalışmaz olur.",
+      saveNote: "Kaydet, tüm erişim ayarlarını kapsar.",
     },
     general: {
       title: "Uygulama adı",
@@ -631,7 +674,7 @@ const tr: MessageSchema = {
       extensionsHint: "Son noktadan sonraki bölüm. backup.tar.gz için gz ekle.",
       extensionPlaceholder: "pdf",
       addExtension: "Ekle",
-      removeExtension: "{extension} uzantısını kaldır",
+      removeExtension: "{entry} uzantısını kaldır",
     },
     plugins: {
       title: "Eklenti kayıt deposu",
@@ -685,6 +728,9 @@ const tr: MessageSchema = {
       undo: "Geri al",
     },
     validation: {
+      domainEmpty: "En az bir alan adı ekle.",
+      domainEntry: "example.com gibi bir alan adı gir; {'@'} veya * kullanma.",
+      domainMax: "Listede en fazla 100 alan adı olabilir.",
       appName: "1 ile 60 karakter arasında bir ad gir.",
       ttlDays: "1 ile 365 arasında bir tam sayı gir.",
       idleHours: "1 ile 720 saat arasında, yeniden giriş süresini aşmayacak şekilde gir.",
@@ -773,6 +819,9 @@ const tr: MessageSchema = {
     AUTH_REFRESH_TOKEN_REUSED: "Oturumun iptal edildi. Lütfen tekrar giriş yap.",
     AUTH_REFRESH_TOKEN_EXPIRED: "Oturumun sona erdi. Lütfen tekrar giriş yap.",
     AUTH_UNAUTHENTICATED: "Devam etmek için giriş yap.",
+    REGISTRATION_CLOSED: "Yeni kayıt kapalı.",
+    REGISTRATION_INVITE_REQUIRED: "Kayıt olmak için bir davet linki gerekiyor.",
+    EMAIL_DOMAIN_NOT_ALLOWED: "Bu e-posta alan adıyla kayıt olunamıyor.",
     USER_NOT_FOUND: "Kullanıcı bulunamadı.",
     USER_LAST_ADMIN: "En az bir admin kalmalı.",
     PROJECT_NOT_FOUND: "Proje bulunamadı.",
@@ -782,6 +831,8 @@ const tr: MessageSchema = {
     MEMBERSHIP_NOT_FOUND: "Bu kişi projenin üyesi değil.",
     JOIN_TOKEN_NOT_FOUND: "Katılım linki bulunamadı.",
     JOIN_TOKEN_INACTIVE: "Bu katılım linki artık geçerli değil.",
+    PROJECT_CREATION_RESTRICTED: "Yalnızca yöneticiler proje oluşturabilir.",
+    JOIN_LINK_DURATION_NOT_ALLOWED: "Katılım linkleri bu kadar uzun süreli olamaz.",
     AUTH_INSUFFICIENT_ROLE: "Bu işlem için yetkin yok.",
     FILE_NOT_FOUND: "Dosya bulunamadı.",
     FILE_IN_USE: "Bu dosya bir mesaja ekli.",
