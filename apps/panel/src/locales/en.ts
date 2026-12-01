@@ -150,6 +150,7 @@ export default {
       workspaceLead: "Name the workspace that will hold the rooms.",
       roomLead: "Name the first room and choose a chat or a thread.",
       member: "A project admin has to add a workspace or a room.",
+      invitation: "You need an invitation to a project. Ask a project admin for a join link.",
     },
   },
   users: {

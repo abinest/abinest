@@ -9,11 +9,13 @@ import { RouterLink, useRouter } from "vue-router";
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
 import PageTitle from "@/components/page-title/PageTitle.vue";
+import { useCanCreateProjects } from "@/composables/useCanCreateProjects";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const { t, locale } = useI18n();
 const router = useRouter();
 const { messageFor } = useErrorMessage();
+const canCreate = useCanCreateProjects();
 
 const projectsQuery = useInfiniteQuery({
   queryKey: queryKeys.projects.list,
@@ -95,7 +97,9 @@ function loadMore(): void {
   <NFlex vertical>
     <NFlex justify="space-between" align="center">
       <PageTitle :title="t('projects.title')" />
-      <NButton type="primary" @click="openCreate">{{ t("projects.create") }}</NButton>
+      <NButton v-if="canCreate" type="primary" @click="openCreate">{{
+        t("projects.create")
+      }}</NButton>
     </NFlex>
 
     <NText v-if="projectsQuery.isError.value" type="error">

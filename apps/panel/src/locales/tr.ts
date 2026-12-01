@@ -153,6 +153,8 @@ const tr: MessageSchema = {
       workspaceLead: "Odaların duracağı çalışma alanını adlandır.",
       roomLead: "İlk odayı adlandır ve sohbet ya da konu seç.",
       member: "Çalışma alanını veya odayı bir proje yöneticisinin eklemesi gerekir.",
+      invitation:
+        "Bir projeye davet edilmen gerekiyor. Bir proje yöneticisinden katılım linki iste.",
     },
   },
   users: {

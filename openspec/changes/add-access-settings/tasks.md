@@ -93,7 +93,7 @@
 
 ## 7. Panel project creation
 
-- [ ] 7.1 When `access.projectCreation` is `admins` and the user is not a platform `ADMIN`:
+- [x] 7.1 When `access.projectCreation` is `admins` and the user is not a platform `ADMIN`:
   - hide project creation in the project list;
   - replace `/projects/new` with the project list;
   - show the translated invitation hint instead of the project form in `SetupGuide.vue`.
