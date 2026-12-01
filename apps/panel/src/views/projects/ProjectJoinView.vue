@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { FolderKanbanIcon } from "@lucide/vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { NAvatar, NButton, NCard, NFlex, NH1, NSpin, NText, useMessage } from "naive-ui";
+import { NAlert, NButton, NFlex, NSkeleton, useMessage } from "naive-ui";
 import { storeToRefs } from "pinia";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -9,6 +8,8 @@ import { useRoute, useRouter } from "vue-router";
 
 import { projectsApi } from "@/api/projects.api";
 import { queryKeys } from "@/api/query-keys";
+import EntryHeading from "@/components/layout/entry/EntryHeading.vue";
+import EntryLogo from "@/components/layout/entry/EntryLogo.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { usePublicSettings } from "@/composables/usePublicSettings";
 import { useAuthStore } from "@/stores/auth.store";
@@ -64,111 +65,83 @@ function goToAuth(name: "login" | "register"): void {
 </script>
 
 <template>
-  <NCard content-class="join-card-content">
-    <NFlex
-      v-if="previewQuery.isPending.value"
-      class="join-state"
-      vertical
-      align="center"
-      justify="center"
-      :size="16"
-    >
-      <NSpin size="large" />
-      <NText depth="3">{{ t("common.loading") }}</NText>
-    </NFlex>
+  <div
+    v-if="previewQuery.isPending.value"
+    role="status"
+    aria-busy="true"
+    :aria-label="t('common.loading')"
+  >
+    <NSkeleton class="join-mark" :width="56" :height="56" />
+    <NSkeleton text :repeat="3" />
+    <NSkeleton class="join-skeleton-action" height="40px" />
+  </div>
 
-    <NFlex
-      v-else-if="previewQuery.isError.value"
-      class="join-state join-state--centered"
-      vertical
-      align="center"
-      justify="center"
-      :size="16"
-    >
-      <NText class="join-unavailable" strong>{{ t("projects.joinUnavailable") }}</NText>
-      <NText type="error">{{ messageFor(previewQuery.error.value) }}</NText>
-      <NButton v-if="isAuthenticated" @click="goToProjects">{{ t("projects.back") }}</NButton>
+  <template v-else-if="previewQuery.isError.value">
+    <EntryHeading
+      :title="t('projects.joinUnavailable')"
+      :description="messageFor(previewQuery.error.value)"
+    />
+    <NFlex vertical :size="12">
+      <NButton v-if="isAuthenticated" size="large" block @click="goToProjects">
+        {{ t("projects.back") }}
+      </NButton>
       <template v-else>
-        <NButton type="primary" @click="goToAuth('login')">{{ t("common.signIn") }}</NButton>
-        <NButton v-if="access.registration === 'open'" @click="goToAuth('register')">
+        <NButton type="primary" size="large" block @click="goToAuth('login')">
+          {{ t("common.signIn") }}
+        </NButton>
+        <NButton
+          v-if="access.registration === 'open'"
+          size="large"
+          block
+          @click="goToAuth('register')"
+        >
           {{ t("common.signUp") }}
         </NButton>
       </template>
     </NFlex>
+  </template>
 
-    <NFlex v-else vertical :size="28">
-      <NFlex class="join-intro" vertical align="center" :size="12">
-        <NAvatar round :size="64">
-          <FolderKanbanIcon :size="28" />
-        </NAvatar>
-        <NText class="join-eyebrow" depth="3">
-          {{ t("projects.joinEyebrow") }}
-        </NText>
-        <NH1 class="join-title">
-          {{ previewQuery.data.value?.projectName }}
-        </NH1>
-        <NText class="join-description" depth="3" tag="p">
-          {{ isAuthenticated ? t("projects.joinBody") : signedOutHint }}
-        </NText>
-      </NFlex>
+  <template v-else>
+    <EntryLogo class="join-mark" />
+    <EntryHeading
+      :title="previewQuery.data.value?.projectName ?? ''"
+      :description="isAuthenticated ? t('projects.joinBody') : signedOutHint"
+    />
 
-      <NFlex v-if="isAuthenticated" vertical :size="12">
-        <NText v-if="joinError" class="join-error" type="error">{{ joinError }}</NText>
-        <NButton
-          type="primary"
-          size="large"
-          block
-          :loading="joinMutation.isPending.value"
-          @click="join"
-        >
-          {{ t("projects.joinTitle") }}
-        </NButton>
-        <NButton quaternary block @click="goToProjects">{{ t("projects.back") }}</NButton>
-      </NFlex>
-      <NFlex v-else vertical :size="12">
-        <NButton type="primary" size="large" block @click="goToAuth('login')">
-          {{ t("common.signIn") }}
-        </NButton>
-        <NButton v-if="canSignUp" size="large" block @click="goToAuth('register')">
-          {{ t("common.signUp") }}
-        </NButton>
-      </NFlex>
+    <NFlex v-if="isAuthenticated" vertical :size="12">
+      <NAlert v-if="joinError" type="error" role="alert">{{ joinError }}</NAlert>
+      <NButton
+        type="primary"
+        size="large"
+        block
+        :loading="joinMutation.isPending.value"
+        @click="join"
+      >
+        {{ t("projects.joinTitle") }}
+      </NButton>
+      <NButton quaternary size="large" block @click="goToProjects">
+        {{ t("projects.back") }}
+      </NButton>
     </NFlex>
-  </NCard>
+    <NFlex v-else vertical :size="12">
+      <NButton type="primary" size="large" block @click="goToAuth('login')">
+        {{ t("common.signIn") }}
+      </NButton>
+      <NButton v-if="canSignUp" size="large" block @click="goToAuth('register')">
+        {{ t("common.signUp") }}
+      </NButton>
+    </NFlex>
+  </template>
 </template>
 
 <style scoped>
-:deep(.join-card-content) {
-  padding: 40px 32px;
+.join-mark {
+  --logo-size: 56px;
+
+  margin-bottom: 20px;
 }
 
-.join-state {
-  min-height: 16rem;
-}
-
-.join-state--centered,
-.join-intro,
-.join-error {
-  text-align: center;
-}
-
-.join-unavailable {
-  font-size: 1.25rem;
-}
-
-.join-eyebrow {
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.join-title {
-  margin: 0;
-  font-size: 1.75rem;
-  line-height: 1.3;
-}
-
-.join-description {
-  margin: 0;
+.join-skeleton-action {
+  margin-top: 28px;
 }
 </style>

@@ -22,7 +22,6 @@ vi.mock("@tanstack/vue-query-devtools", () => ({
 
 const stubs = {
   RouterView: true,
-  LocaleSwitcher: true,
   ThemeToggle: true,
   DirectoryAction: true,
   DirectoryCallBanner: true,
