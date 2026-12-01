@@ -7,15 +7,15 @@ Publishes the few instance settings that are safe to show to anyone, and defines
 ## Requirements
 
 ### Requirement: Public settings need no session
-`GET /system/public` MUST be readable without a session and MUST return `200` with exactly `{ "appName": string, "callsEnabled": boolean, "uploadLimits": { "maxByteSize": number, "allowedExtensions": string[] | null, "maxAttachments": number | null } }`: the resolved `general.appName`, whether calls are enabled, and the resolved `files` settings. It MUST NOT return any other setting, secret, runtime or LiveKit value to any caller. A successful write of `general`, `calls` or `files` MUST be reflected without a restart.
+`GET /system/public` MUST be readable without a session and MUST return `200` with exactly `{ "appName": string, "callsEnabled": boolean, "uploadLimits": { "maxByteSize": number, "allowedExtensions": string[] | null, "maxAttachments": number | null }, "access": { "registration": string, "projectCreation": string, "maxJoinLinkDuration": string } }`: the resolved `general.appName`, whether calls are enabled, the resolved `files` settings, and those three resolved `access` fields. It MUST NOT return `access.allowedEmailDomains` or any other setting, secret, runtime or LiveKit value to any caller. A successful write of `general`, `calls`, `files` or `access` MUST be reflected without a restart.
 
 #### Scenario: Signed-out visitor
 - **WHEN** a caller without a session requests `GET /system/public` on a fresh install without LiveKit
-- **THEN** the response is `200` with `{ "appName": "abinest", "callsEnabled": false, "uploadLimits": { "maxByteSize": 10485760, "allowedExtensions": null, "maxAttachments": null } }`
+- **THEN** the response is `200` with `{ "appName": "abinest", "callsEnabled": false, "uploadLimits": { "maxByteSize": 10485760, "allowedExtensions": null, "maxAttachments": null }, "access": { "registration": "open", "projectCreation": "everyone", "maxJoinLinkDuration": "unlimited" } }`
 
 #### Scenario: Admin gets the same body
 - **WHEN** an admin with mail and registry secrets stored requests `GET /system/public`
-- **THEN** the body contains only `appName`, `callsEnabled` and `uploadLimits`
+- **THEN** the body contains only `appName`, `callsEnabled`, `uploadLimits` and `access`
 
 #### Scenario: Renamed instance
 - **WHEN** an admin patches `general` with `appName` `"Acme Chat"`
@@ -36,6 +36,14 @@ Publishes the few instance settings that are safe to show to anyone, and defines
 #### Scenario: Changed upload limits
 - **WHEN** an admin patches `files` with `maxAttachments` `3`
 - **THEN** the next `GET /system/public` returns `uploadLimits.maxAttachments` `3`
+
+#### Scenario: Domain list stays private
+- **WHEN** `access.allowedEmailDomains` is `["acme.com"]` and a caller requests `GET /system/public`
+- **THEN** the body does not contain `acme.com` or `allowedEmailDomains`
+
+#### Scenario: Changed registration mode
+- **WHEN** an admin patches `access` with `registration` `invitation`
+- **THEN** the next `GET /system/public` returns `access.registration` `invitation`
 
 ### Requirement: The panel shows the configured application name
 The sign-in, registration and project join pages and the directory masthead MUST show the configured application name, unchanged in every locale. Text that refers to the software itself, such as the update notice, update check and mail server descriptions, MUST keep saying "abinest".
