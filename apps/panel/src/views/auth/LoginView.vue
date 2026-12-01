@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { loginSchema } from "@abinest/contracts";
-import { type FormInst, NButton, NForm, NFormItem, NInput, NText, useMessage } from "naive-ui";
+import { type FormInst, NAlert, NButton, NForm, NFormItem, NInput, useMessage } from "naive-ui";
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
-import PageTitle from "@/components/page-title/PageTitle.vue";
+import EntryHeading from "@/components/layout/entry/EntryHeading.vue";
+import EntrySwitch from "@/components/layout/entry/EntrySwitch.vue";
+import { useEntryFieldRules } from "@/composables/useEntryFieldRules";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { usePublicSettings } from "@/composables/usePublicSettings";
-import { useZodFieldRule } from "@/composables/useZodForm";
 import { joinTokenFromRedirect } from "@/lib/join-url";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { useAuthStore } from "@/stores/auth.store";
@@ -42,12 +43,17 @@ const canSignUp = computed(
       joinTokenFromRedirect(route.query.redirect) !== null),
 );
 
+const { submitted, rule } = useEntryFieldRules();
 const rules = {
-  email: useZodFieldRule(loginSchema.shape.email, "email"),
-  password: useZodFieldRule(loginSchema.shape.password, "password"),
+  email: rule(loginSchema.shape.email, "email"),
+  password: rule(loginSchema.shape.password, "currentPassword"),
 };
 
 async function onSubmit(): Promise<void> {
+  if (submitting.value) {
+    return;
+  }
+  submitted.value = true;
   try {
     await formRef.value?.validate();
   } catch {
@@ -74,14 +80,21 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <NForm ref="formRef" :model="model" :rules="rules" @submit.prevent="onSubmit">
-    <PageTitle :title="t('auth.loginTitle')" :description="t('auth.loginSubtitle')" />
+  <EntryHeading :title="t('auth.loginTitle')" :description="t('auth.loginSubtitle')" />
 
+  <NForm
+    ref="formRef"
+    :model="model"
+    :rules="rules"
+    size="large"
+    novalidate
+    @submit.prevent="onSubmit"
+  >
     <NFormItem path="email" :label="t('common.email')">
       <NInput
         v-model:value="model.email"
         placeholder=""
-        type="text"
+        autofocus
         :input-props="{ autocomplete: 'email', type: 'email' }"
       />
     </NFormItem>
@@ -96,15 +109,25 @@ async function onSubmit(): Promise<void> {
       />
     </NFormItem>
 
-    <NText v-if="writeError" type="error">{{ writeError }}</NText>
+    <NAlert v-if="writeError" class="entry-error" type="error" role="alert">
+      {{ writeError }}
+    </NAlert>
 
-    <NButton attr-type="submit" type="primary" block :loading="submitting">
+    <NButton attr-type="submit" type="primary" size="large" block :loading="submitting">
       {{ t("common.signIn") }}
     </NButton>
-
-    <NText v-if="canSignUp" depth="3" tag="p">
-      {{ t("auth.noAccount") }}
-      <RouterLink :to="registerTo">{{ t("common.signUp") }}</RouterLink>
-    </NText>
   </NForm>
+
+  <EntrySwitch
+    v-if="canSignUp"
+    :prompt="t('auth.noAccount')"
+    :action="t('common.signUp')"
+    :to="registerTo"
+  />
 </template>
+
+<style scoped>
+.entry-error {
+  margin-bottom: 16px;
+}
+</style>

@@ -1,15 +1,26 @@
 <script setup lang="ts">
 import { registerSchema } from "@abinest/contracts";
-import { type FormInst, NButton, NForm, NFormItem, NInput, NText, useMessage } from "naive-ui";
+import {
+  type FormInst,
+  NAlert,
+  NButton,
+  NFlex,
+  NForm,
+  NFormItem,
+  NInput,
+  NText,
+  useMessage,
+} from "naive-ui";
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { z } from "zod";
 
-import PageTitle from "@/components/page-title/PageTitle.vue";
+import EntryHeading from "@/components/layout/entry/EntryHeading.vue";
+import EntrySwitch from "@/components/layout/entry/EntrySwitch.vue";
+import { useEntryFieldRules } from "@/composables/useEntryFieldRules";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { usePublicSettings } from "@/composables/usePublicSettings";
-import { useZodFieldRule } from "@/composables/useZodForm";
 import { joinTokenFromRedirect } from "@/lib/join-url";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { useAuthStore } from "@/stores/auth.store";
@@ -54,13 +65,18 @@ const unavailable = computed(() => {
   return null;
 });
 
+const { submitted, rule } = useEntryFieldRules();
 const rules = {
-  email: useZodFieldRule(registerSchema.shape.email, "email"),
-  password: useZodFieldRule(registerSchema.shape.password, "password"),
-  name: useZodFieldRule(optionalNameSchema, "name"),
+  email: rule(registerSchema.shape.email, "email"),
+  password: rule(registerSchema.shape.password, "newPassword"),
+  name: rule(optionalNameSchema, "name"),
 };
 
 async function onSubmit(): Promise<void> {
+  if (submitting.value) {
+    return;
+  }
+  submitted.value = true;
   try {
     await formRef.value?.validate();
   } catch {
@@ -93,48 +109,83 @@ async function onSubmit(): Promise<void> {
 
 <template>
   <template v-if="unavailable">
-    <PageTitle :title="unavailable.title" :description="unavailable.body" />
+    <EntryHeading :title="unavailable.title" :description="unavailable.body" />
 
-    <NText depth="3" tag="p">
-      {{ t("auth.hasAccount") }}
-      <RouterLink :to="loginTo">{{ t("common.signIn") }}</RouterLink>
-    </NText>
+    <RouterLink v-slot="{ href, navigate }" :to="loginTo" custom>
+      <NButton tag="a" :href="href" type="primary" size="large" block @click="navigate">
+        {{ t("common.signIn") }}
+      </NButton>
+    </RouterLink>
+    <NText class="entry-note" depth="3" tag="p">{{ t("auth.hasAccount") }}</NText>
   </template>
 
-  <NForm v-else ref="formRef" :model="model" :rules="rules" @submit.prevent="onSubmit">
-    <PageTitle :title="t('auth.registerTitle')" :description="t('auth.registerSubtitle')" />
+  <template v-else>
+    <EntryHeading :title="t('auth.registerTitle')" :description="t('auth.registerSubtitle')" />
 
-    <NFormItem path="email" :label="t('common.email')">
-      <NInput
-        v-model:value="model.email"
-        placeholder=""
-        :input-props="{ autocomplete: 'email', type: 'email' }"
-      />
-    </NFormItem>
+    <NForm
+      ref="formRef"
+      :model="model"
+      :rules="rules"
+      size="large"
+      novalidate
+      @submit.prevent="onSubmit"
+    >
+      <NFormItem path="email" :label="t('common.email')">
+        <NInput
+          v-model:value="model.email"
+          placeholder=""
+          autofocus
+          :input-props="{ autocomplete: 'email', type: 'email' }"
+        />
+      </NFormItem>
 
-    <NFormItem path="password" :label="t('common.password')">
-      <NInput
-        v-model:value="model.password"
-        placeholder=""
-        type="password"
-        show-password-on="click"
-        :input-props="{ autocomplete: 'new-password' }"
-      />
-    </NFormItem>
+      <NFormItem path="password" :label="t('common.password')">
+        <NFlex class="entry-hinted" vertical :size="4">
+          <NInput
+            v-model:value="model.password"
+            placeholder=""
+            type="password"
+            show-password-on="click"
+            :input-props="{ autocomplete: 'new-password', 'aria-describedby': 'password-hint' }"
+          />
+          <NText id="password-hint" class="entry-hint" depth="3">
+            {{ t("auth.passwordHint") }}
+          </NText>
+        </NFlex>
+      </NFormItem>
 
-    <NFormItem path="name" :label="`${t('common.name')} (${t('common.optional')})`">
-      <NInput v-model:value="model.name" placeholder="" :input-props="{ autocomplete: 'name' }" />
-    </NFormItem>
+      <NFormItem path="name" :label="`${t('common.name')} (${t('common.optional')})`">
+        <NInput v-model:value="model.name" placeholder="" :input-props="{ autocomplete: 'name' }" />
+      </NFormItem>
 
-    <NText v-if="writeError" type="error">{{ writeError }}</NText>
+      <NAlert v-if="writeError" class="entry-error" type="error" role="alert">
+        {{ writeError }}
+      </NAlert>
 
-    <NButton attr-type="submit" type="primary" block :loading="submitting">
-      {{ t("common.signUp") }}
-    </NButton>
+      <NButton attr-type="submit" type="primary" size="large" block :loading="submitting">
+        {{ t("common.signUp") }}
+      </NButton>
+    </NForm>
 
-    <NText depth="3" tag="p">
-      {{ t("auth.hasAccount") }}
-      <RouterLink :to="loginTo">{{ t("common.signIn") }}</RouterLink>
-    </NText>
-  </NForm>
+    <EntrySwitch :prompt="t('auth.hasAccount')" :action="t('common.signIn')" :to="loginTo" />
+  </template>
 </template>
+
+<style scoped>
+.entry-error {
+  margin-bottom: 16px;
+}
+
+.entry-hinted {
+  width: 100%;
+}
+
+.entry-hint {
+  font-size: 0.75rem;
+}
+
+.entry-note {
+  margin: 24px 0 0;
+  text-align: center;
+}
+</style>
