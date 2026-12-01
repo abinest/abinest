@@ -128,11 +128,11 @@
 
 ## 10. Integration checks
 
-- [ ] 10.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`, and confirm that all pass.
+- [x] 10.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`, and confirm that all pass.
 
 ## 11. Docs, release notes and issue
 
-- [ ] 11.1 Update `abinest/docs`:
+- [x] 11.1 Update `abinest/docs`:
   - `guide/concepts.md`: who can create projects, the join link duration limit and its effect on older links, and registering through a join link.
   - `guide/what-is-abinest.md`: invitations may be the only way in.
   - The page that documents the system settings (`self-hosting/system-settings.md`; create it if the docs do not have it yet): the Access tab, every setting and default. Also state:
@@ -144,7 +144,7 @@
   - `self-hosting/upgrading.md`: defaults keep the previous behaviour.
 
   If the docs repository is not available, list these pages in the PR description. Verify the docs build passes.
-- [ ] 11.2 Add a changeset in `.changeset/` for contracts, API and panel that names:
+- [x] 11.2 Add a changeset in `.changeset/` for contracts, API and panel that names:
   - the `access` settings group;
   - the optional `joinToken` on registration;
   - the `access` field of the public settings;
@@ -152,7 +152,7 @@
   - the effective join link expiry.
 
   Verify `pnpm exec changeset status` lists it.
-- [ ] 11.3 Update issue #34 with `gh issue edit 34`:
+- [x] 11.3 Update issue #34 with `gh issue edit 34`:
   - remove people visibility and email visibility from the problem statement, the proposal, the acceptance criteria and the technical notes, and list them under an "Out of scope" section;
   - replace the open question on existing join links with the decision that the limit also applies to them;
   - state the decided difference between invitation only and closed.
