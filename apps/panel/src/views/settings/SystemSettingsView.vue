@@ -10,12 +10,13 @@ import { systemApi } from "@/api/system.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import AboutSettingsTab from "@/components/settings/AboutSettingsTab.vue";
 import EmailSettingsTab from "@/components/settings/EmailSettingsTab.vue";
+import FilesSettingsTab from "@/components/settings/FilesSettingsTab.vue";
 import GeneralSettingsTab from "@/components/settings/GeneralSettingsTab.vue";
 import NotificationsSettingsTab from "@/components/settings/NotificationsSettingsTab.vue";
 import PluginsSettingsTab from "@/components/settings/PluginsSettingsTab.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
-const TABS = ["general", "email", "notifications", "plugins", "about"] as const;
+const TABS = ["general", "email", "notifications", "files", "plugins", "about"] as const;
 type Tab = (typeof TABS)[number];
 
 const { t } = useI18n();
@@ -79,6 +80,14 @@ function selectTab(name: string): void {
           :settings="settingsQuery.data.value.settings"
           @open-email="selectTab('email')"
         />
+      </NTabPane>
+      <NTabPane
+        key="files"
+        name="files"
+        :tab="t('systemSettings.tabs.files')"
+        display-directive="show:lazy"
+      >
+        <FilesSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
         key="plugins"

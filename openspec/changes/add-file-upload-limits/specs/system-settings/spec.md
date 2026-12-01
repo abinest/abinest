@@ -3,14 +3,14 @@
 ## ADDED Requirements
 
 ### Requirement: Files group
-`files` MUST have `maxByteSize`, an integer from `1048576` to `52428800` that defaults to `10485760`; `allowedExtensions`, `null` or a list, defaulting to `null`; and `maxAttachments`, `null` or an integer of at least 1, defaulting to `null`.
+`files` MUST have `maxByteSize`, an integer from `1048576` to `2146435072` that defaults to `10485760`; `allowedExtensions`, `null` or a list, defaulting to `null`; and `maxAttachments`, `null` or an integer of at least 1, defaulting to `null`.
 
 #### Scenario: Fresh install
 - **WHEN** no `files` row is stored
 - **THEN** it resolves to `{ "maxByteSize": 10485760, "allowedExtensions": null, "maxAttachments": null }`
 
 #### Scenario: Above the ceiling
-- **WHEN** an admin patches `files` with `maxByteSize` `52428801`
+- **WHEN** an admin patches `files` with `maxByteSize` `2146435073`
 - **THEN** the system responds with `422` and `VALIDATION_FAILED` and no row changes
 
 #### Scenario: Zero attachments

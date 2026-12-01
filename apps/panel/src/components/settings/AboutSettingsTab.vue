@@ -30,8 +30,23 @@ function onOff(value: boolean): string {
   return value ? t("systemSettings.about.enabled") : t("systemSettings.about.disabled");
 }
 
+const MODE_KEYS: Record<string, string> = {
+  production: "systemSettings.about.modeProduction",
+  development: "systemSettings.about.modeDevelopment",
+  test: "systemSettings.about.modeTest",
+};
+
+function serverMode(nodeEnv: string): string {
+  const key = MODE_KEYS[nodeEnv];
+  return key ? t(key) : nodeEnv;
+}
+
 const environment = computed(() => [
-  { key: "node-env", label: "NODE_ENV", value: props.runtime.nodeEnv },
+  {
+    key: "mode",
+    label: t("systemSettings.about.serverMode"),
+    value: serverMode(props.runtime.nodeEnv),
+  },
   {
     key: "storage",
     label: t("systemSettings.about.storage"),

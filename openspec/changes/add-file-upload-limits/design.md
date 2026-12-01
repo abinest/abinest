@@ -5,7 +5,7 @@
 See proposal.md for motivation and the delta specs for behaviour.
 
 - `POST /files` and `POST /auth/me/avatar` each use `FileInterceptor("file", { limits })` with a constant from the contracts, and then check size and type again in their service.
-- Multer keeps the whole upload in memory, and the storage write takes that buffer. The documented Swarm stack limits the API to 512 MB, which is why the ceiling is 50 MiB.
+- Multer keeps the whole upload in memory, and the storage write takes that buffer. The documented Swarm stack limits the API to 512 MB.
 - `@nestjs/platform-express` resolves its own copy of `multer` (2.4.0), separate from the API's direct dependency (2.5.0). Nest turns a multer size error into `PayloadTooLargeException` before any filter runs, so the `MulterError` branch in `AllExceptionsFilter` never matches an upload.
 - Multer accepts `limits` as a function of the request, evaluated once per request. A probe through Nest's `FileInterceptor` confirmed that a changed value applies to the next request. Nest's `MulterOptions` type does not declare the function form.
 - `SystemSettingsService.get` reads an in-memory snapshot synchronously.
@@ -27,12 +27,20 @@ See proposal.md for motivation and the delta specs for behaviour.
 
 ## Decisions
 
+### No product ceiling on the size
+
+The admin picks the size. The settings schema stops at 2047 MiB only because `File.byteSize` is a 32-bit column and a larger file could not be recorded.
+
+- A fixed 50 MiB ceiling, sized for the 512 MB Swarm limit, was rejected: the operator knows their own server.
+- Widening the column to `BigInt` was rejected: it needs a migration and a change to how sizes are serialized.
+- Streaming uploads to disk was left out: it changes the upload and storage layers. Without it, the Files tab and the docs say what a large limit costs.
+
 ### Global multer options with per-request values
 
 A `@Global()` `UploadModule` registers `MulterModule.registerAsync` with `SystemSettingsService` and exports `MulterModule`. Its options are a `limits` function that reads `files.maxByteSize` and a `fileFilter` that reads `files.allowedExtensions`. The factory runs once; both functions run on each request.
 
 - Alternative, a custom interceptor that builds multer per request: more code for what multer already does.
-- Alternative, a fixed 50 MiB limit in the interceptor with the real check in the service: buffers up to 50 MiB even when the admin allows 1 MiB.
+- Alternative, a fixed large limit in the interceptor with the real check in the service: buffers up to that size even when the admin allows 1 MiB.
 - Alternative, a `Content-Length` middleware or an Express body limit: body parser limits do not apply to multipart, and the header measures the whole request and can be absent.
 
 The function form of `limits` needs one cast, with a comment naming the type gap.
@@ -107,7 +115,8 @@ Attachment chips label a type the panel has no name for with the uppercased file
 - [Per-request `limits` depends on the multer version Nest resolves] → The same tests fail if an upgrade drops it.
 - [Every file type is accepted after an upgrade] → State it in the changeset and the upgrade docs. The Files tab warns while all types are allowed. An admin can set a list right away.
 - [Extension and declared type can both be faked] → Documented as a sharing rule, not malware protection. Browser safety does not depend on either.
-- [Concurrent 50 MiB uploads can strain a 512 MB container] → The default stays 10 MiB. The docs say what raising it costs.
+- [A large limit lets any signed-in user exhaust the API's memory: each upload is buffered whole, and a few hundred MiB can crash a 512 MB container] → The default stays 10 MiB. The Files tab and the docs say that the API needs memory for the configured size.
+- [Node ends a request that takes longer than its default request timeout, so a very large upload on a slow connection fails] → Not changed here. The docs say so.
 - [A corrupt stored `files` row falls back to defaults, which allow every type] → Existing behaviour for every group, and it is logged. Not changed here.
 - [If the count limit is lowered between the send check and the message create, the outbox entry fails on every retry and the panel cannot discard it] → The send check makes the window small. The outbox is not changed here.
 - [Attachments rejected by a limit after some files were uploaded leave those files uploaded] → The composer already deletes them when they are removed from the rail or it is closed.

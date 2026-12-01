@@ -64,7 +64,7 @@ export function useSettingsGroup<G extends SystemSettingGroup>(
     // Safe: both are plain objects keyed by field name.
     const stored = saved() as Record<string, unknown>;
     const changed = Object.entries(edits.value as Record<string, unknown>).filter(
-      ([field, value]) => value !== stored[field],
+      ([field, value]) => !sameValue(value, stored[field]),
     );
     const entries = [...changed, ...Object.entries(secrets.value)];
     // Safe: built only from this group's own fields and secrets.
@@ -99,6 +99,14 @@ export function useSettingsGroup<G extends SystemSettingGroup>(
   }
 
   return { group, values, secrets, patch, invalidFields, set, setSecret, reset };
+}
+
+/** The only list setting is a set, so a re-added entry in another position is no change. */
+function sameValue(next: unknown, stored: unknown): boolean {
+  if (Array.isArray(next) && Array.isArray(stored)) {
+    return next.length === stored.length && next.every((item) => stored.includes(item));
+  }
+  return next === stored;
 }
 
 function isSecretState(value: unknown): boolean {

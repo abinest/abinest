@@ -126,11 +126,11 @@ describe("system settings validation bounds", () => {
     );
   });
 
-  it("files.maxByteSize stays between 1 MiB and 50 MiB", () => {
+  it("files.maxByteSize stays between 1 MiB and 2047 MiB", () => {
     assert.equal(valid("files", { maxByteSize: 1_048_575 }), false);
     assert.equal(valid("files", { maxByteSize: 1_048_576 }), true);
-    assert.equal(valid("files", { maxByteSize: 52_428_800 }), true);
-    assert.equal(valid("files", { maxByteSize: 52_428_801 }), false);
+    assert.equal(valid("files", { maxByteSize: 2_146_435_072 }), true);
+    assert.equal(valid("files", { maxByteSize: 2_146_435_073 }), false);
     assert.equal(valid("files", { maxByteSize: 2_000_000.5 }), false);
     assert.equal(valid("files", { maxByteSize: null }), false);
   });

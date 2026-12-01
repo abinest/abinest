@@ -2,16 +2,27 @@
 
 ## ADDED Requirements
 
+### Requirement: Settings text is written for the person using the page
+Labels, help text, validation messages and option names MUST be translated plain language. They MUST NOT show environment variable names or internal component names. Where only the person who manages the server can act, the text MUST say so.
+
+#### Scenario: Calls not set up
+- **WHEN** an admin opens the General tab and voice calls are not set up on the server
+- **THEN** the section says to ask the person who manages the server, and names no environment variable
+
 ### Requirement: The Files tab edits the upload limits
-The Files tab MUST edit the maximum file size in MiB, from 1 to 50, the allowed file types and the maximum attachments per message. Both optional limits MUST offer an explicit unlimited choice that is selected while the stored value is `null`: all file types, and no attachment limit.
+The Files tab MUST edit the maximum file size in units of 1048576 bytes, labelled MB as the composers show sizes, from 1 to 2047, the allowed file types and the maximum attachments per message. Both optional limits MUST offer an explicit unlimited choice that is selected while the stored value is `null`: all file types, and no attachment limit.
 
 #### Scenario: Defaults shown
 - **WHEN** an admin opens the Files tab on a fresh install
 - **THEN** the size is 10, all file types and no attachment limit are selected, and Save is disabled
 
+#### Scenario: Large size
+- **WHEN** an admin opens the Files tab
+- **THEN** the size field says that very large files can crash the server
+
 #### Scenario: Size above the ceiling
-- **WHEN** an admin enters a size of 60
-- **THEN** the panel cannot send that value and shows the maximum of 50
+- **WHEN** an admin enters a size of 2048
+- **THEN** the panel cannot send that value and shows the maximum of 2047
 
 #### Scenario: Back to all types
 - **WHEN** a list is stored and an admin selects all file types and saves
@@ -43,3 +54,55 @@ The page MUST show the tabs General, Email, Notifications, Files, Plugins, and A
 #### Scenario: Reload keeps tab
 - **WHEN** an admin selects the Email tab and reloads the page
 - **THEN** the Email tab is selected
+
+### Requirement: Secret fields never show their value
+Secret inputs MUST show their state (not set, set, or needs to be entered again) and MUST NOT be prefilled. Leaving a secret input empty MUST keep the stored value. A separate Remove action MUST clear it. When `secretsWritable` is `false`, the secret inputs MUST be disabled and MUST explain in plain language that the person who manages the server has to allow storing these values.
+
+#### Scenario: Stored password
+- **WHEN** an admin opens the Email tab and a password is stored
+- **THEN** the password input is empty and marked as set
+
+#### Scenario: Unreadable password
+- **WHEN** the API reports `password.state` `unreadable`
+- **THEN** the input asks the admin to enter the password again
+
+#### Scenario: Key not configured
+- **WHEN** `secretsWritable` is `false`
+- **THEN** the password and registry token inputs are disabled with the encryption key hint
+
+### Requirement: About tab is read-only
+The About tab MUST show the core version, the update status when known, the server mode, where files are stored (on this server or in a separate storage service), whether live updates work across several servers, and how notifications are delivered (queued and retried when Redis is configured, sent directly otherwise). It MUST NOT offer controls that change them.
+
+#### Scenario: Storage enabled
+- **WHEN** `runtime.storageDriver` is `s3`
+- **THEN** About shows a separate storage service as the file storage and has no control to change it
+
+#### Scenario: Filesystem driver shown
+- **WHEN** `runtime.storageDriver` is `fs`
+- **THEN** About shows that files are stored on this server
+
+#### Scenario: Backend without Redis
+- **WHEN** `runtime.notificationBackend` is `in-process`
+- **THEN** About says the server sends notifications directly and shows no retry information
+
+### Requirement: The calls switch explains when calls cannot be enabled
+The General tab MUST have a voice calls switch for `calls.enabled`. When `runtime.callsConfigured` is `false`, the switch MUST be disabled, MUST appear off whatever is stored, and MUST say that voice calls have to be set up on the server by the person who manages it. When it is `true`, the section MUST say that turning calls off blocks new calls only.
+
+#### Scenario: LiveKit missing
+- **WHEN** `runtime.callsConfigured` is `false` and the stored `calls.enabled` is `true`
+- **THEN** the switch is disabled and off, explains that voice calls are not set up on the server, and Save stays disabled
+
+#### Scenario: LiveKit configured
+- **WHEN** `runtime.callsConfigured` is `true`
+- **THEN** the switch shows the stored value and can be changed
+
+### Requirement: The log level can follow the server default
+The General tab MUST have a log level selector in a diagnostics section. It MUST offer a default option, which stands for `null`, and one option for each of the levels `fatal`, `error`, `warn`, `info`, `debug` and `trace`, each with a translated plain-language name. It MUST NOT offer `silent`. The default option MUST explain that the level chosen on the server then applies.
+
+#### Scenario: No stored level
+- **WHEN** `diagnostics.logLevel` is `null`
+- **THEN** the selector shows the server default
+
+#### Scenario: Back to the default
+- **WHEN** the stored level is `debug` and an admin selects the server default and saves
+- **THEN** the panel sends `{ "logLevel": null }`

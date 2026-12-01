@@ -4,8 +4,8 @@ import { AVATAR_ALLOWED_MIME_TYPES, AVATAR_MAX_BYTE_SIZE } from "../auth/auth.sc
 
 export const UPLOAD_MIN_CONFIGURABLE_BYTE_SIZE = 1_048_576;
 
-/** The API buffers an upload in memory, so admins cannot raise the limit past this. */
-export const UPLOAD_BYTE_SIZE_CEILING = 52_428_800;
+/** 2047 MiB, the last whole MiB that fits the 32-bit `File.byteSize` column. */
+export const UPLOAD_BYTE_SIZE_CEILING = 2_146_435_072;
 
 export const UPLOAD_DEFAULT_MAX_BYTE_SIZE = 10_485_760;
 

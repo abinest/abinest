@@ -6,7 +6,7 @@
 
 ## 2. Contracts
 
-- [x] 2.1 Add the `files` settings group (bounds, extension entry rules, unique list of 1 to 200) with the ceiling and default size constants, and add it to `systemSettingsSchema`; verify contracts tests cover the defaults, 52428801, `maxAttachments` 0, an empty list, `.pdf`, `PDF` and a duplicate, and that lint, typecheck and tests pass through Turbo for contracts, API and panel
+- [x] 2.1 Add the `files` settings group (bounds, extension entry rules, unique list of 1 to 200) with the ceiling and default size constants, and add it to `systemSettingsSchema`; verify contracts tests cover the defaults, 2146435073, `maxAttachments` 0, an empty list, `.pdf`, `PDF` and a duplicate, and that lint, typecheck and tests pass through Turbo for contracts, API and panel
 - [x] 2.2 Add the upload limits schema, `UPLOAD_PRESETS.image` (reusing the avatar constants), `INLINE_MIME_TYPES` and `fileExtensionOf`, keeping the old file constants for now; verify tests cover `Report.PDF`, `backup.tar.gz`, `README`, a trailing dot and `.env`
 - [x] 2.3 Add the `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED` and `TOO_MANY_ATTACHMENTS` error codes with status 422 and their `en`/`tr` panel messages; verify a contracts test checks the statuses and that contracts and panel typecheck and tests pass
 
@@ -31,7 +31,8 @@
 
 ## 7. Panel Files tab
 
-- [ ] 7.1 Add the Files tab with the size in MiB, the all-types choice and extension list editor, the attachment limit with its unlimited choice, the two notices from the panel-system-settings spec and `en`/`tr` text; compare array values by content in `useSettingsGroup`. Verify panel tests cover MiB to byte conversion, a size above 50, entry normalization and rejection, a blocked empty list, `null` patches, and that restoring a list leaves the draft unchanged
+- [x] 7.1 Add the Files tab with the size in MiB, the all-types choice and extension list editor, the attachment limit with its unlimited choice, the two notices from the panel-system-settings spec and `en`/`tr` text; compare array values by content in `useSettingsGroup`. Verify panel tests cover MiB to byte conversion, a size above 50, entry normalization and rejection, a blocked empty list, `null` patches, and that restoring a list leaves the draft unchanged
+- [x] 7.2 Rewrite the text of every settings tab in plain language (`en`/`tr`): no environment variable or internal component names, readable log level and server detail names, and the file size labelled MB; verify panel tests cover the log level names, the About values and the texts for a server that cannot run calls or store secrets
 
 ## 8. Cleanup
 
@@ -39,7 +40,7 @@
 
 ## 9. Docs and release notes
 
-- [ ] 9.1 Update `abinest/docs`: `guide/concepts.md` (attachments: any type by default, 10 MiB default, what is shown inline, the count limit), `self-hosting/system-settings.md` (the Files tab and its settings; the public settings now include the upload limits; the allowlist is not malware protection), `self-hosting/requirements.md`, `self-hosting/docker-compose.md` and `self-hosting/docker-swarm.md` (a reverse proxy must allow request bodies a little over the configured size, up to 50 MiB, and what large uploads cost in memory) and `self-hosting/upgrading.md` (every file type is accepted after the upgrade). If the docs repository is not available, list these pages in the PR description; verify the docs build passes when edited
+- [ ] 9.1 Update `abinest/docs`: `guide/concepts.md` (attachments: any type by default, 10 MiB default, what is shown inline, the count limit), `self-hosting/system-settings.md` (the Files tab and its settings; use the new names of the settings page fields, and keep the environment variable names that the page no longer shows; the public settings now include the upload limits; the allowlist is not malware protection), `self-hosting/requirements.md`, `self-hosting/docker-compose.md` and `self-hosting/docker-swarm.md` (a reverse proxy must allow request bodies a little over the configured size, up to 2047 MiB; the API holds each upload in memory, so say what large uploads cost, and that Node's default request timeout ends very slow uploads) and `self-hosting/upgrading.md` (every file type is accepted after the upgrade). If the docs repository is not available, list these pages in the PR description; verify the docs build passes when edited
 - [ ] 9.2 Add a changeset in `.changeset/` for contracts, API and panel that states the breaking change in accepted file types, the new settings, the new public settings field and error codes, the removed contract exports and the oversize status fix; verify `pnpm exec changeset status` lists it
 
 ## 10. Pull request
