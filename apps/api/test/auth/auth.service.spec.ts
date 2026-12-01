@@ -8,6 +8,7 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { type ImageProcessService } from "../../src/image-process/image-process.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { fakeAccessSettings } from "../system-settings/access-settings.fake";
 
 import type * as Argon2 from "argon2";
 
@@ -78,6 +79,7 @@ describe("AuthService profile", () => {
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
+      fakeAccessSettings(),
     );
     storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
@@ -134,6 +136,7 @@ describe("AuthService profile", () => {
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
+      fakeAccessSettings(),
       presence as never,
     );
     prisma.user.update.mockResolvedValue({ ...userRow, availability: "AWAY" });
@@ -264,6 +267,7 @@ describe("AuthService changePassword", () => {
       sessions as unknown as SessionService,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
+      fakeAccessSettings(),
     );
   });
 
@@ -335,6 +339,7 @@ describe("AuthService avatar", () => {
       sessions,
       imageProcess as unknown as ImageProcessService,
       storage as unknown as StorageService,
+      fakeAccessSettings(),
     );
     storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);

@@ -1,0 +1,49 @@
+meta {
+  name: Register with join token
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "email": "invited@admin.com",
+    "password": "12345678",
+    "name": "Invited",
+    "joinToken": "{{joinToken}}"
+  }
+}
+
+script:post-response {
+  const header = res.getHeader("set-cookie");
+  const cookies = Array.isArray(header) ? header : header ? [header] : [];
+  for (const cookie of cookies) {
+    const match = String(cookie).match(/(?:^|,\s*)csrf=([^;]+)/);
+    if (match) {
+      bru.setEnvVar("csrfToken", decodeURIComponent(match[1]));
+      break;
+    }
+  }
+}
+
+docs {
+  `joinToken` is required when `access.registration` is `invitation` and ignored when it is `open`. Registering does not join the project; accept the token afterwards.
+}
+
+tests {
+  test("creates user without tokens in body", function () {
+    expect([200, 201]).to.include(res.getStatus());
+    expect(res.getBody()).to.have.property("user");
+    expect(res.getBody()).to.not.have.property("accessToken");
+    expect(res.getBody()).to.not.have.property("refreshToken");
+  });
+}

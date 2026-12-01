@@ -44,7 +44,7 @@
 
 ## 4. API registration
 
-- [ ] 4.1 Inject `SystemSettingsService` into `AuthService` and add the registration checks in the design order before the email lookup:
+- [x] 4.1 Inject `SystemSettingsService` into `AuthService` and add the registration checks in the design order before the email lookup:
   - registration mode;
   - join token in `invitation` mode, using `joinTokenStatus` with the limit;
   - email domain after the last `@`, ignoring case.
@@ -58,7 +58,7 @@
   - no user or session created on rejection;
   - the token stays active with no membership or notification;
   - a change applies to the next request without a restart.
-- [ ] 4.2 Verify with tests that sign-in of an existing user from an unlisted domain and in `closed` mode still succeeds. Verify that installing a plugin with a persona user and the bootstrap admin seed still work while `allowedEmailDomains` excludes their addresses.
+- [x] 4.2 Verify with tests that sign-in of an existing user from an unlisted domain and in `closed` mode still succeeds. Verify that installing a plugin with a persona user and the bootstrap admin seed still work while `allowedEmailDomains` excludes their addresses.
 
 ## 5. API project creation and public settings
 

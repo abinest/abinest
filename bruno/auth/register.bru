@@ -34,6 +34,10 @@ script:post-response {
   }
 }
 
+docs {
+  Follows the instance `access` settings. Checked in this order: registration mode (403 `REGISTRATION_CLOSED`), join link in `invitation` mode (403 `REGISTRATION_INVITE_REQUIRED`, 404 `JOIN_TOKEN_NOT_FOUND`, 409 `JOIN_TOKEN_INACTIVE`), email domain (422 `EMAIL_DOMAIN_NOT_ALLOWED`), then 409 `AUTH_EMAIL_IN_USE`.
+}
+
 tests {
   test("creates user without tokens in body", function () {
     expect([200, 201]).to.include(res.getStatus());
