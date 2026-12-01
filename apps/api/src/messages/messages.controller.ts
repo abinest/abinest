@@ -1,18 +1,8 @@
 import { type AuthUser } from "@abinest/contracts";
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Res,
-  StreamableFile,
-} from "@nestjs/common";
-import { type Response } from "express";
+import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
+import { ServeFile } from "../common/serve-file.decorator";
 
 import { CreateMessageDto } from "./dto/create-message.dto";
 import { ListMessagesDto } from "./dto/list-messages.dto";
@@ -47,18 +37,13 @@ export class MessagesController {
   }
 
   @Get("messages/:messageId/files/:fileId/content")
-  async fileContent(
+  @ServeFile()
+  fileContent(
     @CurrentUser() user: AuthUser,
     @Param("messageId") messageId: string,
     @Param("fileId") fileId: string,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<StreamableFile> {
-    const result = await this.messageFiles.openContent(user.userId, messageId, fileId);
-    response.setHeader("Content-Type", result.contentType);
-    response.setHeader("Content-Length", String(result.byteSize));
-    response.setHeader("Cache-Control", result.cacheControl);
-    response.setHeader("Content-Disposition", result.contentDisposition);
-    return new StreamableFile(result.body);
+  ) {
+    return this.messageFiles.openContent(user.userId, messageId, fileId);
   }
 
   @Get("messages/:id")

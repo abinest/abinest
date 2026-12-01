@@ -16,8 +16,8 @@
 
 ## 4. API stored type and safe serving
 
-- [ ] 4.1 Add `mime-types` and its types to the API with pnpm, and store the MIME type derived from the full original file name, falling back to `application/octet-stream`; verify tests cover a spoofed declared type, an unknown extension, no extension and a name longer than 255 characters
-- [ ] 4.2 Add one helper for file response headers (`nosniff`, `inline` only for `INLINE_MIME_TYPES`, `text/plain` for HTML, XHTML, JavaScript and ECMAScript) and use it for file content, message attachment content and both avatar read routes; verify tests cover PNG, SVG, HTML, JavaScript and PDF, that metadata keeps the stored type, and that every content route sends `nosniff`
+- [x] 4.1 Add `mime-types` and its types to the API with pnpm, and store the MIME type derived from the full original file name, falling back to `application/octet-stream`; verify tests cover a spoofed declared type, an unknown extension, no extension and a name longer than 255 characters
+- [x] 4.2 Add one helper for file response headers (`nosniff`, `inline` only for `INLINE_MIME_TYPES`, `text/plain` for HTML, XHTML, JavaScript and ECMAScript) and use it for file content, message attachment content and both avatar read routes; verify tests cover PNG, SVG, HTML, JavaScript and PDF, that metadata keeps the stored type, and that every content route sends `nosniff`
 
 ## 5. API attachment limit and limits endpoint
 

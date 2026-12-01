@@ -101,6 +101,33 @@ describe("FilesService", () => {
     expect(result).not.toHaveProperty("roomId");
   });
 
+  async function storedMimeType(originalname: string, mimetype: string): Promise<unknown> {
+    prisma.file.create.mockResolvedValue(fileRow());
+    await service.upload("user-a", pngPart({ originalname, mimetype }));
+    const [{ data }] = prisma.file.create.mock.lastCall as [{ data: Record<string, unknown> }];
+    expect(storage.putObject).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contentType: data.mimeType }),
+    );
+    return data.mimeType;
+  }
+
+  it.each([
+    ["a spoofed declared type", "photo.png", "text/html", "image/png"],
+    ["an uppercase extension", "Report.PDF", "text/plain", "application/pdf"],
+    ["an unknown extension", "data.qqq", "image/png", "application/octet-stream"],
+    ["no extension", "README", "text/plain", "application/octet-stream"],
+    ["a bare name that is also an extension", "pdf", "application/pdf", "application/octet-stream"],
+    ["a trailing dot", "photo.png.", "image/png", "application/octet-stream"],
+  ])("derives the stored type from the name for %s", async (_label, name, declared, expected) => {
+    await expect(storedMimeType(name, declared)).resolves.toBe(expected);
+  });
+
+  it("derives the type before the stored name is cut to 255 characters", async () => {
+    await expect(storedMimeType(`${"a".repeat(300)}.png`, "text/plain")).resolves.toBe("image/png");
+    const [{ data }] = prisma.file.create.mock.lastCall as [{ data: { originalName: string } }];
+    expect(data.originalName).toBe("a".repeat(255));
+  });
+
   it("rejects a missing file without writing", async () => {
     await expect(service.upload("user-a", undefined)).rejects.toMatchObject({
       code: ErrorCode.VALIDATION_FAILED,

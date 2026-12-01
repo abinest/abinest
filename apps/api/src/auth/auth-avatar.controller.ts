@@ -1,17 +1,7 @@
 import { type AuthUser } from "@abinest/contracts";
-import {
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Post,
-  Query,
-  Res,
-  StreamableFile,
-  UploadedFile,
-} from "@nestjs/common";
-import { type Response } from "express";
+import { Controller, Delete, Get, HttpCode, Post, Query, UploadedFile } from "@nestjs/common";
 
+import { ServeFile } from "../common/serve-file.decorator";
 import { FileUpload } from "../upload/file-upload.decorator";
 
 import { AuthService } from "./auth.service";
@@ -39,17 +29,9 @@ export class AuthAvatarController {
   }
 
   @Get()
-  async content(
-    @CurrentUser() user: AuthUser,
-    @Query() query: AvatarSizeQueryDto,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.auth.getAvatar(user.userId, query.size);
-    response.setHeader("Content-Type", result.contentType);
-    response.setHeader("Content-Length", String(result.byteSize));
-    response.setHeader("Cache-Control", result.cacheControl);
-    response.setHeader("ETag", result.etag);
-    return new StreamableFile(result.body);
+  @ServeFile()
+  content(@CurrentUser() user: AuthUser, @Query() query: AvatarSizeQueryDto) {
+    return this.auth.getAvatar(user.userId, query.size);
   }
 
   @Delete()

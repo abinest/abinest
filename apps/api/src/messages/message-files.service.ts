@@ -21,7 +21,7 @@ export interface AttachmentContentResult {
   contentType: string;
   byteSize: number;
   cacheControl: string;
-  contentDisposition: string;
+  originalName: string;
 }
 
 const ATTACHMENT_CACHE_CONTROL = "private, max-age=31536000, immutable";
@@ -117,7 +117,7 @@ export class MessageFilesService {
         contentType: join.file.mimeType,
         byteSize: join.file.byteSize,
         cacheControl: ATTACHMENT_CACHE_CONTROL,
-        contentDisposition: contentDispositionFor(join.file.mimeType, join.file.originalName),
+        originalName: join.file.originalName,
       };
     } catch (error) {
       if (error instanceof AppException && error.code === ErrorCode.STORAGE_OBJECT_NOT_FOUND) {
@@ -156,10 +156,4 @@ export class MessageFilesService {
   private notFound(): AppException {
     return new AppException(ErrorCode.FILE_NOT_FOUND, { detail: "File not found." });
   }
-}
-
-function contentDispositionFor(mimeType: string, originalName: string): string {
-  const safeName = originalName.replace(/["\r\n]/g, "");
-  const kind = mimeType.startsWith("image/") ? "inline" : "attachment";
-  return `${kind}; filename="${safeName}"`;
 }

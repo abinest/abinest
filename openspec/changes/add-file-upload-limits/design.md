@@ -81,7 +81,7 @@ Presets keep matching the declared MIME type, as the avatar upload does today. T
 
 ### Safety is applied when a file is served
 
-One helper builds the headers for all content routes: `nosniff`, the disposition from `INLINE_MIME_TYPES` (shared with the panel preview check) and the `text/plain` override for HTML, XHTML, JavaScript and ECMAScript types. It works from the stored type at response time, so no row needs rewriting. SVG and XML keep their type and are downloaded.
+All content routes use one `@ServeFile()` decorator: the handler returns the stored file's data, and the decorator's interceptor builds the headers and the stream. The handler's return type is checked. Calling a header helper in each controller was rejected because it repeats the same response code in four places. The decorator sets `nosniff`, the disposition from `INLINE_MIME_TYPES` (shared with the panel preview check) and the `text/plain` override for HTML, XHTML, JavaScript and ECMAScript types. It works from the stored type at response time, so no row needs rewriting. SVG and XML keep their type and are downloaded.
 
 ### Limits endpoint
 

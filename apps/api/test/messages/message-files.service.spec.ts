@@ -79,11 +79,11 @@ describe("MessageFilesService content", () => {
     expect(content.contentType).toBe("image/png");
     expect(content.byteSize).toBe(4);
     expect(content.cacheControl).toBe("private, max-age=31536000, immutable");
-    expect(content.contentDisposition.startsWith("inline")).toBe(true);
+    expect(content.originalName).toBe("shot.png");
     expect(storage.getObject).toHaveBeenCalledWith("files/file-1");
   });
 
-  it("downloads a PDF as an attachment", async () => {
+  it("returns the stored type and name of a PDF", async () => {
     prisma.messageAttachment.findUnique.mockResolvedValue({
       messageId: "msg-1",
       file: {
@@ -101,7 +101,7 @@ describe("MessageFilesService content", () => {
 
     const content = await service.openContent("user-b", "msg-1", "file-2");
 
-    expect(content.contentDisposition.startsWith("attachment")).toBe(true);
+    expect(content).toMatchObject({ contentType: "application/pdf", originalName: "notes.pdf" });
   });
 
   it("hides bytes from a caller who cannot see the room", async () => {
