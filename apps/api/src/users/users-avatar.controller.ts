@@ -1,8 +1,8 @@
-import { Controller, Get, Param, Query, Res, StreamableFile } from "@nestjs/common";
-import { type Response } from "express";
+import { Controller, Get, Param, Query } from "@nestjs/common";
 
 import { AuthService } from "../auth/auth.service";
 import { AvatarSizeQueryDto } from "../auth/dto/avatar-size-query.dto";
+import { ServeFile } from "../common/serve-file.decorator";
 
 /**
  * Cookie-authenticated avatar bytes for any user id.
@@ -13,16 +13,8 @@ export class UsersAvatarController {
   constructor(private readonly auth: AuthService) {}
 
   @Get(":userId/avatar")
-  async content(
-    @Param("userId") userId: string,
-    @Query() query: AvatarSizeQueryDto,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.auth.getUserAvatar(userId, query.size);
-    response.setHeader("Content-Type", result.contentType);
-    response.setHeader("Content-Length", String(result.byteSize));
-    response.setHeader("Cache-Control", result.cacheControl);
-    response.setHeader("ETag", result.etag);
-    return new StreamableFile(result.body);
+  @ServeFile()
+  content(@Param("userId") userId: string, @Query() query: AvatarSizeQueryDto) {
+    return this.auth.getUserAvatar(userId, query.size);
   }
 }

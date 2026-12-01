@@ -1,3 +1,4 @@
+import { type UploadLimits } from "@abinest/contracts";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, type ComputedRef } from "vue";
 
@@ -24,26 +25,45 @@ function storeName(name: string): void {
   }
 }
 
+const publicSettingsQuery = {
+  queryKey: queryKeys.system.public,
+  async queryFn() {
+    const next = await publicSettingsApi.read();
+    storeName(next.appName);
+    return next;
+  },
+};
+
 export function usePublicSettings(): {
   appName: ComputedRef<string>;
   /** Not stored like the name: offering a call needs a current answer. */
   callsEnabled: ComputedRef<boolean>;
+  /** Null while unknown. */
+  uploadLimits: ComputedRef<UploadLimits | null>;
+  /** Reads again, resolving to null when the read fails. */
+  readUploadLimits: () => Promise<UploadLimits | null>;
   refresh: () => Promise<void>;
 } {
   const queryClient = useQueryClient();
   const stored = readStoredName();
-  const settings = useQuery({
-    queryKey: queryKeys.system.public,
-    async queryFn() {
-      const next = await publicSettingsApi.read();
-      storeName(next.appName);
-      return next;
-    },
-    refetchOnWindowFocus: "always",
-  });
+  const settings = useQuery({ ...publicSettingsQuery, refetchOnWindowFocus: "always" });
   return {
     appName: computed(() => settings.data.value?.appName ?? stored ?? DEFAULT_APP_NAME),
     callsEnabled: computed(() => settings.data.value?.callsEnabled === true),
+    uploadLimits: computed(() => settings.data.value?.uploadLimits ?? null),
+    async readUploadLimits() {
+      try {
+        // A send is waiting on this, so a failure is not retried.
+        const next = await queryClient.fetchQuery({
+          ...publicSettingsQuery,
+          staleTime: 0,
+          retry: false,
+        });
+        return next.uploadLimits;
+      } catch {
+        return null;
+      }
+    },
     refresh: () => queryClient.invalidateQueries({ queryKey: queryKeys.system.public }),
   };
 }

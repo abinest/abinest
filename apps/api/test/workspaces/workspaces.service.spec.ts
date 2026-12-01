@@ -11,6 +11,7 @@ import { MessageFilesService } from "../../src/messages/message-files.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { type StorageService } from "../../src/storage/storage.types";
 import { WorkspacesService } from "../../src/workspaces/workspaces.service";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -121,6 +122,7 @@ describe("WorkspacesService", () => {
   const messageFiles = new MessageFilesService(
     prisma as unknown as PrismaService,
     storage as unknown as StorageService,
+    fakeFilesSettings(),
   );
   const service = new WorkspacesService(
     prisma as unknown as PrismaService,

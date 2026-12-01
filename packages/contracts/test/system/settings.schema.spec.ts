@@ -27,6 +27,7 @@ describe("system settings registry", () => {
       "auth",
       "calls",
       "diagnostics",
+      "files",
       "general",
       "mail",
       "notifications",
@@ -55,6 +56,11 @@ describe("system settings registry", () => {
     assert.deepEqual(systemSettingDefaults("updates"), { checkEnabled: true });
     assert.deepEqual(systemSettingDefaults("calls"), { enabled: true });
     assert.deepEqual(systemSettingDefaults("diagnostics"), { logLevel: null });
+    assert.deepEqual(systemSettingDefaults("files"), {
+      maxByteSize: 10_485_760,
+      allowedExtensions: null,
+      maxAttachments: null,
+    });
     for (const group of SYSTEM_SETTING_GROUPS) {
       assert.equal(valid(group, {}), true, group);
     }
@@ -116,6 +122,58 @@ describe("system settings validation bounds", () => {
     assert.equal(valid("diagnostics", { logLevel: "" }), false);
     assert.equal(
       systemSettingPatchSchema("diagnostics").safeParse({ logLevel: null }).success,
+      true,
+    );
+  });
+
+  it("files.maxByteSize stays between 1 MiB and 2047 MiB", () => {
+    assert.equal(valid("files", { maxByteSize: 1_048_575 }), false);
+    assert.equal(valid("files", { maxByteSize: 1_048_576 }), true);
+    assert.equal(valid("files", { maxByteSize: 2_146_435_072 }), true);
+    assert.equal(valid("files", { maxByteSize: 2_146_435_073 }), false);
+    assert.equal(valid("files", { maxByteSize: 2_000_000.5 }), false);
+    assert.equal(valid("files", { maxByteSize: null }), false);
+  });
+
+  it("files.maxAttachments is at least 1, or null", () => {
+    assert.equal(valid("files", { maxAttachments: 0 }), false);
+    assert.equal(valid("files", { maxAttachments: 1 }), true);
+    assert.equal(valid("files", { maxAttachments: 1.5 }), false);
+    assert.equal(valid("files", { maxAttachments: null }), true);
+  });
+
+  it("files.allowedExtensions holds unique bare lowercase entries, or null", () => {
+    const entries = (count: number) => Array.from({ length: count }, (_, index) => `x${index}`);
+    assert.equal(valid("files", { allowedExtensions: null }), true);
+    assert.equal(valid("files", { allowedExtensions: ["pdf", "7z", "c++", "a_b-c"] }), true);
+    assert.equal(valid("files", { allowedExtensions: ["a".repeat(32)] }), true);
+    assert.equal(valid("files", { allowedExtensions: entries(200) }), true);
+    for (const allowedExtensions of [
+      [],
+      [".pdf"],
+      ["PDF"],
+      ["pdf", "pdf"],
+      ["tar.gz"],
+      ["_pdf"],
+      [""],
+      ["a".repeat(33)],
+      entries(201),
+    ]) {
+      assert.equal(
+        valid("files", { allowedExtensions }),
+        false,
+        JSON.stringify(allowedExtensions).slice(0, 60),
+      );
+    }
+    assert.equal(
+      systemSettingPatchSchema("files").safeParse({ allowedExtensions: ["pdf", "pdf"] }).success,
+      false,
+    );
+    assert.equal(
+      systemSettingPatchSchema("files").safeParse({
+        allowedExtensions: null,
+        maxAttachments: null,
+      }).success,
       true,
     );
   });

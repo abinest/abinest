@@ -4,6 +4,7 @@ import {
   type UpdateProfileInput,
   changePasswordSchema,
   updateProfileSchema,
+  UPLOAD_PRESETS,
 } from "@abinest/contracts";
 import { useMutation } from "@tanstack/vue-query";
 import {
@@ -55,7 +56,8 @@ const cropFile = ref<File | null>(null);
 const cropError = ref<string | null>(null);
 const uploadKey = ref(0);
 
-const allowedAvatarTypes = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+const allowedAvatarTypes = new Set<string>(UPLOAD_PRESETS.image.mimeTypes);
+const avatarAccept = UPLOAD_PRESETS.image.mimeTypes.join(",");
 
 const nameModel = reactive({ name: "" });
 const passwordModel = reactive({
@@ -271,7 +273,7 @@ function onCropConfirm(file: File): void {
               <NFlex vertical :size="8">
                 <NUpload
                   :key="uploadKey"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  :accept="avatarAccept"
                   :show-file-list="false"
                   :default-upload="false"
                   directory-dnd

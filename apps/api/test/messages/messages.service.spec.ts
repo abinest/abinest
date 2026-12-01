@@ -14,6 +14,7 @@ import {
   updateAnnouncementRootSchema,
   updateChatMessageSchema,
   updateMessageSchema,
+  type UploadLimits,
 } from "@abinest/contracts";
 import { Reflector } from "@nestjs/core";
 import { type EventEmitter2 } from "@nestjs/event-emitter";
@@ -29,6 +30,7 @@ import { MessagesService } from "../../src/messages/messages.service";
 import { type MessageCreateAuthor } from "../../src/messages/messages.types";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -253,9 +255,11 @@ describe("MessagesService", () => {
   };
   const storage = { getObject: jest.fn(), deleteObjects: jest.fn() };
   const mentionNotifier = { messageMentioned: jest.fn().mockResolvedValue(undefined) };
+  const uploadLimits: Partial<UploadLimits> = {};
   const messageFiles = new MessageFilesService(
     prisma as unknown as PrismaService,
     storage as never,
+    fakeFilesSettings(uploadLimits),
   );
   const pluginEvents = {
     emit: jest.fn(),
@@ -275,6 +279,7 @@ describe("MessagesService", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    uploadLimits.maxAttachments = null;
     pluginEvents.emit.mockReset();
     prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<unknown>) =>
       fn(prisma),
@@ -1381,6 +1386,73 @@ describe("MessagesService", () => {
         { messageId: "msg-1", fileId: "file-1", position: 0 },
         { messageId: "msg-1", fileId: "file-2", position: 1 },
       ],
+    });
+  });
+
+  describe("attachment limit", () => {
+    const createPaths = [
+      ["a chat message", chatRoom(), { body: "bak" }],
+      ["an announcement root", announcementRoom(), { title: "Ogle yemegi" }],
+      ["an announcement reply", announcementRoom(), { parentId: "root-1", body: "bak" }],
+    ] as const;
+
+    function stubCreate(
+      room: ReturnType<typeof chatRoom> | ReturnType<typeof announcementRoom>,
+      fileIds: string[],
+    ) {
+      stubWorkspaceRoom(room);
+      const row = messageRow({ roomId: room.id });
+      prisma.file.findMany.mockResolvedValue(fileIds.map((id) => ownedFile(id)));
+      prisma.messageAttachment.createMany.mockResolvedValue({ count: fileIds.length });
+      prisma.message.findFirst.mockResolvedValue(messageRow({ id: "root-1", roomId: room.id }));
+      prisma.message.create.mockResolvedValue(row);
+      prisma.message.findUniqueOrThrow.mockResolvedValue(row);
+      prisma.message.update.mockResolvedValue(messageRow({ id: "root-1", roomId: room.id }));
+    }
+
+    it.each(createPaths)(
+      "rejects %s over the limit and persists nothing",
+      async (_label, room, input) => {
+        const fileIds = ["file-1", "file-2", "file-3"];
+        stubCreate(room, fileIds);
+        uploadLimits.maxAttachments = 2;
+
+        await expect(
+          service.create(asUser("user-a"), room.id, { ...input, fileIds }),
+        ).rejects.toMatchObject({ code: ErrorCode.TOO_MANY_ATTACHMENTS });
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(prisma.message.create).not.toHaveBeenCalled();
+        expect(prisma.messageAttachment.createMany).not.toHaveBeenCalled();
+        expect(realtime.emitMessageCreated).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(createPaths)("accepts %s at the limit", async (_label, room, input) => {
+      const fileIds = ["file-1", "file-2"];
+      stubCreate(room, fileIds);
+      uploadLimits.maxAttachments = 2;
+
+      await service.create(asUser("user-a"), room.id, { ...input, fileIds });
+
+      expect(prisma.message.create).toHaveBeenCalled();
+      expect(prisma.messageAttachment.createMany).toHaveBeenCalledWith({
+        data: [
+          { messageId: "msg-1", fileId: "file-1", position: 0 },
+          { messageId: "msg-1", fileId: "file-2", position: 1 },
+        ],
+      });
+    });
+
+    it("sets no limit by default", async () => {
+      const fileIds = Array.from({ length: 20 }, (_, index) => `file-${index}`);
+      stubCreate(chatRoom(), fileIds);
+
+      await service.create(asUser("user-a"), "room-chat", { body: "bak", fileIds });
+
+      const [[{ data }]] = prisma.messageAttachment.createMany.mock.calls as [
+        [{ data: unknown[] }],
+      ];
+      expect(data).toHaveLength(20);
     });
   });
 

@@ -22,7 +22,10 @@ const SERVER_DEFAULT = "default";
 
 const options = computed(() => [
   { label: t("systemSettings.diagnostics.serverDefault"), value: SERVER_DEFAULT },
-  ...settingLogLevelSchema.options.map((level) => ({ label: level, value: level })),
+  ...settingLogLevelSchema.options.map((level) => ({
+    label: t(`systemSettings.diagnostics.levels.${level}`),
+    value: level,
+  })),
 ]);
 
 const selected = computed(() => diagnostics.values.value.logLevel ?? SERVER_DEFAULT);

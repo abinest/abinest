@@ -25,6 +25,13 @@ import { SystemSettingsService } from "../../src/system-settings/system-settings
 const SECRET = "x".repeat(32);
 const ADMIN = { userId: "admin", email: "admin@example.com", role: "ADMIN", sessionId: "s1" };
 
+const DEFAULT_LIMITS = {
+  maxByteSize: 10_485_760,
+  allowedExtensions: null,
+  maxAttachments: null,
+};
+const DEFAULT_PUBLIC = { appName: "abinest", callsEnabled: false, uploadLimits: DEFAULT_LIMITS };
+
 describe("public settings HTTP", () => {
   let app: INestApplication;
 
@@ -98,7 +105,7 @@ describe("public settings HTTP", () => {
   it("answers a caller without a session with the default public settings only", async () => {
     const res = await server().get("/api/v1/system/public").expect(200);
 
-    expect(res.body).toStrictEqual({ appName: "abinest", callsEnabled: false });
+    expect(res.body).toStrictEqual(DEFAULT_PUBLIC);
   });
 
   it.each([
@@ -115,7 +122,7 @@ describe("public settings HTTP", () => {
 
       const res = await server().get("/api/v1/system/public").expect(200);
 
-      expect(res.body).toStrictEqual({ appName: "abinest", callsEnabled: enabled });
+      expect(res.body).toStrictEqual({ ...DEFAULT_PUBLIC, callsEnabled: enabled });
     },
   );
 
@@ -125,7 +132,21 @@ describe("public settings HTTP", () => {
 
     const res = await server().get("/api/v1/system/public").set("Cookie", "sid=raw").expect(200);
 
-    expect(res.body).toStrictEqual({ appName: "abinest", callsEnabled: false });
+    expect(res.body).toStrictEqual(DEFAULT_PUBLIC);
+  });
+
+  it("reflects changed and cleared upload limits on the next read", async () => {
+    const changed = { maxByteSize: 1_048_576, allowedExtensions: ["pdf"], maxAttachments: 3 };
+
+    await patch("files", changed);
+    sessions.authenticate.mockResolvedValue(null);
+    const limited = await server().get("/api/v1/system/public").expect(200);
+    expect(limited.body).toStrictEqual({ ...DEFAULT_PUBLIC, uploadLimits: changed });
+
+    await patch("files", DEFAULT_LIMITS);
+    sessions.authenticate.mockResolvedValue(null);
+    const restored = await server().get("/api/v1/system/public").expect(200);
+    expect(restored.body).toStrictEqual(DEFAULT_PUBLIC);
   });
 
   it("reflects a rename without a restart", async () => {
@@ -134,6 +155,6 @@ describe("public settings HTTP", () => {
 
     const res = await server().get("/api/v1/system/public").expect(200);
 
-    expect(res.body).toStrictEqual({ appName: "Acme Chat", callsEnabled: false });
+    expect(res.body).toStrictEqual({ ...DEFAULT_PUBLIC, appName: "Acme Chat" });
   });
 });

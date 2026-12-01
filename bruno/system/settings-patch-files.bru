@@ -1,0 +1,40 @@
+meta {
+  name: Patch Files Settings
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{baseUrl}}/system/settings/files
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "maxByteSize": 10485760,
+    "allowedExtensions": null,
+    "maxAttachments": null
+  }
+}
+
+docs {
+  Admin only. `maxByteSize` is 1048576 to 2146435072. `allowedExtensions` is null (every type) or 1 to
+  200 unique lowercase extensions without a dot, such as ["pdf", "png"]. `maxAttachments` is null
+  (no limit) or at least 1. Applies to the next request without a restart.
+}
+
+tests {
+  test("returns the resolved group", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({
+      maxByteSize: 10485760,
+      allowedExtensions: null,
+      maxAttachments: null,
+    });
+  });
+}

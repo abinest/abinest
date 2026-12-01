@@ -13,6 +13,7 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 function privateRoomsOf(directory: Directory): DirectoryPrivateRoom[] {
   return directory.directRooms.filter(
@@ -60,7 +61,7 @@ describeDb("private chat PostgreSQL flows", () => {
     rooms = new RoomsService(
       prisma,
       realtime as unknown as RealtimePublisher,
-      new MessageFilesService(prisma, {} as StorageService),
+      new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings()),
     );
     messages = new MessagesService(
       prisma,
@@ -68,7 +69,7 @@ describeDb("private chat PostgreSQL flows", () => {
       {
         messageMentioned: jest.fn().mockResolvedValue(undefined),
       } as never,
-      new MessageFilesService(prisma, {} as StorageService),
+      new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings()),
       { emit() {} } as never,
       new MessageCreateGuards(),
       new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),

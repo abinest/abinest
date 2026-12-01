@@ -128,6 +128,9 @@ importers:
       livekit-server-sdk:
         specifier: ^2.20.1
         version: 2.20.1
+      mime-types:
+        specifier: ^3.0.2
+        version: 3.0.2
       mjml:
         specifier: ^5.4.0
         version: 5.4.1(svgo@4.1.0)(terser@5.51.2)(typescript@5.9.3)
@@ -213,6 +216,9 @@ importers:
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
+      '@types/mime-types':
+        specifier: ^3.0.1
+        version: 3.0.1
       '@types/mjml':
         specifier: ^5.0.0
         version: 5.0.0
@@ -2868,6 +2874,9 @@ packages:
 
   '@types/methods@1.1.4':
     resolution: {integrity: sha512-ymXWVrDiCxTBE3+RIrrP533E70eA+9qu7zdWoHuOmGujkYtzf4HQF96b8nwHLqhuf4ykX61IGRIB38CC6/sImQ==}
+
+  '@types/mime-types@3.0.1':
+    resolution: {integrity: sha512-xRMsfuQbnRq1Ef+C+RKaENOxXX87Ygl38W1vDfPHRku02TgQr+Qd8iivLtAMcR0KF5/29xlnFihkTlbqFrGOVQ==}
 
   '@types/mjml-core@5.1.0':
     resolution: {integrity: sha512-dYYmvGIHFi4wzsV+zX7UhP4C5QFSKeTjk53uQcadyIpTrrpJSs8JCZEKfSCrbKS7Hev3aR62b2dg58IeuwiR/w==}
@@ -10170,6 +10179,8 @@ snapshots:
   '@types/mdurl@2.0.0': {}
 
   '@types/methods@1.1.4': {}
+
+  '@types/mime-types@3.0.1': {}
 
   '@types/mjml-core@5.1.0': {}
 

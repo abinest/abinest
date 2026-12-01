@@ -10,6 +10,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { departureOf, loadReadableRoom } from "../rooms/room-access";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
+import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 export interface StoredFileRef {
   id: string;
@@ -21,7 +22,7 @@ export interface AttachmentContentResult {
   contentType: string;
   byteSize: number;
   cacheControl: string;
-  contentDisposition: string;
+  originalName: string;
 }
 
 const ATTACHMENT_CACHE_CONTROL = "private, max-age=31536000, immutable";
@@ -33,6 +34,7 @@ export class MessageFilesService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
+    private readonly settings: SystemSettingsService,
   ) {}
 
   prepareFileIds(fileIds: string[] | undefined): string[] {
@@ -43,6 +45,12 @@ export class MessageFilesService {
     if (new Set(ids).size !== ids.length) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "Duplicate file ids.",
+      });
+    }
+    const { maxAttachments } = this.settings.get("files");
+    if (maxAttachments !== null && ids.length > maxAttachments) {
+      throw new AppException(ErrorCode.TOO_MANY_ATTACHMENTS, {
+        detail: "Too many attachments.",
       });
     }
     return ids;
@@ -117,7 +125,7 @@ export class MessageFilesService {
         contentType: join.file.mimeType,
         byteSize: join.file.byteSize,
         cacheControl: ATTACHMENT_CACHE_CONTROL,
-        contentDisposition: contentDispositionFor(join.file.mimeType, join.file.originalName),
+        originalName: join.file.originalName,
       };
     } catch (error) {
       if (error instanceof AppException && error.code === ErrorCode.STORAGE_OBJECT_NOT_FOUND) {
@@ -156,10 +164,4 @@ export class MessageFilesService {
   private notFound(): AppException {
     return new AppException(ErrorCode.FILE_NOT_FOUND, { detail: "File not found." });
   }
-}
-
-function contentDispositionFor(mimeType: string, originalName: string): string {
-  const safeName = originalName.replace(/["\r\n]/g, "");
-  const kind = mimeType.startsWith("image/") ? "inline" : "attachment";
-  return `${kind}; filename="${safeName}"`;
 }

@@ -1,13 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { type Readable } from "node:stream";
 
-import {
-  ErrorCode,
-  FILE_ALLOWED_MIME_TYPES,
-  FILE_MAX_BYTE_SIZE,
-  type File as FileContract,
-} from "@abinest/contracts";
+import { ErrorCode, type File as FileContract, fileExtensionOf } from "@abinest/contracts";
 import { Inject, Injectable } from "@nestjs/common";
+import { lookup } from "mime-types";
 
 import { AppException } from "../common/errors/app.exception";
 import { PrismaService } from "../prisma/prisma.service";
@@ -15,8 +11,6 @@ import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
 
 import { toFile } from "./files.mapper";
-
-const ALLOWED_MIME = new Set<string>(FILE_ALLOWED_MIME_TYPES);
 
 export interface UploadedFilePart {
   buffer: Buffer;
@@ -30,7 +24,7 @@ export interface FileContentResult {
   contentType: string;
   byteSize: number;
   cacheControl: string;
-  contentDisposition: string;
+  originalName: string;
 }
 
 @Injectable()
@@ -47,7 +41,7 @@ export class FilesService {
     const id = createFileId();
     const storageKey = `files/${id}`;
     const originalName = sanitizeOriginalName(part.originalname);
-    const mimeType = part.mimetype;
+    const mimeType = mimeTypeForName(part.originalname);
     const byteSize = part.size;
 
     await this.storage.putObject({
@@ -89,7 +83,7 @@ export class FilesService {
         contentType: row.mimeType,
         byteSize: row.byteSize,
         cacheControl: "private, no-store",
-        contentDisposition: contentDispositionFor(row.mimeType, row.originalName),
+        originalName: row.originalName,
       };
     } catch (error) {
       if (error instanceof AppException && error.code === ErrorCode.STORAGE_OBJECT_NOT_FOUND) {
@@ -128,16 +122,6 @@ export class FilesService {
         detail: "A file part is required.",
       });
     }
-    if (file.size > FILE_MAX_BYTE_SIZE) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "File exceeds the maximum size of 10485760 bytes.",
-      });
-    }
-    if (!ALLOWED_MIME.has(file.mimetype)) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "File MIME type is not allowed.",
-      });
-    }
   }
 
   private notFound(): AppException {
@@ -149,18 +133,18 @@ function createFileId(): string {
   return `c${randomBytes(12).toString("hex")}`;
 }
 
+/** The client's declared type is not trusted. */
+function mimeTypeForName(name: string): string {
+  // `lookup` reads a name without a dot as an extension, so a file called `pdf` would be a PDF.
+  const extension = fileExtensionOf(name);
+  const type = extension === null ? false : lookup(extension);
+  return type === false ? "application/octet-stream" : type;
+}
+
 function sanitizeOriginalName(name: string): string {
   const trimmed = name.trim().replace(/[\r\n"]/g, "");
   if (trimmed.length === 0) {
     return "file";
   }
   return trimmed.slice(0, 255);
-}
-
-function contentDispositionFor(mimeType: string, originalName: string): string {
-  const safeName = originalName.replace(/"/g, "");
-  if (mimeType.startsWith("image/")) {
-    return `inline; filename="${safeName}"`;
-  }
-  return `attachment; filename="${safeName}"`;
 }

@@ -15,9 +15,9 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  PayloadTooLargeException,
 } from "@nestjs/common";
 import { type Request, type Response } from "express";
-import { MulterError } from "multer";
 import { ZodValidationException } from "nestjs-zod";
 
 import { AppException } from "../errors/app.exception";
@@ -63,13 +63,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
-    if (exception instanceof MulterError && exception.code === "LIMIT_FILE_SIZE") {
+    // Nest turns multer's file size error into this exception before any filter sees it.
+    if (exception instanceof PayloadTooLargeException && isMultipart(request)) {
       return {
-        type: problemType(ErrorCode.VALIDATION_FAILED),
+        type: problemType(ErrorCode.FILE_TOO_LARGE),
         title: titleForStatus(HttpStatus.UNPROCESSABLE_ENTITY),
         status: HttpStatus.UNPROCESSABLE_ENTITY,
-        code: ErrorCode.VALIDATION_FAILED,
-        detail: "File exceeds the maximum size of 10485760 bytes.",
+        code: ErrorCode.FILE_TOO_LARGE,
+        detail: "File exceeds the maximum upload size.",
         traceId,
         instance,
       };
@@ -131,6 +132,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
 /** Lowest status considered a server-side fault. */
 const SERVER_ERROR_STATUS = 500;
+
+function isMultipart(request: Request): boolean {
+  return request.headers["content-type"]?.toLowerCase().startsWith("multipart/form-data") ?? false;
+}
 
 /**
  * Reuses the request's correlation id so error responses line up with the access

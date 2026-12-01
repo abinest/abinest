@@ -20,7 +20,7 @@ describe("ThreadComposer", () => {
     });
     await flushPromises();
     expect(wrapper.find('[aria-label="Attach file"]').exists()).toBe(true);
-    expect(get).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalledWith(expect.stringContaining("/files"), expect.anything());
     wrapper.unmount();
     get.mockRestore();
   });

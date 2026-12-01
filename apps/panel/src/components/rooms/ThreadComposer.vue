@@ -54,7 +54,7 @@ const rules = {
 
 const isEditing = computed(() => props.editingPreview != null);
 const attachmentsEnabled = computed(() => !isEditing.value);
-const uploading = computed(() => pending.files.value.some((file) => file.uploading));
+const uploading = computed(() => pending.claiming.value);
 const canSubmit = computed(() => {
   if (props.busy) {
     return false;
@@ -69,8 +69,8 @@ const canSubmit = computed(() => {
 const validationKey = ref<"message" | "threadTitle">("threadTitle");
 
 const shownError = computed(() => {
-  if (pending.rejected.value) {
-    return t("rooms.attachmentRejected");
+  if (pending.rejectionMessage.value) {
+    return pending.rejectionMessage.value;
   }
   if (pending.errorCode.value) {
     return t(`errors.${pending.errorCode.value}`);
@@ -200,6 +200,7 @@ function onEscape(): void {
       :room-id="roomId"
       :disabled="busy"
       :attachments-enabled="attachmentsEnabled && !uploading"
+      :accept="pending.accept.value"
       :mention-labels="mentionLabels"
       :embed-kinds="embedKinds"
       @files="onFiles"
@@ -254,7 +255,7 @@ function onEscape(): void {
         </NButton>
       </template>
     </RichMessageField>
-    <NText v-if="shownError" type="error">{{ shownError }}</NText>
+    <NText v-if="shownError" class="thread-composer-error" type="error">{{ shownError }}</NText>
   </NForm>
 </template>
 
@@ -285,5 +286,12 @@ function onEscape(): void {
 
 .thread-composer-dismiss {
   flex-shrink: 0;
+}
+
+/* An allowlist can name 200 extensions; the dock must not push the stream away. */
+.thread-composer-error {
+  max-height: 4.5em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 </style>

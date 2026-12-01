@@ -66,6 +66,7 @@ function sendTest(): void {
       <SettingsFieldRow layout="wide-first">
         <SettingsField
           :label="t('systemSettings.email.host')"
+          :hint="t('systemSettings.email.hostHint')"
           rule="host"
           :invalid="mail.invalidFields.value.has('host')"
         >

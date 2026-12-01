@@ -25,6 +25,7 @@ import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { type StorageService } from "../../src/storage/storage.types";
 import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 import { createWebhookApp } from "./calls-webhook.app";
 import { participantLeft, postWebhook, roomFinished, signWebhook } from "./livekit-webhook.fixture";
@@ -625,7 +626,7 @@ describeDb("calls PostgreSQL flows", () => {
       const rooms = new RoomsService(
         prisma,
         realtime,
-        new MessageFilesService(prisma, {} as StorageService),
+        new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings()),
       );
       const room = (await rooms.openPrivate(ada!, bora!)).id;
       roomIds.push(room);

@@ -25,6 +25,7 @@ import { StorageModule } from "./storage/storage.module";
 import { SystemModule } from "./system/system.module";
 import { SystemSettingsModule } from "./system-settings/system-settings.module";
 import { TimesheetModule } from "./timesheet/timesheet.module";
+import { UploadModule } from "./upload/upload.module";
 import { UsersModule } from "./users/users.module";
 import { WorkspacesModule } from "./workspaces/workspaces.module";
 
@@ -35,6 +36,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     LoggerAppModule,
     PrismaModule,
     SystemSettingsModule,
+    UploadModule,
     SeedModule,
     AuthModule,
     PreferencesModule,

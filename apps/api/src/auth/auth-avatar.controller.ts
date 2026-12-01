@@ -1,18 +1,8 @@
-import { type AuthUser, AVATAR_MAX_BYTE_SIZE } from "@abinest/contracts";
-import {
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Post,
-  Query,
-  Res,
-  StreamableFile,
-  UploadedFile,
-  UseInterceptors,
-} from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
-import { type Response } from "express";
+import { type AuthUser } from "@abinest/contracts";
+import { Controller, Delete, Get, HttpCode, Post, Query, UploadedFile } from "@nestjs/common";
+
+import { ServeFile } from "../common/serve-file.decorator";
+import { FileUpload } from "../upload/file-upload.decorator";
 
 import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
@@ -23,11 +13,7 @@ export class AuthAvatarController {
   constructor(private readonly auth: AuthService) {}
 
   @Post()
-  @UseInterceptors(
-    FileInterceptor("file", {
-      limits: { fileSize: AVATAR_MAX_BYTE_SIZE },
-    }),
-  )
+  @FileUpload("image")
   upload(@CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined) {
     return this.auth.uploadAvatar(
       user.userId,
@@ -43,17 +29,9 @@ export class AuthAvatarController {
   }
 
   @Get()
-  async content(
-    @CurrentUser() user: AuthUser,
-    @Query() query: AvatarSizeQueryDto,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.auth.getAvatar(user.userId, query.size);
-    response.setHeader("Content-Type", result.contentType);
-    response.setHeader("Content-Length", String(result.byteSize));
-    response.setHeader("Cache-Control", result.cacheControl);
-    response.setHeader("ETag", result.etag);
-    return new StreamableFile(result.body);
+  @ServeFile()
+  content(@CurrentUser() user: AuthUser, @Query() query: AvatarSizeQueryDto) {
+    return this.auth.getAvatar(user.userId, query.size);
   }
 
   @Delete()

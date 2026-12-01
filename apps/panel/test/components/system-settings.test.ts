@@ -241,7 +241,7 @@ describe("saving a group", () => {
 
   it.each([
     ["a value out of range", "field-ttl-days", "999", "Enter a whole number from 1 to 365."],
-    ["a broken cross-field rule", "field-idle-hours", "200", "no longer than the session lifetime"],
+    ["a broken cross-field rule", "field-idle-hours", "200", "cannot be longer than the time"],
     ["a cleared number", "field-ttl-days", "", "Enter a whole number from 1 to 365."],
   ])("blocks %s before sending", async (_label, field, value, text) => {
     await open("general");
@@ -361,7 +361,7 @@ describe("voice calls setting", () => {
 
     expect(isOn()).toBe(false);
     expect(switchDisabled("field-calls-enabled")).toBe(true);
-    expect(find(".field-calls-enabled").text()).toContain("LIVEKIT_URL");
+    expect(find(".field-calls-enabled").text()).toContain("not set up on this server");
     await toggle("field-calls-enabled");
     expect(saveDisabled("field-calls-enabled")).toBe(true);
   });
@@ -393,10 +393,19 @@ describe("log level setting", () => {
   it("shows the server default for a null level and offers no silent level", async () => {
     await open("general");
 
-    expect(find(".field-log-level").text()).toContain("Server default");
-    expect(wrapper?.text()).toContain("The server's LOG_LEVEL applies.");
+    expect(find(".field-log-level").text()).toContain("Default");
+    expect(wrapper?.text()).toContain("Uses the level chosen on the server.");
     expect(options().map((option) => option.label)).toEqual([
-      "Server default",
+      "Default",
+      "Critical failures only",
+      "Errors only",
+      "Errors and warnings",
+      "Standard",
+      "Detailed",
+      "Everything (very large logs)",
+    ]);
+    expect(options().map((option) => option.value)).toEqual([
+      "default",
       "fatal",
       "error",
       "warn",
@@ -415,7 +424,7 @@ describe("log level setting", () => {
     await save("field-log-level");
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["diagnostics", { logLevel: "debug" }]]);
-    expect(find(".field-log-level").text()).toContain("debug");
+    expect(find(".field-log-level").text()).toContain("Detailed");
   });
 
   it("sends null when going back to the server default", async () => {
@@ -426,7 +435,7 @@ describe("log level setting", () => {
     await save("field-log-level");
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["diagnostics", { logLevel: null }]]);
-    expect(find(".field-log-level").text()).toContain("Server default");
+    expect(find(".field-log-level").text()).toContain("Default");
   });
 });
 
@@ -494,7 +503,7 @@ describe("secret fields", () => {
     );
 
     expect(input(field).element.disabled).toBe(true);
-    expect(find(`.${field}`).text()).toContain("SETTINGS_ENCRYPTION_KEY");
+    expect(find(`.${field}`).text()).toContain("cannot store passwords or tokens yet");
   });
 });
 
@@ -547,7 +556,7 @@ describe("email tab", () => {
 
     await toggle("field-mail-enabled");
 
-    expect(wrapper?.text()).toContain("Enter an SMTP host.");
+    expect(wrapper?.text()).toContain("Enter the server address.");
     expect(saveDisabled()).toBe(true);
   });
 });
@@ -560,9 +569,7 @@ describe("notifications tab", () => {
 
     expect(switchDisabled("field-notification-email")).toBe(true);
     expect(wrapper?.text()).toContain("Turn on and save email sending first.");
-    expect(wrapper?.text()).toContain(
-      "Every notification appears in the app, and this is always on.",
-    );
+    expect(wrapper?.text()).toContain("Notifications always appear in the app.");
     expect(wrapper?.findAll(".n-switch")).toHaveLength(1);
   });
 
@@ -598,16 +605,17 @@ describe("about tab", () => {
 
     const about = find(".settings-about");
     expect(about.text()).toContain("0.2.0");
-    expect(about.text()).toContain("production");
-    expect(about.text()).toContain("Disabled");
-    expect(about.text()).toContain("Redis queue; failed deliveries are retried.");
+    expect(about.text()).toContain("Production");
+    expect(about.text()).toContain("Off");
+    expect(about.text()).toContain("Queued. Failed deliveries are retried.");
+    expect(about.text()).not.toMatch(/NODE_ENV|Redis|API process/);
     expect(about.findAll("input, textarea, select, [role='switch'], .n-switch")).toHaveLength(0);
     expect(about.text()).not.toContain("Updates");
   });
 
   it.each([
-    ["fs", "Local filesystem", "S3-compatible bucket"],
-    ["s3", "S3-compatible bucket", "Local filesystem"],
+    ["fs", "On this server", "Separate storage service"],
+    ["s3", "Separate storage service", "On this server"],
   ] as const)("names the %s storage driver", async (storageDriver, shown, hidden) => {
     await open("about", response({}, { runtime: { storageDriver } }));
 
@@ -616,10 +624,16 @@ describe("about tab", () => {
     expect(about.text()).not.toContain(hidden);
   });
 
+  it("shows a server mode it has no name for as it is", async () => {
+    await open("about", response({}, { runtime: { nodeEnv: "staging" as never } }));
+
+    expect(find(".settings-about").text()).toContain("staging");
+  });
+
   it("describes in-process delivery without mentioning retries", async () => {
     await open("about", response({}, { runtime: { notificationBackend: "in-process" } }));
 
-    expect(find(".settings-about").text()).toContain("Inside the API process.");
+    expect(find(".settings-about").text()).toContain("Sent directly by the server.");
     expect(find(".settings-about").text()).not.toMatch(/retr|queue/i);
   });
 
@@ -635,4 +649,229 @@ describe("about tab", () => {
 
     expect(find(".settings-about").text()).toContain("abinest 0.3.0 is available.");
   });
+});
+
+describe("settings text", () => {
+  function strings(value: unknown): string[] {
+    return typeof value === "string" ? [value] : Object.values(value as object).flatMap(strings);
+  }
+
+  it.each(["en", "tr"] as const)("names no environment variable or component in %s", (locale) => {
+    const { systemSettings } = i18n.global.getLocaleMessage(locale) as Record<string, unknown>;
+
+    for (const text of strings(systemSettings)) {
+      expect(text).not.toMatch(/[A-Z]+_[A-Z]+|LiveKit|Redis|\bAPI\b|MiB/);
+    }
+  });
+});
+
+describe("files tab", () => {
+  const MIB = 1_048_576;
+  const filesWith = (files: Overrides["files"]) => response({ files });
+
+  async function choose(group: string, option: "unlimited" | "limited"): Promise<void> {
+    const radios = find(`.${group}`).findAll("input[type='radio']");
+    await radios[option === "unlimited" ? 0 : 1]?.setValue();
+    await settle();
+  }
+
+  const selected = (group: string) =>
+    find(`.${group}`)
+      .findAll("input[type='radio']")
+      .map((radio) => (radio.element as HTMLInputElement).checked);
+  const listed = () => wrapper?.findAll(".extension-item").map((item) => item.text()) ?? [];
+  const text = () => wrapper?.text() ?? "";
+
+  async function addExtension(entry: string): Promise<void> {
+    await type("field-extension", entry);
+    await click("extension-add");
+  }
+
+  async function removeExtension(extension: string): Promise<void> {
+    await find(`[aria-label="Remove ${extension}"]`).trigger("click");
+    await settle();
+  }
+
+  it("shows the defaults with Save off and warns that anything can be uploaded", async () => {
+    await open("files");
+
+    expect(input("field-max-size").element.value).toBe("10");
+    expect(selected("field-types-mode")).toEqual([true, false]);
+    expect(selected("field-attachments-mode")).toEqual([true, false]);
+    expect(wrapper?.find(".field-max-attachments").exists()).toBe(false);
+    expect(wrapper?.find(".field-extension").exists()).toBe(false);
+    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(text()).toContain("People can upload any file, including programs.");
+    expect(text()).toContain("What is inside them is not checked.");
+  });
+
+  it("is reachable from its tab, which stays in the URL", async () => {
+    const { router } = await open("general");
+
+    await selectTab("Files");
+
+    expect(router.currentRoute.value.query.tab).toBe("files");
+    expect(find(".field-max-size").isVisible()).toBe(true);
+  });
+
+  it("sends the size in bytes and reads the public settings again", async () => {
+    const { queryClient } = await open("files");
+    queryClient.setQueryData(["system", "public"], {});
+    api.patchSystemSettings.mockResolvedValue({
+      ...response().settings.files,
+      maxByteSize: 25 * MIB,
+    });
+
+    await type("field-max-size", "25");
+    await save("field-max-size");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["files", { maxByteSize: 25 * MIB }]]);
+    expect(input("field-max-size").element.value).toBe("25");
+    expect(queryClient.getQueryState(["system", "public"])?.isInvalidated).toBe(true);
+  });
+
+  it("rounds a stored size for display without changing it", async () => {
+    await open("files", filesWith({ maxByteSize: 1_500_000 }));
+
+    expect(input("field-max-size").element.value).toBe("1.43");
+    await input("field-max-size").trigger("blur");
+    await settle();
+    expect(saveDisabled("field-max-size")).toBe(true);
+  });
+
+  it("accepts the largest size and warns that very large files can crash the server", async () => {
+    await open("files");
+
+    await type("field-max-size", "2047");
+
+    expect(saveDisabled("field-max-size")).toBe(false);
+    expect(text()).toContain("can crash the server");
+  });
+
+  it.each(["2048", "0.5"])("blocks a size of %s and shows the range", async (size) => {
+    await open("files");
+
+    await type("field-max-size", size);
+
+    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(text()).toContain("Enter a size from 1 to 2047 MB.");
+  });
+
+  it("normalizes entries, ignores duplicates and sends the list", async () => {
+    await open("files");
+    api.patchSystemSettings.mockResolvedValue({
+      ...response().settings.files,
+      allowedExtensions: ["heic", "7z"],
+    });
+
+    await choose("field-types-mode", "limited");
+    await addExtension(" .HEIC ");
+    await addExtension("heic");
+    await input("field-extension").setValue("7z");
+    await input("field-extension").trigger("keydown", { key: "Enter" });
+    await settle();
+
+    expect(listed()).toEqual(["heic", "7z"]);
+    expect(input("field-extension").element.value).toBe("");
+    expect(api.patchSystemSettings).not.toHaveBeenCalled();
+    expect(text()).not.toContain("People can upload any file");
+
+    await save("field-max-size");
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["files", { allowedExtensions: ["heic", "7z"] }],
+    ]);
+  });
+
+  it.each(["tar.gz", "..pdf", "p df", "-x", "a".repeat(33)])(
+    "rejects the entry '%s' and keeps it for editing",
+    async (entry) => {
+      await open("files", filesWith({ allowedExtensions: ["pdf"] }));
+
+      await addExtension(entry);
+
+      expect(listed()).toEqual(["pdf"]);
+      expect(input("field-extension").element.value).toBe(entry);
+      expect(text()).toContain("Leave out dots.");
+      expect(saveDisabled("field-max-size")).toBe(true);
+    },
+  );
+
+  it("blocks an empty list and says one extension is needed", async () => {
+    await open("files");
+
+    await choose("field-types-mode", "limited");
+
+    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(text()).toContain("Add at least one extension.");
+  });
+
+  it("stays unchanged when a list is restored", async () => {
+    await open("files", filesWith({ allowedExtensions: ["pdf", "png"] }));
+
+    await removeExtension("pdf");
+    expect(saveDisabled("field-max-size")).toBe(false);
+    await addExtension("pdf");
+    expect(listed()).toEqual(["png", "pdf"]);
+    expect(saveDisabled("field-max-size")).toBe(true);
+
+    await choose("field-types-mode", "unlimited");
+    expect(saveDisabled("field-max-size")).toBe(false);
+    await choose("field-types-mode", "limited");
+    expect(saveDisabled("field-max-size")).toBe(true);
+  });
+
+  it("brings back the edited list after trying all types", async () => {
+    await open("files");
+
+    await choose("field-types-mode", "limited");
+    await addExtension("zip");
+    await choose("field-types-mode", "unlimited");
+    expect(saveDisabled("field-max-size")).toBe(true);
+    await choose("field-types-mode", "limited");
+
+    expect(listed()).toEqual(["zip"]);
+  });
+
+  it("sends null for both limits when they are lifted", async () => {
+    await open("files", filesWith({ allowedExtensions: ["pdf"], maxAttachments: 3 }));
+    api.patchSystemSettings.mockResolvedValue(response().settings.files);
+
+    await choose("field-types-mode", "unlimited");
+    await choose("field-attachments-mode", "unlimited");
+    await save("field-max-size");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["files", { allowedExtensions: null, maxAttachments: null }],
+    ]);
+  });
+
+  it("starts a new attachment limit with a value and sends the typed one", async () => {
+    await open("files");
+    api.patchSystemSettings.mockResolvedValue({
+      ...response().settings.files,
+      maxAttachments: 4,
+    });
+
+    await choose("field-attachments-mode", "limited");
+    expect(input("field-max-attachments").element.value).toBe("10");
+    await type("field-max-attachments", "4");
+    await save("field-max-size");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["files", { maxAttachments: 4 }]]);
+  });
+
+  it.each(["", "0", "1.5"])(
+    "never saves an attachment limit of '%s' as unlimited",
+    async (value) => {
+      await open("files", filesWith({ maxAttachments: 3 }));
+
+      await type("field-max-attachments", value);
+      await input("field-max-attachments").trigger("blur");
+      await settle();
+
+      expect(selected("field-attachments-mode")).toEqual([false, true]);
+      expect(saveDisabled("field-max-size")).toBe(true);
+      expect(text()).toContain("Enter a whole number, 1 or higher.");
+    },
+  );
 });

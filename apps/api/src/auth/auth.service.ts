@@ -2,8 +2,6 @@ import { type Readable } from "node:stream";
 
 import {
   type AuthSession,
-  AVATAR_ALLOWED_MIME_TYPES,
-  AVATAR_MAX_BYTE_SIZE,
   type AvatarSize,
   type ChangePasswordInput,
   ErrorCode,
@@ -27,7 +25,6 @@ import { type LoginDto } from "./dto/login.dto";
 import { type RegisterDto } from "./dto/register.dto";
 import { type SessionMeta, SessionService } from "./session.service";
 
-const AVATAR_MIME = new Set<string>(AVATAR_ALLOWED_MIME_TYPES);
 const AVATAR_PROFILES = ["thumb", "sm"] as const satisfies readonly AvatarSize[];
 
 export interface UploadedAvatarPart {
@@ -253,16 +250,6 @@ export class AuthService {
     if (!file) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail: "A file part is required.",
-      });
-    }
-    if (file.size > AVATAR_MAX_BYTE_SIZE) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "Avatar exceeds the maximum size of 5242880 bytes.",
-      });
-    }
-    if (!AVATAR_MIME.has(file.mimetype)) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "Avatar MIME type is not allowed.",
       });
     }
   }

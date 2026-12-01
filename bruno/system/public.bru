@@ -12,13 +12,19 @@ get {
 
 docs {
   No session needed. Returns only values that are safe to show to anyone. callsEnabled is true
-  only when LiveKit is configured and the calls setting is on.
+  only when LiveKit is configured and the calls setting is on. uploadLimits holds the `files`
+  settings; null means every file type is allowed, or no limit on attachments per message.
 }
 
 tests {
   test("returns only the public settings", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody()).to.have.keys(["appName", "callsEnabled"]);
+    expect(res.getBody()).to.have.keys(["appName", "callsEnabled", "uploadLimits"]);
+    expect(res.getBody().uploadLimits).to.have.all.keys(
+      "maxByteSize",
+      "allowedExtensions",
+      "maxAttachments",
+    );
     expect(res.getBody().appName).to.be.a("string");
     expect(res.getBody().callsEnabled).to.be.a("boolean");
   });
