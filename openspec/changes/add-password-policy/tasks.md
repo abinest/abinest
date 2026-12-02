@@ -42,4 +42,4 @@
 
 ## 8. Pull request
 
-- [ ] 8.1 Commit the remaining work, push the branch, and open a pull request against `main` with the title and description written in English
+- [x] 8.1 Commit the remaining work, push the branch, and open a pull request against `main` with the title and description written in English
