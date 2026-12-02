@@ -22,7 +22,7 @@ Defines the admin-set password policy: complexity rules, password history and ex
 - **THEN** the password fails the `minLength` rule
 
 ### Requirement: Complexity rules apply to newly chosen passwords only
-The complexity rules MUST apply to registration and to `POST /auth/change-password`. They MUST NOT apply to sign-in, MUST NOT invalidate an existing password, and MUST NOT apply to the admin created from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, which keeps only the fixed 8 to 128 limit. Stricter rules MUST NOT force a change on a user who keeps their current password.
+The complexity rules MUST apply to registration and to `POST /auth/password/change`. They MUST NOT apply to sign-in, MUST NOT invalidate an existing password, and MUST NOT apply to the admin created from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, which keeps only the fixed 8 to 128 limit. Stricter rules MUST NOT force a change on a user who keeps their current password.
 
 #### Scenario: Stricter rules do not lock users out
 - **WHEN** an admin turns on `requireSymbol` and a user whose password has no symbol signs in
@@ -55,7 +55,7 @@ Registration and password change MUST reject a password that fails a complexity 
 - **THEN** both report the same failed rule ids
 
 ### Requirement: Password history rejects recently used passwords
-The system MUST keep one `PasswordHistory` row for every password a user chooses through registration or `POST /auth/change-password`, including the current one, and MUST keep only the 24 newest rows per user. A new password MUST be rejected with the `history` rule when it matches the hash of any of the user's `historyCount` newest rows. With `historyCount` `0` the check MUST be skipped. History MUST be recorded whatever the value of `historyCount`. The bootstrap admin password and passwords set before this change MUST NOT have history rows.
+The system MUST keep one `PasswordHistory` row for every password a user chooses through registration, `POST /auth/password/change` or a password reset, including the current one, and MUST keep only the 24 newest rows per user. A new password MUST be rejected with the `history` rule when it matches the hash of any of the user's `historyCount` newest rows. With `historyCount` `0` the check MUST be skipped. History MUST be recorded whatever the value of `historyCount`. The bootstrap admin password and passwords set before this change MUST NOT have history rows.
 
 #### Scenario: Reuse of the current password
 - **WHEN** `historyCount` is `5` and a user who registered after the upgrade changes their password to their current password
@@ -80,6 +80,10 @@ The system MUST keep one `PasswordHistory` row for every password a user chooses
 #### Scenario: Pruning
 - **WHEN** a user changes their password for the 30th time
 - **THEN** exactly 24 `PasswordHistory` rows exist for that user
+
+#### Scenario: Reset recorded
+- **WHEN** a user completes a password reset
+- **THEN** one `PasswordHistory` row with the new hash exists and the user cannot choose that password again within the window
 
 ### Requirement: Password storage
 The Prisma schema MUST add `User.passwordChangedAt` (`DateTime`, required, `@default(now())`) and a `PasswordHistory` model mapped to `password_histories` with `id` (`String`, `@id`, `@default(cuid())`), `userId` (`String`), `passwordHash` (`String`) and `createdAt` (`DateTime`, `@default(now())`). `PasswordHistory.user` MUST relate to `User` on `userId` with `onDelete: Cascade`, and the model MUST have `@@index([userId, createdAt])`. `User.passwordHistories` MUST be the back relation. Every other model, field, index, relation and cascade MUST stay unchanged. The migration MUST be created through the API create-only migration script. Existing users MUST get `passwordChangedAt` equal to the migration time, and this change MUST NOT backfill `PasswordHistory`. Registration and a successful password change MUST set `passwordChangedAt` to the current time. The bootstrap admin MUST keep the column default.
@@ -116,7 +120,7 @@ The Prisma schema MUST add `User.passwordChangedAt` (`DateTime`, required, `@def
 - **THEN** the system responds with `422` and `VALIDATION_FAILED` and no row changes
 
 ### Requirement: An expired password limits the API to a password change
-While a user's password is expired, every authenticated HTTP request except `GET /auth/me` and `POST /auth/change-password` MUST be rejected with `403` and `AUTH_PASSWORD_EXPIRED`, and the handler MUST NOT run. `GET /auth/csrf` and `POST /auth/logout` do not need a session and MUST keep working. An endpoint MUST be blocked unless it is explicitly marked as allowed during an expired password. A rejected request MUST NOT clear the `sid` cookie.
+While a user's password is expired, every authenticated HTTP request except `GET /auth/me` and `POST /auth/password/change` MUST be rejected with `403` and `AUTH_PASSWORD_EXPIRED`, and the handler MUST NOT run. `GET /auth/csrf` and `POST /auth/logout` do not need a session and MUST keep working. An endpoint MUST be blocked unless it is explicitly marked as allowed during an expired password. A rejected request MUST NOT clear the `sid` cookie.
 
 #### Scenario: Request blocked
 - **WHEN** a user with an expired password requests `GET /workspaces`
@@ -127,7 +131,7 @@ While a user's password is expired, every authenticated HTTP request except `GET
 - **THEN** the response is `200` with the user and a `passwordExpiresAt` in the past
 
 #### Scenario: Changing the password
-- **WHEN** a user with an expired password sends a valid `POST /auth/change-password`
+- **WHEN** a user with an expired password sends a valid `POST /auth/password/change`
 - **THEN** the response is `204` and the next request to `GET /workspaces` succeeds
 
 #### Scenario: Profile write blocked
@@ -154,7 +158,7 @@ The real-time handshake MUST refuse a user whose password is expired. The period
 - **THEN** the connection is accepted
 
 ### Requirement: A password change resets expiry
-A successful `POST /auth/change-password` MUST set `passwordChangedAt` to now, MUST still require `currentPassword`, MUST revoke every other session of the user and MUST keep the current session, as for any password change.
+A successful `POST /auth/password/change` MUST set `passwordChangedAt` to now, MUST still require `currentPassword`, MUST revoke every other session of the user and MUST keep the current session, as for any password change.
 
 #### Scenario: Expired user changes password
 - **WHEN** a user with an expired password changes it with the correct current password and an acceptable new password
