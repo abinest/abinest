@@ -14,9 +14,9 @@
 
 ## 3. Database
 
-- [ ] 3.1 Add the `EmailCodePurpose` enum, the `EmailCode` model (`email_codes`, `@@unique([userId, purpose])`, cascade on `userId`) and `User.emailCodes` to `apps/api/prisma/schema.prisma`, as the `email-verification` spec lists
+- [x] 3.1 Add the `EmailCodePurpose` enum, the `EmailCode` model (`email_codes`, `@@unique([userId, purpose])`, cascade on `userId`) and `User.emailCodes` to `apps/api/prisma/schema.prisma`, as the `email-verification` spec lists
 - [ ] 3.2 Create the migration with the API create-only migration script, append `UPDATE "users" SET "emailVerified" = true;` to it, and verify `pnpm --filter @abinest/api db:deploy` applies cleanly on a database that has unverified users and leaves every row verified
-- [ ] 3.3 Verify the bootstrap admin seed and plugin persona creation still write `emailVerified: true` with a test assertion in the existing seed and plugins specs
+- [x] 3.3 Verify the bootstrap admin seed and plugin persona creation still write `emailVerified: true` with a test assertion in the existing seed and plugins specs
 
 ## 4. Email codes and mail templates
 

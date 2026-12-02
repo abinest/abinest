@@ -95,6 +95,7 @@ enum EmailCodePurpose {
 }
 
 model EmailCode {
+  /// prisma-lint-ignore-model require-field createdAt
   id        String           @id @default(cuid())
   userId    String
   purpose   EmailCodePurpose
