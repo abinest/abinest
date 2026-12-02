@@ -55,19 +55,6 @@ A protected HTTP request and the initial real-time handshake MUST authenticate b
 - **WHEN** a signed-in caller opens a real-time connection with a valid `sid` cookie
 - **THEN** the connection is authenticated and `idleExpiresAt` moves forward without passing `expiresAt`
 
-
-#### Scenario: Valid session cookie authenticates
-- **WHEN** a signed-in caller sends `GET /auth/me` with a valid `sid` cookie
-- **THEN** the response is the public user and `idleExpiresAt` moves forward without passing `expiresAt`
-
-#### Scenario: Bearer header is ignored
-- **WHEN** a caller sends only an `Authorization: Bearer` JWT and no `sid` cookie
-- **THEN** the system responds `401` and does not authenticate
-
-#### Scenario: Idle expiry signs the caller out
-- **WHEN** the `sid` cookie matches a row whose `idleExpiresAt` is in the past
-- **THEN** the system responds `401`, does not slide the session, and clears `sid`
-
 ### Requirement: JavaScript never reads or stores auth credentials
 Browser JavaScript MUST NOT read the `sid` cookie and MUST NOT persist an access token, refresh token, or session id in `localStorage`, `sessionStorage`, IndexedDB, or in-memory application state. The panel MAY read the CSRF cookie. A CSRF cookie MUST NOT be treated as an authentication credential.
 
@@ -81,15 +68,6 @@ Browser JavaScript MUST NOT read the `sid` cookie and MUST NOT persist an access
 
 ### Requirement: Logout revokes the current session
 `POST /auth/logout` MUST take the session from the `sid` cookie, MUST reject a request body `refreshToken` field, MUST set `revokedAt` on that row when it is present and active, MUST disconnect every real-time connection bound to that session id, MUST clear the `sid` and CSRF cookies, and MUST respond `204` even when the cookie is already absent.
-
-#### Scenario: Logout clears cookies and revokes the row
-- **WHEN** a signed-in caller posts logout
-- **THEN** the response is `204`, `sid` and CSRF cookies are cleared, and that session row has a non-null `revokedAt`
-
-#### Scenario: Logout without a cookie
-- **WHEN** a caller posts logout with no `sid` cookie
-- **THEN** the response is `204` and no other user's session is revoked
-
 
 #### Scenario: Logout clears cookies and revokes the row
 - **WHEN** a signed-in caller posts logout
@@ -151,26 +129,8 @@ After an authenticated real-time connection is established, the server MUST re-c
 - **WHEN** a periodic re-check finds an active unexpired session
 - **THEN** the connection stays authenticated and `idleExpiresAt` is unchanged by that re-check
 
-
-#### Scenario: Idle deadline is not extended by a quiet tab
-- **WHEN** an authenticated real-time connection stays open without HTTP traffic until the session's `idleExpiresAt` is in the past
-- **THEN** the next periodic re-check disconnects that connection and leaves `idleExpiresAt` in the past
-
-#### Scenario: Valid periodic re-check keeps the connection
-- **WHEN** a periodic re-check finds an active unexpired session
-- **THEN** the connection stays authenticated and `idleExpiresAt` is unchanged by that re-check
-
 ### Requirement: Revoked sessions disconnect their real-time connections
 When a `Session` row is revoked, every authenticated real-time connection bound to that session id MUST be disconnected immediately. Logout MUST disconnect connections for the revoked current session. A successful password change MUST disconnect connections for every other revoked session of that user and MUST leave connections for the current session authenticated.
-
-#### Scenario: Logout drops the socket
-- **WHEN** a signed-in caller posts logout while that session has an open real-time connection
-- **THEN** that connection is disconnected and later presence occupancy does not count it
-
-#### Scenario: Password change drops other devices
-- **WHEN** a signed-in caller changes password while another device holds a revoked session with an open connection
-- **THEN** the other device's connection is disconnected and the current session's connection remains
-
 
 #### Scenario: Logout drops the socket
 - **WHEN** a signed-in caller posts logout while that session has an open real-time connection
