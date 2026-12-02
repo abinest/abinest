@@ -68,9 +68,10 @@ export const SYSTEM_SETTINGS = {
       .object({
         sessionTtlDays: z.number().int().min(1).max(365),
         sessionIdleHours: z.number().int().min(1).max(720),
+        emailVerificationRequired: z.boolean(),
       })
       .strict(),
-    defaults: { sessionTtlDays: 7, sessionIdleHours: 12 },
+    defaults: { sessionTtlDays: 7, sessionIdleHours: 12, emailVerificationRequired: false },
     secrets: [],
     refine: (value, ctx) => {
       if (value.sessionIdleHours > value.sessionTtlDays * 24) {

@@ -51,6 +51,7 @@ export const updateAdminUserSchema = z
     name: z.string().trim().min(1).max(120).nullable().optional(),
     role: userRoleSchema.optional(),
   })
+  .strict()
   .refine((value) => value.name !== undefined || value.role !== undefined, {
     message: "At least one of name or role is required.",
   });

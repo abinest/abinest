@@ -186,7 +186,11 @@ describe("system settings HTTP", () => {
     const res = await patch("/api/v1/system/settings/auth").send({ sessionIdleHours: 8 });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ sessionTtlDays: 7, sessionIdleHours: 8 });
+    expect(res.body).toEqual({
+      sessionTtlDays: 7,
+      sessionIdleHours: 8,
+      emailVerificationRequired: false,
+    });
   });
 
   it("patches the password policy and keeps the rest of the group", async () => {

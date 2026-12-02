@@ -8,6 +8,7 @@ import request from "supertest";
 
 import { AuthAvatarController } from "../../src/auth/auth-avatar.controller";
 import { AuthService } from "../../src/auth/auth.service";
+import { EmailCodeService } from "../../src/auth/email-code.service";
 import { SessionService } from "../../src/auth/session.service";
 import { FilesController } from "../../src/files/files.controller";
 import { FilesService } from "../../src/files/files.service";
@@ -93,6 +94,7 @@ describe("stored byte responses", () => {
         FilesService,
         MessageFilesService,
         AuthService,
+        { provide: EmailCodeService, useValue: {} },
       ],
     }).compile();
     app = moduleRef.createNestApplication();

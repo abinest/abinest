@@ -139,3 +139,90 @@ describe("RoomsGateway expired password", () => {
     await gateway.handleDisconnect(client as never);
   });
 });
+
+describe("RoomsGateway pending email verification", () => {
+  const session = (emailVerificationPending: boolean) => ({
+    sessionId: "s1",
+    userId: "u1",
+    email: "ali@acme.com",
+    role: "USER",
+    passwordExpired: false,
+    emailVerificationPending,
+  });
+  const sessions = { authenticate: jest.fn(), onSessionsRevoked: jest.fn() };
+  const presence = {
+    onOccupancyUp: jest.fn(),
+    onOccupancyDown: jest.fn(),
+    isOccupied: jest.fn(),
+  };
+  const gateway = new RoomsGateway(
+    sessions as never,
+    {} as never,
+    new RealtimePublisher(),
+    presence as never,
+    {} as never,
+  );
+  const connect = () => ({
+    data: {} as Record<string, unknown>,
+    handshake: { headers: { cookie: "sid=raw" } },
+    join: jest.fn(),
+    disconnect: jest.fn(),
+  });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("refuses the handshake of a pending user", async () => {
+    sessions.authenticate.mockResolvedValue(session(true));
+    const client = connect();
+
+    await gateway.handleConnection(client as never);
+
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+    expect(client.join).not.toHaveBeenCalled();
+    expect(presence.onOccupancyUp).not.toHaveBeenCalled();
+  });
+
+  it("accepts the handshake once the user is verified", async () => {
+    sessions.authenticate.mockResolvedValue(session(false));
+    const client = connect();
+
+    await gateway.handleConnection(client as never);
+
+    expect(client.disconnect).not.toHaveBeenCalled();
+    expect(presence.onOccupancyUp).toHaveBeenCalledWith("u1");
+    await gateway.handleDisconnect(client as never);
+  });
+
+  it("drops an open connection at the next re-check without sliding idle expiry", async () => {
+    sessions.authenticate.mockResolvedValue(session(false));
+    const client = connect();
+    await gateway.handleConnection(client as never);
+
+    sessions.authenticate.mockResolvedValue(session(true));
+    await jest.advanceTimersByTimeAsync(PRESENCE_SESSION_RECHECK_MS);
+
+    expect(sessions.authenticate).toHaveBeenLastCalledWith("raw", { slideIdle: false });
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+    await gateway.handleDisconnect(client as never);
+  });
+
+  it("lets the user connect again after verifying", async () => {
+    sessions.authenticate.mockResolvedValue(session(true));
+    await gateway.handleConnection(connect() as never);
+    sessions.authenticate.mockResolvedValue(session(false));
+    const client = connect();
+
+    await gateway.handleConnection(client as never);
+
+    expect(client.disconnect).not.toHaveBeenCalled();
+    expect(client.join).toHaveBeenCalled();
+    await gateway.handleDisconnect(client as never);
+  });
+});

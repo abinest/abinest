@@ -74,6 +74,24 @@ export class UsersService {
     return toAdminUser(user);
   }
 
+  async verifyEmail(id: string): Promise<AdminUser> {
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true },
+    });
+    if (!existing || existing.role === "BOT") {
+      throw new AppException(ErrorCode.USER_NOT_FOUND, { detail: "User not found." });
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { emailVerified: true },
+      select: userPublicSelect,
+    });
+
+    return toAdminUser(updated);
+  }
+
   async update(id: string, input: UpdateAdminUserInput): Promise<AdminUser> {
     if (input.role === "USER") {
       return this.demote(id, input);

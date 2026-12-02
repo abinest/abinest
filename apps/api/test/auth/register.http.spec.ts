@@ -14,6 +14,7 @@ import request from "supertest";
 import { AuthController } from "../../src/auth/auth.controller";
 import { AuthService } from "../../src/auth/auth.service";
 import { createCsrfToken } from "../../src/auth/csrf";
+import { EmailCodeService } from "../../src/auth/email-code.service";
 import { CsrfGuard } from "../../src/auth/guards/csrf.guard";
 import { RolesGuard } from "../../src/auth/guards/roles.guard";
 import { SessionGuard } from "../../src/auth/guards/session.guard";
@@ -99,6 +100,7 @@ describe("registration HTTP", () => {
     membership,
     notification,
   };
+  const emailCodes = { issue: jest.fn() };
   const sessions = {
     authenticate: jest.fn(),
     create: jest.fn(),
@@ -127,6 +129,7 @@ describe("registration HTTP", () => {
         { provide: STORAGE_SERVICE, useValue: {} },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: MailService, useValue: {} },
+        { provide: EmailCodeService, useValue: emailCodes },
         { provide: SYSTEM_CORE_VERSION, useValue: "1.2.3" },
         SettingsCipher,
         SystemSettingsService,
@@ -154,6 +157,7 @@ describe("registration HTTP", () => {
       allowedEmailDomains: null,
       maxJoinLinkDuration: "unlimited",
     });
+    await requireVerification(false);
     jest.clearAllMocks();
     sessions.authenticate.mockResolvedValue(null);
     sessions.create.mockResolvedValue({ rawToken: "raw-session" });
@@ -171,6 +175,22 @@ describe("registration HTTP", () => {
   async function access(patch: Record<string, unknown>): Promise<void> {
     sessions.authenticate.mockResolvedValue(ADMIN);
     await send("patch", "/system/settings/access", patch).expect(200);
+    sessions.authenticate.mockResolvedValue(null);
+  }
+
+  async function requireVerification(required: boolean): Promise<void> {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+    if (required) {
+      await send("patch", "/system/settings/mail", { enabled: true, host: "smtp.test" }).expect(
+        200,
+      );
+      await send("patch", "/system/settings/auth", { emailVerificationRequired: true }).expect(200);
+    } else {
+      await send("patch", "/system/settings/auth", { emailVerificationRequired: false }).expect(
+        200,
+      );
+      await send("patch", "/system/settings/mail", { enabled: false }).expect(200);
+    }
     sessions.authenticate.mockResolvedValue(null);
   }
 
@@ -285,6 +305,62 @@ describe("registration HTTP", () => {
     await expectRejected(register("ali@gmail.com"), 403, "REGISTRATION_CLOSED");
 
     expect(user.findUnique).not.toHaveBeenCalled();
+  });
+
+  describe("email verification", () => {
+    const createdWith = () =>
+      (user.create.mock.calls[0] as unknown as [{ data: UserRow & { emailVerified: boolean } }])[0]
+        .data;
+
+    it("creates a verified user and sends nothing while verification is not required", async () => {
+      const res = await register("ali@gmail.com").expect(201);
+
+      expect(createdWith().emailVerified).toBe(true);
+      expect(emailCodes.issue).not.toHaveBeenCalled();
+      expect(res.body.user).toMatchObject({ emailVerified: true, emailVerificationPending: false });
+    });
+
+    it("creates a pending user, issues a session and sends a code when required", async () => {
+      await requireVerification(true);
+
+      const res = await register("ali@gmail.com").expect(201);
+
+      expect(createdWith().emailVerified).toBe(false);
+      expect(sessions.create).toHaveBeenCalledTimes(1);
+      expect(emailCodes.issue).toHaveBeenCalledWith("user-1", "EMAIL_VERIFICATION");
+      expect(res.body.user).toMatchObject({ emailVerified: false, emailVerificationPending: true });
+    });
+
+    it("creates a verified user when the setting is on but mail is off", async () => {
+      await requireVerification(true);
+      sessions.authenticate.mockResolvedValue(ADMIN);
+      await send("patch", "/system/settings/mail", { enabled: false }).expect(200);
+      sessions.authenticate.mockResolvedValue(null);
+
+      await register("ali@gmail.com").expect(201);
+
+      expect(createdWith().emailVerified).toBe(true);
+      expect(emailCodes.issue).not.toHaveBeenCalled();
+    });
+
+    it("still registers the user when the code email fails", async () => {
+      await requireVerification(true);
+      emailCodes.issue.mockRejectedValueOnce(new Error("smtp down"));
+
+      const res = await register("ali@gmail.com").expect(201);
+
+      expect(res.body.user).toMatchObject({ emailVerificationPending: true });
+      expect(sessions.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends nothing to a visitor rejected by the domain check", async () => {
+      await requireVerification(true);
+      await access({ allowedEmailDomains: ["acme.com"] });
+
+      await expectRejected(register("ali@gmail.com"), 422, "EMAIL_DOMAIN_NOT_ALLOWED");
+
+      expect(emailCodes.issue).not.toHaveBeenCalled();
+    });
   });
 
   it("applies a change to the next request", async () => {

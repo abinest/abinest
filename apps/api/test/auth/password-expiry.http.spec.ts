@@ -112,7 +112,7 @@ describe("expired password gate", () => {
   });
 
   it("lets the user change the password", async () => {
-    await send("post", "/auth/change-password", {
+    await send("post", "/auth/password/change", {
       currentPassword: "old-password",
       newPassword: "new-password-1",
     }).expect(204);

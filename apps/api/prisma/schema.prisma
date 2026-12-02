@@ -69,6 +69,7 @@ model User {
   startedCalls      Call[]            @relation("CallCaller")
   callParticipants  CallParticipant[]
   passwordHistories PasswordHistory[]
+  emailCodes        EmailCode[]
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -86,6 +87,28 @@ model PasswordHistory {
 
   @@index([userId, createdAt])
   @@map("password_histories")
+}
+
+enum EmailCodePurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model EmailCode {
+  /// prisma-lint-ignore-model require-field createdAt
+  id        String           @id @default(cuid())
+  userId    String
+  purpose   EmailCodePurpose
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int              @default(0)
+  usedAt    DateTime?
+  issuedAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+  @@map("email_codes")
 }
 
 // Opaque browser sessions. Only the SHA-256 hash is persisted; the raw id is

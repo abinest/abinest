@@ -30,6 +30,7 @@ export class SystemPublicService {
         requireDigit,
         requireSymbol,
       },
+      passwordResetEnabled: this.settings.get("mail").enabled,
     };
   }
 }

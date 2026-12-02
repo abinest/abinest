@@ -15,6 +15,7 @@ import request from "supertest";
 import { AppModule } from "../../src/app.module";
 import { AuthAvatarController } from "../../src/auth/auth-avatar.controller";
 import { AuthService } from "../../src/auth/auth.service";
+import { EmailCodeService } from "../../src/auth/email-code.service";
 import { SessionService } from "../../src/auth/session.service";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
@@ -108,6 +109,7 @@ describe("upload rules over HTTP", () => {
         { provide: SessionService, useValue: {} },
         { provide: ImageProcessService, useValue: imageProcess },
         AuthService,
+        { provide: EmailCodeService, useValue: {} },
       ],
     }).compile();
     app = moduleRef.createNestApplication();

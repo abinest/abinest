@@ -23,23 +23,47 @@ export const useAuthStore = defineStore("auth", () => {
     return expiredByApi.value || (expiresAt != null && new Date(expiresAt).getTime() <= Date.now());
   });
 
+  // Same as above: turning verification on mid-session shows up as an API error first.
+  const pendingByApi = ref(false);
+  const emailVerificationPending = computed(
+    () => pendingByApi.value || user.value?.emailVerificationPending === true,
+  );
+
+  // Registration already emailed a code, so the verification screen must not ask for a second one.
+  const codeSentOnRegistration = ref(false);
+
   function setSession(session: AuthSession): void {
     user.value = session.user;
     expiredByApi.value = false;
+    pendingByApi.value = false;
   }
 
   function clearSession(): void {
     user.value = null;
     expiredByApi.value = false;
+    pendingByApi.value = false;
+    codeSentOnRegistration.value = false;
   }
 
   function setUser(next: PublicUser): void {
     user.value = next;
     expiredByApi.value = false;
+    pendingByApi.value = false;
   }
 
   function markPasswordExpired(): void {
     expiredByApi.value = true;
+  }
+
+  function markEmailVerificationPending(): void {
+    pendingByApi.value = true;
+  }
+
+  /** Reads and clears the registration flag, so only the first screen skips the request. */
+  function takeCodeSentOnRegistration(): boolean {
+    const sent = codeSentOnRegistration.value;
+    codeSentOnRegistration.value = false;
+    return sent;
   }
 
   async function ensureCsrf(): Promise<void> {
@@ -65,7 +89,9 @@ export const useAuthStore = defineStore("auth", () => {
 
   async function register(input: RegisterInput): Promise<void> {
     await ensureCsrf();
-    setSession(await authApi.register(input));
+    const session = await authApi.register(input);
+    setSession(session);
+    codeSentOnRegistration.value = session.user.emailVerificationPending === true;
   }
 
   async function logout(): Promise<void> {
@@ -85,6 +111,9 @@ export const useAuthStore = defineStore("auth", () => {
     isAuthenticated,
     passwordExpired,
     markPasswordExpired,
+    emailVerificationPending,
+    markEmailVerificationPending,
+    takeCodeSentOnRegistration,
     setSession,
     setUser,
     clearSession,

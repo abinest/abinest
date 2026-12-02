@@ -16,6 +16,8 @@ export const publicSettingsSchema = z
       .pick({ registration: true, projectCreation: true, maxJoinLinkDuration: true })
       .strict(),
     passwordPolicy: passwordComplexitySchema,
+    /** Effective value: mail is enabled, so a reset code can be delivered. */
+    passwordResetEnabled: z.boolean(),
   })
   .strict();
 

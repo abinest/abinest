@@ -23,6 +23,7 @@ describe("public settings", () => {
     uploadLimits,
     access,
     passwordPolicy,
+    passwordResetEnabled: false,
   };
 
   it("accepts exactly the public fields", () => {
@@ -34,6 +35,7 @@ describe("public settings", () => {
       { appName: "Acme Chat", callsEnabled: false, access, passwordPolicy },
       { appName: "Acme Chat", callsEnabled: false, uploadLimits, passwordPolicy },
       { appName: "Acme Chat", callsEnabled: false, uploadLimits, access },
+      { appName: "Acme Chat", callsEnabled: false, uploadLimits, access, passwordPolicy },
       { ...settings, passwordPolicy: { ...passwordPolicy, historyCount: 5 } },
       { ...settings, passwordPolicy: { ...passwordPolicy, expiryDays: 90 } },
       { ...settings, access: { ...access, allowedEmailDomains: null } },
@@ -42,6 +44,8 @@ describe("public settings", () => {
       { ...settings, appName: "" },
       { ...settings, appName: "a".repeat(61) },
       { ...settings, callsEnabled: "false" },
+      { ...settings, passwordResetEnabled: "false" },
+      { ...settings, mail: { enabled: true } },
       { ...settings, version: "1.2.3" },
     ]) {
       assert.equal(publicSettingsSchema.safeParse(body).success, false, JSON.stringify(body));

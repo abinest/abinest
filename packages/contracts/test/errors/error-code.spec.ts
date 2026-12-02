@@ -9,6 +9,12 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PASSWORD_POLICY_VIOLATION), 422);
   });
 
+  it("maps the email verification codes", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.EMAIL_NOT_VERIFIED), 403);
+    assert.equal(defaultStatusForCode(ErrorCode.EMAIL_CODE_INVALID), 422);
+    assert.equal(defaultStatusForCode(ErrorCode.EMAIL_VERIFICATION_NOT_REQUIRED), 409);
+  });
+
   it("maps plugin registry codes to their statuses", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_NOT_IN_REGISTRY), 404);
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_ALREADY_INSTALLED), 409);

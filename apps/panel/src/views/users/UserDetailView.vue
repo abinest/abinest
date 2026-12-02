@@ -86,6 +86,19 @@ const updateUser = useMutation({
   },
 });
 
+const verifyEmail = useMutation({
+  mutationFn: () => usersApi.verifyEmail(userId.value),
+  onSuccess: async (user) => {
+    writeError.value = null;
+    message.success(t("users.verifiedMarked"));
+    queryClient.setQueryData(queryKeys.users.detail(user.id), user);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+  },
+  onError: (error: unknown) => {
+    writeError.value = messageFor(error);
+  },
+});
+
 async function onSubmit(): Promise<void> {
   try {
     await formRef.value?.validate();
@@ -138,6 +151,23 @@ async function onSubmit(): Promise<void> {
 
       <NFormItem path="name" :label="t('users.name')">
         <NInput v-model:value="model.name" placeholder="" :input-props="{ autocomplete: 'off' }" />
+      </NFormItem>
+
+      <NFormItem :label="t('users.emailVerified')">
+        <NFlex class="user-detail-verification" align="center" :size="12">
+          <NText>{{
+            userQuery.data.value?.emailVerified ? t("users.verified") : t("users.unverified")
+          }}</NText>
+          <NButton
+            v-if="userQuery.data.value && !userQuery.data.value.emailVerified"
+            class="user-detail-verify"
+            secondary
+            :loading="verifyEmail.isPending.value"
+            @click="verifyEmail.mutate()"
+          >
+            {{ t("users.markVerified") }}
+          </NButton>
+        </NFlex>
       </NFormItem>
 
       <NFormItem path="role" :label="t('users.role')">

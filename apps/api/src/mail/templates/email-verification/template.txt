@@ -1,0 +1,11 @@
+Confirm your email address
+
+Enter this code in {{appName}} to confirm your email address.
+
+{{code}}
+
+The code is valid for 15 minutes and works once.
+
+If you did not create an account, you can ignore this message.
+
+— {{appName}}

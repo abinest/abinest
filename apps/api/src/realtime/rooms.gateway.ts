@@ -84,7 +84,7 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     try {
       const raw = this.extractSid(client);
       const session = await this.sessions.authenticate(raw);
-      if (session.passwordExpired) {
+      if (session.passwordExpired || session.emailVerificationPending) {
         client.disconnect(true);
         return;
       }
@@ -204,7 +204,7 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
       void this.sessions
         .authenticate(raw, { slideIdle: false })
         .then((session) => {
-          if (session.passwordExpired) {
+          if (session.passwordExpired || session.emailVerificationPending) {
             client.disconnect(true);
           }
         })

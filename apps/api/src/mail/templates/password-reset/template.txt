@@ -1,0 +1,11 @@
+Reset your password
+
+Enter this code in {{appName}} to choose a new password.
+
+{{code}}
+
+The code is valid for 15 minutes and works once.
+
+If you did not ask to reset your password, you can ignore this message.
+
+— {{appName}}

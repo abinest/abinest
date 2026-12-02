@@ -77,7 +77,11 @@ describe("SystemSettingsService", () => {
     const { service } = await loaded({});
     const body = service.read("1.2.3");
 
-    expect(body.settings.auth).toEqual({ sessionTtlDays: 7, sessionIdleHours: 12 });
+    expect(body.settings.auth).toEqual({
+      sessionTtlDays: 7,
+      sessionIdleHours: 12,
+      emailVerificationRequired: false,
+    });
     expect(body.settings.mail.password).toEqual({ state: "unset" });
     expect(body.settings.plugins.registryToken).toEqual({ state: "unset" });
     expect(body.secretsWritable).toBe(false);
@@ -147,7 +151,11 @@ describe("SystemSettingsService", () => {
   it("falls back to defaults for a corrupt row", async () => {
     const { service } = await loaded({ rows: [{ key: "auth", value: { sessionTtlDays: "abc" } }] });
 
-    expect(service.get("auth")).toEqual({ sessionTtlDays: 7, sessionIdleHours: 12 });
+    expect(service.get("auth")).toEqual({
+      sessionTtlDays: 7,
+      sessionIdleHours: 12,
+      emailVerificationRequired: false,
+    });
   });
 
   it("merges a partial patch over stored values and records the caller", async () => {
@@ -157,16 +165,23 @@ describe("SystemSettingsService", () => {
 
     const result = await service.patch("auth", { sessionIdleHours: 8 }, admin);
 
-    expect(result).toEqual({ sessionTtlDays: 14, sessionIdleHours: 8 });
+    expect(result).toEqual({
+      sessionTtlDays: 14,
+      sessionIdleHours: 8,
+      emailVerificationRequired: false,
+    });
     expect(service.get("auth").sessionIdleHours).toBe(8);
     expect(upsert).toHaveBeenCalledWith({
       where: { key: "auth" },
       create: {
         key: "auth",
-        value: { sessionTtlDays: 14, sessionIdleHours: 8 },
+        value: { sessionTtlDays: 14, sessionIdleHours: 8, emailVerificationRequired: false },
         updatedById: "admin-1",
       },
-      update: { value: { sessionTtlDays: 14, sessionIdleHours: 8 }, updatedById: "admin-1" },
+      update: {
+        value: { sessionTtlDays: 14, sessionIdleHours: 8, emailVerificationRequired: false },
+        updatedById: "admin-1",
+      },
     });
     expect(emit).toHaveBeenCalledWith(SYSTEM_SETTINGS_CHANGED_EVENT, { group: "auth" });
   });
@@ -280,6 +295,52 @@ describe("SystemSettingsService", () => {
       enabled: false,
     });
     expect(service.get("notifications").emailEnabled).toBe(true);
+  });
+
+  it("rejects email verification while mail is disabled", async () => {
+    const { service, upsert } = await loaded({});
+
+    const error = await expectAppError(
+      service.patch("auth", { emailVerificationRequired: true }, admin),
+      ErrorCode.VALIDATION_FAILED,
+      422,
+    );
+    expect(error.fieldErrors?.[0]?.path).toBe("emailVerificationRequired");
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("allows email verification while mail is enabled", async () => {
+    const { service } = await loaded({
+      rows: [{ key: "mail", value: { enabled: true, host: "smtp.example.com" } }],
+    });
+
+    await expect(
+      service.patch("auth", { emailVerificationRequired: true }, admin),
+    ).resolves.toMatchObject({ emailVerificationRequired: true });
+  });
+
+  it("keeps email verification set when mail is switched off later", async () => {
+    const { service } = await loaded({
+      rows: [
+        { key: "mail", value: { enabled: true, host: "smtp.example.com" } },
+        { key: "auth", value: { emailVerificationRequired: true } },
+      ],
+    });
+
+    await service.patch("mail", { enabled: false }, admin);
+
+    expect(service.get("auth").emailVerificationRequired).toBe(true);
+  });
+
+  it("does not recheck mail when an unrelated auth field is patched", async () => {
+    const { service } = await loaded({
+      rows: [{ key: "auth", value: { emailVerificationRequired: true } }],
+    });
+
+    await expect(service.patch("auth", { sessionIdleHours: 8 }, admin)).resolves.toMatchObject({
+      sessionIdleHours: 8,
+      emailVerificationRequired: true,
+    });
   });
 
   it("does not echo a secret in validation errors", async () => {

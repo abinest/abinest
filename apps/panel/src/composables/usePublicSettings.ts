@@ -58,6 +58,8 @@ export function usePublicSettings(): {
   access: ComputedRef<PublicSettings["access"]>;
   /** The defaults while unknown: the API still decides whether a password is accepted. */
   passwordPolicy: ComputedRef<PasswordComplexity>;
+  /** Null while unknown, so a screen can tell "not offered" from "not loaded yet". */
+  passwordResetEnabled: ComputedRef<boolean | null>;
   /** Null while unknown. */
   uploadLimits: ComputedRef<UploadLimits | null>;
   /** Reads again, resolving to null when the read fails. */
@@ -72,6 +74,7 @@ export function usePublicSettings(): {
     callsEnabled: computed(() => settings.data.value?.callsEnabled === true),
     access: computed(() => settings.data.value?.access ?? defaultAccess()),
     passwordPolicy: computed(() => settings.data.value?.passwordPolicy ?? defaultPasswordPolicy()),
+    passwordResetEnabled: computed(() => settings.data.value?.passwordResetEnabled ?? null),
     uploadLimits: computed(() => settings.data.value?.uploadLimits ?? null),
     async readUploadLimits() {
       try {

@@ -4,6 +4,7 @@ import {
   type AuthSession,
   type AvatarSize,
   type ChangePasswordInput,
+  type ConfirmPasswordResetInput,
   ErrorCode,
   evaluatePasswordPolicy,
   type JoinTokenDuration,
@@ -14,11 +15,11 @@ import {
   type UpdateProfileInput,
   userRoleSchema,
 } from "@abinest/contracts";
-import { Inject, Injectable, Optional, forwardRef } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional, forwardRef } from "@nestjs/common";
 import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
-import { type User } from "../generated/prisma/client";
+import { type Prisma, type User } from "../generated/prisma/client";
 import { ImageProcessService } from "../image-process/image-process.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { joinTokenStatus } from "../projects/join-token";
@@ -29,6 +30,8 @@ import { SystemSettingsService } from "../system-settings/system-settings.servic
 
 import { type LoginDto } from "./dto/login.dto";
 import { type RegisterDto } from "./dto/register.dto";
+import { EmailCodeService } from "./email-code.service";
+import { isEmailVerificationRequired } from "./email-verification";
 import { passwordExpiresAt } from "./password-expiry";
 import { type SessionMeta, SessionService } from "./session.service";
 
@@ -59,12 +62,15 @@ export interface AuthSessionIssue {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly imageProcess: ImageProcessService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     private readonly settings: SystemSettingsService,
+    private readonly emailCodes: EmailCodeService,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -82,17 +88,22 @@ export class AuthService {
 
     this.assertPasswordPolicy("password", evaluatePasswordPolicy(this.policy(), dto.password));
 
+    const verificationRequired = isEmailVerificationRequired(this.settings);
     const passwordHash = await argon2.hash(dto.password);
     const user = await this.prisma.user.create({
       data: {
         email,
         passwordHash,
         name: dto.name,
+        emailVerified: !verificationRequired,
         passwordHistories: { create: { passwordHash } },
       },
     });
 
     const { rawToken } = await this.sessions.create(user.id, meta);
+    if (verificationRequired) {
+      await this.sendRegistrationCode(user.id);
+    }
     return { session: { user: this.present(user) }, rawToken };
   }
 
@@ -108,6 +119,27 @@ export class AuthService {
 
     const { rawToken } = await this.sessions.create(user.id, meta);
     return { session: { user: this.present(user) }, rawToken };
+  }
+
+  async confirmEmailVerification(userId: string, code: string): Promise<PublicUser> {
+    const user = await this.requireUser(userId);
+    this.assertVerificationPending(user);
+
+    if (!(await this.emailCodes.check(userId, "EMAIL_VERIFICATION", code))) {
+      throw this.invalidEmailCode();
+    }
+    const verified = await this.prisma.$transaction(async (tx) => {
+      if (!(await this.emailCodes.consume(userId, "EMAIL_VERIFICATION", code, tx))) {
+        throw this.invalidEmailCode();
+      }
+      return tx.user.update({ where: { id: userId }, data: { emailVerified: true } });
+    });
+    return this.present(verified);
+  }
+
+  async resendEmailVerification(userId: string): Promise<void> {
+    this.assertVerificationPending(await this.requireUser(userId));
+    await this.emailCodes.issue(userId, "EMAIL_VERIFICATION");
   }
 
   async logout(rawToken: string | undefined): Promise<void> {
@@ -152,31 +184,50 @@ export class AuthService {
       });
     }
 
-    const policy = this.policy();
-    const violations: PasswordViolation[] = evaluatePasswordPolicy(policy, input.newPassword);
-    if (await this.matchesHistory(userId, input.newPassword, policy.historyCount)) {
-      violations.push("history");
+    await this.assertPasswordAllowed(userId, input.newPassword);
+
+    const passwordHash = await argon2.hash(input.newPassword);
+    await this.prisma.$transaction((tx) => this.writePassword(tx, userId, passwordHash));
+    await this.sessions.revokeOthers(userId, sessionId);
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    this.assertMailEnabled();
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.toLowerCase() },
+      select: { id: true, role: true },
+    });
+    if (!user || user.role === "BOT") {
+      return;
     }
-    this.assertPasswordPolicy("newPassword", violations);
+    void this.emailCodes.issue(user.id, "PASSWORD_RESET").catch((error: unknown) => {
+      this.logIssueFailure("Password reset code", error);
+    });
+  }
+
+  async confirmPasswordReset(input: ConfirmPasswordResetInput): Promise<void> {
+    this.assertMailEnabled();
+    const user = await this.prisma.user.findUnique({
+      where: { email: input.email.toLowerCase() },
+      select: { id: true, role: true },
+    });
+    if (
+      !user ||
+      user.role === "BOT" ||
+      !(await this.emailCodes.check(user.id, "PASSWORD_RESET", input.code))
+    ) {
+      throw this.invalidEmailCode();
+    }
+    await this.assertPasswordAllowed(user.id, input.newPassword);
 
     const passwordHash = await argon2.hash(input.newPassword);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
-        data: { passwordHash, passwordChangedAt: new Date() },
-      });
-      await tx.passwordHistory.create({ data: { userId, passwordHash } });
-      const stale = await tx.passwordHistory.findMany({
-        where: { userId },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        skip: PASSWORD_HISTORY_MAX,
-        select: { id: true },
-      });
-      if (stale.length > 0) {
-        await tx.passwordHistory.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
+      if (!(await this.emailCodes.consume(user.id, "PASSWORD_RESET", input.code, tx))) {
+        throw this.invalidEmailCode();
       }
+      await this.writePassword(tx, user.id, passwordHash, { emailVerified: true });
     });
-    await this.sessions.revokeOthers(userId, sessionId);
+    await this.sessions.revokeAll(user.id);
   }
 
   async uploadAvatar(userId: string, file: UploadedAvatarPart | undefined) {
@@ -366,19 +417,98 @@ export class AuthService {
     return new AppException(ErrorCode.AVATAR_NOT_FOUND, { detail: "Avatar not found." });
   }
 
+  private assertMailEnabled(): void {
+    if (!this.settings.get("mail").enabled) {
+      throw new AppException(ErrorCode.MAIL_DISABLED, {
+        detail: "Mail is disabled in the system settings.",
+      });
+    }
+  }
+
+  private async assertPasswordAllowed(userId: string, password: string): Promise<void> {
+    const policy = this.policy();
+    const violations: PasswordViolation[] = evaluatePasswordPolicy(policy, password);
+    if (await this.matchesHistory(userId, password, policy.historyCount)) {
+      violations.push("history");
+    }
+    this.assertPasswordPolicy("newPassword", violations);
+  }
+
+  private async writePassword(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    passwordHash: string,
+    extra: Prisma.UserUpdateInput = {},
+  ): Promise<void> {
+    await tx.user.update({
+      where: { id: userId },
+      data: { ...extra, passwordHash, passwordChangedAt: new Date() },
+    });
+    await tx.passwordHistory.create({ data: { userId, passwordHash } });
+    const stale = await tx.passwordHistory.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: PASSWORD_HISTORY_MAX,
+      select: { id: true },
+    });
+    if (stale.length > 0) {
+      await tx.passwordHistory.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
+    }
+  }
+
+  private logIssueFailure(what: string, error: unknown): void {
+    if (error instanceof AppException && error.code === ErrorCode.RATE_LIMITED) {
+      return;
+    }
+    this.logger.warn(
+      `${what} was not sent: ${error instanceof Error ? error.message : "unknown error"}`,
+    );
+  }
+
+  private assertVerificationPending(user: User): void {
+    if (user.emailVerified || !isEmailVerificationRequired(this.settings)) {
+      throw new AppException(ErrorCode.EMAIL_VERIFICATION_NOT_REQUIRED, {
+        detail: "Email verification is not required.",
+      });
+    }
+  }
+
+  private invalidEmailCode(): AppException {
+    return new AppException(ErrorCode.EMAIL_CODE_INVALID, {
+      detail: "The code is wrong or has expired.",
+    });
+  }
+
+  private async sendRegistrationCode(userId: string): Promise<void> {
+    try {
+      await this.emailCodes.issue(userId, "EMAIL_VERIFICATION");
+    } catch (error) {
+      this.logIssueFailure("Verification code", error);
+    }
+  }
+
   private present(user: User): PublicUser {
-    return toPublicUser(user, passwordExpiresAt(user.passwordChangedAt, this.policy().expiryDays));
+    return toPublicUser(
+      user,
+      passwordExpiresAt(user.passwordChangedAt, this.policy().expiryDays),
+      !user.emailVerified && isEmailVerificationRequired(this.settings),
+    );
   }
 }
 
 /** Explicit public fields. Never rest-spreads the row. */
-function toPublicUser(user: User, expiresAt: Date | null): PublicUser {
+function toPublicUser(
+  user: User,
+  expiresAt: Date | null,
+  emailVerificationPending: boolean,
+): PublicUser {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     role: userRoleSchema.parse(user.role),
     emailVerified: user.emailVerified,
+    emailVerificationPending,
     avatarUpdatedAt: user.avatarUpdatedAt,
     availability: user.availability,
     passwordExpiresAt: expiresAt,

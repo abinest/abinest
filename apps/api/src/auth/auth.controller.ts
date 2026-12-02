@@ -14,12 +14,15 @@ import {
 import { AuthService } from "./auth.service";
 import { createCsrfToken } from "./csrf";
 import { AllowExpiredPassword } from "./decorators/allow-expired-password.decorator";
+import { AllowUnverified } from "./decorators/allow-unverified.decorator";
 import { CurrentSessionId } from "./decorators/current-session-id.decorator";
 import { CurrentUser } from "./decorators/current-user.decorator";
 import { Public } from "./decorators/public.decorator";
 import { ChangePasswordDto } from "./dto/change-password.dto";
+import { ConfirmPasswordResetDto } from "./dto/confirm-password-reset.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { RequestPasswordResetDto } from "./dto/request-password-reset.dto";
 import { UpdateAvailabilityDto } from "./dto/update-availability.dto";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { type SessionMeta, SessionService } from "./session.service";
@@ -75,6 +78,7 @@ export class AuthController {
     clearAuthCookies(res, this.secure(req));
   }
 
+  @AllowUnverified()
   @AllowExpiredPassword()
   @Get("me")
   me(@CurrentUser() user: AuthUser) {
@@ -93,13 +97,27 @@ export class AuthController {
 
   @AllowExpiredPassword()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Post("change-password")
+  @Post("password/change")
   async changePassword(
     @CurrentUser() user: AuthUser,
     @CurrentSessionId() sessionId: string,
     @Body() dto: ChangePasswordDto,
   ): Promise<void> {
     await this.auth.changePassword(user.userId, sessionId, dto);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post("password/reset/request")
+  async requestPasswordReset(@Body() dto: RequestPasswordResetDto): Promise<void> {
+    await this.auth.requestPasswordReset(dto.email);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post("password/reset/confirm")
+  async confirmPasswordReset(@Body() dto: ConfirmPasswordResetDto): Promise<void> {
+    await this.auth.confirmPasswordReset(dto);
   }
 
   private writeSessionCookies(req: Request, res: Response, rawToken: string): void {

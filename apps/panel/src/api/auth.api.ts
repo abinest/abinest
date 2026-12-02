@@ -2,9 +2,11 @@ import {
   type AuthSession,
   type AvatarSize,
   type ChangePasswordInput,
+  type ConfirmPasswordResetInput,
   type LoginInput,
   type PublicUser,
   type RegisterInput,
+  type RequestPasswordResetInput,
   type UpdateAvailabilityInput,
   type UpdateProfileInput,
   authSessionSchema,
@@ -52,7 +54,15 @@ export const authApi = {
   },
 
   async changePassword(input: ChangePasswordInput): Promise<void> {
-    await http.post("/auth/change-password", input);
+    await http.post("/auth/password/change", input);
+  },
+
+  async requestPasswordReset(input: RequestPasswordResetInput): Promise<void> {
+    await http.post("/auth/password/reset/request", input);
+  },
+
+  async confirmPasswordReset(input: ConfirmPasswordResetInput): Promise<void> {
+    await http.post("/auth/password/reset/confirm", input);
   },
 
   async uploadAvatar(file: File): Promise<PublicUser> {

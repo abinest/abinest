@@ -50,6 +50,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * Instance-wide settings (design D3). Every row is loaded once at boot into a snapshot that
  * consumers read synchronously; writes go to the database first, then replace the snapshot entry.
  */
+const MAIL_DEPENDENT_SWITCHES: Partial<
+  Record<SystemSettingGroup, { field: string; label: string }>
+> = {
+  notifications: { field: "emailEnabled", label: "Notification email" },
+  auth: { field: "emailVerificationRequired", label: "Email verification" },
+};
+
 @Injectable()
 export class SystemSettingsService implements OnModuleInit {
   private readonly logger = new Logger(SystemSettingsService.name);
@@ -131,7 +138,7 @@ export class SystemSettingsService implements OnModuleInit {
     if (!mergedResult.success) {
       throw new ZodValidationException(mergedResult.error);
     }
-    this.assertNotificationsRule(group, patch);
+    this.assertRequiresMail(group, patch);
 
     const stored: Record<string, unknown> = { ...mergedResult.data };
     for (const field of secretFields) {
@@ -156,14 +163,15 @@ export class SystemSettingsService implements OnModuleInit {
     return this.redacted(group);
   }
 
-  /** Notification email rides on mail, so it cannot be switched on while mail is off. */
-  private assertNotificationsRule(group: SystemSettingGroup, patch: Record<string, unknown>): void {
-    if (group !== "notifications" || patch.emailEnabled !== true || this.get("mail").enabled) {
+  /** These switches ride on mail, so they cannot be switched on while mail is off. */
+  private assertRequiresMail(group: SystemSettingGroup, patch: Record<string, unknown>): void {
+    const rule = MAIL_DEPENDENT_SWITCHES[group];
+    if (!rule || patch[rule.field] !== true || this.get("mail").enabled) {
       return;
     }
     throw new AppException(ErrorCode.VALIDATION_FAILED, {
-      detail: "Notification email cannot be enabled.",
-      errors: [{ path: "emailEnabled", message: "Requires mail to be enabled" }],
+      detail: `${rule.label} cannot be enabled.`,
+      errors: [{ path: rule.field, message: "Requires mail to be enabled" }],
     });
   }
 

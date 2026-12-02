@@ -10,18 +10,18 @@ import { systemApi } from "@/api/system.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import AboutSettingsTab from "@/components/settings/AboutSettingsTab.vue";
 import AccessSettingsTab from "@/components/settings/AccessSettingsTab.vue";
+import AuthenticationSettingsTab from "@/components/settings/AuthenticationSettingsTab.vue";
 import EmailSettingsTab from "@/components/settings/EmailSettingsTab.vue";
 import FilesSettingsTab from "@/components/settings/FilesSettingsTab.vue";
 import GeneralSettingsTab from "@/components/settings/GeneralSettingsTab.vue";
 import NotificationsSettingsTab from "@/components/settings/NotificationsSettingsTab.vue";
-import PasswordsSettingsTab from "@/components/settings/PasswordsSettingsTab.vue";
 import PluginsSettingsTab from "@/components/settings/PluginsSettingsTab.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
 const TABS = [
   "general",
   "access",
-  "passwords",
+  "authentication",
   "email",
   "notifications",
   "files",
@@ -79,12 +79,12 @@ function selectTab(name: string): void {
         <AccessSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
-        key="passwords"
-        name="passwords"
-        :tab="t('systemSettings.tabs.passwords')"
+        key="authentication"
+        name="authentication"
+        :tab="t('systemSettings.tabs.authentication')"
         display-directive="show:lazy"
       >
-        <PasswordsSettingsTab :settings="settingsQuery.data.value.settings" />
+        <AuthenticationSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
         key="email"

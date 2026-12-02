@@ -45,6 +45,30 @@ export const changePasswordSchema = z.object({
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+export const EMAIL_CODE_LENGTH = 6;
+
+export const emailCodeSchema = z.string().length(EMAIL_CODE_LENGTH).regex(/^\d+$/);
+
+export const confirmEmailVerificationSchema = z.object({
+  code: emailCodeSchema,
+});
+
+export type ConfirmEmailVerificationInput = z.infer<typeof confirmEmailVerificationSchema>;
+
+export const requestPasswordResetSchema = z.object({
+  email: z.email(),
+});
+
+export type RequestPasswordResetInput = z.infer<typeof requestPasswordResetSchema>;
+
+export const confirmPasswordResetSchema = z.object({
+  email: z.email(),
+  code: emailCodeSchema,
+  newPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+});
+
+export type ConfirmPasswordResetInput = z.infer<typeof confirmPasswordResetSchema>;
+
 /** Avatar sizes produced and served for the profile-owned avatar. */
 export const avatarSizeSchema = z.enum(["thumb", "sm"]);
 
@@ -95,6 +119,8 @@ export const publicUserSchema = z.object({
   name: z.string().nullish(),
   role: userRoleSchema,
   emailVerified: z.boolean().optional(),
+  /** Self only: true while an unverified user must enter an emailed code; omit on other-user DTOs. */
+  emailVerificationPending: z.boolean().optional(),
   /** Null when the user has no avatar; ISO datetime or Date when set. */
   avatarUpdatedAt: z.union([z.string(), z.date()]).nullable().optional(),
   /** Raw preference for the authenticated self only; omit on other-user DTOs. */
