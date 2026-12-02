@@ -25,4 +25,4 @@
 
 ## 5. Pull request
 
-- [ ] 5.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #20
+- [x] 5.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #20
