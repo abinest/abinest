@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectCallMedia, MicrophoneUnavailableError, requestMicrophone } from "@/lib/call-media";
+import {
+  AudioDeviceError,
+  type CallMicrophone,
+  connectCallMedia,
+  MicrophoneUnavailableError,
+  requestMicrophone,
+} from "@/lib/call-media";
 
 const livekit = vi.hoisted(() => {
   const handlers = new Map<string, (...args: unknown[]) => void>();
-  const publication = { mute: vi.fn(), unmute: vi.fn() };
+  const publication = { mute: vi.fn(), unmute: vi.fn(), isMuted: false };
+  const getLocalDevices = vi.fn();
+  const supportsAudioOutputSelection = vi.fn();
   const room = {
     on: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
       handlers.set(event, handler);
@@ -12,16 +20,31 @@ const livekit = vi.hoisted(() => {
     connect: vi.fn(),
     disconnect: vi.fn(),
     startAudio: vi.fn(),
+    switchActiveDevice: vi.fn(),
+    getActiveDevice: vi.fn(),
     localParticipant: { identity: "ada", publishTrack: vi.fn() },
     remoteParticipants: new Map<string, unknown>(),
   };
-  return { handlers, publication, room };
+  const createLocalAudioTrack = vi.fn();
+  return {
+    createLocalAudioTrack,
+    getLocalDevices,
+    handlers,
+    publication,
+    room,
+    supportsAudioOutputSelection,
+  };
 });
 
 vi.mock("livekit-client", () => ({
-  Room: vi.fn(function Room() {
-    return livekit.room;
-  }),
+  createLocalAudioTrack: livekit.createLocalAudioTrack,
+  Room: Object.assign(
+    vi.fn(function Room() {
+      return livekit.room;
+    }),
+    { getLocalDevices: livekit.getLocalDevices },
+  ),
+  supportsAudioOutputSelection: livekit.supportsAudioOutputSelection,
   RoomEvent: {
     TrackSubscribed: "subscribed",
     TrackUnsubscribed: "unsubscribed",
@@ -34,6 +57,8 @@ vi.mock("livekit-client", () => ({
     ConnectionQualityChanged: "connectionQualityChanged",
     Reconnecting: "reconnecting",
     Reconnected: "reconnected",
+    MediaDevicesChanged: "mediaDevicesChanged",
+    ActiveDeviceChanged: "activeDeviceChanged",
   },
   Track: {
     Kind: { Audio: "audio", Video: "video" },
@@ -62,6 +87,16 @@ function emit(event: string, ...args: unknown[]): void {
   livekit.handlers.get(event)!(...args);
 }
 
+function device(kind: MediaDeviceKind, deviceId: string): MediaDeviceInfo {
+  return { kind, deviceId, label: deviceId, groupId: deviceId, toJSON: () => ({}) };
+}
+
+function listDevices(ids: Partial<Record<MediaDeviceKind, string[]>>): void {
+  livekit.getLocalDevices.mockImplementation(async (kind: MediaDeviceKind) =>
+    (ids[kind] ?? []).map((id) => device(kind, id)),
+  );
+}
+
 function remoteAudio() {
   const player = document.createElement("audio");
   return { kind: "audio", attach: () => player, detach: () => [player], player };
@@ -69,7 +104,7 @@ function remoteAudio() {
 
 describe("call media", () => {
   const release = vi.fn();
-  const microphone = { track: {} as MediaStreamTrack, release };
+  const microphone = { track: {} as CallMicrophone["track"], release };
   const onDropped = vi.fn();
   const onSignals = vi.fn();
 
@@ -86,6 +121,16 @@ describe("call media", () => {
     livekit.room.disconnect.mockResolvedValue(undefined);
     livekit.room.startAudio.mockResolvedValue(undefined);
     livekit.room.localParticipant.publishTrack.mockResolvedValue(livekit.publication);
+    livekit.room.switchActiveDevice.mockReset().mockResolvedValue(true);
+    livekit.room.getActiveDevice.mockReset();
+    livekit.publication.mute.mockReset();
+    livekit.publication.unmute.mockReset();
+    livekit.publication.isMuted = false;
+    livekit.supportsAudioOutputSelection.mockReturnValue(true);
+    listDevices({
+      audioinput: ["default", "communications", "built-in", "headset"],
+      audiooutput: ["default", "speakers", "headset-out"],
+    });
   });
 
   it("leaves page-unload handling to the app", async () => {
@@ -187,6 +232,7 @@ describe("call media", () => {
 
     it("tracks the remote microphone's mute state only", async () => {
       await connectCallMedia(connection, microphone, onDropped, onSignals);
+      onSignals.mockClear();
       const bora = remote("bora");
 
       emit("trackMuted", { source: "camera" }, bora);
@@ -199,12 +245,51 @@ describe("call media", () => {
       expect(lastSignals().remoteMuted.size).toBe(0);
     });
 
-    it("ignores the local participant's own mute", async () => {
+    it("reports the local microphone's mute apart from the peers'", async () => {
       await connectCallMedia(connection, microphone, onDropped, onSignals);
 
       emit("trackMuted", { source: "microphone" }, livekit.room.localParticipant);
+      expect(lastSignals().localMuted).toBe(true);
+      expect(lastSignals().remoteMuted.size).toBe(0);
 
-      expect(onSignals).not.toHaveBeenCalled();
+      emit("trackUnmuted", { source: "microphone" }, livekit.room.localParticipant);
+      expect(lastSignals().localMuted).toBe(false);
+    });
+
+    it("lists devices without Chromium's aliases and refreshes them on change", async () => {
+      await connectCallMedia(connection, microphone, onDropped, onSignals);
+      const ids = (kind: "audioinput" | "audiooutput") =>
+        lastSignals().devices[kind].map((item: MediaDeviceInfo) => item.deviceId);
+
+      expect(ids("audioinput")).toEqual(["built-in", "headset"]);
+      expect(ids("audiooutput")).toEqual(["speakers", "headset-out"]);
+      expect(livekit.getLocalDevices).toHaveBeenCalledWith("audioinput", false);
+
+      listDevices({ audioinput: ["built-in"] });
+      emit("mediaDevicesChanged");
+
+      await vi.waitFor(() => expect(ids("audioinput")).toEqual(["built-in"]));
+    });
+
+    it("reports the device in use", async () => {
+      await connectCallMedia(connection, microphone, onDropped, onSignals);
+
+      emit("activeDeviceChanged", "audioinput", "headset");
+      emit("activeDeviceChanged", "audiooutput", "speakers");
+      emit("activeDeviceChanged", "videoinput", "camera");
+
+      expect(lastSignals().activeDevices).toEqual({
+        audioinput: "headset",
+        audiooutput: "speakers",
+      });
+    });
+
+    it.each([true, false])("reports speaker selection support as %s", async (supported) => {
+      livekit.supportsAudioOutputSelection.mockReturnValue(supported);
+
+      await connectCallMedia(connection, microphone, onDropped, onSignals);
+
+      expect(lastSignals().canSelectSpeaker).toBe(supported);
     });
 
     it("reads a peer who was muted before this tab joined", async () => {
@@ -239,6 +324,7 @@ describe("call media", () => {
 
     it("reports only this tab's connection quality", async () => {
       await connectCallMedia(connection, microphone, onDropped, onSignals);
+      onSignals.mockClear();
 
       emit("connectionQualityChanged", "poor", remote("bora"));
       expect(onSignals).not.toHaveBeenCalled();
@@ -260,6 +346,7 @@ describe("call media", () => {
     it("reports nothing after disconnecting", async () => {
       const session = await connectCallMedia(connection, microphone, onDropped, onSignals);
       await session.disconnect();
+      onSignals.mockClear();
 
       emit("activeSpeakersChanged", [remote("bora")]);
 
@@ -267,13 +354,194 @@ describe("call media", () => {
     });
   });
 
-  it("reports a denied or missing microphone as unavailable", async () => {
-    const getUserMedia = vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError"));
-    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
-    await expect(requestMicrophone()).rejects.toBeInstanceOf(MicrophoneUnavailableError);
+  describe("devices", () => {
+    const busy = new DOMException("busy", "NotReadableError");
+    const switched = () => livekit.room.switchActiveDevice.mock.calls;
 
-    vi.stubGlobal("navigator", {});
-    await expect(requestMicrophone()).rejects.toBeInstanceOf(MicrophoneUnavailableError);
-    vi.unstubAllGlobals();
+    async function connect(outputDeviceId?: string) {
+      return connectCallMedia(connection, microphone, onDropped, onSignals, outputDeviceId);
+    }
+
+    it("starts on a stored speaker that is present", async () => {
+      const { Room } = await import("livekit-client");
+
+      await connect("headset-out");
+
+      expect(Room).toHaveBeenCalledWith({
+        disconnectOnPageLeave: false,
+        audioOutput: { deviceId: "headset-out" },
+      });
+    });
+
+    it.each([
+      ["missing", true, "unplugged"],
+      ["unsupported", false, "headset-out"],
+    ])("ignores a stored speaker that is %s", async (_case, supported, id) => {
+      const { Room } = await import("livekit-client");
+      livekit.supportsAudioOutputSelection.mockReturnValue(supported);
+
+      await connect(id);
+
+      expect(Room).toHaveBeenCalledWith({ disconnectOnPageLeave: false });
+    });
+
+    it.each(["audioinput", "audiooutput"] as const)("switches the %s device", async (kind) => {
+      const session = await connect();
+
+      await session.switchDevice(kind, "chosen");
+
+      expect(switched()).toEqual([[kind, "chosen"]]);
+    });
+
+    it("takes the first device as default where there is no default entry", async () => {
+      listDevices({ audioinput: ["built-in", "headset"] });
+      const session = await connect();
+
+      await session.switchDevice("audioinput", "default");
+
+      expect(switched()).toEqual([["audioinput", "built-in"]]);
+    });
+
+    it("returns to the previous microphone when the new one does not open", async () => {
+      const session = await connect();
+      livekit.room.getActiveDevice.mockReturnValue("built-in");
+      livekit.room.switchActiveDevice.mockRejectedValueOnce(busy);
+
+      await expect(session.switchDevice("audioinput", "headset")).rejects.toMatchObject({
+        name: "AudioDeviceError",
+        kind: "audioinput",
+      });
+
+      expect(switched()).toEqual([
+        ["audioinput", "headset"],
+        ["audioinput", "built-in"],
+      ]);
+      expect(livekit.publication.mute).not.toHaveBeenCalled();
+    });
+
+    it("mutes when the previous microphone does not open either", async () => {
+      const session = await connect();
+      livekit.room.switchActiveDevice.mockRejectedValue(busy);
+
+      await expect(session.switchDevice("audioinput", "headset")).rejects.toBeInstanceOf(
+        AudioDeviceError,
+      );
+
+      expect(livekit.publication.mute).toHaveBeenCalled();
+    });
+
+    it("returns to the previous speaker when the new one fails", async () => {
+      const session = await connect();
+      livekit.room.getActiveDevice.mockReturnValue("speakers");
+      livekit.room.switchActiveDevice.mockRejectedValueOnce(busy);
+
+      await expect(session.switchDevice("audiooutput", "headset-out")).rejects.toMatchObject({
+        name: "AudioDeviceError",
+        kind: "audiooutput",
+      });
+
+      expect(switched().at(-1)).toEqual(["audiooutput", "speakers"]);
+    });
+
+    it("unmutes on the default microphone when the captured one is gone", async () => {
+      const session = await connect();
+      livekit.publication.unmute.mockRejectedValueOnce(busy);
+
+      await session.setMuted(false);
+
+      expect(switched()).toEqual([["audioinput", "default"]]);
+      expect(livekit.publication.unmute).toHaveBeenCalledTimes(2);
+    });
+
+    it("reports an unmute that finds no microphone", async () => {
+      const session = await connect();
+      livekit.publication.unmute.mockRejectedValue(busy);
+
+      await expect(session.setMuted(false)).rejects.toBeInstanceOf(MicrophoneUnavailableError);
+    });
+
+    it("keeps the previous microphone when one chosen while muted does not open", async () => {
+      const session = await connect();
+      livekit.room.getActiveDevice.mockReturnValue("built-in");
+      livekit.publication.isMuted = true;
+      await session.switchDevice("audioinput", "headset");
+      livekit.publication.unmute.mockRejectedValueOnce(busy);
+
+      await expect(session.setMuted(false)).rejects.toBeInstanceOf(AudioDeviceError);
+
+      expect(switched().at(-1)).toEqual(["audioinput", "built-in"]);
+      expect(livekit.publication.unmute).toHaveBeenCalledTimes(1);
+    });
+
+    it("releases a microphone opened by a switch that outlives the call", async () => {
+      const session = await connect();
+      let opened: () => void = () => undefined;
+      livekit.room.switchActiveDevice.mockReturnValue(
+        new Promise<void>((resolve) => {
+          opened = resolve;
+        }),
+      );
+      const switching = session.switchDevice("audioinput", "headset");
+      await vi.waitFor(() => expect(switched()).toHaveLength(1));
+      await session.disconnect();
+      release.mockClear();
+
+      opened();
+      await switching;
+
+      expect(release).toHaveBeenCalled();
+    });
+
+    it("does nothing after the call ended", async () => {
+      const session = await connect();
+      await session.disconnect();
+
+      await session.switchDevice("audioinput", "headset");
+      await session.setMuted(false);
+
+      expect(switched()).toEqual([]);
+      expect(livekit.publication.unmute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("microphone capture", () => {
+    const processing = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const track = { stop: vi.fn() };
+
+    beforeEach(() => {
+      livekit.createLocalAudioTrack.mockResolvedValue(track);
+    });
+
+    it("captures a LiveKit-managed track without a device id", async () => {
+      const captured = await requestMicrophone();
+
+      expect(livekit.createLocalAudioTrack).toHaveBeenCalledWith(processing);
+      expect(captured.track).toBe(track);
+    });
+
+    it("captures from the stored device", async () => {
+      await requestMicrophone("headset");
+
+      expect(livekit.createLocalAudioTrack).toHaveBeenCalledWith({
+        ...processing,
+        deviceId: "headset",
+      });
+    });
+
+    it("stops the track on release", async () => {
+      const captured = await requestMicrophone();
+
+      captured.release();
+
+      expect(track.stop).toHaveBeenCalled();
+    });
+
+    it("reports a denied or missing microphone as unavailable", async () => {
+      livekit.createLocalAudioTrack.mockRejectedValue(
+        new DOMException("denied", "NotAllowedError"),
+      );
+
+      await expect(requestMicrophone()).rejects.toBeInstanceOf(MicrophoneUnavailableError);
+    });
   });
 });

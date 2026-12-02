@@ -1,7 +1,7 @@
 import { useI18n } from "vue-i18n";
 
 import { useErrorMessage } from "@/composables/useErrorMessage";
-import { MicrophoneUnavailableError } from "@/lib/call-media";
+import { AudioDeviceError, MicrophoneUnavailableError } from "@/lib/call-media";
 import { normalizeError } from "@/lib/problem-detail";
 
 export function useCallError(): { callErrorMessage: (error: unknown) => string } {
@@ -11,6 +11,11 @@ export function useCallError(): { callErrorMessage: (error: unknown) => string }
   function callErrorMessage(error: unknown): string {
     if (error instanceof MicrophoneUnavailableError) {
       return t("calls.micUnavailable");
+    }
+    if (error instanceof AudioDeviceError) {
+      return error.kind === "audioinput"
+        ? t("calls.devices.microphoneFailed")
+        : t("calls.devices.speakerFailed");
     }
     // Anything that is not an API response came from setting up the audio connection.
     return normalizeError(error).code === "unknown" ? t("calls.connectFailed") : messageFor(error);

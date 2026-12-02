@@ -9,7 +9,9 @@ import { defineStore } from "pinia";
 import { computed, ref, shallowReactive, shallowRef, watch } from "vue";
 
 import { callsApi } from "@/api/calls.api";
+import { clearCallDevice, readCallDevice, writeCallDevice } from "@/lib/call-devices";
 import {
+  type CallDeviceKind,
   type CallMediaSession,
   type CallMediaSignals,
   connectCallMedia,
@@ -41,6 +43,9 @@ export const useCallStore = defineStore("call", () => {
   const localCallId = ref<string | null>(null);
   const muted = ref(false);
   const signals = shallowRef<CallMediaSignals>(IDLE_CALL_SIGNALS);
+  const devices = computed(() => signals.value.devices);
+  const activeDevices = computed(() => signals.value.activeDevices);
+  const canSelectSpeaker = computed(() => signals.value.canSelectSpeaker);
   /** True from the microphone request until the audio is connected, or the attempt fails. */
   const joining = ref(false);
   const endingCallId = ref<string | null>(null);
@@ -223,7 +228,7 @@ export const useCallStore = defineStore("call", () => {
 
   async function connectTo(request: () => Promise<StartCallResponse>): Promise<void> {
     // Asked first: a denied microphone must leave the call untouched on the server.
-    const microphone = await requestMicrophone();
+    const microphone = await requestMicrophone(readCallDevice("audioinput"));
     let response: StartCallResponse;
     try {
       response = await request();
@@ -255,10 +260,16 @@ export const useCallStore = defineStore("call", () => {
           }
         },
         (next) => {
-          if (localCallId.value === callId) {
-            signals.value = next;
+          if (localCallId.value !== callId) {
+            return;
           }
+          // Only a change counts: other updates must not undo a press that is still in flight.
+          if (next.localMuted !== signals.value.localMuted) {
+            muted.value = next.localMuted;
+          }
+          signals.value = next;
         },
+        readCallDevice("audiooutput"),
       );
     } catch (error) {
       // Without audio the call is useless to both sides, so it is ended rather than left open.
@@ -284,8 +295,27 @@ export const useCallStore = defineStore("call", () => {
   }
 
   async function toggleMute(): Promise<void> {
-    muted.value = !muted.value;
-    await session?.setMuted(muted.value);
+    const held = session;
+    const wanted = !muted.value;
+    muted.value = wanted;
+    try {
+      await held?.setMuted(wanted);
+    } catch (error) {
+      if (session === held) {
+        muted.value = !wanted;
+      }
+      throw error;
+    }
+  }
+
+  /** Stores the choice, so call it only for a device the user picked. */
+  async function selectDevice(kind: CallDeviceKind, deviceId: string): Promise<void> {
+    await session?.switchDevice(kind, deviceId);
+    if (deviceId === "default") {
+      clearCallDevice(kind);
+    } else {
+      writeCallDevice(kind, deviceId);
+    }
   }
 
   function dismissEnded(): void {
@@ -311,6 +341,9 @@ export const useCallStore = defineStore("call", () => {
     localCallId,
     muted,
     signals,
+    devices,
+    activeDevices,
+    canSelectSpeaker,
     joining,
     lastEnded,
     endedCalls,
@@ -332,6 +365,7 @@ export const useCallStore = defineStore("call", () => {
     decline,
     hangUp,
     toggleMute,
+    selectDevice,
     dismissEnded,
     leaveForUnload,
     reset,

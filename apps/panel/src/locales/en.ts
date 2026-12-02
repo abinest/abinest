@@ -542,6 +542,16 @@ export default {
     start: "Start voice call",
     micUnavailable: "Allow microphone access in your browser, then try again.",
     connectFailed: "The call audio couldn't connect.",
+    devices: {
+      label: "Audio devices",
+      microphone: "Microphone",
+      speaker: "Speaker",
+      systemDefault: "System default",
+      unnamed: "Device {number}",
+      microphoneFailed:
+        "That microphone couldn't be opened. Close other apps using it, or choose another.",
+      speakerFailed: "Audio couldn't move to that speaker. Choose another.",
+    },
     you: "You",
     ringing: "Ringing",
     peerMuted: "{name} is muted",
