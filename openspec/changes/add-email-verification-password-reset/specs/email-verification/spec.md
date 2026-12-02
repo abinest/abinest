@@ -96,7 +96,7 @@ The migration that creates `email_codes` MUST set `emailVerified` to `true` for 
 - **THEN** `emailVerified` is `true`
 
 ### Requirement: A pending user is limited to verification
-While a user is pending, every authenticated HTTP request except `GET /auth/me`, `POST /auth/email-verification/resend` and `POST /auth/email-verification/confirm` MUST be rejected with `403` and `EMAIL_NOT_VERIFIED`, and the handler MUST NOT run. `GET /auth/csrf` and `POST /auth/logout` need no session and MUST keep working. A rejected request MUST NOT clear the `sid` cookie.
+While a user is pending, every authenticated HTTP request except `GET /auth/me`, `POST /verification/email/resend` and `POST /verification/email/confirm` MUST be rejected with `403` and `EMAIL_NOT_VERIFIED`, and the handler MUST NOT run. `GET /auth/csrf` and `POST /auth/logout` need no session and MUST keep working. A rejected request MUST NOT clear the `sid` cookie.
 
 #### Scenario: Request blocked
 - **WHEN** a pending user requests `GET /workspaces`
@@ -130,7 +130,7 @@ The real-time handshake MUST refuse a pending user. The periodic re-check MUST d
 - **THEN** that connection is disconnected
 
 ### Requirement: A pending user confirms the code
-`POST /auth/email-verification/confirm` MUST accept `{ "code": string }` of 6 digits and, for a correct code, MUST set `emailVerified` to `true` and answer `200` with the public user. An incorrect code MUST produce `422` and `EMAIL_CODE_INVALID`. A caller who is not pending, including a verified user and any user while verification is not required, MUST receive `409` and `EMAIL_VERIFICATION_NOT_REQUIRED`.
+`POST /verification/email/confirm` MUST accept `{ "code": string }` of 6 digits and, for a correct code, MUST set `emailVerified` to `true` and answer `200` with the public user. An incorrect code MUST produce `422` and `EMAIL_CODE_INVALID`. A caller who is not pending, including a verified user and any user while verification is not required, MUST receive `409` and `EMAIL_VERIFICATION_NOT_REQUIRED`.
 
 #### Scenario: Correct code
 - **WHEN** a pending user confirms with the emailed code
@@ -145,7 +145,7 @@ The real-time handshake MUST refuse a pending user. The periodic re-check MUST d
 - **THEN** the response is `409` with `EMAIL_VERIFICATION_NOT_REQUIRED`
 
 ### Requirement: A pending user can request a new code
-`POST /auth/email-verification/resend` MUST issue and email a new `EMAIL_VERIFICATION` code and answer `204`. A caller who is not pending MUST receive `409` and `EMAIL_VERIFICATION_NOT_REQUIRED`. When the email cannot be sent, the response MUST be the mail error and the user MUST stay pending.
+`POST /verification/email/resend` MUST issue and email a new `EMAIL_VERIFICATION` code and answer `204`. A caller who is not pending MUST receive `409` and `EMAIL_VERIFICATION_NOT_REQUIRED`. When the email cannot be sent, the response MUST be the mail error and the user MUST stay pending.
 
 #### Scenario: Resend
 - **WHEN** a pending user requests a new code after the interval

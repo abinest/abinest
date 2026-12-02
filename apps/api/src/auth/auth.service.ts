@@ -14,7 +14,7 @@ import {
   type UpdateProfileInput,
   userRoleSchema,
 } from "@abinest/contracts";
-import { Inject, Injectable, Optional, forwardRef } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional, forwardRef } from "@nestjs/common";
 import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
@@ -29,6 +29,8 @@ import { SystemSettingsService } from "../system-settings/system-settings.servic
 
 import { type LoginDto } from "./dto/login.dto";
 import { type RegisterDto } from "./dto/register.dto";
+import { EmailCodeService } from "./email-code.service";
+import { isEmailVerificationRequired } from "./email-verification";
 import { passwordExpiresAt } from "./password-expiry";
 import { type SessionMeta, SessionService } from "./session.service";
 
@@ -59,12 +61,15 @@ export interface AuthSessionIssue {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly imageProcess: ImageProcessService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     private readonly settings: SystemSettingsService,
+    private readonly emailCodes: EmailCodeService,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -82,17 +87,22 @@ export class AuthService {
 
     this.assertPasswordPolicy("password", evaluatePasswordPolicy(this.policy(), dto.password));
 
+    const verificationRequired = isEmailVerificationRequired(this.settings);
     const passwordHash = await argon2.hash(dto.password);
     const user = await this.prisma.user.create({
       data: {
         email,
         passwordHash,
         name: dto.name,
+        emailVerified: !verificationRequired,
         passwordHistories: { create: { passwordHash } },
       },
     });
 
     const { rawToken } = await this.sessions.create(user.id, meta);
+    if (verificationRequired) {
+      await this.sendRegistrationCode(user.id);
+    }
     return { session: { user: this.present(user) }, rawToken };
   }
 
@@ -108,6 +118,27 @@ export class AuthService {
 
     const { rawToken } = await this.sessions.create(user.id, meta);
     return { session: { user: this.present(user) }, rawToken };
+  }
+
+  async confirmEmailVerification(userId: string, code: string): Promise<PublicUser> {
+    const user = await this.requireUser(userId);
+    this.assertVerificationPending(user);
+
+    if (!(await this.emailCodes.check(userId, "EMAIL_VERIFICATION", code))) {
+      throw this.invalidEmailCode();
+    }
+    const verified = await this.prisma.$transaction(async (tx) => {
+      if (!(await this.emailCodes.consume(userId, "EMAIL_VERIFICATION", code, tx))) {
+        throw this.invalidEmailCode();
+      }
+      return tx.user.update({ where: { id: userId }, data: { emailVerified: true } });
+    });
+    return this.present(verified);
+  }
+
+  async resendEmailVerification(userId: string): Promise<void> {
+    this.assertVerificationPending(await this.requireUser(userId));
+    await this.emailCodes.issue(userId, "EMAIL_VERIFICATION");
   }
 
   async logout(rawToken: string | undefined): Promise<void> {
@@ -366,19 +397,52 @@ export class AuthService {
     return new AppException(ErrorCode.AVATAR_NOT_FOUND, { detail: "Avatar not found." });
   }
 
+  private assertVerificationPending(user: User): void {
+    if (user.emailVerified || !isEmailVerificationRequired(this.settings)) {
+      throw new AppException(ErrorCode.EMAIL_VERIFICATION_NOT_REQUIRED, {
+        detail: "Email verification is not required.",
+      });
+    }
+  }
+
+  private invalidEmailCode(): AppException {
+    return new AppException(ErrorCode.EMAIL_CODE_INVALID, {
+      detail: "The code is wrong or has expired.",
+    });
+  }
+
+  private async sendRegistrationCode(userId: string): Promise<void> {
+    try {
+      await this.emailCodes.issue(userId, "EMAIL_VERIFICATION");
+    } catch (error) {
+      this.logger.warn(
+        `Verification code was not sent: ${error instanceof Error ? error.message : "unknown error"}`,
+      );
+    }
+  }
+
   private present(user: User): PublicUser {
-    return toPublicUser(user, passwordExpiresAt(user.passwordChangedAt, this.policy().expiryDays));
+    return toPublicUser(
+      user,
+      passwordExpiresAt(user.passwordChangedAt, this.policy().expiryDays),
+      !user.emailVerified && isEmailVerificationRequired(this.settings),
+    );
   }
 }
 
 /** Explicit public fields. Never rest-spreads the row. */
-function toPublicUser(user: User, expiresAt: Date | null): PublicUser {
+function toPublicUser(
+  user: User,
+  expiresAt: Date | null,
+  emailVerificationPending: boolean,
+): PublicUser {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     role: userRoleSchema.parse(user.role),
     emailVerified: user.emailVerified,
+    emailVerificationPending,
     avatarUpdatedAt: user.avatarUpdatedAt,
     availability: user.availability,
     passwordExpiresAt: expiresAt,

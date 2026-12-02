@@ -12,10 +12,11 @@ import { CsrfGuard } from "./guards/csrf.guard";
 import { RolesGuard } from "./guards/roles.guard";
 import { SessionGuard } from "./guards/session.guard";
 import { SessionService } from "./session.service";
+import { VerificationController } from "./verification.controller";
 
 @Module({
   imports: [ImageProcessModule, forwardRef(() => RealtimeModule)],
-  controllers: [AuthController, AuthAvatarController],
+  controllers: [AuthController, AuthAvatarController, VerificationController],
   providers: [
     AuthService,
     EmailCodeService,

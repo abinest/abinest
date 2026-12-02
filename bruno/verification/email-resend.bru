@@ -1,0 +1,26 @@
+meta {
+  name: Resend Email Code
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/verification/email/resend
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+docs {
+  Available while email verification is pending. At most one code per 60 seconds: a faster request
+  answers 429 RATE_LIMITED. A caller who is not pending answers 409 EMAIL_VERIFICATION_NOT_REQUIRED.
+}
+
+tests {
+  test("sends a new code", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

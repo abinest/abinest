@@ -24,7 +24,7 @@
 `pending = !user.emailVerified && auth.emailVerificationRequired && mail.enabled`, evaluated inside `SessionService.authenticate` from the in-memory settings snapshot. Both settings changes therefore apply on the next request and the next re-check, and "turning it off lifts the screen" needs no data change. Alternative: a stored `verificationRequiredAt` per user. Rejected: it needs a sweep when the setting flips and cannot lift on its own when mail is disabled.
 
 ### D2: A mark on handlers, mirroring the expired-password decorator
-`@AllowUnverified()` sets metadata read by `SessionGuard`. Marked: `GET /auth/me`, `POST /auth/email-verification/resend`, `POST /auth/email-verification/confirm`. The guard checks pending first, then expired password, so a user fixes the address before the password. `RoomsGateway.handleConnection` and the re-check use the same `pending` flag. Alternative: a separate guard. Rejected: two guards would need an explicit order and each new endpoint would have two marks to think about.
+`@AllowUnverified()` sets metadata read by `SessionGuard`. Marked: `GET /auth/me`, `POST /verification/email/resend`, `POST /verification/email/confirm`. The guard checks pending first, then expired password, so a user fixes the address before the password. `RoomsGateway.handleConnection` and the re-check use the same `pending` flag. Alternative: a separate guard. Rejected: two guards would need an explicit order and each new endpoint would have two marks to think about.
 
 ### D3: One `EmailCode` row per user and purpose
 `@@unique([userId, purpose])` makes "a new code replaces the previous one" an upsert and caps the table at two rows per user. `issuedAt` is explicit because an upsert does not move `createdAt`. No cleanup job is needed: rows die with the user and are overwritten by the next code.
@@ -83,7 +83,7 @@ sequenceDiagram
     G->>G: pending? (not verified, setting on, mail on)
     G-->>P: 403 EMAIL_NOT_VERIFIED unless @AllowUnverified
 
-    P->>A: POST /auth/email-verification/confirm
+    P->>A: POST /verification/email/confirm
     A->>C: verify(code)
     C->>D: increment attempts (atomic)
     C->>C: compare HMAC

@@ -7,6 +7,7 @@ import { AppException } from "../../common/errors/app.exception";
 import { AppConfigService } from "../../config/app-config.service";
 import { SID_COOKIE, clearSidCookie, cookieSecureFlag } from "../auth-cookies";
 import { ALLOW_EXPIRED_PASSWORD_KEY } from "../decorators/allow-expired-password.decorator";
+import { ALLOW_UNVERIFIED_KEY } from "../decorators/allow-unverified.decorator";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
 import { type AuthenticatedSession, SessionService } from "../session.service";
 
@@ -65,6 +66,16 @@ export class SessionGuard implements CanActivate {
         throw error;
       }
       throw new AppException(ErrorCode.UNAUTHORIZED, { detail: "Invalid session." });
+    }
+
+    const allowUnverified = this.reflector.getAllAndOverride<boolean>(ALLOW_UNVERIFIED_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (session.emailVerificationPending && !allowUnverified) {
+      throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED, {
+        detail: "Verify your email address to continue.",
+      });
     }
 
     const allowExpired = this.reflector.getAllAndOverride<boolean>(ALLOW_EXPIRED_PASSWORD_KEY, [

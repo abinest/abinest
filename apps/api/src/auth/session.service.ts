@@ -7,6 +7,7 @@ import { AppException } from "../common/errors/app.exception";
 import { PrismaService } from "../prisma/prisma.service";
 import { SystemSettingsService } from "../system-settings/system-settings.service";
 
+import { isEmailVerificationRequired } from "./email-verification";
 import { isPasswordExpired } from "./password-expiry";
 
 /** Server-only request metadata captured when a session is created. */
@@ -22,6 +23,7 @@ const HOUR_IN_MS = 60 * 60 * 1000;
 export interface AuthenticatedSession extends AuthUser {
   sessionId: string;
   passwordExpired: boolean;
+  emailVerificationPending: boolean;
 }
 
 export interface AuthenticateOptions {
@@ -134,6 +136,8 @@ export class SessionService {
         existing.user.passwordChangedAt,
         this.settings.get("passwordPolicy").expiryDays,
       ),
+      emailVerificationPending:
+        !existing.user.emailVerified && isEmailVerificationRequired(this.settings),
     };
   }
 

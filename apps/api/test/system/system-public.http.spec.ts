@@ -42,6 +42,7 @@ const DEFAULT_PUBLIC = {
     requireDigit: false,
     requireSymbol: false,
   },
+  passwordResetEnabled: false,
 };
 
 describe("public settings HTTP", () => {
@@ -145,6 +146,18 @@ describe("public settings HTTP", () => {
     const res = await server().get("/api/v1/system/public").set("Cookie", "sid=raw").expect(200);
 
     expect(res.body).toStrictEqual(DEFAULT_PUBLIC);
+  });
+
+  it("reports password reset as available while mail is enabled", async () => {
+    await patch("mail", { enabled: true, host: "smtp.example.com" });
+    sessions.authenticate.mockResolvedValue(null);
+    const enabled = await server().get("/api/v1/system/public").expect(200);
+    expect(enabled.body).toStrictEqual({ ...DEFAULT_PUBLIC, passwordResetEnabled: true });
+
+    await patch("mail", { enabled: false });
+    sessions.authenticate.mockResolvedValue(null);
+    const disabled = await server().get("/api/v1/system/public").expect(200);
+    expect(disabled.body).toStrictEqual(DEFAULT_PUBLIC);
   });
 
   it("reflects changed and cleared upload limits on the next read", async () => {

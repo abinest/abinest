@@ -24,11 +24,6 @@ const TEMPLATE_BY_PURPOSE: Record<EmailCodePurpose, MailTemplateId> = {
 
 type EmailCodeClient = Pick<Prisma.TransactionClient, "emailCode">;
 
-/**
- * Issues and checks the short emailed codes. All limits (expiry, attempts, resend interval,
- * single use) are enforced by conditional writes, so they hold under parallel requests and
- * across API instances.
- */
 @Injectable()
 export class EmailCodeService {
   constructor(
@@ -37,11 +32,7 @@ export class EmailCodeService {
     private readonly mail: MailService,
   ) {}
 
-  /**
-   * Stores a fresh code for the user and emails it. Returns false, sending nothing, for an
-   * unknown user or a BOT. Throws `MAIL_DISABLED` before storing anything while mail is off,
-   * and `RATE_LIMITED` while the previous code is younger than the resend interval.
-   */
+  /** Returns false, storing and sending nothing, for an unknown user or a BOT. */
   async issue(userId: string, purpose: EmailCodePurpose): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -66,7 +57,7 @@ export class EmailCodeService {
     return true;
   }
 
-  /** Counts one attempt and reports whether the code is correct. Does not use the code up. */
+  /** Counts the attempt but does not use the code up. */
   async check(userId: string, purpose: EmailCodePurpose, code: string): Promise<boolean> {
     let row: { codeHash: string };
     try {

@@ -27,13 +27,13 @@
 
 ## 5. Verification flow (API)
 
-- [ ] 5.1 Compute `emailVerificationPending` in `SessionService.authenticate` (D1) and expose it on `AuthenticatedSession`, and verify unit tests for setting off, mail off, verified user, and pending user
-- [ ] 5.2 Add the `@AllowUnverified()` decorator, check it in `SessionGuard` before the expired-password check, mark `GET /auth/me`, and verify HTTP tests for blocked endpoint, marked endpoint, both gates, revoked session still `401`, and `sid` not cleared
-- [ ] 5.3 Add `POST /auth/email-verification/confirm` and `POST /auth/email-verification/resend` (both `@AllowUnverified()`), and verify HTTP tests for correct and wrong code, `EMAIL_VERIFICATION_NOT_REQUIRED`, resend within 60 seconds (`429`), SMTP failure (`502`) and that the user is released on the next request
-- [ ] 5.4 Set `emailVerified` from the setting in `AuthService.register`, issue the code after the user and session exist without failing the registration on a send error, return `emailVerificationPending` from register, login and me, and verify HTTP tests for setting off, on, mail off, SMTP failure, and `EMAIL_DOMAIN_NOT_ALLOWED` sending nothing
-- [ ] 5.5 Refuse a pending user in `RoomsGateway.handleConnection` and the periodic re-check, and verify the realtime tests for refused handshake, drop on re-check without sliding `idleExpiresAt`, and reconnect after verification
-- [ ] 5.6 Reject `auth.emailVerificationRequired = true` while `mail.enabled` is `false` by generalizing the rule in `SystemSettingsService`, and verify tests for mail off, mail on, mail switched off later, and an effect on the next request without restart
-- [ ] 5.7 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/api` and verify it passes
+- [x] 5.1 Compute `emailVerificationPending` in `SessionService.authenticate` (D1) and expose it on `AuthenticatedSession`, and verify unit tests for setting off, mail off, verified user, and pending user
+- [x] 5.2 Add the `@AllowUnverified()` decorator, check it in `SessionGuard` before the expired-password check, mark `GET /auth/me`, and verify HTTP tests for blocked endpoint, marked endpoint, both gates, revoked session still `401`, and `sid` not cleared
+- [x] 5.3 Add `POST /verification/email/confirm` and `POST /verification/email/resend` (both `@AllowUnverified()`), and verify HTTP tests for correct and wrong code, `EMAIL_VERIFICATION_NOT_REQUIRED`, resend within 60 seconds (`429`), SMTP failure (`502`) and that the user is released on the next request
+- [x] 5.4 Set `emailVerified` from the setting in `AuthService.register`, issue the code after the user and session exist without failing the registration on a send error, return `emailVerificationPending` from register, login and me, and verify HTTP tests for setting off, on, mail off, SMTP failure, and `EMAIL_DOMAIN_NOT_ALLOWED` sending nothing
+- [x] 5.5 Refuse a pending user in `RoomsGateway.handleConnection` and the periodic re-check, and verify the realtime tests for refused handshake, drop on re-check without sliding `idleExpiresAt`, and reconnect after verification
+- [x] 5.6 Reject `auth.emailVerificationRequired = true` while `mail.enabled` is `false` by generalizing the rule in `SystemSettingsService`, and verify tests for mail off, mail on, mail switched off later, and an effect on the next request without restart
+- [x] 5.7 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/api` and verify it passes
 
 ## 6. Password reset (API)
 
@@ -41,7 +41,7 @@
 - [ ] 6.2 Add `SessionService.revokeAll(userId)` that revokes every active session and fires the disconnect hook, and verify a unit test with two sessions
 - [ ] 6.3 Add public `POST /auth/password-reset/request` (D7: `MAIL_DISABLED` first, then `204` for every path, background send with logged failures) and verify HTTP tests that unknown, `BOT`, known, within-60-seconds and SMTP-failure cases return identical responses and that only the known case sends an email
 - [ ] 6.4 Add public `POST /auth/password-reset/confirm` (D6: verify code, then policy and history, then one transaction, then `revokeAll`), and verify HTTP tests for the correct code, unknown address, reused code, verification code as reset code, weak password keeping the code usable, history rejection, expired password cleared, `emailVerified` set, all sessions revoked and no `sid` cookie set
-- [ ] 6.5 Add `passwordResetEnabled` (`mail.enabled`) to `GET /system/public`, and verify the public settings HTTP tests for the default body, enabling mail, and no other `mail` field
+- [x] 6.5 Add `passwordResetEnabled` (`mail.enabled`) to `GET /system/public`, and verify the public settings HTTP tests for the default body, enabling mail, and no other `mail` field
 - [ ] 6.6 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/api` and verify it passes
 
 ## 7. Admin action (API)

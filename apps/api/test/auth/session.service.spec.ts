@@ -29,12 +29,15 @@ function firstCallData<T>(mock: jest.Mock): T {
 }
 
 function createSettingsMock() {
-  const auth = { sessionTtlDays: 7, sessionIdleHours: 12 };
+  const auth = { sessionTtlDays: 7, sessionIdleHours: 12, emailVerificationRequired: false };
   const passwordPolicy: { expiryDays: number | null } = { expiryDays: 90 };
+  const mail = { enabled: false };
+  const groups: Record<string, unknown> = { auth, passwordPolicy, mail };
   return {
     auth,
     passwordPolicy,
-    get: jest.fn((group: string) => (group === "passwordPolicy" ? passwordPolicy : auth)),
+    mail,
+    get: jest.fn((group: string) => groups[group]),
   };
 }
 
@@ -48,6 +51,8 @@ describe("SessionService", () => {
     settings.auth.sessionTtlDays = 7;
     settings.auth.sessionIdleHours = 12;
     settings.passwordPolicy.expiryDays = 90;
+    settings.auth.emailVerificationRequired = false;
+    settings.mail.enabled = false;
   });
 
   it("applies a changed TTL to the next session without a restart", async () => {
@@ -95,7 +100,13 @@ describe("SessionService", () => {
       revokedAt: null,
       expiresAt,
       idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
-      user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
+      user: {
+        id: "user-1",
+        email: "a@b.com",
+        role: "USER",
+        passwordChangedAt: new Date(),
+        emailVerified: false,
+      },
     });
     prisma.session.update.mockResolvedValue({});
 
@@ -107,6 +118,7 @@ describe("SessionService", () => {
       email: "a@b.com",
       role: "USER",
       passwordExpired: false,
+      emailVerificationPending: false,
     });
     const update = firstCallData<{ idleExpiresAt: Date }>(prisma.session.update);
     expect(update.idleExpiresAt.getTime()).toBeLessThanOrEqual(expiresAt.getTime());
@@ -203,6 +215,72 @@ describe("SessionService", () => {
       const auth = await service.authenticate("raw", { slideIdle: false });
 
       expect(auth.passwordExpired).toBe(true);
+      expect(prisma.session.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("email verification", () => {
+    function sessionOf(emailVerified: boolean) {
+      return {
+        id: "sess-1",
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + DAY_IN_MS),
+        idleExpiresAt: new Date(Date.now() + HOUR_IN_MS),
+        user: {
+          id: "user-1",
+          email: "a@b.com",
+          role: "USER",
+          passwordChangedAt: new Date(),
+          emailVerified,
+        },
+      };
+    }
+
+    beforeEach(() => {
+      prisma.session.update.mockResolvedValue({});
+    });
+
+    it("is pending for an unverified user while the setting and mail are on", async () => {
+      settings.auth.emailVerificationRequired = true;
+      settings.mail.enabled = true;
+      prisma.session.findUnique.mockResolvedValue(sessionOf(false));
+
+      const auth = await service.authenticate("raw");
+
+      expect(auth.emailVerificationPending).toBe(true);
+      expect(prisma.session.update).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["the setting is off", false, true, false],
+      ["mail is off", true, false, false],
+      ["the user is verified", true, true, true],
+    ])("is not pending when %s", async (_name, required, mailOn, verified) => {
+      settings.auth.emailVerificationRequired = required;
+      settings.mail.enabled = mailOn;
+      prisma.session.findUnique.mockResolvedValue(sessionOf(verified));
+
+      expect((await service.authenticate("raw")).emailVerificationPending).toBe(false);
+    });
+
+    it("follows a settings change on the next check", async () => {
+      prisma.session.findUnique.mockResolvedValue(sessionOf(false));
+      expect((await service.authenticate("raw")).emailVerificationPending).toBe(false);
+
+      settings.auth.emailVerificationRequired = true;
+      settings.mail.enabled = true;
+
+      expect((await service.authenticate("raw")).emailVerificationPending).toBe(true);
+    });
+
+    it("reports pending on a re-check that does not slide idle", async () => {
+      settings.auth.emailVerificationRequired = true;
+      settings.mail.enabled = true;
+      prisma.session.findUnique.mockResolvedValue(sessionOf(false));
+
+      const auth = await service.authenticate("raw", { slideIdle: false });
+
+      expect(auth.emailVerificationPending).toBe(true);
       expect(prisma.session.update).not.toHaveBeenCalled();
     });
   });

@@ -14,6 +14,7 @@ import {
 import { AuthService } from "./auth.service";
 import { createCsrfToken } from "./csrf";
 import { AllowExpiredPassword } from "./decorators/allow-expired-password.decorator";
+import { AllowUnverified } from "./decorators/allow-unverified.decorator";
 import { CurrentSessionId } from "./decorators/current-session-id.decorator";
 import { CurrentUser } from "./decorators/current-user.decorator";
 import { Public } from "./decorators/public.decorator";
@@ -75,6 +76,7 @@ export class AuthController {
     clearAuthCookies(res, this.secure(req));
   }
 
+  @AllowUnverified()
   @AllowExpiredPassword()
   @Get("me")
   me(@CurrentUser() user: AuthUser) {
