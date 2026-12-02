@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { registerSchema } from "@abinest/contracts";
+import { evaluatePasswordPolicy, registerSchema } from "@abinest/contracts";
 import {
   type FormInst,
   NAlert,
@@ -16,6 +16,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { z } from "zod";
 
+import PasswordRules from "@/components/auth/PasswordRules.vue";
 import EntryHeading from "@/components/layout/entry/EntryHeading.vue";
 import EntrySwitch from "@/components/layout/entry/EntrySwitch.vue";
 import { useEntryFieldRules } from "@/composables/useEntryFieldRules";
@@ -33,7 +34,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
-const { access } = usePublicSettings();
+const { access, passwordPolicy } = usePublicSettings();
 
 const formRef = ref<FormInst | null>(null);
 const submitting = ref(false);
@@ -68,7 +69,12 @@ const unavailable = computed(() => {
 const { submitted, rule } = useEntryFieldRules();
 const rules = {
   email: rule(registerSchema.shape.email, "email"),
-  password: rule(registerSchema.shape.password, "newPassword"),
+  password: rule(
+    registerSchema.shape.password.refine(
+      (value) => evaluatePasswordPolicy(passwordPolicy.value, value).length === 0,
+    ),
+    "password",
+  ),
   name: rule(optionalNameSchema, "name"),
 };
 
@@ -89,7 +95,7 @@ async function onSubmit(): Promise<void> {
     name: model.name.trim() || undefined,
     joinToken: joinToken.value ?? undefined,
   });
-  if (!parsed.success) {
+  if (!parsed.success || evaluatePasswordPolicy(passwordPolicy.value, model.password).length > 0) {
     return;
   }
 
@@ -146,11 +152,9 @@ async function onSubmit(): Promise<void> {
             placeholder=""
             type="password"
             show-password-on="click"
-            :input-props="{ autocomplete: 'new-password', 'aria-describedby': 'password-hint' }"
+            :input-props="{ autocomplete: 'new-password', 'aria-describedby': 'password-rules' }"
           />
-          <NText id="password-hint" class="entry-hint" depth="3">
-            {{ t("auth.passwordHint") }}
-          </NText>
+          <PasswordRules id="password-rules" :password="model.password" :rules="passwordPolicy" />
         </NFlex>
       </NFormItem>
 
@@ -178,10 +182,6 @@ async function onSubmit(): Promise<void> {
 
 .entry-hinted {
   width: 100%;
-}
-
-.entry-hint {
-  font-size: 0.75rem;
 }
 
 .entry-note {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   type ChangePasswordInput,
+  evaluatePasswordPolicy,
   type UpdateProfileInput,
   changePasswordSchema,
   updateProfileSchema,
@@ -30,10 +31,13 @@ import { useI18n } from "vue-i18n";
 import { z } from "zod";
 
 import { authApi } from "@/api/auth.api";
+import PasswordRules from "@/components/auth/PasswordRules.vue";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import AvatarCropDialog from "@/components/profile/AvatarCropDialog.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { usePublicSettings } from "@/composables/usePublicSettings";
 import { useZodFieldRule } from "@/composables/useZodForm";
+import { passwordViolationsOf } from "@/lib/password-violations";
 import { useAuthStore } from "@/stores/auth.store";
 
 const nameFieldSchema = z.string().trim().max(120);
@@ -50,6 +54,8 @@ const nameFormRef = ref<FormInst | null>(null);
 const passwordFormRef = ref<FormInst | null>(null);
 const nameWriteError = ref<string | null>(null);
 const passwordWriteError = ref<string | null>(null);
+const passwordHistoryRejected = ref(false);
+const { passwordPolicy } = usePublicSettings();
 const avatarWriteError = ref<string | null>(null);
 const cropOpen = ref(false);
 const cropFile = ref<File | null>(null);
@@ -107,7 +113,12 @@ const nameRules = {
 
 const passwordRules = {
   currentPassword: useZodFieldRule(currentPasswordSchema, "password"),
-  newPassword: useZodFieldRule(newPasswordSchema, "password"),
+  newPassword: useZodFieldRule(
+    newPasswordSchema.refine(
+      (value) => evaluatePasswordPolicy(passwordPolicy.value, value).length === 0,
+    ),
+    "password",
+  ),
   confirmPassword: {
     trigger: ["blur", "input"],
     validator(_rule: unknown, value: string) {
@@ -149,10 +160,13 @@ const changePassword = useMutation({
     passwordModel.currentPassword = "";
     passwordModel.newPassword = "";
     passwordModel.confirmPassword = "";
+    passwordHistoryRejected.value = false;
     message.success(t("profile.passwordChanged"));
+    void auth.fetchMe();
   },
   onError: (error: unknown) => {
     passwordWriteError.value = messageFor(error);
+    passwordHistoryRejected.value = passwordViolationsOf(error).includes("history");
   },
 });
 
@@ -360,9 +374,19 @@ function onCropConfirm(file: File): void {
                 type="password"
                 show-password-on="click"
                 placeholder=""
-                :input-props="{ autocomplete: 'new-password' }"
+                :input-props="{
+                  autocomplete: 'new-password',
+                  'aria-describedby': 'profile-password-rules',
+                }"
               />
             </NFormItem>
+            <PasswordRules
+              id="profile-password-rules"
+              class="profile-password-rules"
+              :password="passwordModel.newPassword"
+              :rules="passwordPolicy"
+              :history-rejected="passwordHistoryRejected"
+            />
             <NFormItem path="confirmPassword" :label="t('profile.confirmPassword')">
               <NInput
                 v-model:value="passwordModel.confirmPassword"
@@ -384,6 +408,10 @@ function onCropConfirm(file: File): void {
 </template>
 
 <style scoped>
+.profile-password-rules {
+  margin-bottom: 18px;
+}
+
 .profile-benches {
   align-items: start;
 }

@@ -189,8 +189,31 @@ describe("system settings HTTP", () => {
     expect(res.body).toEqual({ sessionTtlDays: 7, sessionIdleHours: 8 });
   });
 
+  it("patches the password policy and keeps the rest of the group", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await patch("/api/v1/system/settings/passwordPolicy").send({
+      requireDigit: true,
+      expiryDays: null,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      minLength: 8,
+      requireUppercase: false,
+      requireLowercase: false,
+      requireDigit: true,
+      requireSymbol: false,
+      historyCount: 5,
+      expiryDays: null,
+    });
+  });
+
   it.each([
     ["an empty body", "general", {}],
+    ["a minimum length below the fixed limit", "passwordPolicy", { minLength: 7 }],
+    ["a history count above 24", "passwordPolicy", { historyCount: 25 }],
+    ["a zero expiry", "passwordPolicy", { expiryDays: 0 }],
     ["an unknown field", "updates", { interval: 5 }],
     ["the silent log level", "diagnostics", { logLevel: "silent" }],
   ])("answers 422 for %s", async (_label, group, body) => {

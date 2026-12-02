@@ -62,7 +62,6 @@ const tr: MessageSchema = {
     updated: "Durum güncellendi.",
   },
   auth: {
-    passwordHint: "En az 8 karakter.",
     loginTitle: "Tekrar hoş geldin",
     loginSubtitle: "Hesabına giriş yap",
     registerTitle: "Hesabını oluştur",
@@ -78,6 +77,26 @@ const tr: MessageSchema = {
     invitationNeededTitle: "Davet linki gerekiyor",
     invitationNeededBody:
       "Bir proje yöneticisinin gönderdiği davet linkini aç, ardından kayıt ol seçeneğini kullan.",
+  },
+  passwordPolicy: {
+    title: "Parola gereksinimleri",
+    met: "karşılandı",
+    notMet: "karşılanmadı",
+    rules: {
+      minLength: "En az {min} karakter",
+      uppercase: "Bir büyük harf",
+      lowercase: "Bir küçük harf",
+      digit: "Bir rakam",
+      symbol: "Bir sembol, örneğin ! veya ?",
+    },
+    historyRejected: "Bu parolayı yakın zamanda kullandın. Farklı bir parola seç.",
+    expiredTitle: "Yeni bir parola seç",
+    expiredDescription: "Parolanın süresi doldu. Devam etmek için yeni bir parola belirle.",
+    expiresInDays:
+      "Parolanın süresi {count} gün sonra doluyor. | Parolanın süresi {count} gün sonra doluyor.",
+    expiresInHours:
+      "Parolanın süresi {count} saat sonra doluyor. | Parolanın süresi {count} saat sonra doluyor.",
+    changeNow: "Parolayı değiştir",
   },
   profile: {
     menu: "Profil",
@@ -537,6 +556,7 @@ const tr: MessageSchema = {
     tabs: {
       general: "Genel",
       access: "Erişim",
+      passwords: "Parolalar",
       email: "E-posta",
       notifications: "Bildirimler",
       files: "Dosyalar",
@@ -576,6 +596,34 @@ const tr: MessageSchema = {
       maxDuration: "En uzun link süresi",
       maxDurationHint: "Eski linkleri de sonlandırır. Bu süreden eski bir link çalışmaz olur.",
       saveNote: "Kaydet, tüm erişim ayarlarını kapsar.",
+    },
+    passwords: {
+      complexityTitle: "Parola kuralları",
+      complexityDescription: "Yeni bir parolanın içermesi gerekenler.",
+      minLength: "En az uzunluk",
+      requireUppercase: "Büyük harf iste",
+      requireLowercase: "Küçük harf iste",
+      requireDigit: "Rakam iste",
+      requireSymbol: "Sembol iste",
+      complexityNote:
+        "Daha sıkı kurallar bundan sonra seçilen parolalara uygulanır. Kimseden mevcut parolasını değiştirmesi istenmez.",
+      historyTitle: "Parola tekrar kullanımı",
+      historyDescription: "İnsanların daha önce kullandıkları bir parolaya dönmesini engeller.",
+      history: "Hatırlanan parolalar",
+      historyOff: "Tekrar kullanıma izin ver",
+      historyOn: "Son parolaları engelle",
+      historyCount: "Kaç son parola engellensin",
+      historyNote:
+        "Parolalar bu kapalıyken de hatırlanır, bu yüzden açtığında hemen çalışır. Bu özellikten önce seçilen bir parola, sahibi onu değiştirene kadar karşılaştırılmaz.",
+      expiryTitle: "Parola süresi",
+      expiryDescription: "Bir parolanın değiştirilmeden önce ne kadar kullanılabileceği.",
+      expiry: "Parolaların süresi dolar",
+      expiryNever: "Hiçbir zaman",
+      expiryAfter: "Belirli gün sonra",
+      expiryDays: "Parolanın süresi dolana kadar gün",
+      expiryNote:
+        "Parolasının süresi dolanlar giriş yapabilir, ancak parolalarını değiştirene kadar başka bir şey yapamaz. Sayım son değişiklikten başlar, bu yüzden daha kısa bir sınır bazı parolaların süresini hemen doldurur.",
+      saveNote: "Kaydet tüm parola ayarlarını kapsar.",
     },
     general: {
       title: "Uygulama adı",
@@ -733,6 +781,9 @@ const tr: MessageSchema = {
       domainEmpty: "En az bir alan adı ekle.",
       domainEntry: "example.com gibi bir alan adı gir; {'@'} veya * kullanma.",
       domainMax: "Listede en fazla 100 alan adı olabilir.",
+      minLength: "8 ile 128 arasında bir uzunluk gir.",
+      historyCount: "1 ile 24 arasında bir tam sayı gir.",
+      expiryDays: "1 ile 3650 arasında bir tam sayı gir.",
       appName: "1 ile 60 karakter arasında bir ad gir.",
       ttlDays: "1 ile 365 arasında bir tam sayı gir.",
       idleHours: "1 ile 720 saat arasında, yeniden giriş süresini aşmayacak şekilde gir.",
@@ -824,6 +875,8 @@ const tr: MessageSchema = {
     REGISTRATION_CLOSED: "Yeni kayıt kapalı.",
     REGISTRATION_INVITE_REQUIRED: "Kayıt olmak için bir davet linki gerekiyor.",
     EMAIL_DOMAIN_NOT_ALLOWED: "Bu e-posta alan adıyla kayıt olunamıyor.",
+    AUTH_PASSWORD_EXPIRED: "Parolanın süresi doldu. Devam etmek için değiştir.",
+    PASSWORD_POLICY_VIOLATION: "Parola gereksinimleri karşılamıyor.",
     USER_NOT_FOUND: "Kullanıcı bulunamadı.",
     USER_LAST_ADMIN: "En az bir admin kalmalı.",
     PROJECT_NOT_FOUND: "Proje bulunamadı.",

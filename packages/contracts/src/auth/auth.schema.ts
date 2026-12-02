@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { userAvailabilitySchema } from "../presence/presence.schema";
 
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./password-policy.schema";
+
 /**
  * Auth request/response contracts shared between the API and clients.
  *
@@ -21,7 +23,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 
 export const registerSchema = z.object({
   email: z.email(),
-  password: z.string().min(8).max(128),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
   name: z.string().trim().min(1).max(120).optional(),
   joinToken: z.string().min(1).max(256).optional(),
 });
@@ -38,7 +40,7 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 /** Change password; other sessions are revoked server-side from the sid cookie. */
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(8).max(128),
+  newPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
 });
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
@@ -97,6 +99,8 @@ export const publicUserSchema = z.object({
   avatarUpdatedAt: z.union([z.string(), z.date()]).nullable().optional(),
   /** Raw preference for the authenticated self only; omit on other-user DTOs. */
   availability: userAvailabilitySchema.optional(),
+  /** Self only: ISO datetime, null when passwords never expire; omit on other-user DTOs. */
+  passwordExpiresAt: z.union([z.string(), z.date()]).nullable().optional(),
   createdAt: z.union([z.string(), z.date()]).optional(),
   updatedAt: z.union([z.string(), z.date()]).optional(),
 });

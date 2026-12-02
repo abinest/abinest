@@ -4,6 +4,11 @@ import { describe, it } from "node:test";
 import { defaultStatusForCode, ErrorCode } from "../../src/errors/error-code";
 
 describe("defaultStatusForCode", () => {
+  it("maps the password policy codes", () => {
+    assert.equal(defaultStatusForCode(ErrorCode.AUTH_PASSWORD_EXPIRED), 403);
+    assert.equal(defaultStatusForCode(ErrorCode.PASSWORD_POLICY_VIOLATION), 422);
+  });
+
   it("maps plugin registry codes to their statuses", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_NOT_IN_REGISTRY), 404);
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_ALREADY_INSTALLED), 409);

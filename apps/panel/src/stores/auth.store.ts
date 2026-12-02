@@ -16,16 +16,30 @@ export const useAuthStore = defineStore("auth", () => {
 
   const isAuthenticated = computed(() => user.value != null);
 
+  // The API can report an expired password before the cached date says so (a shortened limit).
+  const expiredByApi = ref(false);
+  const passwordExpired = computed(() => {
+    const expiresAt = user.value?.passwordExpiresAt;
+    return expiredByApi.value || (expiresAt != null && new Date(expiresAt).getTime() <= Date.now());
+  });
+
   function setSession(session: AuthSession): void {
     user.value = session.user;
+    expiredByApi.value = false;
   }
 
   function clearSession(): void {
     user.value = null;
+    expiredByApi.value = false;
   }
 
   function setUser(next: PublicUser): void {
     user.value = next;
+    expiredByApi.value = false;
+  }
+
+  function markPasswordExpired(): void {
+    expiredByApi.value = true;
   }
 
   async function ensureCsrf(): Promise<void> {
@@ -36,7 +50,7 @@ export const useAuthStore = defineStore("auth", () => {
   async function hydrateSession(): Promise<void> {
     try {
       await ensureCsrf();
-      user.value = await authApi.me();
+      setUser(await authApi.me());
     } catch {
       clearSession();
     } finally {
@@ -61,7 +75,7 @@ export const useAuthStore = defineStore("auth", () => {
 
   async function fetchMe(): Promise<PublicUser> {
     const me = await authApi.me();
-    user.value = me;
+    setUser(me);
     return me;
   }
 
@@ -69,6 +83,8 @@ export const useAuthStore = defineStore("auth", () => {
     user,
     sessionReady,
     isAuthenticated,
+    passwordExpired,
+    markPasswordExpired,
     setSession,
     setUser,
     clearSession,

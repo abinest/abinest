@@ -10,6 +10,10 @@ get {
   auth: none
 }
 
+docs {
+  Available while the password is expired. passwordExpiresAt is the date the password expires, in the
+  past when it already has, or null when passwords never expire. Only the caller gets it.
+}
 
 tests {
   test("returns current user", function () {
@@ -17,6 +21,7 @@ tests {
     expect(res.getBody()).to.have.property("email");
     expect(res.getBody()).to.have.property("role");
     expect(res.getBody()).to.have.property("availability");
+    expect(res.getBody()).to.have.property("passwordExpiresAt");
     expect(res.getBody()).to.not.have.property("preferences");
   });
 }

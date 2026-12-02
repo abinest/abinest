@@ -20,6 +20,7 @@ import { queryKeys } from "@/api/query-keys";
 import CallBar from "@/components/call/CallBar.vue";
 import IncomingCallDialog from "@/components/call/IncomingCallDialog.vue";
 import AppDirectory from "@/components/layout/AppDirectory.vue";
+import PasswordExpiryNotice from "@/components/layout/PasswordExpiryNotice.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import UpdateBanner from "@/components/layout/UpdateBanner.vue";
 import PersonProfileDialog from "@/components/person/PersonProfileDialog.vue";
@@ -140,6 +141,7 @@ onUnmounted(() => {
         </NButton>
       </div>
       <CallBar :directory-visible="isWide" />
+      <PasswordExpiryNotice />
       <UpdateBanner />
       <NLayoutContent :content-class="layoutContentClass">
         <RouterView v-slot="{ Component, route: viewRoute }">

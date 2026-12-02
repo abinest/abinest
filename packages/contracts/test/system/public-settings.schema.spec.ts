@@ -10,16 +10,32 @@ describe("public settings", () => {
     projectCreation: "everyone",
     maxJoinLinkDuration: "unlimited",
   };
-  const settings = { appName: "Acme Chat", callsEnabled: false, uploadLimits, access };
+  const passwordPolicy = {
+    minLength: 8,
+    requireUppercase: false,
+    requireLowercase: false,
+    requireDigit: false,
+    requireSymbol: false,
+  };
+  const settings = {
+    appName: "Acme Chat",
+    callsEnabled: false,
+    uploadLimits,
+    access,
+    passwordPolicy,
+  };
 
   it("accepts exactly the public fields", () => {
     assert.equal(publicSettingsSchema.safeParse(settings).success, true);
     for (const body of [
       {},
-      { appName: "Acme Chat", uploadLimits, access },
-      { callsEnabled: true, uploadLimits, access },
-      { appName: "Acme Chat", callsEnabled: false, access },
-      { appName: "Acme Chat", callsEnabled: false, uploadLimits },
+      { appName: "Acme Chat", uploadLimits, access, passwordPolicy },
+      { callsEnabled: true, uploadLimits, access, passwordPolicy },
+      { appName: "Acme Chat", callsEnabled: false, access, passwordPolicy },
+      { appName: "Acme Chat", callsEnabled: false, uploadLimits, passwordPolicy },
+      { appName: "Acme Chat", callsEnabled: false, uploadLimits, access },
+      { ...settings, passwordPolicy: { ...passwordPolicy, historyCount: 5 } },
+      { ...settings, passwordPolicy: { ...passwordPolicy, expiryDays: 90 } },
       { ...settings, access: { ...access, allowedEmailDomains: null } },
       { ...settings, allowedEmailDomains: ["acme.com"] },
       { ...settings, uploadLimits: { ...uploadLimits, extra: 1 } },

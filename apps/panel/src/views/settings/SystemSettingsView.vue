@@ -14,10 +14,20 @@ import EmailSettingsTab from "@/components/settings/EmailSettingsTab.vue";
 import FilesSettingsTab from "@/components/settings/FilesSettingsTab.vue";
 import GeneralSettingsTab from "@/components/settings/GeneralSettingsTab.vue";
 import NotificationsSettingsTab from "@/components/settings/NotificationsSettingsTab.vue";
+import PasswordsSettingsTab from "@/components/settings/PasswordsSettingsTab.vue";
 import PluginsSettingsTab from "@/components/settings/PluginsSettingsTab.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 
-const TABS = ["general", "access", "email", "notifications", "files", "plugins", "about"] as const;
+const TABS = [
+  "general",
+  "access",
+  "passwords",
+  "email",
+  "notifications",
+  "files",
+  "plugins",
+  "about",
+] as const;
 type Tab = (typeof TABS)[number];
 
 const { t } = useI18n();
@@ -67,6 +77,14 @@ function selectTab(name: string): void {
         display-directive="show:lazy"
       >
         <AccessSettingsTab :settings="settingsQuery.data.value.settings" />
+      </NTabPane>
+      <NTabPane
+        key="passwords"
+        name="passwords"
+        :tab="t('systemSettings.tabs.passwords')"
+        display-directive="show:lazy"
+      >
+        <PasswordsSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
         key="email"

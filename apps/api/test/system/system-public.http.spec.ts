@@ -35,6 +35,13 @@ const DEFAULT_PUBLIC = {
   callsEnabled: false,
   uploadLimits: DEFAULT_LIMITS,
   access: { registration: "open", projectCreation: "everyone", maxJoinLinkDuration: "unlimited" },
+  passwordPolicy: {
+    minLength: 8,
+    requireUppercase: false,
+    requireLowercase: false,
+    requireDigit: false,
+    requireSymbol: false,
+  },
 };
 
 describe("public settings HTTP", () => {
@@ -179,6 +186,32 @@ describe("public settings HTTP", () => {
     expect(res.body).toStrictEqual({ ...DEFAULT_PUBLIC, access: changed });
 
     await patch("access", DEFAULT_PUBLIC.access);
+  });
+
+  it("reflects changed password rules and keeps history and expiry private", async () => {
+    await patch("passwordPolicy", {
+      minLength: 12,
+      requireSymbol: true,
+      historyCount: 9,
+      expiryDays: 30,
+    });
+    sessions.authenticate.mockResolvedValue(null);
+
+    const res = await server().get("/api/v1/system/public").expect(200);
+
+    expect(res.body).toStrictEqual({
+      ...DEFAULT_PUBLIC,
+      passwordPolicy: { ...DEFAULT_PUBLIC.passwordPolicy, minLength: 12, requireSymbol: true },
+    });
+    expect(res.text).not.toContain("historyCount");
+    expect(res.text).not.toContain("expiryDays");
+
+    await patch("passwordPolicy", {
+      minLength: 8,
+      requireSymbol: false,
+      historyCount: 5,
+      expiryDays: 90,
+    });
   });
 
   it("reflects a rename without a restart", async () => {

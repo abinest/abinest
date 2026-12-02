@@ -84,6 +84,10 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     try {
       const raw = this.extractSid(client);
       const session = await this.sessions.authenticate(raw);
+      if (session.passwordExpired) {
+        client.disconnect(true);
+        return;
+      }
       client.data.userId = session.userId;
       client.data.sessionId = session.sessionId;
       client.data.rawToken = raw;
@@ -197,9 +201,16 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
       return;
     }
     client.data.recheckTimer = setInterval(() => {
-      void this.sessions.authenticate(raw, { slideIdle: false }).catch(() => {
-        client.disconnect(true);
-      });
+      void this.sessions
+        .authenticate(raw, { slideIdle: false })
+        .then((session) => {
+          if (session.passwordExpired) {
+            client.disconnect(true);
+          }
+        })
+        .catch(() => {
+          client.disconnect(true);
+        });
     }, PRESENCE_SESSION_RECHECK_MS);
   }
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { passwordComplexitySchema } from "../auth/password-policy.schema";
 import { uploadLimitsSchema } from "../files/upload.schema";
 
 import { SYSTEM_SETTINGS } from "./settings.schema";
@@ -14,6 +15,7 @@ export const publicSettingsSchema = z
     access: SYSTEM_SETTINGS.access.fields
       .pick({ registration: true, projectCreation: true, maxJoinLinkDuration: true })
       .strict(),
+    passwordPolicy: passwordComplexitySchema,
   })
   .strict();
 
