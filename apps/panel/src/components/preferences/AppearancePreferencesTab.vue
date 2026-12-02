@@ -8,8 +8,8 @@ import {
 import { NRadio, NRadioGroup, NSpace } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
+import SettingsFooter from "@/components/preferences/SettingsFooter.vue";
 import SettingsField from "@/components/settings/SettingsField.vue";
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import { usePreferencesSave } from "@/composables/usePreferencesSave";
