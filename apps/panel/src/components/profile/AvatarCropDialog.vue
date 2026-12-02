@@ -227,15 +227,15 @@ function onConfirm(): void {
   width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  background: var(--n-color);
+  background: var(--modal-color);
 }
 
 .avatar-crop-stage :deep(.vue-advanced-cropper__background) {
-  background: var(--n-color);
+  background: var(--modal-color);
 }
 
 .avatar-crop-stage :deep(.vue-advanced-cropper__foreground) {
-  background: var(--n-text-color);
+  background: var(--text-color-2);
   opacity: 0.45;
 }
 
@@ -244,7 +244,7 @@ function onConfirm(): void {
 }
 
 .avatar-crop-stage :deep(.vue-circle-stencil__preview) {
-  outline: 1px solid var(--n-border-color);
+  outline: 1px solid var(--divider-color);
   outline-offset: -1px;
 }
 </style>

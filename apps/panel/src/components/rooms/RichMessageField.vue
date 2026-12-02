@@ -884,7 +884,7 @@ function toggleExpanded(): void {
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   color: inherit;
   background: transparent;
@@ -903,7 +903,7 @@ function toggleExpanded(): void {
 .rich-message-context,
 .rich-message-header {
   min-width: 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-bottom: 1px solid var(--divider-color);
 }
 
 .rich-message-rail {
@@ -971,7 +971,7 @@ function toggleExpanded(): void {
 }
 
 .rich-message-editor :deep(.ProseMirror p.is-editor-empty:first-child::before) {
-  color: color-mix(in srgb, currentColor 45%, transparent);
+  color: var(--text-color-3);
   content: attr(data-placeholder);
   float: left;
   height: 0;
@@ -985,7 +985,7 @@ function toggleExpanded(): void {
   min-width: 0;
   min-height: 28px;
   padding: 2px 8px;
-  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-top: 1px solid var(--divider-color);
 }
 
 .rich-message-formats {
@@ -1062,7 +1062,7 @@ function toggleExpanded(): void {
 .rich-message-editor :deep(.message-mention) {
   padding: 0 0.2em;
   border-radius: 4px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  background: var(--code-color);
   font-weight: 600;
 }
 </style>

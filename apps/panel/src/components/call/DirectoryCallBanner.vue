@@ -67,7 +67,7 @@ function openCall(): void {
 .directory-call {
   flex-shrink: 0;
   padding: 8px;
-  border-top: 1px solid var(--n-border-color);
+  border-top: 1px solid var(--divider-color);
 }
 
 /* A primary tint marks the live call, as it marks the active room above. */

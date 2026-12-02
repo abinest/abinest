@@ -196,7 +196,7 @@ function personLabel(person: MessageAuthor | null): string {
   min-width: 0;
   min-height: 40px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--divider-color);
 }
 
 .room-header-mark,
@@ -230,7 +230,7 @@ function personLabel(person: MessageAuthor | null): string {
 }
 
 .room-header-kind {
-  color: var(--n-text-color);
+  color: var(--text-color-2);
 }
 
 .room-header-stack {
@@ -241,7 +241,7 @@ function personLabel(person: MessageAuthor | null): string {
 
 .room-header-stack-face {
   margin-right: -6px;
-  border: 2px solid var(--n-color);
+  border: 2px solid var(--body-color);
 }
 
 .room-header-stack-face:nth-child(1) {
@@ -259,7 +259,7 @@ function personLabel(person: MessageAuthor | null): string {
 .room-header-stack-overflow {
   z-index: 1;
   margin-right: -6px;
-  border: 2px solid var(--n-color);
+  border: 2px solid var(--body-color);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -319,6 +319,6 @@ function personLabel(person: MessageAuthor | null): string {
 .room-header-meta .room-header-detail::before {
   content: "·";
   margin-right: 10px;
-  color: var(--n-text-color-3);
+  color: var(--text-color-3);
 }
 </style>

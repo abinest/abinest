@@ -204,7 +204,7 @@ function lineClass(width: LineWidth): string {
   min-width: 0;
   min-height: 40px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--divider-color);
 }
 
 .room-pending-header-copy {
@@ -322,7 +322,7 @@ function lineClass(width: LineWidth): string {
 .room-pending-composer {
   flex-shrink: 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -342,7 +342,7 @@ function lineClass(width: LineWidth): string {
   justify-content: space-between;
   min-height: 28px;
   padding: 2px 8px;
-  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-top: 1px solid var(--divider-color);
 }
 
 .room-pending-tool {

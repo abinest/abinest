@@ -17,7 +17,7 @@ Project teammates who open rooms many times a day. Task: find the right project,
 
 THESIS: A dense project outline on one alignment axis. Type and a project monogram carry the three levels; stepped indentation, per-row library buttons, and divider stacks are refused. Not a Slack/Discord costume.
 
-OWN-WORLD: Custom directory rows on the Naive light/dark theme and `v-sans`. Sidebar is a faintly tinted second neutral. 30px rows, 13px text, 6px row radius. Green only for open-room tint and glyph, focus, and unread counts.
+OWN-WORLD: Custom directory rows on the Naive light/dark theme and `v-sans`. 30px rows, 13px text, 6px row radius. Green only for open-room tint and glyph, focus, and unread counts.
 
 STORY: A teammate scans, sees unread (also on collapsed branches), opens a room.
 

@@ -362,7 +362,7 @@ function formatDate(value: string): string {
 
 .notification-row {
   padding: 9px 8px;
-  border-radius: var(--n-border-radius);
+  border-radius: var(--border-radius);
   transition: background-color 140ms ease-out;
 }
 

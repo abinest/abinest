@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PhoneOffIcon, XIcon } from "@lucide/vue";
 import { useTimeoutFn } from "@vueuse/core";
-import { NButton, NCard, NDivider, NIcon, NText, useThemeVars } from "naive-ui";
+import { NButton, NCard, NDivider, NIcon, NText } from "naive-ui";
 import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -24,9 +24,6 @@ const props = withDefaults(
 );
 
 const ENDED_NOTICE_MS = 6_000;
-
-// Naive's overlay elevation; a plain element has no theme CSS variables to read it from.
-const theme = useThemeVars();
 
 const { t } = useI18n();
 const router = useRouter();
@@ -181,7 +178,7 @@ watch(
 
 .call-bar-card {
   border-radius: 10px;
-  box-shadow: v-bind("theme.boxShadow2");
+  box-shadow: var(--box-shadow-2);
   animation: call-bar-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -218,7 +215,7 @@ watch(
   flex-shrink: 0;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  background: var(--hover-color);
 }
 
 .call-bar-ended-copy {

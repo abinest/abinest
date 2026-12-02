@@ -21,8 +21,6 @@ import UserMenuStatus from "@/components/layout/user-menu/UserMenuStatus.vue";
 import UserMenuThemeSwitch from "@/components/layout/user-menu/UserMenuThemeSwitch.vue";
 import { type ThemeMode } from "@/stores/theme.store";
 
-import "@/components/layout/user-menu/user-menu.css";
-
 const props = defineProps<{
   user: PublicUser | null;
   name: string;
@@ -214,6 +212,94 @@ function onLinkClick(event: MouseEvent, navigate: (event: MouseEvent) => unknown
   </div>
 </template>
 
+<style>
+.user-menu-panel {
+  --menu-row-height: 30px;
+  --menu-segment-height: 24px;
+}
+
+.user-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--menu-row-height);
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-color-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.user-menu-row:hover {
+  background: var(--hover-color);
+  color: var(--text-color-2);
+}
+
+.user-menu-row:active {
+  background: var(--pressed-color);
+}
+
+.user-menu-row:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
+}
+
+.user-menu-glyph {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-color-3);
+}
+
+.user-menu-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-spinner {
+  flex-shrink: 0;
+  animation: user-menu-spin 800ms linear infinite;
+}
+
+@keyframes user-menu-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (pointer: coarse) {
+  .user-menu-panel {
+    --menu-row-height: 40px;
+    --menu-segment-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-menu-row {
+    transition: none;
+  }
+
+  .user-menu-spinner {
+    animation-duration: 2s;
+  }
+}
+</style>
+
 <style scoped>
 .user-menu-panel {
   box-sizing: border-box;
@@ -221,10 +307,10 @@ function onLinkClick(event: MouseEvent, navigate: (event: MouseEvent) => unknown
   max-height: calc(100dvh - 72px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: var(--n-border-radius);
-  background: var(--n-color);
+  border-radius: var(--border-radius);
+  background: var(--popover-color);
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--menu-ink) 24%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--text-color-2) 24%, transparent) transparent;
 }
 
 .user-menu-header {
@@ -265,7 +351,7 @@ function onLinkClick(event: MouseEvent, navigate: (event: MouseEvent) => unknown
 
 .user-menu-identity-name {
   min-width: 0;
-  color: var(--menu-ink);
+  color: var(--text-color-2);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
@@ -276,14 +362,14 @@ function onLinkClick(event: MouseEvent, navigate: (event: MouseEvent) => unknown
   margin-inline-start: auto;
   padding: 0 6px;
   border-radius: 4px;
-  background: var(--menu-track);
-  color: var(--menu-ink-soft);
+  background: var(--hover-color);
+  color: var(--text-color-2);
   font-size: 11px;
   line-height: 18px;
 }
 
 .user-menu-identity-email {
-  color: var(--menu-ink-muted);
+  color: var(--text-color-3);
   font-size: 12px;
   line-height: 1.35;
 }
@@ -293,19 +379,19 @@ function onLinkClick(event: MouseEvent, navigate: (event: MouseEvent) => unknown
   flex-direction: column;
   gap: 1px;
   padding: 4px 6px;
-  border-top: 1px solid var(--menu-line);
+  border-top: 1px solid var(--divider-color);
 }
 
 .user-menu-section-label {
   padding: 4px 8px 2px;
-  color: var(--menu-ink-muted);
+  color: var(--text-color-3);
   font-size: 12px;
   line-height: 1.3;
 }
 
 .user-menu-link[aria-current="page"] {
-  background: var(--menu-active);
-  color: var(--menu-ink);
+  background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+  color: var(--text-color-2);
   font-weight: 600;
 }
 
@@ -318,8 +404,8 @@ function onLinkClick(event: MouseEvent, navigate: (event: MouseEvent) => unknown
   position: sticky;
   bottom: 0;
   padding: 6px;
-  border-top: 1px solid var(--menu-line);
-  background: var(--n-color);
+  border-top: 1px solid var(--divider-color);
+  background: var(--popover-color);
 }
 
 .user-menu-footer-actions {

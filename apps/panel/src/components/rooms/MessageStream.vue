@@ -1074,7 +1074,7 @@ function openQuotePermalink(parentId: string): void {
 .message-edit,
 .message-reply {
   flex-shrink: 0;
-  color: var(--n-text-color-3, currentColor);
+  color: var(--text-color-3);
   opacity: 0;
   transition:
     opacity 0.12s ease,

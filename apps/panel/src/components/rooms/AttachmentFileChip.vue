@@ -136,7 +136,7 @@ const showActions = computed(
   max-width: min(20rem, 100%);
   padding: 6px 10px 6px 6px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   color: inherit;
   background: transparent;
@@ -166,7 +166,7 @@ const showActions = computed(
   max-height: 40px;
   border-radius: 8px;
   object-fit: cover;
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  background: var(--hover-color);
 }
 
 .attachment-file-chip-icon {
@@ -178,7 +178,7 @@ const showActions = computed(
   min-width: 40px;
   min-height: 40px;
   border-radius: 8px;
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  background: var(--hover-color);
 }
 
 .attachment-file-chip-copy {

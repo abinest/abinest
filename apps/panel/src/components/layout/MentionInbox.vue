@@ -254,8 +254,8 @@ function formatDate(value: string): string {
   min-width: 15px;
   padding: 0 3px;
   border-radius: 999px;
-  background: #d03050;
-  color: #fff;
+  background: var(--error-color);
+  color: var(--base-color);
   font-size: 10px;
   font-weight: 600;
   line-height: 15px;
@@ -284,6 +284,6 @@ function formatDate(value: string): string {
 }
 
 .mention-row--link:hover {
-  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  background-color: var(--hover-color);
 }
 </style>

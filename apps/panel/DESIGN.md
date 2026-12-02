@@ -13,7 +13,7 @@ colors:
   presence-available: "#18a058"
   presence-away: "#f0a020"
   presence-busy: "#d03050"
-  presence-offline: "#8b8f97"
+  presence-offline: "rgb(118, 124, 130)"
   alert-count: "#d03050"
 typography:
   title:
@@ -69,8 +69,8 @@ Fonts: v-sans (title, room-title, body, meta, directory-row, caption)
 Radius: naive-default 3px, naive-small 2px, message-surface 8px, message-emphasis 10px, directory-row 6px, directory-monogram 5px, directory-key 4px, directory-count 999px, account-control 8px (+1 more in the frontmatter)
 North Star: "The Naive Workbench"
 Rules:
-- The Theme Authority Rule. Use Naive UI's default light and dark theme roles through `NConfigProvider`; do not introduce `themeOverrides`, duplicate palette objects, or a competing custom theme.
-- The Accent Bridge Rule. `--primary-color` may carry the current Naive primary into product-specific accent mixes, but it must not redefine Naive component styling.
+- The Theme Authority Rule. Naive UI's default light and dark themes are the only palette. `NConfigProvider` renders them and `theme.store` mirrors their `common` tokens on `:root`; never copy a value by hand. Do not introduce `themeOverrides`, duplicate palette objects, or a competing custom theme.
+- The Theme Variable Rule. Panel CSS takes theme colors, radii, and shadows from the `:root` theme variables (`--primary-color`, `--divider-color`, `--card-color`), never from component-private `--n-*` variables, and does not mix neutral lines or fills from `currentColor`. It must not redefine Naive component styling.
 - The One System Voice Rule. Stay on Naive UI's system font stack; use the observed title, metadata, and compact directory roles instead of adding a display family or page-specific type scale.
 - (+4 more)
 Elevation:

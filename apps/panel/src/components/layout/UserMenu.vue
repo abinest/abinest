@@ -218,7 +218,6 @@ function onNavigate(): void {
 
 <style scoped>
 .user-menu-trigger {
-  --trigger-ink: var(--dir-ink, currentColor);
   display: flex;
   align-items: center;
   gap: 9px;
@@ -228,10 +227,10 @@ function onNavigate(): void {
   height: 44px;
   margin: 0;
   padding: 0 8px 0 6px;
-  border: 1px solid color-mix(in srgb, var(--trigger-ink) 11%, transparent);
+  border: 1px solid var(--divider-color);
   border-radius: 8px;
-  background: var(--n-color, #fff);
-  color: var(--trigger-ink);
+  background: var(--card-color);
+  color: var(--text-color-2);
   font: inherit;
   text-align: start;
   cursor: pointer;
@@ -242,11 +241,11 @@ function onNavigate(): void {
 
 .user-menu-trigger:hover,
 .user-menu-trigger--open {
-  border-color: color-mix(in srgb, var(--trigger-ink) 24%, transparent);
+  border-color: color-mix(in srgb, var(--text-color-2) 24%, transparent);
 }
 
 .user-menu-trigger--open {
-  background: color-mix(in srgb, var(--trigger-ink) 7%, var(--n-color, #fff));
+  background: color-mix(in srgb, var(--text-color-2) 7%, var(--card-color));
 }
 
 .user-menu-trigger:focus-visible {
@@ -275,7 +274,7 @@ function onNavigate(): void {
 }
 
 .user-menu-trigger-status {
-  color: color-mix(in srgb, var(--trigger-ink) 72%, transparent);
+  color: var(--text-color-3);
   font-size: 11px;
   line-height: 1.3;
 }
@@ -283,7 +282,7 @@ function onNavigate(): void {
 .user-menu-trigger-chevron,
 .user-menu-trigger-spinner {
   flex-shrink: 0;
-  color: color-mix(in srgb, var(--trigger-ink) 64%, transparent);
+  color: var(--text-color-3);
 }
 
 .user-menu-trigger-spinner {

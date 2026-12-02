@@ -158,7 +158,7 @@ async function onMessage(): Promise<void> {
 .person-profile-dialog-actions {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid var(--n-border-color, rgb(224, 224, 230));
+  border-top: 1px solid var(--divider-color);
 }
 
 .person-profile-dialog-cta {

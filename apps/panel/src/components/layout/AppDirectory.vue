@@ -11,8 +11,6 @@ import DirectorySearch from "@/components/layout/DirectorySearch.vue";
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
 import MentionInbox from "@/components/layout/MentionInbox.vue";
 
-import "@/components/layout/directory/directory.css";
-
 const emit = defineEmits<{ navigate: [] }>();
 
 const { t } = useI18n();
@@ -51,12 +49,29 @@ function toggleArchived(): void {
   </div>
 </template>
 
+<style>
+.app-directory,
+.directory-tree {
+  --dir-row-height: 30px;
+  --dir-action-size: 24px;
+  --dir-radius: 6px;
+}
+
+@media (pointer: coarse) {
+  .app-directory,
+  .directory-tree {
+    --dir-row-height: 40px;
+    --dir-action-size: 36px;
+  }
+}
+</style>
+
 <style scoped>
 .app-directory {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--dir-surface);
+  background: var(--card-color);
 }
 
 .app-directory :deep(svg) {
@@ -73,7 +88,7 @@ function toggleArchived(): void {
   flex-direction: column;
   gap: 8px;
   padding: 10px 8px;
-  border-bottom: 1px solid var(--dir-line);
+  border-bottom: 1px solid var(--divider-color);
 }
 
 .app-directory-brand {
@@ -88,7 +103,7 @@ function toggleArchived(): void {
   display: flex;
   flex: 1;
   min-width: 0;
-  color: var(--dir-ink);
+  color: var(--text-color-2);
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -99,6 +114,6 @@ function toggleArchived(): void {
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--dir-ink) 24%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--text-color-2) 24%, transparent) transparent;
 }
 </style>

@@ -48,7 +48,7 @@ const { t } = useI18n();
   gap: 2px;
   padding: 2px;
   border-radius: 8px;
-  background: var(--menu-track);
+  background: var(--hover-color);
 }
 
 .user-menu-theme-choice {
@@ -62,7 +62,7 @@ const { t } = useI18n();
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--menu-ink-muted);
+  color: var(--text-color-3);
   cursor: pointer;
   transition:
     background-color 120ms ease-out,
@@ -70,13 +70,13 @@ const { t } = useI18n();
 }
 
 .user-menu-theme-choice:hover {
-  color: var(--menu-ink);
+  color: var(--text-color-2);
 }
 
 .user-menu-theme-choice[aria-pressed="true"] {
-  background: var(--n-color);
+  background: var(--popover-color);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
-  color: var(--menu-ink);
+  color: var(--text-color-2);
 }
 
 .user-menu-theme-choice[aria-disabled="true"] {
@@ -92,5 +92,10 @@ const { t } = useI18n();
   .user-menu-theme-choice {
     transition: none;
   }
+}
+
+/* Dark popovers are lighter than the track, so the raised segment needs ink instead of surface. */
+[data-theme="dark"] .user-menu-panel .user-menu-theme-choice[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text-color-2) 22%, transparent);
 }
 </style>

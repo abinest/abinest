@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { NFlex, NLayout, NText, useThemeVars } from "naive-ui";
+import { NFlex, NLayout, NText } from "naive-ui";
 
 import AppName from "@/components/layout/AppName.vue";
 import EntryLogo from "@/components/layout/entry/EntryLogo.vue";
 import ThemeToggle from "@/components/layout/ThemeToggle.vue";
-
-const theme = useThemeVars();
 </script>
 
 <template>
@@ -41,7 +39,7 @@ const theme = useThemeVars();
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, v-bind("theme.textColorBase") 3%, v-bind("theme.bodyColor"));
+  background: color-mix(in srgb, var(--text-color-base) 3%, var(--body-color));
 }
 
 .entry-field-logo {
@@ -58,7 +56,7 @@ const theme = useThemeVars();
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-left: 1px solid v-bind("theme.dividerColor");
+  border-left: 1px solid var(--divider-color);
 }
 
 .entry-panel ::selection {

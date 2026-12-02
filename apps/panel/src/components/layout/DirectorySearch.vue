@@ -42,10 +42,10 @@ const modKey = computed(() =>
   min-height: 32px;
   margin: 0;
   padding: 0 5px 0 10px;
-  border: 1px solid var(--dir-line);
+  border: 1px solid var(--divider-color);
   border-radius: var(--dir-radius, 6px);
-  background: var(--n-color, #fff);
-  color: var(--dir-ink-muted);
+  background: var(--modal-color);
+  color: var(--text-color-3);
   font: inherit;
   font-size: 13px;
   text-align: start;
@@ -54,7 +54,7 @@ const modKey = computed(() =>
 }
 
 .directory-search:hover {
-  border-color: color-mix(in srgb, var(--dir-ink) 26%, transparent);
+  border-color: color-mix(in srgb, var(--text-color-2) 26%, transparent);
 }
 
 .directory-search:focus-visible {
@@ -76,7 +76,7 @@ const modKey = computed(() =>
 
 .directory-search-kbd {
   padding: 0 5px;
-  border: 1px solid var(--dir-line);
+  border: 1px solid var(--divider-color);
   border-radius: 4px;
   font-family: inherit;
   font-size: 11px;

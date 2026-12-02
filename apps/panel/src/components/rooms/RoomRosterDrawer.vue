@@ -215,7 +215,7 @@ function confirmRemove(userId: string, leaving: boolean): boolean {
 .room-roster-manage {
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--divider-color);
 }
 
 .room-roster-confirm {
