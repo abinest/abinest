@@ -58,7 +58,7 @@ export function useSettingsSave(draft: SaveableDraft, text: DraftText) {
       );
       draft.reset();
       // Other screens read data that these groups change.
-      if (["general", "calls", "files", "access"].includes(draft.group)) {
+      if (["general", "calls", "files", "access", "security"].includes(draft.group)) {
         await queryClient.invalidateQueries({ queryKey: queryKeys.system.public });
       }
       if (draft.group === "updates") {

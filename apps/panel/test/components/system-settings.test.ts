@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { h } from "vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 
+import { queryKeys } from "@/api/query-keys";
 import { i18n } from "@/plugins/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import SystemSettingsView from "@/views/settings/SystemSettingsView.vue";
@@ -209,7 +210,7 @@ afterEach(() => {
 
 describe("saving a group", () => {
   it("shows the save bar only while a field differs from the stored value", async () => {
-    await open("authentication");
+    await open("security");
     expect(wrapper?.find(".settings-save-bar").exists()).toBe(false);
 
     await type("field-ttl-days", "30");
@@ -220,7 +221,7 @@ describe("saving a group", () => {
   });
 
   it("lists each change with its old and new value", async () => {
-    await open("authentication");
+    await open("security");
 
     await type("field-ttl-days", "30");
     await toggle("field-email-verification");
@@ -233,7 +234,7 @@ describe("saving a group", () => {
   });
 
   it("drops every change with Discard", async () => {
-    await open("authentication");
+    await open("security");
     await type("field-ttl-days", "30");
 
     await find(".settings-discard").trigger("click");
@@ -245,20 +246,20 @@ describe("saving a group", () => {
   });
 
   it("sends only the changed fields and shows what the API returned", async () => {
-    await open("authentication");
+    await open("security");
     api.patchSystemSettings.mockResolvedValue({ sessionTtlDays: 31, sessionIdleHours: 12 });
 
     await type("field-ttl-days", "30");
     await save();
 
-    expect(api.patchSystemSettings.mock.calls).toEqual([["auth", { sessionTtlDays: 30 }]]);
+    expect(api.patchSystemSettings.mock.calls).toEqual([["security", { sessionTtlDays: 30 }]]);
     expect(input("field-ttl-days").element.value).toBe("31");
     expect(saveDisabled()).toBe(true);
     expect(toast.success).toHaveBeenCalledWith("Settings saved.");
   });
 
   it("keeps the input and shows the translated code on a 422", async () => {
-    await open("authentication");
+    await open("security");
     api.patchSystemSettings.mockRejectedValue(problem(ErrorCode.VALIDATION_FAILED, 422));
 
     await type("field-ttl-days", "30");
@@ -276,7 +277,7 @@ describe("saving a group", () => {
     ["a broken cross-field rule", "field-idle-hours", "200", "cannot be longer than the time"],
     ["a cleared number", "field-ttl-days", "", "Enter a whole number from 1 to 365."],
   ])("blocks %s before sending", async (_label, field, value, text) => {
-    await open("authentication");
+    await open("security");
 
     await type(field, value);
     await input(field).trigger("blur");
@@ -1084,8 +1085,8 @@ describe("access tab", () => {
   });
 });
 
-describe("authentication tab", () => {
-  const policyWith = (passwordPolicy: Overrides["passwordPolicy"]) => response({ passwordPolicy });
+describe("password policy section", () => {
+  const policyWith = (security: Overrides["security"]) => response({ security });
   const radios = (group: string) =>
     find(`.${group}`)
       .findAll("input[type='radio']")
@@ -1102,7 +1103,7 @@ describe("authentication tab", () => {
   });
 
   it("shows the defaults with nothing to save", async () => {
-    await open("authentication");
+    await open("security");
 
     expect(input("field-min-length").element.value).toBe("8");
     expect(radios("field-history-mode")).toEqual([false, true]);
@@ -1113,37 +1114,39 @@ describe("authentication tab", () => {
   });
 
   it("sends null when expiry is set to never", async () => {
-    await open("authentication");
-    api.patchSystemSettings.mockResolvedValue(response().settings.passwordPolicy);
+    await open("security");
+    api.patchSystemSettings.mockResolvedValue(response().settings.security);
 
     await choose("field-expiry-mode", 0);
     expect(wrapper?.find(".field-expiry-days").exists()).toBe(false);
     await save();
 
-    expect(api.patchSystemSettings.mock.calls).toEqual([["passwordPolicy", { expiryDays: null }]]);
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["security", { passwordExpiryDays: null }],
+    ]);
   });
 
   it("sends 0 when history is turned off", async () => {
-    await open("authentication");
-    api.patchSystemSettings.mockResolvedValue(response().settings.passwordPolicy);
+    await open("security");
+    api.patchSystemSettings.mockResolvedValue(response().settings.security);
 
     await choose("field-history-mode", 0);
     expect(wrapper?.find(".field-history-count").exists()).toBe(false);
     await save();
 
-    expect(api.patchSystemSettings.mock.calls).toEqual([["passwordPolicy", { historyCount: 0 }]]);
+    expect(api.patchSystemSettings.mock.calls).toEqual([["security", { passwordHistoryCount: 0 }]]);
   });
 
   it("shows never expires and no history when stored that way", async () => {
-    await open("authentication", policyWith({ expiryDays: null, historyCount: 0 }));
+    await open("security", policyWith({ passwordExpiryDays: null, passwordHistoryCount: 0 }));
 
     expect(radios("field-expiry-mode")).toEqual([true, false]);
     expect(radios("field-history-mode")).toEqual([true, false]);
   });
 
   it("sends only the changed class switch", async () => {
-    await open("authentication");
-    api.patchSystemSettings.mockResolvedValue(response().settings.passwordPolicy);
+    await open("security");
+    api.patchSystemSettings.mockResolvedValue(response().settings.security);
 
     const firstClass = find(".field-min-length")
       .element.closest("form")
@@ -1153,12 +1156,12 @@ describe("authentication tab", () => {
     await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
-      ["passwordPolicy", { requireUppercase: true }],
+      ["security", { passwordRequireUppercase: true }],
     ]);
   });
 
   it("blocks a length below the fixed limit", async () => {
-    await open("authentication");
+    await open("security");
 
     await type("field-min-length", "7");
 
@@ -1167,7 +1170,7 @@ describe("authentication tab", () => {
   });
 
   it("states what the settings do not do", async () => {
-    await open("authentication");
+    await open("security");
 
     expect(text()).toContain("Nobody is asked to change a password they already have.");
     expect(text()).toContain("can only change their password until they do");
@@ -1178,16 +1181,16 @@ describe("email verification setting", () => {
   const mailOn = { mail: { enabled: true, host: "smtp.example.com" } };
 
   it("is disabled while mail is off and says mail has to be enabled first", async () => {
-    await open("authentication");
+    await open("security");
 
     expect(switchDisabled("field-email-verification")).toBe(true);
     expect(wrapper?.text()).toContain("Turn on email sending first.");
   });
 
   it("can be turned on once mail is enabled and sends only that field", async () => {
-    await open("authentication", response(mailOn));
+    await open("security", response(mailOn));
     api.patchSystemSettings.mockResolvedValue({
-      ...systemSettingDefaults("auth"),
+      ...systemSettingDefaults("security"),
       emailVerificationRequired: true,
     });
 
@@ -1196,30 +1199,30 @@ describe("email verification setting", () => {
     await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
-      ["auth", { emailVerificationRequired: true }],
+      ["security", { emailVerificationRequired: true }],
     ]);
   });
 
   it("stays on and can be turned off while mail is off, saying it is not applied", async () => {
-    await open("authentication", response({ auth: { emailVerificationRequired: true } }));
+    await open("security", response({ security: { emailVerificationRequired: true } }));
 
     expect(switchDisabled("field-email-verification")).toBe(false);
     expect(wrapper?.text()).toContain("Email sending is off, so nobody is asked for a code.");
 
     api.patchSystemSettings.mockResolvedValue({
-      ...systemSettingDefaults("auth"),
+      ...systemSettingDefaults("security"),
       emailVerificationRequired: false,
     });
     await toggle("field-email-verification");
     await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
-      ["auth", { emailVerificationRequired: false }],
+      ["security", { emailVerificationRequired: false }],
     ]);
   });
 
   it("explains who is asked for a code and what turning it off does", async () => {
-    await open("authentication", response(mailOn));
+    await open("security", response(mailOn));
 
     const text = wrapper?.text() ?? "";
     expect(text).toContain("New people must enter a code we email them");
@@ -1229,9 +1232,9 @@ describe("email verification setting", () => {
   });
 });
 
-describe("authentication tab", () => {
+describe("security tab", () => {
   it("holds the session lifetime, email verification and the password policy together", async () => {
-    await open("authentication");
+    await open("security");
 
     for (const field of [
       "field-ttl-days",
@@ -1251,25 +1254,39 @@ describe("authentication tab", () => {
     expect(wrapper?.find(".field-ttl-days").exists()).toBe(false);
     expect(wrapper?.find(".field-email-verification").exists()).toBe(false);
     const labels = wrapper?.findAll(".n-tabs-tab").map((item) => item.text());
-    expect(labels).toContain("Authentication");
+    expect(labels).toContain("Security");
     expect(labels).not.toContain("Passwords");
+  });
+
+  it("saves each section's changed fields and refreshes the public settings", async () => {
+    const { queryClient } = await open("security");
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    api.patchSystemSettings.mockResolvedValue(response().settings.security);
+
+    await type("field-ttl-days", "30");
+    await type("field-min-length", "12");
+    await save();
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["security", { sessionTtlDays: 30 }],
+      ["security", { passwordMinLength: 12 }],
+    ]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.system.public });
   });
 
   it("is reflected in the URL", async () => {
     const { router } = await open("general");
 
-    await selectTab("Authentication");
+    await selectTab("Security");
 
-    expect(router.currentRoute.value.query.tab).toBe("authentication");
+    expect(router.currentRoute.value.query.tab).toBe("security");
   });
 
   it("is written in Turkish for a Turkish admin", async () => {
     i18n.global.locale.value = "tr";
-    await open("authentication");
+    await open("security");
 
-    expect(wrapper?.findAll(".n-tabs-tab").map((item) => item.text())).toContain(
-      "Kimlik doğrulama",
-    );
+    expect(wrapper?.findAll(".n-tabs-tab").map((item) => item.text())).toContain("Güvenlik");
     i18n.global.locale.value = "en";
   });
 });

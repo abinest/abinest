@@ -21,13 +21,15 @@ tests {
     const body = res.getBody();
     expect(body.settings).to.have.keys([
       "general",
-      "auth",
+      "security",
       "mail",
       "notifications",
       "plugins",
       "updates",
       "calls",
       "diagnostics",
+      "files",
+      "access",
     ]);
     expect(["unset", "set", "unreadable"]).to.include(body.settings.mail.password.state);
     expect(body.settings.plugins.registryToken).to.have.property("state");

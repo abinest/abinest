@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { PASSWORD_HISTORY_MAX, passwordComplexitySchema } from "../auth/password-policy.schema";
+import {
+  PASSWORD_HISTORY_MAX,
+  type PasswordComplexity,
+  passwordComplexitySchema,
+} from "../auth/password-policy.schema";
 import { UPLOAD_DEFAULT_MAX_BYTE_SIZE, uploadLimitsSchema } from "../files/upload.schema";
 import { joinTokenDurationSchema } from "../projects/join-token.schema";
 
@@ -63,15 +67,35 @@ export const SYSTEM_SETTINGS = {
     defaults: { appName: "abinest" },
     secrets: [],
   }),
-  auth: defineGroup({
+  security: defineGroup({
     fields: z
       .object({
         sessionTtlDays: z.number().int().min(1).max(365),
         sessionIdleHours: z.number().int().min(1).max(720),
         emailVerificationRequired: z.boolean(),
+        passwordMinLength: passwordComplexitySchema.shape.minLength,
+        passwordRequireUppercase: passwordComplexitySchema.shape.requireUppercase,
+        passwordRequireLowercase: passwordComplexitySchema.shape.requireLowercase,
+        passwordRequireDigit: passwordComplexitySchema.shape.requireDigit,
+        passwordRequireSymbol: passwordComplexitySchema.shape.requireSymbol,
+        /** 0 turns the history check off. */
+        passwordHistoryCount: z.number().int().min(0).max(PASSWORD_HISTORY_MAX),
+        /** `null` turns expiry off. */
+        passwordExpiryDays: z.number().int().min(1).max(3650).nullable(),
       })
       .strict(),
-    defaults: { sessionTtlDays: 7, sessionIdleHours: 12, emailVerificationRequired: false },
+    defaults: {
+      sessionTtlDays: 7,
+      sessionIdleHours: 12,
+      emailVerificationRequired: false,
+      passwordMinLength: 8,
+      passwordRequireUppercase: false,
+      passwordRequireLowercase: false,
+      passwordRequireDigit: false,
+      passwordRequireSymbol: false,
+      passwordHistoryCount: 5,
+      passwordExpiryDays: 90,
+    },
     secrets: [],
     refine: (value, ctx) => {
       if (value.sessionIdleHours > value.sessionTtlDays * 24) {
@@ -177,24 +201,6 @@ export const SYSTEM_SETTINGS = {
     },
     secrets: [],
   }),
-  passwordPolicy: defineGroup({
-    fields: passwordComplexitySchema.extend({
-      /** 0 turns the history check off. */
-      historyCount: z.number().int().min(0).max(PASSWORD_HISTORY_MAX),
-      /** `null` turns expiry off. */
-      expiryDays: z.number().int().min(1).max(3650).nullable(),
-    }),
-    defaults: {
-      minLength: 8,
-      requireUppercase: false,
-      requireLowercase: false,
-      requireDigit: false,
-      requireSymbol: false,
-      historyCount: 5,
-      expiryDays: 90,
-    },
-    secrets: [],
-  }),
 } as const;
 
 type Registry = typeof SYSTEM_SETTINGS;
@@ -283,7 +289,7 @@ export type SystemSettingsRuntime = z.infer<typeof systemSettingsRuntimeSchema>;
 export const systemSettingsSchema = z
   .object({
     general: resolvedGroupSchema("general"),
-    auth: resolvedGroupSchema("auth"),
+    security: resolvedGroupSchema("security"),
     mail: resolvedGroupSchema("mail"),
     notifications: resolvedGroupSchema("notifications"),
     plugins: resolvedGroupSchema("plugins"),
@@ -292,7 +298,6 @@ export const systemSettingsSchema = z
     diagnostics: resolvedGroupSchema("diagnostics"),
     files: resolvedGroupSchema("files"),
     access: resolvedGroupSchema("access"),
-    passwordPolicy: resolvedGroupSchema("passwordPolicy"),
   })
   .strict();
 
@@ -321,4 +326,17 @@ export function systemSettingSecretFields<G extends SystemSettingGroup>(
   group: G,
 ): readonly SystemSettingSecretField<G>[] {
   return SYSTEM_SETTINGS[group].secrets;
+}
+
+/** The password rules under the names `evaluatePasswordPolicy` and the public settings use. */
+export function securityPasswordComplexity(
+  security: SystemSettingValues<"security">,
+): PasswordComplexity {
+  return {
+    minLength: security.passwordMinLength,
+    requireUppercase: security.passwordRequireUppercase,
+    requireLowercase: security.passwordRequireLowercase,
+    requireDigit: security.passwordRequireDigit,
+    requireSymbol: security.passwordRequireSymbol,
+  };
 }

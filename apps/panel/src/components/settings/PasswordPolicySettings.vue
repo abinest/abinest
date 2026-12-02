@@ -17,66 +17,66 @@ const FIRST_HISTORY_COUNT = 5;
 const FIRST_EXPIRY_DAYS = 90;
 
 const classSwitches = [
-  { field: "requireUppercase", label: "systemSettings.passwords.requireUppercase" },
-  { field: "requireLowercase", label: "systemSettings.passwords.requireLowercase" },
-  { field: "requireDigit", label: "systemSettings.passwords.requireDigit" },
-  { field: "requireSymbol", label: "systemSettings.passwords.requireSymbol" },
+  { field: "passwordRequireUppercase", label: "systemSettings.passwords.requireUppercase" },
+  { field: "passwordRequireLowercase", label: "systemSettings.passwords.requireLowercase" },
+  { field: "passwordRequireDigit", label: "systemSettings.passwords.requireDigit" },
+  { field: "passwordRequireSymbol", label: "systemSettings.passwords.requireSymbol" },
 ] as const;
 
 const { t } = useI18n();
-const policy = useSettingsGroup("passwordPolicy", () => props.settings.passwordPolicy);
+const policy = useSettingsGroup("security", () => props.settings.security);
 const { saving, save } = useSettingsSave(policy, {
   title: "systemSettings.passwords.complexityTitle",
   labels: {
-    minLength: "systemSettings.passwords.minLength",
+    passwordMinLength: "systemSettings.passwords.minLength",
     ...Object.fromEntries(classSwitches.map((item) => [item.field, item.label])),
-    historyCount: "systemSettings.passwords.history",
-    expiryDays: "systemSettings.passwords.expiry",
+    passwordHistoryCount: "systemSettings.passwords.history",
+    passwordExpiryDays: "systemSettings.passwords.expiry",
   },
   format: formatChange,
 });
 
-const historyOn = computed(() => policy.values.value.historyCount !== 0);
+const historyOn = computed(() => policy.values.value.passwordHistoryCount !== 0);
 const historyCount = computed(() => {
-  const count = policy.values.value.historyCount;
+  const count = policy.values.value.passwordHistoryCount;
   return Number.isNaN(count) ? null : count;
 });
 
 function limitHistory(on: boolean): void {
   policy.set(
-    "historyCount",
-    on ? props.settings.passwordPolicy.historyCount || FIRST_HISTORY_COUNT : 0,
+    "passwordHistoryCount",
+    on ? props.settings.security.passwordHistoryCount || FIRST_HISTORY_COUNT : 0,
   );
 }
 
 function setHistoryCount(count: number | null): void {
   // 0 means off here, so a cleared input needs a value the contract rejects.
-  policy.set("historyCount", count ?? Number.NaN);
+  policy.set("passwordHistoryCount", count ?? Number.NaN);
 }
 
-const expiryOn = computed(() => policy.values.value.expiryDays !== null);
+const expiryOn = computed(() => policy.values.value.passwordExpiryDays !== null);
 const expiryDays = computed(() => {
-  const days = policy.values.value.expiryDays;
+  const days = policy.values.value.passwordExpiryDays;
   return days === null || Number.isNaN(days) ? null : days;
 });
 
 function limitExpiry(on: boolean): void {
   policy.set(
-    "expiryDays",
-    on ? (props.settings.passwordPolicy.expiryDays ?? FIRST_EXPIRY_DAYS) : null,
+    "passwordExpiryDays",
+    on ? (props.settings.security.passwordExpiryDays ?? FIRST_EXPIRY_DAYS) : null,
   );
 }
 
 function setExpiryDays(days: number | null): void {
   // `null` means never here, so a cleared input needs a value the contract rejects.
-  policy.set("expiryDays", days ?? Number.NaN);
+  policy.set("passwordExpiryDays", days ?? Number.NaN);
 }
 
 function formatChange(field: string, value: unknown): string | undefined {
-  if (field === "historyCount" && value === 0) {
+  if (field === "passwordHistoryCount" && value === 0) {
     return t("systemSettings.passwords.historyOff");
   }
-  if (field === "expiryDays" && value === null) {
+  if (field === "passwordExpiryDays" && value === null) {
     return t("systemSettings.passwords.expiryNever");
   }
   return undefined;
@@ -93,13 +93,13 @@ function formatChange(field: string, value: unknown): string | undefined {
       <SettingsField
         :label="t('systemSettings.passwords.minLength')"
         rule="minLength"
-        :invalid="policy.invalidFields.value.has('minLength')"
+        :invalid="policy.invalidFields.value.has('passwordMinLength')"
       >
         <NInputNumber
           class="field-min-length"
           placeholder=""
-          :value="policy.values.value.minLength"
-          @update:value="policy.set('minLength', $event)"
+          :value="policy.values.value.passwordMinLength"
+          @update:value="policy.set('passwordMinLength', $event)"
         />
       </SettingsField>
       <SettingsSwitch
@@ -136,7 +136,7 @@ function formatChange(field: string, value: unknown): string | undefined {
         v-if="historyOn"
         :label="t('systemSettings.passwords.historyCount')"
         rule="historyCount"
-        :invalid="policy.invalidFields.value.has('historyCount')"
+        :invalid="policy.invalidFields.value.has('passwordHistoryCount')"
       >
         <NInputNumber
           class="field-history-count"
@@ -172,7 +172,7 @@ function formatChange(field: string, value: unknown): string | undefined {
         v-if="expiryOn"
         :label="t('systemSettings.passwords.expiryDays')"
         rule="expiryDays"
-        :invalid="policy.invalidFields.value.has('expiryDays')"
+        :invalid="policy.invalidFields.value.has('passwordExpiryDays')"
       >
         <NInputNumber
           class="field-expiry-days"

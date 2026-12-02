@@ -54,7 +54,7 @@ const MAIL_DEPENDENT_SWITCHES: Partial<
   Record<SystemSettingGroup, { field: string; label: string }>
 > = {
   notifications: { field: "emailEnabled", label: "Notification email" },
-  auth: { field: "emailVerificationRequired", label: "Email verification" },
+  security: { field: "emailVerificationRequired", label: "Email verification" },
 };
 
 @Injectable()

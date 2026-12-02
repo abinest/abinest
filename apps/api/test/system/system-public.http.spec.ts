@@ -202,11 +202,11 @@ describe("public settings HTTP", () => {
   });
 
   it("reflects changed password rules and keeps history and expiry private", async () => {
-    await patch("passwordPolicy", {
-      minLength: 12,
-      requireSymbol: true,
-      historyCount: 9,
-      expiryDays: 30,
+    await patch("security", {
+      passwordMinLength: 12,
+      passwordRequireSymbol: true,
+      passwordHistoryCount: 9,
+      passwordExpiryDays: 30,
     });
     sessions.authenticate.mockResolvedValue(null);
 
@@ -216,14 +216,14 @@ describe("public settings HTTP", () => {
       ...DEFAULT_PUBLIC,
       passwordPolicy: { ...DEFAULT_PUBLIC.passwordPolicy, minLength: 12, requireSymbol: true },
     });
-    expect(res.text).not.toContain("historyCount");
-    expect(res.text).not.toContain("expiryDays");
+    expect(res.text).not.toContain("HistoryCount");
+    expect(res.text).not.toContain("ExpiryDays");
 
-    await patch("passwordPolicy", {
-      minLength: 8,
-      requireSymbol: false,
-      historyCount: 5,
-      expiryDays: 90,
+    await patch("security", {
+      passwordMinLength: 8,
+      passwordRequireSymbol: false,
+      passwordHistoryCount: 5,
+      passwordExpiryDays: 90,
     });
   });
 

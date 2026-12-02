@@ -1,4 +1,4 @@
-import { type AuthUser, ErrorCode } from "@abinest/contracts";
+import { type AuthUser, ErrorCode, systemSettingDefaults } from "@abinest/contracts";
 import { type EventEmitter2 } from "@nestjs/event-emitter";
 import { ZodValidationException } from "nestjs-zod";
 
@@ -77,11 +77,7 @@ describe("SystemSettingsService", () => {
     const { service } = await loaded({});
     const body = service.read("1.2.3");
 
-    expect(body.settings.auth).toEqual({
-      sessionTtlDays: 7,
-      sessionIdleHours: 12,
-      emailVerificationRequired: false,
-    });
+    expect(body.settings.security).toEqual(systemSettingDefaults("security"));
     expect(body.settings.mail.password).toEqual({ state: "unset" });
     expect(body.settings.plugins.registryToken).toEqual({ state: "unset" });
     expect(body.secretsWritable).toBe(false);
@@ -149,41 +145,63 @@ describe("SystemSettingsService", () => {
   });
 
   it("falls back to defaults for a corrupt row", async () => {
-    const { service } = await loaded({ rows: [{ key: "auth", value: { sessionTtlDays: "abc" } }] });
+    const { service } = await loaded({
+      rows: [{ key: "security", value: { sessionTtlDays: "abc" } }],
+    });
 
-    expect(service.get("auth")).toEqual({
+    expect(service.get("security")).toEqual({
       sessionTtlDays: 7,
       sessionIdleHours: 12,
       emailVerificationRequired: false,
+      passwordMinLength: 8,
+      passwordRequireUppercase: false,
+      passwordRequireLowercase: false,
+      passwordRequireDigit: false,
+      passwordRequireSymbol: false,
+      passwordHistoryCount: 5,
+      passwordExpiryDays: 90,
     });
+  });
+
+  it("ignores rows stored under the old group keys", async () => {
+    const { service, upsert } = await loaded({
+      rows: [
+        { key: "auth", value: { sessionTtlDays: 30 } },
+        { key: "passwordPolicy", value: { minLength: 20 } },
+      ],
+    });
+
+    expect(service.get("security")).toMatchObject({ sessionTtlDays: 7, passwordMinLength: 8 });
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it("merges a partial patch over stored values and records the caller", async () => {
     const { service, upsert, emit } = await loaded({
-      rows: [{ key: "auth", value: { sessionTtlDays: 14, sessionIdleHours: 12 } }],
+      rows: [{ key: "security", value: { sessionTtlDays: 14, sessionIdleHours: 12 } }],
     });
 
-    const result = await service.patch("auth", { sessionIdleHours: 8 }, admin);
+    const result = await service.patch("security", { sessionIdleHours: 8 }, admin);
 
-    expect(result).toEqual({
+    const merged = {
+      ...systemSettingDefaults("security"),
       sessionTtlDays: 14,
       sessionIdleHours: 8,
-      emailVerificationRequired: false,
-    });
-    expect(service.get("auth").sessionIdleHours).toBe(8);
+    };
+    expect(result).toEqual(merged);
+    expect(service.get("security").sessionIdleHours).toBe(8);
     expect(upsert).toHaveBeenCalledWith({
-      where: { key: "auth" },
+      where: { key: "security" },
       create: {
-        key: "auth",
-        value: { sessionTtlDays: 14, sessionIdleHours: 8, emailVerificationRequired: false },
+        key: "security",
+        value: merged,
         updatedById: "admin-1",
       },
       update: {
-        value: { sessionTtlDays: 14, sessionIdleHours: 8, emailVerificationRequired: false },
+        value: merged,
         updatedById: "admin-1",
       },
     });
-    expect(emit).toHaveBeenCalledWith(SYSTEM_SETTINGS_CHANGED_EVENT, { group: "auth" });
+    expect(emit).toHaveBeenCalledWith(SYSTEM_SETTINGS_CHANGED_EVENT, { group: "security" });
   });
 
   it("rejects an unknown group with 404", async () => {
@@ -196,7 +214,7 @@ describe("SystemSettingsService", () => {
   it.each([
     ["an empty body", "general", {}],
     ["an unknown field", "updates", { interval: 5 }],
-    ["idle longer than the TTL", "auth", { sessionTtlDays: 1, sessionIdleHours: 48 }],
+    ["idle longer than the TTL", "security", { sessionTtlDays: 1, sessionIdleHours: 48 }],
     ["mail enabled without a host", "mail", { enabled: true }],
     ["an invalid registry repo", "plugins", { registryRepo: "not-a-repo" }],
     ["the silent log level", "diagnostics", { logLevel: "silent" }],
@@ -301,7 +319,7 @@ describe("SystemSettingsService", () => {
     const { service, upsert } = await loaded({});
 
     const error = await expectAppError(
-      service.patch("auth", { emailVerificationRequired: true }, admin),
+      service.patch("security", { emailVerificationRequired: true }, admin),
       ErrorCode.VALIDATION_FAILED,
       422,
     );
@@ -315,7 +333,7 @@ describe("SystemSettingsService", () => {
     });
 
     await expect(
-      service.patch("auth", { emailVerificationRequired: true }, admin),
+      service.patch("security", { emailVerificationRequired: true }, admin),
     ).resolves.toMatchObject({ emailVerificationRequired: true });
   });
 
@@ -323,21 +341,21 @@ describe("SystemSettingsService", () => {
     const { service } = await loaded({
       rows: [
         { key: "mail", value: { enabled: true, host: "smtp.example.com" } },
-        { key: "auth", value: { emailVerificationRequired: true } },
+        { key: "security", value: { emailVerificationRequired: true } },
       ],
     });
 
     await service.patch("mail", { enabled: false }, admin);
 
-    expect(service.get("auth").emailVerificationRequired).toBe(true);
+    expect(service.get("security").emailVerificationRequired).toBe(true);
   });
 
-  it("does not recheck mail when an unrelated auth field is patched", async () => {
+  it("does not recheck mail when an unrelated security field is patched", async () => {
     const { service } = await loaded({
-      rows: [{ key: "auth", value: { emailVerificationRequired: true } }],
+      rows: [{ key: "security", value: { emailVerificationRequired: true } }],
     });
 
-    await expect(service.patch("auth", { sessionIdleHours: 8 }, admin)).resolves.toMatchObject({
+    await expect(service.patch("security", { sessionIdleHours: 8 }, admin)).resolves.toMatchObject({
       sessionIdleHours: 8,
       emailVerificationRequired: true,
     });

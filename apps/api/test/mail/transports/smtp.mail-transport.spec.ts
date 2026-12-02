@@ -92,7 +92,7 @@ describe("SmtpMailTransport", () => {
     const { transport, close } = setup();
     await transport.send(message);
 
-    transport.onSettingsChanged({ group: "auth" });
+    transport.onSettingsChanged({ group: "security" });
     await transport.send(message);
 
     expect(close).not.toHaveBeenCalled();

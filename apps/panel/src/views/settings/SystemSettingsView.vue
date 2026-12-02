@@ -10,12 +10,12 @@ import { systemApi } from "@/api/system.api";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import AboutSettingsTab from "@/components/settings/AboutSettingsTab.vue";
 import AccessSettingsTab from "@/components/settings/AccessSettingsTab.vue";
-import AuthenticationSettingsTab from "@/components/settings/AuthenticationSettingsTab.vue";
 import EmailSettingsTab from "@/components/settings/EmailSettingsTab.vue";
 import FilesSettingsTab from "@/components/settings/FilesSettingsTab.vue";
 import GeneralSettingsTab from "@/components/settings/GeneralSettingsTab.vue";
 import NotificationsSettingsTab from "@/components/settings/NotificationsSettingsTab.vue";
 import PluginsSettingsTab from "@/components/settings/PluginsSettingsTab.vue";
+import SecuritySettingsTab from "@/components/settings/SecuritySettingsTab.vue";
 import SettingsSaveBar from "@/components/settings/SettingsSaveBar.vue";
 import UnsavedSettingsGuard from "@/components/settings/UnsavedSettingsGuard.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
@@ -24,7 +24,7 @@ import { provideSettingsSaveBar } from "@/composables/useSettingsSaveBar";
 const TABS = [
   "general",
   "access",
-  "authentication",
+  "security",
   "email",
   "notifications",
   "files",
@@ -83,12 +83,12 @@ function selectTab(name: string): void {
         <AccessSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
-        key="authentication"
-        name="authentication"
-        :tab="t('systemSettings.tabs.authentication')"
+        key="security"
+        name="security"
+        :tab="t('systemSettings.tabs.security')"
         display-directive="show:lazy"
       >
-        <AuthenticationSettingsTab :settings="settingsQuery.data.value.settings" />
+        <SecuritySettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
         key="email"

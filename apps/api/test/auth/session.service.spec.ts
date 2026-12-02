@@ -29,13 +29,21 @@ function firstCallData<T>(mock: jest.Mock): T {
 }
 
 function createSettingsMock() {
-  const auth = { sessionTtlDays: 7, sessionIdleHours: 12, emailVerificationRequired: false };
-  const passwordPolicy: { expiryDays: number | null } = { expiryDays: 90 };
+  const security: {
+    sessionTtlDays: number;
+    sessionIdleHours: number;
+    emailVerificationRequired: boolean;
+    passwordExpiryDays: number | null;
+  } = {
+    sessionTtlDays: 7,
+    sessionIdleHours: 12,
+    emailVerificationRequired: false,
+    passwordExpiryDays: 90,
+  };
   const mail = { enabled: false };
-  const groups: Record<string, unknown> = { auth, passwordPolicy, mail };
+  const groups: Record<string, unknown> = { security, mail };
   return {
-    auth,
-    passwordPolicy,
+    security,
     mail,
     get: jest.fn((group: string) => groups[group]),
   };
@@ -48,17 +56,17 @@ describe("SessionService", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    settings.auth.sessionTtlDays = 7;
-    settings.auth.sessionIdleHours = 12;
-    settings.passwordPolicy.expiryDays = 90;
-    settings.auth.emailVerificationRequired = false;
+    settings.security.sessionTtlDays = 7;
+    settings.security.sessionIdleHours = 12;
+    settings.security.passwordExpiryDays = 90;
+    settings.security.emailVerificationRequired = false;
     settings.mail.enabled = false;
   });
 
   it("applies a changed TTL to the next session without a restart", async () => {
     prisma.session.create.mockResolvedValue({ id: "sess-2" });
-    settings.auth.sessionTtlDays = 30;
-    settings.auth.sessionIdleHours = 2;
+    settings.security.sessionTtlDays = 30;
+    settings.security.sessionIdleHours = 2;
     const before = Date.now();
 
     await service.create("user-1", {});
@@ -134,8 +142,8 @@ describe("SessionService", () => {
       user: { id: "user-1", email: "a@b.com", role: "USER", passwordChangedAt: new Date() },
     });
     prisma.session.update.mockResolvedValue({});
-    settings.auth.sessionTtlDays = 1;
-    settings.auth.sessionIdleHours = 4;
+    settings.security.sessionTtlDays = 1;
+    settings.security.sessionIdleHours = 4;
 
     await service.authenticate("raw-token");
 
@@ -174,7 +182,7 @@ describe("SessionService", () => {
       };
     }
 
-    it("reports a password older than expiryDays as expired and keeps the session valid", async () => {
+    it("reports a password older than passwordExpiryDays as expired and keeps the session valid", async () => {
       prisma.session.findUnique.mockResolvedValue(sessionOf(new Date(Date.now() - 91 * DAY)));
       prisma.session.update.mockResolvedValue({});
 
@@ -191,8 +199,8 @@ describe("SessionService", () => {
       expect((await service.authenticate("raw")).passwordExpired).toBe(false);
     });
 
-    it("never expires when expiryDays is null", async () => {
-      settings.passwordPolicy.expiryDays = null;
+    it("never expires when passwordExpiryDays is null", async () => {
+      settings.security.passwordExpiryDays = null;
       prisma.session.findUnique.mockResolvedValue(sessionOf(new Date(Date.now() - 4000 * DAY)));
       prisma.session.update.mockResolvedValue({});
 
@@ -204,7 +212,7 @@ describe("SessionService", () => {
       prisma.session.update.mockResolvedValue({});
       expect((await service.authenticate("raw")).passwordExpired).toBe(false);
 
-      settings.passwordPolicy.expiryDays = 30;
+      settings.security.passwordExpiryDays = 30;
 
       expect((await service.authenticate("raw")).passwordExpired).toBe(true);
     });
@@ -241,7 +249,7 @@ describe("SessionService", () => {
     });
 
     it("is pending for an unverified user while the setting and mail are on", async () => {
-      settings.auth.emailVerificationRequired = true;
+      settings.security.emailVerificationRequired = true;
       settings.mail.enabled = true;
       prisma.session.findUnique.mockResolvedValue(sessionOf(false));
 
@@ -256,7 +264,7 @@ describe("SessionService", () => {
       ["mail is off", true, false, false],
       ["the user is verified", true, true, true],
     ])("is not pending when %s", async (_name, required, mailOn, verified) => {
-      settings.auth.emailVerificationRequired = required;
+      settings.security.emailVerificationRequired = required;
       settings.mail.enabled = mailOn;
       prisma.session.findUnique.mockResolvedValue(sessionOf(verified));
 
@@ -267,14 +275,14 @@ describe("SessionService", () => {
       prisma.session.findUnique.mockResolvedValue(sessionOf(false));
       expect((await service.authenticate("raw")).emailVerificationPending).toBe(false);
 
-      settings.auth.emailVerificationRequired = true;
+      settings.security.emailVerificationRequired = true;
       settings.mail.enabled = true;
 
       expect((await service.authenticate("raw")).emailVerificationPending).toBe(true);
     });
 
     it("reports pending on a re-check that does not slide idle", async () => {
-      settings.auth.emailVerificationRequired = true;
+      settings.security.emailVerificationRequired = true;
       settings.mail.enabled = true;
       prisma.session.findUnique.mockResolvedValue(sessionOf(false));
 

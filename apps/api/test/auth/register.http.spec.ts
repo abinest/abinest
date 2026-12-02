@@ -184,9 +184,11 @@ describe("registration HTTP", () => {
       await send("patch", "/system/settings/mail", { enabled: true, host: "smtp.test" }).expect(
         200,
       );
-      await send("patch", "/system/settings/auth", { emailVerificationRequired: true }).expect(200);
+      await send("patch", "/system/settings/security", { emailVerificationRequired: true }).expect(
+        200,
+      );
     } else {
-      await send("patch", "/system/settings/auth", { emailVerificationRequired: false }).expect(
+      await send("patch", "/system/settings/security", { emailVerificationRequired: false }).expect(
         200,
       );
       await send("patch", "/system/settings/mail", { enabled: false }).expect(200);
