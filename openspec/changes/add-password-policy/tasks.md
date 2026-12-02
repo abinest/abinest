@@ -37,8 +37,8 @@
 
 ## 7. Release and docs
 
-- [ ] 7.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` that describes the policy group, the new endpoints behaviour and error codes, the migration, and states that with the default `expiryDays` of 90 every existing user must change their password on the same day, 90 days after the upgrade; verify `pnpm changeset status` lists the three packages
-- [ ] 7.2 Update `abinest/docs` (or list the pages in the pull request when that repository is not available): the settings reference for `passwordPolicy`, the self-hosting upgrade notes for the 90 day default expiry and how to turn it off, and the error codes page; verify each page is named in the pull request description
+- [x] 7.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` that describes the policy group, the new endpoints behaviour and error codes, the migration, and states that with the default `expiryDays` of 90 every existing user must change their password on the same day, 90 days after the upgrade; verify `pnpm changeset status` lists the three packages
+- [x] 7.2 Update `abinest/docs` (or list the pages in the pull request when that repository is not available): the settings reference for `passwordPolicy`, the self-hosting upgrade notes for the 90 day default expiry and how to turn it off, and the error codes page; verify each page is named in the pull request description
 
 ## 8. Pull request
 
