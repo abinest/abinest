@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type SystemSettings } from "@abinest/contracts";
 import { useMutation } from "@tanstack/vue-query";
-import { NButton, NInput, NInputNumber, NText, useMessage } from "naive-ui";
+import { NButton, NFlex, NInput, NInputNumber, NText, useMessage } from "naive-ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -9,7 +9,6 @@ import { systemApi } from "@/api/system.api";
 import SecretField from "@/components/settings/SecretField.vue";
 import SettingsField from "@/components/settings/SettingsField.vue";
 import SettingsFieldRow from "@/components/settings/SettingsFieldRow.vue";
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import SettingsSwitch from "@/components/settings/SettingsSwitch.vue";
@@ -26,7 +25,18 @@ const auth = useAuthStore();
 const { messageFor } = useErrorMessage();
 
 const mail = useSettingsGroup("mail", () => props.settings.mail);
-const { dirty, invalid, saving, error, save } = useSettingsSave(mail);
+const { dirty, saving, save } = useSettingsSave(mail, {
+  title: "systemSettings.tabs.email",
+  labels: {
+    host: "systemSettings.email.host",
+    port: "systemSettings.email.port",
+    secure: "systemSettings.email.secure",
+    user: "systemSettings.email.user",
+    password: "systemSettings.email.password",
+    enabled: "systemSettings.email.enabled",
+    from: "systemSettings.email.from",
+  },
+});
 
 const testError = ref<string | null>(null);
 const test = useMutation({
@@ -153,14 +163,9 @@ function sendTest(): void {
       </SettingsField>
 
       <template #footer>
-        <SettingsFooter
-          :dirty="dirty"
-          :invalid="invalid"
-          :saving="saving"
-          :error="error"
-          :note="footerNote"
-        >
-          <template #actions>
+        <NFlex align="center" justify="space-between" :size="12">
+          <NText class="settings-footer-note" depth="3">{{ footerNote }}</NText>
+          <NFlex class="settings-footer-actions" align="center" justify="end" :size="8">
             <NText v-if="testError" class="settings-test-error" type="error">{{ testError }}</NText>
             <NButton
               class="settings-test-mail"
@@ -170,9 +175,20 @@ function sendTest(): void {
             >
               {{ t("systemSettings.email.sendTest") }}
             </NButton>
-          </template>
-        </SettingsFooter>
+          </NFlex>
+        </NFlex>
       </template>
     </SettingsSection>
   </SettingsForm>
 </template>
+
+<style scoped>
+.settings-footer-note {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.settings-footer-actions {
+  margin-left: auto;
+}
+</style>

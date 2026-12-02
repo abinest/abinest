@@ -13,7 +13,6 @@ import { useI18n } from "vue-i18n";
 
 import ExtensionListEditor from "@/components/settings/ExtensionListEditor.vue";
 import SettingsField from "@/components/settings/SettingsField.vue";
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import { useSettingsGroup } from "@/composables/useSettingsGroup";
@@ -23,7 +22,16 @@ const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
 const access = useSettingsGroup("access", () => props.settings.access);
-const { dirty, invalid, saving, error, save } = useSettingsSave(access);
+const { saving, save } = useSettingsSave(access, {
+  title: "systemSettings.tabs.access",
+  labels: {
+    registration: "systemSettings.access.registration",
+    allowedEmailDomains: "systemSettings.access.domains",
+    projectCreation: "systemSettings.access.projectCreation",
+    maxJoinLinkDuration: "systemSettings.access.maxDuration",
+  },
+  format: formatChange,
+});
 
 const registrationLabels = {
   open: "systemSettings.access.registrationOpen",
@@ -69,6 +77,19 @@ function limitDomains(limited: boolean): void {
     return;
   }
   access.set("allowedEmailDomains", lastList ?? props.settings.access.allowedEmailDomains ?? []);
+}
+
+function formatChange(field: string, value: unknown): string | undefined {
+  if (field === "allowedEmailDomains") {
+    return value === null ? t("systemSettings.access.domainsAll") : undefined;
+  }
+  const options: Record<string, Record<string, string>> = {
+    registration: registrationLabels,
+    projectCreation: projectCreationLabels,
+    maxJoinLinkDuration: durationLabels,
+  };
+  const key = options[field]?.[String(value)];
+  return key === undefined ? undefined : t(key);
 }
 </script>
 
@@ -170,15 +191,6 @@ function limitDomains(limited: boolean): void {
           @update:value="access.set('maxJoinLinkDuration', $event)"
         />
       </SettingsField>
-      <template #footer>
-        <SettingsFooter
-          :dirty="dirty"
-          :invalid="invalid"
-          :saving="saving"
-          :error="error"
-          :note="t('systemSettings.access.saveNote')"
-        />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>

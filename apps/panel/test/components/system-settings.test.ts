@@ -14,7 +14,8 @@ import { AxiosError, type AxiosResponse } from "axios";
 import { NSelect } from "naive-ui";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createMemoryHistory, createRouter } from "vue-router";
+import { h } from "vue";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 
 import { i18n } from "@/plugins/i18n";
 import { useAuthStore } from "@/stores/auth.store";
@@ -101,7 +102,10 @@ async function open(tab: string, data: SystemSettingsResponse = response()) {
   api.getSystemSettings.mockResolvedValue(data);
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: "/settings", name: "settings", component: SystemSettingsView }],
+    routes: [
+      { path: "/settings", name: "settings", component: SystemSettingsView },
+      { path: "/elsewhere", name: "elsewhere", component: { render: () => h("p") } },
+    ],
   });
   await router.push({ path: "/settings", query: { tab } });
   const pinia = createPinia();
@@ -109,10 +113,13 @@ async function open(tab: string, data: SystemSettingsResponse = response()) {
   // Test double: the email tab reads only the address.
   useAuthStore().setUser({ id: "u1", email: "ada@example.com", role: "ADMIN" } as never);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const mounted = mount(SystemSettingsView, {
-    global: { plugins: [i18n, pinia, router, [VueQueryPlugin, { queryClient }]] },
-    attachTo: document.body,
-  });
+  const mounted = mount(
+    { render: () => h(RouterView) },
+    {
+      global: { plugins: [i18n, pinia, router, [VueQueryPlugin, { queryClient }]] },
+      attachTo: document.body,
+    },
+  );
   wrapper = mounted;
   await settle();
   return { wrapper: mounted, router, queryClient };
@@ -154,30 +161,30 @@ const isDisabled = (selector: string) => find(selector).attributes("disabled") !
 const switchControl = (field: string) => find(`.${field} .n-switch`);
 const switchDisabled = (field: string) => switchControl(field).classes("n-switch--disabled");
 
-function visible(selector: string): DOMWrapper<Element> {
-  const found = wrapper?.findAll(selector).find((item) => item.isVisible());
+/** The save bar is only rendered while something is unsaved. */
+const saveDisabled = () => {
+  const button = wrapper?.find(".settings-save-all");
+  return !button?.exists() || button.attributes("disabled") !== undefined;
+};
+
+async function save(): Promise<void> {
+  await find(".settings-save-all").trigger("click");
+  await settle();
+}
+
+const changeRows = async () => {
+  await find(".settings-save-bar .n-collapse-item__header-main").trigger("click");
+  return wrapper?.findAll(".settings-change").map((row) => row.text().replace(/\s+/g, " ")) ?? [];
+};
+
+async function answer(button: "Keep editing" | "Discard changes"): Promise<void> {
+  const found = [...document.body.querySelectorAll(".n-dialog button")].find(
+    (item) => item.textContent.trim() === button,
+  );
   if (!found) {
-    throw new Error(`no visible ${selector}`);
+    throw new Error(`no ${button} button`);
   }
-  return found;
-}
-
-/** The Save of the group that owns `field`, or the first one shown. */
-function saveButton(field?: string): DOMWrapper<Element> {
-  if (!field) {
-    return visible(".settings-save");
-  }
-  const button = find(`.${field}`).element.closest("form")?.querySelector(".settings-save");
-  if (!button) {
-    throw new Error(`no Save for ${field}`);
-  }
-  return new DOMWrapper(button);
-}
-
-const saveDisabled = (field?: string) => saveButton(field).attributes("disabled") !== undefined;
-
-async function save(field?: string): Promise<void> {
-  await saveButton(field).trigger("click");
+  await new DOMWrapper(found).trigger("click");
   await settle();
 }
 
@@ -201,15 +208,40 @@ afterEach(() => {
 });
 
 describe("saving a group", () => {
-  it("keeps Save disabled until a field changes, and again when the change is reverted", async () => {
+  it("shows the save bar only while a field differs from the stored value", async () => {
     await open("authentication");
-    expect(saveDisabled("field-ttl-days")).toBe(true);
+    expect(wrapper?.find(".settings-save-bar").exists()).toBe(false);
 
     await type("field-ttl-days", "30");
-    expect(saveDisabled("field-ttl-days")).toBe(false);
+    expect(saveDisabled()).toBe(false);
 
     await type("field-ttl-days", "7");
-    expect(saveDisabled("field-ttl-days")).toBe(true);
+    expect(wrapper?.find(".settings-save-bar").exists()).toBe(false);
+  });
+
+  it("lists each change with its old and new value", async () => {
+    await open("authentication");
+
+    await type("field-ttl-days", "30");
+    await toggle("field-email-verification");
+    await type("field-min-length", "12");
+
+    expect(await changeRows()).toEqual(
+      expect.arrayContaining([expect.stringMatching(/7\s*→\s*30/)]),
+    );
+    expect(wrapper?.findAll(".settings-change")).toHaveLength(2);
+  });
+
+  it("drops every change with Discard", async () => {
+    await open("authentication");
+    await type("field-ttl-days", "30");
+
+    await find(".settings-discard").trigger("click");
+    await settle();
+
+    expect(input("field-ttl-days").element.value).toBe("7");
+    expect(wrapper?.find(".settings-save-bar").exists()).toBe(false);
+    expect(api.patchSystemSettings).not.toHaveBeenCalled();
   });
 
   it("sends only the changed fields and shows what the API returned", async () => {
@@ -217,11 +249,11 @@ describe("saving a group", () => {
     api.patchSystemSettings.mockResolvedValue({ sessionTtlDays: 31, sessionIdleHours: 12 });
 
     await type("field-ttl-days", "30");
-    await save("field-ttl-days");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["auth", { sessionTtlDays: 30 }]]);
     expect(input("field-ttl-days").element.value).toBe("31");
-    expect(saveDisabled("field-ttl-days")).toBe(true);
+    expect(saveDisabled()).toBe(true);
     expect(toast.success).toHaveBeenCalledWith("Settings saved.");
   });
 
@@ -230,10 +262,10 @@ describe("saving a group", () => {
     api.patchSystemSettings.mockRejectedValue(problem(ErrorCode.VALIDATION_FAILED, 422));
 
     await type("field-ttl-days", "30");
-    await save("field-ttl-days");
+    await save();
 
     expect(input("field-ttl-days").element.value).toBe("30");
-    expect(saveDisabled("field-ttl-days")).toBe(false);
+    expect(saveDisabled()).toBe(false);
     expect(wrapper?.text()).toContain("Please check the highlighted fields.");
     expect(wrapper?.text()).not.toContain("raw server detail");
     expect(toast.success).not.toHaveBeenCalled();
@@ -251,45 +283,46 @@ describe("saving a group", () => {
     await settle();
 
     expect(wrapper?.text()).toContain(text);
-    expect(saveDisabled("field-ttl-days")).toBe(true);
+    expect(saveDisabled()).toBe(true);
     expect(api.patchSystemSettings).not.toHaveBeenCalled();
   });
 
-  it("saves the email and notification tabs separately", async () => {
-    await open("email", response({ mail: { enabled: true, host: "smtp.example.com" } }));
-    api.patchSystemSettings.mockResolvedValue({ emailEnabled: true });
-    await type("field-mail-host", "unsaved.example.com");
+  it("stays on a changed tab until the admin answers, and keeps the input", async () => {
+    const { router } = await open("general");
+    await type("field-app-name", "Acme");
 
-    await selectTab("Notifications");
-    await toggle("field-notification-email");
-    await save();
+    await selectTab("Files");
+    expect(router.currentRoute.value.query.tab).toBe("general");
 
-    expect(api.patchSystemSettings.mock.calls).toEqual([["notifications", { emailEnabled: true }]]);
-    expect(input("field-mail-host").element.value).toBe("unsaved.example.com");
+    await answer("Keep editing");
+    expect(router.currentRoute.value.query.tab).toBe("general");
+    expect(input("field-app-name").element.value).toBe("Acme");
   });
 
-  it("keeps the tab in the URL and unsaved input in every editable tab", async () => {
-    const { router } = await open("general", response({ mail: { enabled: true, host: "a" } }));
-    const edits = [
-      ["General", "field-app-name", "Acme"],
-      ["Authentication", "field-ttl-days", "30"],
-      ["Email", "field-mail-host", "smtp.example.com"],
-      ["Plugins", "field-registry-repo", "acme/registry"],
-    ] as const;
+  it("switches tabs after Discard changes and forgets the input", async () => {
+    const { router } = await open("general");
+    const stored = input("field-app-name").element.value;
+    await type("field-app-name", "Acme");
 
-    for (const [label, field, value] of edits) {
-      await selectTab(label);
-      await type(field, value);
-    }
-    for (const label of ["Notifications", "About"]) {
-      await selectTab(label);
-    }
-    for (const [label, field, value] of edits) {
-      await selectTab(label);
-      expect(input(field).element.value).toBe(value);
-    }
+    await selectTab("Files");
+    await answer("Discard changes");
 
-    expect(router.currentRoute.value.query.tab).toBe("plugins");
+    expect(router.currentRoute.value.query.tab).toBe("files");
+    expect(wrapper?.find(".settings-save-bar").exists()).toBe(false);
+    await selectTab("General");
+    expect(input("field-app-name").element.value).toBe(stored);
+  });
+
+  it("asks before leaving the page with unsaved changes", async () => {
+    const { router } = await open("general");
+    await type("field-app-name", "Acme");
+
+    void router.push("/elsewhere");
+    await settle();
+    expect(router.currentRoute.value.path).toBe("/settings");
+
+    await answer("Discard changes");
+    expect(router.currentRoute.value.path).toBe("/elsewhere");
   });
 
   it("marks the plugin list stale after the registry changes", async () => {
@@ -306,18 +339,41 @@ describe("saving a group", () => {
     expect(queryClient.getQueryState(["plugins", "list"])?.isInvalidated).toBe(true);
   });
 
-  it("gives each General group its own Save", async () => {
+  it("saves every changed General group with one Save", async () => {
     await open("general");
-    api.patchSystemSettings.mockResolvedValue({ checkEnabled: false });
+    api.patchSystemSettings.mockImplementation((group: string) =>
+      Promise.resolve(group === "general" ? { appName: "Acme" } : { checkEnabled: false }),
+    );
+
     await type("field-app-name", "Acme");
-
     await toggle("field-update-check");
-    expect(saveDisabled("field-calls-enabled")).toBe(true);
-    await save("field-update-check");
+    await save();
 
-    expect(api.patchSystemSettings.mock.calls).toEqual([["updates", { checkEnabled: false }]]);
-    expect(input("field-app-name").element.value).toBe("Acme");
-    expect(saveDisabled("field-app-name")).toBe(false);
+    expect(api.patchSystemSettings.mock.calls).toEqual(
+      expect.arrayContaining([
+        ["general", { appName: "Acme" }],
+        ["updates", { checkEnabled: false }],
+      ]),
+    );
+    expect(api.patchSystemSettings).toHaveBeenCalledTimes(2);
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports no success when one of the groups fails, and keeps only that change", async () => {
+    await open("general");
+    api.patchSystemSettings.mockImplementation((group: string) =>
+      group === "general"
+        ? Promise.resolve({ appName: "Acme" })
+        : Promise.reject(problem(ErrorCode.VALIDATION_FAILED, 422)),
+    );
+
+    await type("field-app-name", "Acme");
+    await toggle("field-update-check");
+    await save();
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(await changeRows()).toHaveLength(1);
+    expect(find(".settings-save-bar").text()).toContain("Please check the highlighted fields.");
   });
 
   it.each([
@@ -331,19 +387,19 @@ describe("saving a group", () => {
     );
 
     await (group === "general" ? type(field, "Acme") : toggle(field));
-    await save(field);
+    await save();
 
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
-  it("offers one Save for the two mail sections and explains what it covers", async () => {
+  it("asks to save before a test while the mail settings have changes", async () => {
     await open("email", response({ mail: { enabled: true, host: "smtp.example.com" } }));
-    expect(wrapper?.findAll(".settings-save")).toHaveLength(1);
     expect(wrapper?.text()).toContain("A test goes to ada@example.com.");
 
     await type("field-mail-host", "other.example.com");
 
-    expect(wrapper?.text()).toContain("Save covers both mail sections.");
+    expect(wrapper?.text()).toContain("Save your changes before sending a test.");
+    expect(wrapper?.findAll(".settings-save-all")).toHaveLength(1);
   });
 
   it("falls back to General for an unknown tab", async () => {
@@ -363,7 +419,7 @@ describe("voice calls setting", () => {
     expect(switchDisabled("field-calls-enabled")).toBe(true);
     expect(find(".field-calls-enabled").text()).toContain("not set up on this server");
     await toggle("field-calls-enabled");
-    expect(saveDisabled("field-calls-enabled")).toBe(true);
+    expect(saveDisabled()).toBe(true);
   });
 
   it("shows the stored value and sends only the calls group", async () => {
@@ -373,8 +429,7 @@ describe("voice calls setting", () => {
     expect(find(".field-calls-enabled").text()).toContain("blocks new calls only");
 
     await toggle("field-calls-enabled");
-    expect(saveDisabled("field-log-level")).toBe(true);
-    await save("field-calls-enabled");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["calls", { enabled: false }]]);
     expect(isOn()).toBe(false);
@@ -420,8 +475,7 @@ describe("log level setting", () => {
     api.patchSystemSettings.mockResolvedValue({ logLevel: "debug" });
 
     await choose("debug");
-    expect(saveDisabled("field-calls-enabled")).toBe(true);
-    await save("field-log-level");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["diagnostics", { logLevel: "debug" }]]);
     expect(find(".field-log-level").text()).toContain("Detailed");
@@ -432,7 +486,7 @@ describe("log level setting", () => {
     api.patchSystemSettings.mockResolvedValue({ logLevel: null });
 
     await choose(options()[0]!.value);
-    await save("field-log-level");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["diagnostics", { logLevel: null }]]);
     expect(find(".field-log-level").text()).toContain("Default");
@@ -467,6 +521,15 @@ describe("secret fields", () => {
     expect(api.patchSystemSettings.mock.calls).toEqual([["mail", { password: "hunter2" }]]);
     expect(password().element.value).toBe("");
     expect(find(".field-mail-password .secret-field-state").text()).toBe("Set");
+  });
+
+  it("lists a typed password without showing it", async () => {
+    await open("email", withState("unset"));
+
+    await type("field-mail-password", "hunter2");
+
+    expect(await changeRows()).toEqual([expect.stringContaining("••••••")]);
+    expect(find(".settings-save-bar").text()).not.toContain("hunter2");
   });
 
   it("keeps the stored value when the input is emptied again", async () => {
@@ -579,9 +642,6 @@ describe("notifications tab", () => {
 
     await toggle("field-mail-enabled");
     await type("field-mail-host", "smtp.example.com");
-    await selectTab("Notifications");
-    expect(switchDisabled("field-notification-email")).toBe(true);
-    await selectTab("Email");
     await save();
     await selectTab("Notifications");
 
@@ -692,7 +752,7 @@ describe("files tab", () => {
     await settle();
   }
 
-  it("shows the defaults with Save off and warns that anything can be uploaded", async () => {
+  it("shows the defaults with nothing to save and warns that anything can be uploaded", async () => {
     await open("files");
 
     expect(input("field-max-size").element.value).toBe("10");
@@ -700,7 +760,7 @@ describe("files tab", () => {
     expect(selected("field-attachments-mode")).toEqual([true, false]);
     expect(wrapper?.find(".field-max-attachments").exists()).toBe(false);
     expect(wrapper?.find(".field-extension").exists()).toBe(false);
-    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(saveDisabled()).toBe(true);
     expect(text()).toContain("People can upload any file, including programs.");
     expect(text()).toContain("What is inside them is not checked.");
   });
@@ -723,7 +783,7 @@ describe("files tab", () => {
     });
 
     await type("field-max-size", "25");
-    await save("field-max-size");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["files", { maxByteSize: 25 * MIB }]]);
     expect(input("field-max-size").element.value).toBe("25");
@@ -736,7 +796,7 @@ describe("files tab", () => {
     expect(input("field-max-size").element.value).toBe("1.43");
     await input("field-max-size").trigger("blur");
     await settle();
-    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(saveDisabled()).toBe(true);
   });
 
   it("accepts the largest size and warns that very large files can crash the server", async () => {
@@ -744,7 +804,7 @@ describe("files tab", () => {
 
     await type("field-max-size", "2047");
 
-    expect(saveDisabled("field-max-size")).toBe(false);
+    expect(saveDisabled()).toBe(false);
     expect(text()).toContain("can crash the server");
   });
 
@@ -753,7 +813,7 @@ describe("files tab", () => {
 
     await type("field-max-size", size);
 
-    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(saveDisabled()).toBe(true);
     expect(text()).toContain("Enter a size from 1 to 2047 MB.");
   });
 
@@ -776,7 +836,7 @@ describe("files tab", () => {
     expect(api.patchSystemSettings).not.toHaveBeenCalled();
     expect(text()).not.toContain("People can upload any file");
 
-    await save("field-max-size");
+    await save();
     expect(api.patchSystemSettings.mock.calls).toEqual([
       ["files", { allowedExtensions: ["heic", "7z"] }],
     ]);
@@ -792,7 +852,7 @@ describe("files tab", () => {
       expect(listed()).toEqual(["pdf"]);
       expect(input("field-extension").element.value).toBe(entry);
       expect(text()).toContain("Leave out dots.");
-      expect(saveDisabled("field-max-size")).toBe(true);
+      expect(saveDisabled()).toBe(true);
     },
   );
 
@@ -801,7 +861,7 @@ describe("files tab", () => {
 
     await choose("field-types-mode", "limited");
 
-    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(saveDisabled()).toBe(true);
     expect(text()).toContain("Add at least one extension.");
   });
 
@@ -809,15 +869,15 @@ describe("files tab", () => {
     await open("files", filesWith({ allowedExtensions: ["pdf", "png"] }));
 
     await removeExtension("pdf");
-    expect(saveDisabled("field-max-size")).toBe(false);
+    expect(saveDisabled()).toBe(false);
     await addExtension("pdf");
     expect(listed()).toEqual(["png", "pdf"]);
-    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(saveDisabled()).toBe(true);
 
     await choose("field-types-mode", "unlimited");
-    expect(saveDisabled("field-max-size")).toBe(false);
+    expect(saveDisabled()).toBe(false);
     await choose("field-types-mode", "limited");
-    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(saveDisabled()).toBe(true);
   });
 
   it("brings back the edited list after trying all types", async () => {
@@ -826,7 +886,7 @@ describe("files tab", () => {
     await choose("field-types-mode", "limited");
     await addExtension("zip");
     await choose("field-types-mode", "unlimited");
-    expect(saveDisabled("field-max-size")).toBe(true);
+    expect(saveDisabled()).toBe(true);
     await choose("field-types-mode", "limited");
 
     expect(listed()).toEqual(["zip"]);
@@ -838,7 +898,7 @@ describe("files tab", () => {
 
     await choose("field-types-mode", "unlimited");
     await choose("field-attachments-mode", "unlimited");
-    await save("field-max-size");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
       ["files", { allowedExtensions: null, maxAttachments: null }],
@@ -855,7 +915,7 @@ describe("files tab", () => {
     await choose("field-attachments-mode", "limited");
     expect(input("field-max-attachments").element.value).toBe("10");
     await type("field-max-attachments", "4");
-    await save("field-max-size");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["files", { maxAttachments: 4 }]]);
   });
@@ -870,7 +930,7 @@ describe("files tab", () => {
       await settle();
 
       expect(selected("field-attachments-mode")).toEqual([false, true]);
-      expect(saveDisabled("field-max-size")).toBe(true);
+      expect(saveDisabled()).toBe(true);
       expect(text()).toContain("Enter a whole number, 1 or higher.");
     },
   );
@@ -901,7 +961,7 @@ describe("access tab", () => {
     i18n.global.locale.value = "en";
   });
 
-  it("shows the defaults with Save off", async () => {
+  it("shows the defaults with nothing to save", async () => {
     await open("access");
 
     expect(radios("field-registration")).toEqual([true, false, false]);
@@ -909,8 +969,7 @@ describe("access tab", () => {
     expect(radios("field-project-creation")).toEqual([true, false]);
     expect(duration()).toBe("Unlimited");
     expect(wrapper?.find(".access-domains").exists()).toBe(false);
-    expect(saveDisabled("field-registration")).toBe(true);
-    expect(wrapper?.findAll(".settings-save").filter((item) => item.isVisible())).toHaveLength(1);
+    expect(saveDisabled()).toBe(true);
   });
 
   it("is reachable from its tab after General, which stays in the URL", async () => {
@@ -965,7 +1024,7 @@ describe("access tab", () => {
     await choose("field-project-creation", 1);
     wrapper!.findComponent(NSelect).vm.$emit("update:value", "7d");
     await settle();
-    await save("field-registration");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
       ["access", { registration: "closed", projectCreation: "admins", maxJoinLinkDuration: "7d" }],
@@ -985,7 +1044,7 @@ describe("access tab", () => {
     await addDomain("acme.com");
 
     expect(listed()).toEqual(["acme.com"]);
-    await save("field-registration");
+    await save();
     expect(api.patchSystemSettings.mock.calls).toEqual([
       ["access", { allowedEmailDomains: ["acme.com"] }],
     ]);
@@ -1001,7 +1060,7 @@ describe("access tab", () => {
       expect(listed()).toEqual(["acme.com"]);
       expect(input("field-extension").element.value).toBe(entry);
       expect(text()).toContain("Enter a domain such as example.com");
-      expect(saveDisabled("field-registration")).toBe(true);
+      expect(saveDisabled()).toBe(true);
     },
   );
 
@@ -1011,7 +1070,7 @@ describe("access tab", () => {
     await choose("field-domains-mode", 1);
 
     expect(text()).toContain("Add at least one domain.");
-    expect(saveDisabled("field-registration")).toBe(true);
+    expect(saveDisabled()).toBe(true);
   });
 
   it("sends null when a stored list goes back to all domains", async () => {
@@ -1019,7 +1078,7 @@ describe("access tab", () => {
     api.patchSystemSettings.mockResolvedValue(response().settings.access);
 
     await choose("field-domains-mode", 0);
-    await save("field-registration");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["access", { allowedEmailDomains: null }]]);
   });
@@ -1042,7 +1101,7 @@ describe("authentication tab", () => {
     i18n.global.locale.value = "en";
   });
 
-  it("shows the defaults with Save off", async () => {
+  it("shows the defaults with nothing to save", async () => {
     await open("authentication");
 
     expect(input("field-min-length").element.value).toBe("8");
@@ -1050,7 +1109,7 @@ describe("authentication tab", () => {
     expect(input("field-history-count").element.value).toBe("5");
     expect(radios("field-expiry-mode")).toEqual([false, true]);
     expect(input("field-expiry-days").element.value).toBe("90");
-    expect(saveDisabled("field-min-length")).toBe(true);
+    expect(saveDisabled()).toBe(true);
   });
 
   it("sends null when expiry is set to never", async () => {
@@ -1059,7 +1118,7 @@ describe("authentication tab", () => {
 
     await choose("field-expiry-mode", 0);
     expect(wrapper?.find(".field-expiry-days").exists()).toBe(false);
-    await save("field-min-length");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["passwordPolicy", { expiryDays: null }]]);
   });
@@ -1070,7 +1129,7 @@ describe("authentication tab", () => {
 
     await choose("field-history-mode", 0);
     expect(wrapper?.find(".field-history-count").exists()).toBe(false);
-    await save("field-min-length");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([["passwordPolicy", { historyCount: 0 }]]);
   });
@@ -1091,7 +1150,7 @@ describe("authentication tab", () => {
       ?.querySelector(".n-switch");
     await new DOMWrapper(firstClass!).trigger("click");
     await settle();
-    await save("field-min-length");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
       ["passwordPolicy", { requireUppercase: true }],
@@ -1104,7 +1163,7 @@ describe("authentication tab", () => {
     await type("field-min-length", "7");
 
     expect(text()).toContain("Enter a length from 8 to 128.");
-    expect(saveDisabled("field-min-length")).toBe(true);
+    expect(saveDisabled()).toBe(true);
   });
 
   it("states what the settings do not do", async () => {
@@ -1134,7 +1193,7 @@ describe("email verification setting", () => {
 
     expect(switchDisabled("field-email-verification")).toBe(false);
     await toggle("field-email-verification");
-    await save("field-email-verification");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
       ["auth", { emailVerificationRequired: true }],
@@ -1152,7 +1211,7 @@ describe("email verification setting", () => {
       emailVerificationRequired: false,
     });
     await toggle("field-email-verification");
-    await save("field-email-verification");
+    await save();
 
     expect(api.patchSystemSettings.mock.calls).toEqual([
       ["auth", { emailVerificationRequired: false }],

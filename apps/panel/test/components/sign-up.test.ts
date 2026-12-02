@@ -127,15 +127,19 @@ describe("public access settings", () => {
     "are read again after the %s group is saved",
     async (group) => {
       api.patchSystemSettings.mockResolvedValue({});
-      let save!: () => void;
+      let save!: () => Promise<void>;
       await render(
         defineComponent(() => {
-          save = useSettingsSave({
-            group,
-            patch: computed(() => ({ registration: "closed" })),
-            invalidFields: computed(() => new Set<string>()),
-            reset: () => undefined,
-          }).save;
+          save = useSettingsSave(
+            {
+              group,
+              patch: computed(() => ({ registration: "closed" })),
+              invalidFields: computed(() => new Set<string>()),
+              changes: computed(() => []),
+              reset: () => undefined,
+            },
+            { title: "", labels: {} },
+          ).save;
           return () => null;
         }),
       );

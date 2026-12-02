@@ -2,7 +2,6 @@
 import { type SystemSettings } from "@abinest/contracts";
 import { useI18n } from "vue-i18n";
 
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import SettingsSwitch from "@/components/settings/SettingsSwitch.vue";
@@ -13,7 +12,12 @@ const props = defineProps<{ settings: SystemSettings; configured: boolean }>();
 
 const { t } = useI18n();
 const calls = useSettingsGroup("calls", () => props.settings.calls);
-const { dirty, invalid, saving, error, save } = useSettingsSave(calls);
+const { saving, save } = useSettingsSave(calls, {
+  title: "systemSettings.calls.title",
+  labels: {
+    enabled: "systemSettings.calls.enabled",
+  },
+});
 </script>
 
 <template>
@@ -35,9 +39,6 @@ const { dirty, invalid, saving, error, save } = useSettingsSave(calls);
         :disabled="!configured || saving"
         @change="calls.set('enabled', $event)"
       />
-      <template #footer>
-        <SettingsFooter :dirty="dirty" :invalid="invalid" :saving="saving" :error="error" />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>

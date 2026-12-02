@@ -4,7 +4,6 @@ import { NInput } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
 import SettingsField from "@/components/settings/SettingsField.vue";
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import { useSettingsGroup } from "@/composables/useSettingsGroup";
@@ -14,7 +13,12 @@ const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
 const general = useSettingsGroup("general", () => props.settings.general);
-const { dirty, invalid, saving, error, save } = useSettingsSave(general);
+const { saving, save } = useSettingsSave(general, {
+  title: "systemSettings.general.title",
+  labels: {
+    appName: "systemSettings.general.appName",
+  },
+});
 </script>
 
 <template>
@@ -35,9 +39,6 @@ const { dirty, invalid, saving, error, save } = useSettingsSave(general);
           @update:value="general.set('appName', $event)"
         />
       </SettingsField>
-      <template #footer>
-        <SettingsFooter :dirty="dirty" :invalid="invalid" :saving="saving" :error="error" />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>

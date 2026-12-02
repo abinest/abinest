@@ -3,7 +3,6 @@ import { type SystemSettings } from "@abinest/contracts";
 import { NButton } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import SettingsSwitch from "@/components/settings/SettingsSwitch.vue";
@@ -16,7 +15,12 @@ const emit = defineEmits<{ openEmail: [] }>();
 
 const { t } = useI18n();
 const notifications = useSettingsGroup("notifications", () => props.settings.notifications);
-const { dirty, invalid, saving, error, save } = useSettingsSave(notifications);
+const { saving, save } = useSettingsSave(notifications, {
+  title: "systemSettings.notifications.title",
+  labels: {
+    emailEnabled: "systemSettings.notifications.email",
+  },
+});
 </script>
 
 <template>
@@ -47,9 +51,6 @@ const { dirty, invalid, saving, error, save } = useSettingsSave(notifications);
           {{ t("systemSettings.notifications.openEmail") }}
         </NButton>
       </SettingsSwitch>
-      <template #footer>
-        <SettingsFooter :dirty="dirty" :invalid="invalid" :saving="saving" :error="error" />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>
