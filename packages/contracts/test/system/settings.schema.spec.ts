@@ -41,7 +41,11 @@ describe("system settings registry", () => {
 
   it("defaults match the spec and validate", () => {
     assert.deepEqual(systemSettingDefaults("general"), { appName: "abinest" });
-    assert.deepEqual(systemSettingDefaults("auth"), { sessionTtlDays: 7, sessionIdleHours: 12 });
+    assert.deepEqual(systemSettingDefaults("auth"), {
+      sessionTtlDays: 7,
+      sessionIdleHours: 12,
+      emailVerificationRequired: false,
+    });
     assert.deepEqual(systemSettingDefaults("mail"), {
       enabled: false,
       host: null,
@@ -113,6 +117,15 @@ describe("system settings validation bounds", () => {
     assert.equal(valid("auth", { sessionTtlDays: 1, sessionIdleHours: 48 }), false);
     assert.equal(valid("auth", { sessionTtlDays: 1, sessionIdleHours: 24 }), true);
     assert.equal(valid("auth", { sessionTtlDays: 1.5 }), false);
+  });
+
+  it("auth.emailVerificationRequired is a boolean that can be patched alone", () => {
+    assert.equal(valid("auth", { emailVerificationRequired: true }), true);
+    assert.equal(valid("auth", { emailVerificationRequired: "true" }), false);
+    assert.equal(
+      systemSettingPatchSchema("auth").safeParse({ emailVerificationRequired: true }).success,
+      true,
+    );
   });
 
   it("mail port, from, and host when enabled", () => {
