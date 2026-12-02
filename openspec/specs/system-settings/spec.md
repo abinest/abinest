@@ -22,7 +22,7 @@ The Prisma schema MUST add a `SystemSetting` model mapped to `system_settings` w
 - **THEN** the row remains and its `updatedById` is `null`
 
 ### Requirement: The group set is closed
-The settings keys MUST be exactly `general`, `auth`, `mail`, `notifications`, `plugins`, `updates`, `calls`, `diagnostics`, `files`, `access`, and `passwordPolicy`. The API MUST NOT read or write any other key.
+The settings keys MUST be exactly `general`, `security`, `mail`, `notifications`, `plugins`, `updates`, `calls`, `diagnostics`, `files`, and `access`. The API MUST NOT read or write any other key.
 
 #### Scenario: Unknown group on write
 - **WHEN** an admin sends `PATCH /system/settings/theme`
@@ -45,21 +45,6 @@ A group without a stored row MUST resolve to its defaults. A stored row that lac
 #### Scenario: Empty name rejected
 - **WHEN** an admin patches `general` with `appName` `""`
 - **THEN** the system responds with `422` and `VALIDATION_FAILED`
-
-### Requirement: Auth group
-`auth` MUST have `sessionTtlDays`, an integer from 1 to 365 that defaults to `7`, `sessionIdleHours`, an integer from 1 to 720 that defaults to `12`, and `emailVerificationRequired`, a boolean that defaults to `false`. `sessionIdleHours` MUST NOT exceed `sessionTtlDays * 24`.
-
-#### Scenario: Idle longer than absolute TTL
-- **WHEN** an admin patches `auth` with `sessionTtlDays` `1` and `sessionIdleHours` `48`
-- **THEN** the system responds with `422` and `VALIDATION_FAILED` and the `auth` row is unchanged
-
-#### Scenario: Zero idle rejected
-- **WHEN** an admin patches `auth` with `sessionIdleHours` `0`
-- **THEN** the system responds with `422` and `VALIDATION_FAILED`
-
-#### Scenario: Verification off by default
-- **WHEN** no `auth` row is stored
-- **THEN** `emailVerificationRequired` resolves to `false`
 
 ### Requirement: Mail group
 `mail` MUST have `enabled` (default `false`), `host` (string or `null`, default `null`), `port` (integer 1 to 65535, default `587`), `secure` (default `false`), `user` (default `""`), the secret `password`, and `from` (non-empty, default `"abinest <noreply@localhost>"`). `host` MUST be non-empty when `enabled` is `true`.
@@ -116,15 +101,15 @@ The API MUST resolve every group field from the stored row, falling back to the 
 - **THEN** boot succeeds and the resolved `mail.enabled` is `false`
 
 #### Scenario: Leftover session env
-- **WHEN** `SESSION_TTL_DAYS=30` is set and no `auth` row exists
+- **WHEN** `SESSION_TTL_DAYS=30` is set and no `security` row exists
 - **THEN** new sessions use the 7-day default
 
 ### Requirement: An invalid stored row falls back to defaults
 When a stored row cannot be parsed by its group schema, the API MUST resolve that group to its defaults, MUST log the group key without its value, and MUST NOT fail the request.
 
 #### Scenario: Corrupt auth row
-- **WHEN** the `auth` row holds `{ "sessionTtlDays": "abc" }`
-- **THEN** `GET /system/settings` succeeds and `auth` shows the defaults
+- **WHEN** the `security` row holds `{ "sessionTtlDays": "abc" }`
+- **THEN** `GET /system/settings` succeeds and `security` shows the defaults
 
 ### Requirement: Admins read all settings
 `GET /system/settings` MUST be available only to `ADMIN` callers. It MUST return every group's resolved values with secrets redacted, a `secretsWritable` boolean that is `true` only when `SETTINGS_ENCRYPTION_KEY` is configured, and a read-only `runtime` block with the core version, `NODE_ENV`, the active storage driver as `storageDriver` (`fs` or `s3`), whether realtime Redis is enabled, and the notification delivery backend (`redis` when `REDIS_URL` is set, otherwise `in-process`). The `runtime` block MUST NOT include `storageEnabled`.
@@ -153,8 +138,8 @@ When a stored row cannot be parsed by its group schema, the API MUST resolve tha
 `PATCH /system/settings/:group` MUST be available only to `ADMIN` callers. The body MUST be a non-empty partial of the group's fields and MUST NOT contain unknown fields. The system MUST merge the body over the resolved group, validate the result, store it, record the caller as `updatedById`, and return the resolved group with secrets redacted. Omitted fields MUST stay unchanged.
 
 #### Scenario: Partial update
-- **WHEN** an admin patches `auth` with `{ "sessionIdleHours": 8 }` and `sessionTtlDays` is stored as `14`
-- **THEN** the stored `auth` has `sessionTtlDays` `14` and `sessionIdleHours` `8`
+- **WHEN** an admin patches `security` with `{ "sessionIdleHours": 8 }` and `sessionTtlDays` is stored as `14`
+- **THEN** the stored `security` has `sessionTtlDays` `14` and `sessionIdleHours` `8`
 
 #### Scenario: Empty body
 - **WHEN** an admin patches `general` with `{}`
@@ -358,47 +343,73 @@ The `access` group MUST be stored as a row of the existing `system_settings` tab
 - **WHEN** an admin patches `access` with `maxJoinLinkDuration` `7d` while join tokens exist
 - **THEN** every `join_tokens` row keeps its stored `expiresAt` and `revokedAt`
 
-### Requirement: Password policy group
-`passwordPolicy` MUST have `minLength` (integer 8 to 128, default `8`), `requireUppercase`, `requireLowercase`, `requireDigit` and `requireSymbol` (booleans, default `false`), `historyCount` (integer 0 to 24, default `5`) and `expiryDays` (integer 1 to 3650 or `null`, default `90`). Any other value MUST be rejected with `422` and `VALIDATION_FAILED`. The group has no secret fields.
-
-#### Scenario: Fresh install
-- **WHEN** no `passwordPolicy` row is stored
-- **THEN** it resolves to `{ "minLength": 8, "requireUppercase": false, "requireLowercase": false, "requireDigit": false, "requireSymbol": false, "historyCount": 5, "expiryDays": 90 }`
-
-#### Scenario: Out of range
-- **WHEN** an admin patches `passwordPolicy` with `minLength` `7`, `historyCount` `25` or `expiryDays` `0`
-- **THEN** the system responds with `422` and `VALIDATION_FAILED` and no row changes
-
-#### Scenario: Partial write
-- **WHEN** an admin patches `passwordPolicy` with only `requireDigit` `true`
-- **THEN** the response shows `requireDigit` `true` and the other fields unchanged
-
-#### Scenario: Expiry off
-- **WHEN** an admin patches `passwordPolicy` with `expiryDays` `null`
-- **THEN** the response is `200` with `expiryDays` `null`
-
-### Requirement: The password policy group needs no settings table change
-The `passwordPolicy` group MUST be stored as a row of the existing `system_settings` table with the key `passwordPolicy`, and the row MUST be created only by the group's first write. The database changes of this capability are defined by the `password-policy` capability, not by the settings table.
-
-#### Scenario: First save
-- **WHEN** an admin patches `passwordPolicy` for the first time
-- **THEN** one row with key `passwordPolicy` is created and no other row changes
-
 ### Requirement: Email verification requires mail
-Setting `auth.emailVerificationRequired` to `true` MUST be rejected with `422` and `VALIDATION_FAILED`, with an error on `emailVerificationRequired`, unless the resolved `mail.enabled` is `true`. Turning `mail.enabled` off while `auth.emailVerificationRequired` is `true` MUST be allowed, and verification then stops being required until mail is enabled again. The stored value MUST stay `true`.
+Setting `security.emailVerificationRequired` to `true` MUST be rejected with `422` and `VALIDATION_FAILED`, with an error on `emailVerificationRequired`, unless the resolved `mail.enabled` is `true`. Turning `mail.enabled` off while `security.emailVerificationRequired` is `true` MUST be allowed, and verification then stops being required until mail is enabled again. The stored value MUST stay `true`.
 
 #### Scenario: Mail disabled
-- **WHEN** `mail.enabled` is `false` and an admin patches `auth` with `emailVerificationRequired` `true`
+- **WHEN** `mail.enabled` is `false` and an admin patches `security` with `emailVerificationRequired` `true`
 - **THEN** the system responds with `422` and `VALIDATION_FAILED` and the row is unchanged
 
 #### Scenario: Mail enabled
-- **WHEN** `mail.enabled` is `true` and an admin patches `auth` with `emailVerificationRequired` `true`
+- **WHEN** `mail.enabled` is `true` and an admin patches `security` with `emailVerificationRequired` `true`
 - **THEN** the system responds with `200` and `emailVerificationRequired` is `true`
 
 #### Scenario: Mail switched off later
-- **WHEN** `auth.emailVerificationRequired` is `true` and an admin patches `mail` with `enabled` `false`
-- **THEN** the write succeeds and `auth.emailVerificationRequired` stays `true`
+- **WHEN** `security.emailVerificationRequired` is `true` and an admin patches `mail` with `enabled` `false`
+- **THEN** the write succeeds and `security.emailVerificationRequired` stays `true`
 
 #### Scenario: Applies without a restart
 - **WHEN** an admin turns verification on while an unverified user is signed in
 - **THEN** that user's next request is rejected with `EMAIL_NOT_VERIFIED`
+
+### Requirement: Security group
+`security` MUST hold the session, email verification and password policy settings as flat fields. It has no secret fields. Any value outside a field's range MUST be rejected with `422` and `VALIDATION_FAILED`.
+
+#### Scenario: Fresh install
+- **WHEN** no `security` row is stored
+- **THEN** it resolves to `{ "sessionTtlDays": 7, "sessionIdleHours": 12, "emailVerificationRequired": false, "passwordMinLength": 8, "passwordRequireUppercase": false, "passwordRequireLowercase": false, "passwordRequireDigit": false, "passwordRequireSymbol": false, "passwordHistoryCount": 5, "passwordExpiryDays": 90 }`
+
+#### Scenario: Old groups are gone
+- **WHEN** an admin requests `GET /system/settings`
+- **THEN** `settings` has `security` and has neither `auth` nor `passwordPolicy`
+
+#### Scenario: Old group write
+- **WHEN** an admin sends `PATCH /system/settings/auth` or `PATCH /system/settings/passwordPolicy`
+- **THEN** the system responds with `404` and `NOT_FOUND`, and no row changes
+
+### Requirement: Session fields of the security group
+`sessionTtlDays` MUST be an integer from 1 to 365 that defaults to `7`, `sessionIdleHours` an integer from 1 to 720 that defaults to `12`, and `emailVerificationRequired` a boolean that defaults to `false`. `sessionIdleHours` MUST NOT exceed `sessionTtlDays * 24`.
+
+#### Scenario: Idle longer than absolute TTL
+- **WHEN** an admin patches `security` with `sessionTtlDays` `1` and `sessionIdleHours` `48`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and the `security` row is unchanged
+
+#### Scenario: Zero idle rejected
+- **WHEN** an admin patches `security` with `sessionIdleHours` `0`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED`
+
+### Requirement: Password fields of the security group
+`passwordMinLength` MUST be an integer from 8 to 128 (default `8`), `passwordRequireUppercase`, `passwordRequireLowercase`, `passwordRequireDigit` and `passwordRequireSymbol` booleans (default `false`), `passwordHistoryCount` an integer from 0 to 24 (default `5`) and `passwordExpiryDays` an integer from 1 to 3650 or `null` (default `90`).
+
+#### Scenario: Out of range
+- **WHEN** an admin patches `security` with `passwordMinLength` `7`, `passwordHistoryCount` `25` or `passwordExpiryDays` `0`
+- **THEN** the system responds with `422` and `VALIDATION_FAILED` and no row changes
+
+#### Scenario: Partial write
+- **WHEN** an admin patches `security` with only `passwordRequireDigit` `true`
+- **THEN** the response shows `passwordRequireDigit` `true` and the other fields unchanged
+
+#### Scenario: Expiry off
+- **WHEN** an admin patches `security` with `passwordExpiryDays` `null`
+- **THEN** the response is `200` with `passwordExpiryDays` `null`
+
+### Requirement: The security group needs no database change
+`security` MUST be stored as one row of the existing `system_settings` table with the key `security`, created only by the group's first write. There MUST be no schema change, migration or backfill. Rows with the keys `auth` or `passwordPolicy` MUST NOT be read, written or deleted.
+
+#### Scenario: First save
+- **WHEN** an admin patches `security` for the first time
+- **THEN** one row with key `security` is created and no other row changes
+
+#### Scenario: Values under the old keys
+- **WHEN** an `auth` row holds `sessionTtlDays` `30` and no `security` row exists
+- **THEN** boot succeeds, `security.sessionTtlDays` resolves to `7` and the `auth` row is left as it is

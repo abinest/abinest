@@ -7,7 +7,7 @@ Publishes the few instance settings that are safe to show to anyone, and defines
 ## Requirements
 
 ### Requirement: Public settings need no session
-`GET /system/public` MUST be readable without a session and MUST return `200` with exactly `{ "appName": string, "callsEnabled": boolean, "uploadLimits": { "maxByteSize": number, "allowedExtensions": string[] | null, "maxAttachments": number | null }, "access": { "registration": string, "projectCreation": string, "maxJoinLinkDuration": string }, "passwordPolicy": { "minLength": number, "requireUppercase": boolean, "requireLowercase": boolean, "requireDigit": boolean, "requireSymbol": boolean }, "passwordResetEnabled": boolean }`: the resolved `general.appName`, whether calls are enabled, the resolved `files` settings, those three resolved `access` fields, the five complexity fields of the resolved `passwordPolicy`, and whether password reset is available, which is the resolved `mail.enabled`. It MUST NOT return `access.allowedEmailDomains`, `passwordPolicy.historyCount`, `passwordPolicy.expiryDays` or any other setting, secret, runtime or LiveKit value to any caller. A successful write of `general`, `calls`, `files`, `access`, `passwordPolicy` or `mail` MUST be reflected without a restart.
+`GET /system/public` MUST be readable without a session and MUST return `200` with exactly `{ "appName": string, "callsEnabled": boolean, "uploadLimits": { "maxByteSize": number, "allowedExtensions": string[] | null, "maxAttachments": number | null }, "access": { "registration": string, "projectCreation": string, "maxJoinLinkDuration": string }, "passwordPolicy": { "minLength": number, "requireUppercase": boolean, "requireLowercase": boolean, "requireDigit": boolean, "requireSymbol": boolean }, "passwordResetEnabled": boolean }`: the resolved `general.appName`, whether calls are enabled, the resolved `files` settings, those three resolved `access` fields, `passwordPolicy` built from the five complexity fields of the resolved `security` group, and whether password reset is available, which is the resolved `mail.enabled`. It MUST NOT return `access.allowedEmailDomains`, `security.passwordHistoryCount`, `security.passwordExpiryDays` or any other setting, secret, runtime or LiveKit value to any caller. A successful write of `general`, `calls`, `files`, `access`, `security` or `mail` MUST be reflected without a restart.
 
 #### Scenario: Signed-out visitor
 - **WHEN** a caller without a session requests `GET /system/public` on a fresh install without LiveKit
@@ -47,10 +47,10 @@ Publishes the few instance settings that are safe to show to anyone, and defines
 
 #### Scenario: History and expiry stay private
 - **WHEN** a caller requests `GET /system/public`
-- **THEN** the body contains neither `historyCount` nor `expiryDays`
+- **THEN** the body contains neither `passwordHistoryCount` nor `passwordExpiryDays`
 
 #### Scenario: Changed password rule
-- **WHEN** an admin patches `passwordPolicy` with `requireSymbol` `true`
+- **WHEN** an admin patches `security` with `passwordRequireSymbol` `true`
 - **THEN** the next `GET /system/public` returns `passwordPolicy.requireSymbol` `true`
 
 #### Scenario: Mail enabled
