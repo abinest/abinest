@@ -11,14 +11,18 @@ export class MicrophoneUnavailableError extends Error {
   }
 }
 
+export type CallDeviceKind = "audioinput" | "audiooutput";
+
+/** A device the user chose did not open. */
 export class AudioDeviceError extends Error {
-  constructor(cause?: unknown) {
+  constructor(
+    readonly kind: CallDeviceKind,
+    cause?: unknown,
+  ) {
     super("Audio device is not available", { cause });
     this.name = "AudioDeviceError";
   }
 }
-
-export type CallDeviceKind = "audioinput" | "audiooutput";
 
 // Chromium's aliases for a real device that is listed on its own too.
 const ALIAS_DEVICE_IDS = new Set(["default", "communications"]);
@@ -282,7 +286,7 @@ export async function connectCallMedia(
         if (!closed) {
           await select("audioinput", previous).catch(() => publication.mute());
         }
-        throw new MicrophoneUnavailableError(error);
+        throw new AudioDeviceError("audioinput", error);
       }
       beforeMutedSwitch = muted ? (beforeMutedSwitch ?? previous) : undefined;
     }
@@ -294,7 +298,7 @@ export async function connectCallMedia(
       } catch (error) {
         // LiveKit rolls back only its option, not the participants that took the new output.
         await select("audiooutput", previous).catch(() => undefined);
-        throw new AudioDeviceError(error);
+        throw new AudioDeviceError("audiooutput", error);
       }
     }
 
@@ -306,7 +310,7 @@ export async function connectCallMedia(
       } catch (error) {
         if (previous !== undefined) {
           await select("audioinput", previous).catch(() => undefined);
-          throw new MicrophoneUnavailableError(error);
+          throw new AudioDeviceError("audioinput", error);
         }
         // LiveKit only retries the device it last captured, which may be gone.
         try {

@@ -65,15 +65,17 @@ const endedCall = (id: string) => view(id, "ENDED", { bora: "LEFT", me: "LEFT" }
 
 describe("call store", () => {
   let microphone: { track: object; release: ReturnType<typeof vi.fn> };
-  let session: { setMuted: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> };
+  let session: Record<"setMuted" | "switchDevice" | "disconnect", ReturnType<typeof vi.fn>>;
 
   beforeEach(() => {
     vi.resetAllMocks();
+    localStorage.clear();
     setActivePinia(createPinia());
     useAuthStore().setUser({ id: "me" } as never);
     microphone = { track: {}, release: vi.fn() };
     session = {
       setMuted: vi.fn().mockResolvedValue(undefined),
+      switchDevice: vi.fn().mockResolvedValue(undefined),
       disconnect: vi.fn().mockResolvedValue(undefined),
     };
     media.requestMicrophone.mockResolvedValue(microphone);
@@ -388,7 +390,9 @@ describe("call store", () => {
         microphone,
         expect.any(Function),
         expect.any(Function),
+        undefined,
       );
+      expect(media.requestMicrophone).toHaveBeenCalledWith(undefined);
       expect(store.localCallId).toBe("c1");
     });
 
@@ -581,6 +585,77 @@ describe("call store", () => {
 
       store.apply(endedCall("c1"));
       expect(store.muted).toBe(false);
+    });
+
+    it("uses the stored microphone and speaker", async () => {
+      localStorage.setItem("abinest.call.audioinput", "headset");
+      localStorage.setItem("abinest.call.audiooutput", "speakers");
+
+      await holding(active("c1"));
+
+      expect(media.requestMicrophone).toHaveBeenCalledWith("headset");
+      expect(media.connectCallMedia.mock.lastCall![4]).toBe("speakers");
+    });
+
+    it("switches the device and stores the choice until System default", async () => {
+      const store = await holding(active("c1"));
+
+      await store.selectDevice("audioinput", "headset");
+      expect(session.switchDevice).toHaveBeenLastCalledWith("audioinput", "headset");
+      expect(localStorage.getItem("abinest.call.audioinput")).toBe("headset");
+
+      await store.selectDevice("audioinput", "default");
+      expect(session.switchDevice).toHaveBeenLastCalledWith("audioinput", "default");
+      expect(localStorage.getItem("abinest.call.audioinput")).toBeNull();
+    });
+
+    it("does not store a device that fails to open", async () => {
+      localStorage.setItem("abinest.call.audioinput", "built-in");
+      const store = await holding(active("c1"));
+      session.switchDevice.mockRejectedValue(new Error("busy"));
+
+      await expect(store.selectDevice("audioinput", "headset")).rejects.toThrow("busy");
+
+      expect(localStorage.getItem("abinest.call.audioinput")).toBe("built-in");
+    });
+
+    it("never stores a device the system moved to", async () => {
+      const store = await holding(active("c1"));
+
+      signalsListener(0)({ ...IDLE_CALL_SIGNALS, activeDevices: { audioinput: "built-in" } });
+
+      expect(store.activeDevices).toEqual({ audioinput: "built-in" });
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("shows a mute made by the system", async () => {
+      const store = await holding(active("c1"));
+      const report = signalsListener(0);
+
+      report({ ...IDLE_CALL_SIGNALS, localMuted: true });
+      expect(store.muted).toBe(true);
+
+      report({ ...IDLE_CALL_SIGNALS, localMuted: false });
+      expect(store.muted).toBe(false);
+    });
+
+    it("keeps a press that other signals arrive during", async () => {
+      const store = await holding(active("c1"));
+      await store.toggleMute();
+
+      signalsListener(0)({ ...IDLE_CALL_SIGNALS, speaking: new Set(["bora"]) });
+
+      expect(store.muted).toBe(true);
+    });
+
+    it("stays muted when unmuting fails", async () => {
+      const store = await holding(active("c1"));
+      signalsListener(0)({ ...IDLE_CALL_SIGNALS, localMuted: true });
+      session.setMuted.mockRejectedValue(new Error("no microphone"));
+
+      await expect(store.toggleMute()).rejects.toThrow("no microphone");
+
+      expect(store.muted).toBe(true);
     });
 
     it("declines without touching the microphone", async () => {

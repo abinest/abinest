@@ -23,15 +23,19 @@ While this tab holds a call (calling or live), the call view MUST show a device 
 - **THEN** no device control is shown
 
 ### Requirement: The menu lists the available devices
-Each section MUST list the browser's devices of that kind by label, plus one active-locale "System default" entry, and MUST mark the device in use. A device without a label MUST be shown with an active-locale numbered name. The lists MUST update while the menu is available when a device is connected or removed.
+Each section MUST list the browser's devices of that kind by label, plus one active-locale "System default" entry, and MUST mark the device in use. While the call follows the system default, "System default" is the marked entry. A device without a label MUST be shown with an active-locale numbered name. The lists MUST update while the menu is available when a device is connected or removed.
 
 #### Scenario: Headset connected mid-call
 - **WHEN** Ada plugs in a headset during a call
 - **THEN** the Microphone section lists the headset without reopening the call view
 
-#### Scenario: Current device marked
-- **WHEN** Ada opens the menu while the call uses the built-in microphone
-- **THEN** the built-in microphone is marked as in use in the Microphone section
+#### Scenario: System default marked
+- **WHEN** Ada has chosen no microphone and opens the menu while the call follows the system default
+- **THEN** "System default" is marked in the Microphone section
+
+#### Scenario: Chosen device marked
+- **WHEN** Ada opens the menu while the call uses the headset microphone she chose
+- **THEN** the headset is marked in the Microphone section
 
 ### Requirement: Choosing a microphone applies during the call
 Choosing a microphone MUST make the call send audio from that device without leaving or reconnecting the call. While muted, the choice MUST be kept and MUST be the device used when the user unmutes, and the mute state MUST NOT change. When the device cannot be opened, the panel MUST show an active-locale error and MUST keep the previous device.
@@ -115,7 +119,7 @@ When this tab's call media ends for any reason (hang-up, cancel, decline of a wa
 - **THEN** the browser shows no microphone in use once the switch settles
 
 ### Requirement: Device text is localized
-The device control's name, section titles, "System default", numbered device names and the device error MUST be available in English and Turkish and follow the active locale.
+The device control's name, section titles, "System default", numbered device names and the device errors MUST be available in English and Turkish and follow the active locale.
 
 #### Scenario: Turkish locale
 - **WHEN** the panel locale is Turkish and Ada opens the device menu

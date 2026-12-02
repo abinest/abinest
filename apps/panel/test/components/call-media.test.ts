@@ -407,9 +407,10 @@ describe("call media", () => {
       livekit.room.getActiveDevice.mockReturnValue("built-in");
       livekit.room.switchActiveDevice.mockRejectedValueOnce(busy);
 
-      await expect(session.switchDevice("audioinput", "headset")).rejects.toBeInstanceOf(
-        MicrophoneUnavailableError,
-      );
+      await expect(session.switchDevice("audioinput", "headset")).rejects.toMatchObject({
+        name: "AudioDeviceError",
+        kind: "audioinput",
+      });
 
       expect(switched()).toEqual([
         ["audioinput", "headset"],
@@ -423,7 +424,7 @@ describe("call media", () => {
       livekit.room.switchActiveDevice.mockRejectedValue(busy);
 
       await expect(session.switchDevice("audioinput", "headset")).rejects.toBeInstanceOf(
-        MicrophoneUnavailableError,
+        AudioDeviceError,
       );
 
       expect(livekit.publication.mute).toHaveBeenCalled();
@@ -434,9 +435,10 @@ describe("call media", () => {
       livekit.room.getActiveDevice.mockReturnValue("speakers");
       livekit.room.switchActiveDevice.mockRejectedValueOnce(busy);
 
-      await expect(session.switchDevice("audiooutput", "headset-out")).rejects.toBeInstanceOf(
-        AudioDeviceError,
-      );
+      await expect(session.switchDevice("audiooutput", "headset-out")).rejects.toMatchObject({
+        name: "AudioDeviceError",
+        kind: "audiooutput",
+      });
 
       expect(switched().at(-1)).toEqual(["audiooutput", "speakers"]);
     });
@@ -465,7 +467,7 @@ describe("call media", () => {
       await session.switchDevice("audioinput", "headset");
       livekit.publication.unmute.mockRejectedValueOnce(busy);
 
-      await expect(session.setMuted(false)).rejects.toBeInstanceOf(MicrophoneUnavailableError);
+      await expect(session.setMuted(false)).rejects.toBeInstanceOf(AudioDeviceError);
 
       expect(switched().at(-1)).toEqual(["audioinput", "built-in"]);
       expect(livekit.publication.unmute).toHaveBeenCalledTimes(1);

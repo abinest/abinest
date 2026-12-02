@@ -11,17 +11,17 @@
 
 ## 2. Store and stored choice
 
-- [ ] 2.1 Add `apps/panel/src/lib/call-devices.ts` that reads, writes and clears the stored microphone and speaker ids with guarded `localStorage` access, with unit tests for read, write, clear and a throwing storage; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
-- [ ] 2.2 In `call.store.ts`, pass the stored ids into `requestMicrophone` and `connectCallMedia`, expose devices, active devices and speaker support, add `selectDevice(kind, id)` that stores only explicit choices (clears on System default) and switches the session, and drive `muted` from `localMuted` with a rollback when unmuting fails; update `test/components/call-store.test.ts` (stored ids used, fallback never stored, system mute shows as muted, failed unmute stays muted); verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
+- [x] 2.1 Add `apps/panel/src/lib/call-devices.ts` that reads, writes and clears the stored microphone and speaker ids with guarded `localStorage` access, with unit tests for read, write, clear and a throwing storage; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
+- [x] 2.2 In `call.store.ts`, pass the stored ids into `requestMicrophone` and `connectCallMedia`, expose devices, active devices and speaker support, add `selectDevice(kind, id)` that stores only explicit choices (clears on System default) and switches the session, and drive `muted` from `localMuted` with a rollback when unmuting fails; update `test/components/call-store.test.ts` (stored ids used, fallback never stored, system mute shows as muted, failed unmute stays muted); verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
 
 ## 3. Device menu
 
-- [ ] 3.1 Add `CallDeviceMenu.vue` (`NDropdown` with Microphone and Speaker groups, System default entry, check on the active device, numbered name for empty labels, speaker group only when supported, errors through `useCallError`) and render it next to mute in `CallControls.vue` only when `dock` is set; map `AudioDeviceError` in `useCallError`; add the `en` and `tr` locale keys; add component tests for the menu and assert the call bar and directory banner tests show no device control; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
+- [x] 3.1 Add `CallDeviceMenu.vue` (`NDropdown` with Microphone and Speaker groups, System default entry, check on the active device, numbered name for empty labels, speaker group only when supported, errors through `useCallError`) and render it next to mute in `CallControls.vue` only when `dock` is set; map `AudioDeviceError` in `useCallError`; add the `en` and `tr` locale keys; add component tests for the menu and assert the call bar and directory banner tests show no device control; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
 
 ## 4. Release notes and integration
 
-- [ ] 4.1 Add a `@abinest/panel` minor changeset in `.changeset/` describing microphone and speaker selection on the call screen and the unplug fix; verify the file is listed by `pnpm changeset status`
-- [ ] 4.2 Run `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm exec turbo run lint`; verify all pass
+- [x] 4.1 Add a `@abinest/panel` minor changeset in `.changeset/` describing microphone and speaker selection on the call screen and the unplug fix; verify the file is listed by `pnpm changeset status`
+- [x] 4.2 Run `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm exec turbo run lint`; verify all pass
 
 ## 5. Pull request
 

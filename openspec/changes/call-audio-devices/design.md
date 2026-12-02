@@ -51,12 +51,32 @@ re-implement what LiveKit already does for managed tracks.
 
 `CallMediaSession` gains `switchDevice(kind, deviceId)`, which calls `room.switchActiveDevice(kind, id)`.
 For a muted microphone LiveKit records the device and opens it on unmute (`pendingDeviceChange`), which
-meets the "while muted" scenario without our own bookkeeping. "System default" maps to `default`; on
+meets the "while muted" scenario. "System default" maps to `default`; on
 browsers without a `default` input entry, the session passes the first listed device.
 
 The speaker uses `new Room({ audioOutput: { deviceId } })` for the stored id and `switchActiveDevice('audiooutput', id)`
 afterwards. `RemoteAudioTrack` applies the sink to the elements our `TrackSubscribed` handler attaches and to
-tracks subscribed later. Support is read once from `supportsAudioOutputSelection()`.
+tracks subscribed later. Support is read once from `supportsAudioOutputSelection()` and reported as the
+`canSelectSpeaker` signal. The stored id is applied only when it is among the present outputs, because LiveKit
+would otherwise report a missing device as the active one.
+
+### Failure recovery
+
+LiveKit does not meet the failure scenarios on its own, so `call-media.ts` adds three rules:
+
+- **A microphone that does not open.** `LocalTrack.restart` stops the old capture before it opens the new one,
+  so after a failed switch the session switches back to the previous device. When that fails too, it mutes the
+  publication, which keeps the mute control truthful. A failed speaker switch is switched back the same way,
+  because LiveKit rolls back only its room option and not the participants that already took the new output.
+- **Unmuting a microphone that is gone.** `unmute()` retries the captured device only. When it fails, the
+  session switches to the system default and unmutes again. If the failed device was chosen while muted, the
+  session returns to the one used before, stays muted and reports the error instead. This is the one piece of
+  state the session keeps for the muted case.
+- **A switch that outlives the call.** `switchDevice` and `setMuted` do nothing after the call ended, and one
+  still in flight releases the microphone when it settles.
+
+Alternative: `switchActiveDevice(kind, id, false)`, letting the browser fall back by itself. It would turn a
+busy device into a silent switch to another one, while the spec asks for an error.
 
 ### Device and mute signals
 
@@ -68,18 +88,21 @@ tracks subscribed later. Support is read once from `supportsAudioOutputSelection
   `RoomEvent.ActiveDeviceChanged`, so an automatic fallback shows as the current device.
 - `localMuted: boolean`, from `RoomEvent.TrackMuted` / `TrackUnmuted` for the local microphone publication.
 
-The store's `muted` follows `localMuted` while a session exists. `toggleMute` still flips `muted` first so the
+The store's `muted` follows each change of `localMuted`; other signal updates leave it alone, so they cannot
+undo a press that is still in flight. `toggleMute` still flips `muted` first so the
 button reacts at once, then calls `setMuted`; the event confirms it. When `setMuted(false)` throws (no
 microphone left), the track stays muted, the store sets `muted` back to true and the error is shown. A
-re-capture failure from LiveKit is a raw `DOMException`, so `setMuted` and `switchDevice` wrap it in
-`MicrophoneUnavailableError` (microphone) or a new `AudioDeviceError` (speaker), mapped in `useCallError`.
+re-capture failure from LiveKit is a raw `DOMException`, so it is wrapped by cause: no microphone to capture
+becomes `MicrophoneUnavailableError`, and a chosen device that does not open becomes
+`AudioDeviceError(kind)`, which has its own message per kind in `useCallError`. The permission message would
+mislead for a device another application holds.
 
 ### Remembering the choice
 
 A small module `apps/panel/src/lib/call-devices.ts` reads and writes two `localStorage` keys
 (`abinest.call.audioinput`, `abinest.call.audiooutput`), guarded with `try/catch` like the other storage
-readers. The store writes them only from the user's `selectDevice` action; `ActiveDeviceChanged` from a
-fallback never writes. "System default" removes the key. `connectTo` reads both before capture and passes
+readers. The store writes them only from the user's `selectDevice` action, after the switch succeeds, so a device
+that does not open is not remembered; `ActiveDeviceChanged` from a fallback never writes. "System default" removes the key. `connectTo` reads both before capture and passes
 the output id to `connectCallMedia`.
 
 ### Menu UI
@@ -111,11 +134,16 @@ sequenceDiagram
 
     U->>V: choose a microphone
     V->>S: selectDevice(audioinput, id)
-    S->>L: write id (or remove for System default)
     S->>M: session.switchDevice(audioinput, id)
     M->>R: switchActiveDevice (pending while muted)
-    R-->>M: ActiveDeviceChanged
-    M-->>S: onSignals(activeDevices)
+    alt device opens
+        R-->>M: ActiveDeviceChanged
+        M-->>S: onSignals(activeDevices)
+        S->>L: write id (or remove for System default)
+    else device does not open
+        M->>R: switch back to the previous device, else mute
+        M-->>S: MicrophoneUnavailableError
+    end
 
     Note over R: active microphone unplugged
     R->>R: handleTrackEnded: restart on another device, else mute
@@ -131,7 +159,8 @@ sequenceDiagram
 ### Release
 
 `cleanUp` in `connectCallMedia` keeps calling `microphone.release()`, which now stops the `LocalAudioTrack`.
-`LocalTrack.restart` stops a track acquired after a manual stop, which covers a switch in flight at hang-up.
+`LocalTrack.restart` stops a track acquired after a manual stop, and the session releases once more after a
+switch that settles late (see Failure recovery).
 `room.disconnect()` also stops published tracks (`stopLocalTrackOnUnpublish` defaults to true).
 
 ## Risks / Trade-offs
@@ -152,7 +181,8 @@ sequenceDiagram
 - Start a call, switch microphone twice while unmuted; the peer hears each device.
 - Mute, switch microphone, unmute; the peer hears the new device only after unmute.
 - In Chrome, switch the speaker; in a browser without `setSinkId`, the Speaker section is absent.
-- Unplug the active USB microphone mid-call; audio continues from the built-in one and the menu marks it.
+- Unplug the active USB microphone mid-call; audio continues from the built-in one and the menu marks the
+  built-in microphone, or "System default" where the call follows it.
 - Unplug the only microphone; every mute control shows muted. Plug it back and unmute; audio returns.
 - Hang up after switching devices; the browser's microphone indicator turns off.
 - Reload and start a new call; the stored microphone and speaker are used. Unplug the stored microphone and

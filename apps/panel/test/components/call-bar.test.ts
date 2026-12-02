@@ -89,6 +89,13 @@ describe("CallBar", () => {
     await flushPromises();
   }
 
+  it("offers no device menu", async () => {
+    await holdActive();
+
+    expect(control("mute").exists()).toBe(true);
+    expect(control("devices").exists()).toBe(false);
+  });
+
   it("is absent without a call held by this tab", async () => {
     useCallStore().apply(activeCall("elsewhere"));
     await flushPromises();

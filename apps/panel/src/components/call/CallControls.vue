@@ -4,6 +4,7 @@ import { NButton, NFlex, NIcon, useMessage } from "naive-ui";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import CallDeviceMenu from "@/components/call/CallDeviceMenu.vue";
 import { useCallError } from "@/composables/useCallError";
 import { useCallStore } from "@/stores/call.store";
 
@@ -70,6 +71,7 @@ async function toggleMute(): Promise<void> {
         </NIcon>
       </template>
     </NButton>
+    <CallDeviceMenu v-if="dock" />
     <NButton
       data-action="hang-up"
       class="call-control"

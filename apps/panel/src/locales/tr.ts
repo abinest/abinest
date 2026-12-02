@@ -546,6 +546,16 @@ const tr: MessageSchema = {
     start: "Sesli arama başlat",
     micUnavailable: "Tarayıcıda mikrofon erişimine izin verip yeniden deneyin.",
     connectFailed: "Aramanın ses bağlantısı kurulamadı.",
+    devices: {
+      label: "Ses cihazları",
+      microphone: "Mikrofon",
+      speaker: "Hoparlör",
+      systemDefault: "Sistem varsayılanı",
+      unnamed: "Cihaz {number}",
+      microphoneFailed:
+        "Bu mikrofon açılamadı. Onu kullanan diğer uygulamaları kapatın veya başka bir cihaz seçin.",
+      speakerFailed: "Ses bu hoparlöre aktarılamadı. Başka bir cihaz seçin.",
+    },
     you: "Sen",
     ringing: "Çalıyor",
     peerMuted: "{name} mikrofonunu kapattı",
