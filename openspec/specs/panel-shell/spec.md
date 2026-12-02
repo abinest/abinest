@@ -29,23 +29,6 @@ A signed-in user MUST see the application name and an account trigger. The authe
 - **WHEN** a signed-out visitor opens the login or register screen
 - **THEN** the application name, theme control, and locale control are visible on that screen
 
-
-#### Scenario: Signed-in shell
-- **WHEN** a signed-in user opens the app shell
-- **THEN** the application name and the account trigger are visible and the shell shows no top bar
-
-#### Scenario: Account menu reaches profile
-- **WHEN** a signed-in user opens the account menu
-- **THEN** the menu includes a control that navigates to the profile page and a control that signs them out
-
-#### Scenario: Preferences sit in the account menu
-- **WHEN** a signed-in user opens the account menu
-- **THEN** the theme control and the locale control are inside that menu
-
-#### Scenario: Auth screen chrome
-- **WHEN** a signed-out visitor opens the login or register screen
-- **THEN** the application name, theme control, and locale control are visible on that screen
-
 ### Requirement: Theme follows the saved preference or the system
 The panel MUST use light appearance when the saved preference is light and dark appearance when it is dark. When no preference is saved, it MUST follow the system color scheme. Changing the theme control MUST persist the choice in local storage and update the appearance immediately. The light and dark appearances MUST be the component theme defaults, without a custom color palette.
 
