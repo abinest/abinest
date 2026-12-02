@@ -5,7 +5,6 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import SettingsField from "@/components/settings/SettingsField.vue";
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import SettingsSwitch from "@/components/settings/SettingsSwitch.vue";
@@ -17,16 +16,25 @@ const props = defineProps<{ settings: SystemSettings }>();
 const FIRST_HISTORY_COUNT = 5;
 const FIRST_EXPIRY_DAYS = 90;
 
-const { t } = useI18n();
-const policy = useSettingsGroup("passwordPolicy", () => props.settings.passwordPolicy);
-const { dirty, invalid, saving, error, save } = useSettingsSave(policy);
-
 const classSwitches = [
   { field: "requireUppercase", label: "systemSettings.passwords.requireUppercase" },
   { field: "requireLowercase", label: "systemSettings.passwords.requireLowercase" },
   { field: "requireDigit", label: "systemSettings.passwords.requireDigit" },
   { field: "requireSymbol", label: "systemSettings.passwords.requireSymbol" },
 ] as const;
+
+const { t } = useI18n();
+const policy = useSettingsGroup("passwordPolicy", () => props.settings.passwordPolicy);
+const { saving, save } = useSettingsSave(policy, {
+  title: "systemSettings.passwords.complexityTitle",
+  labels: {
+    minLength: "systemSettings.passwords.minLength",
+    ...Object.fromEntries(classSwitches.map((item) => [item.field, item.label])),
+    historyCount: "systemSettings.passwords.history",
+    expiryDays: "systemSettings.passwords.expiry",
+  },
+  format: formatChange,
+});
 
 const historyOn = computed(() => policy.values.value.historyCount !== 0);
 const historyCount = computed(() => {
@@ -62,6 +70,16 @@ function limitExpiry(on: boolean): void {
 function setExpiryDays(days: number | null): void {
   // `null` means never here, so a cleared input needs a value the contract rejects.
   policy.set("expiryDays", days ?? Number.NaN);
+}
+
+function formatChange(field: string, value: unknown): string | undefined {
+  if (field === "historyCount" && value === 0) {
+    return t("systemSettings.passwords.historyOff");
+  }
+  if (field === "expiryDays" && value === null) {
+    return t("systemSettings.passwords.expiryNever");
+  }
+  return undefined;
 }
 </script>
 
@@ -166,15 +184,6 @@ function setExpiryDays(days: number | null): void {
       <NText class="passwords-note" depth="3" tag="p">
         {{ t("systemSettings.passwords.expiryNote") }}
       </NText>
-      <template #footer>
-        <SettingsFooter
-          :dirty="dirty"
-          :invalid="invalid"
-          :saving="saving"
-          :error="error"
-          :note="t('systemSettings.passwords.saveNote')"
-        />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>

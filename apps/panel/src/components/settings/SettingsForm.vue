@@ -9,7 +9,6 @@ defineSlots<{ default(): unknown }>();
 </script>
 
 <template>
-  <!-- One form per settings group: its sections share one Save. -->
   <NForm class="settings-form" :disabled="saving" @submit.prevent="emit('save')">
     <slot />
   </NForm>

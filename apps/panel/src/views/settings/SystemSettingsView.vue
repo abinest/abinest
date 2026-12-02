@@ -16,7 +16,10 @@ import FilesSettingsTab from "@/components/settings/FilesSettingsTab.vue";
 import GeneralSettingsTab from "@/components/settings/GeneralSettingsTab.vue";
 import NotificationsSettingsTab from "@/components/settings/NotificationsSettingsTab.vue";
 import PluginsSettingsTab from "@/components/settings/PluginsSettingsTab.vue";
+import SettingsSaveBar from "@/components/settings/SettingsSaveBar.vue";
+import UnsavedSettingsGuard from "@/components/settings/UnsavedSettingsGuard.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { provideSettingsSaveBar } from "@/composables/useSettingsSaveBar";
 
 const TABS = [
   "general",
@@ -34,6 +37,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { messageFor } = useErrorMessage();
+const saveBarEntries = provideSettingsSaveBar();
 
 const settingsQuery = useQuery({
   queryKey: queryKeys.system.settings,
@@ -136,6 +140,9 @@ function selectTab(name: string): void {
         <AboutSettingsTab :runtime="settingsQuery.data.value.runtime" />
       </NTabPane>
     </NTabs>
+
+    <SettingsSaveBar :entries="saveBarEntries" />
+    <UnsavedSettingsGuard :drafts="saveBarEntries" />
   </NFlex>
 </template>
 

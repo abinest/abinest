@@ -11,6 +11,14 @@ import { computed, type ComputedRef, type ShallowRef, shallowRef } from "vue";
 
 type SecretName<G extends SystemSettingGroup> = SystemSettingSecretField<G> & string;
 
+export interface SettingChange {
+  field: string;
+  from: unknown;
+  to: unknown;
+  /** For a secret, `from` and `to` only say whether a value exists. */
+  secret?: boolean;
+}
+
 export interface SettingsGroupDraft<G extends SystemSettingGroup> {
   group: G;
   /** Server values with the admin's edits applied. Secret fields are never read from here. */
@@ -27,6 +35,7 @@ export interface SettingsGroupDraft<G extends SystemSettingGroup> {
     value: SystemSettingValues<G>[K] | null,
   ): void;
   setSecret(field: SecretName<G>, value: string | null | undefined): void;
+  changes: ComputedRef<SettingChange[]>;
   reset(): void;
 }
 
@@ -93,12 +102,31 @@ export function useSettingsGroup<G extends SystemSettingGroup>(
     );
   });
 
+  const changes = computed<SettingChange[]>(() => {
+    // Safe: both are plain objects keyed by field name.
+    const stored = saved() as Record<string, unknown>;
+    const fields = Object.entries(edits.value as Record<string, unknown>)
+      .filter(([field, value]) => !sameValue(value, stored[field]))
+      .map(([field, value]) => ({ field, from: stored[field], to: value }));
+    const replaced = Object.entries(secrets.value).map(([field, value]) => {
+      const current = stored[field];
+      return {
+        field,
+        // Safe: `isSecretState` has just checked for the `state` key.
+        from: isSecretState(current) && (current as { state: string }).state !== "unset",
+        to: value !== null,
+        secret: true,
+      };
+    });
+    return [...fields, ...replaced];
+  });
+
   function reset(): void {
     edits.value = {};
     secrets.value = {};
   }
 
-  return { group, values, secrets, patch, invalidFields, set, setSecret, reset };
+  return { group, values, secrets, patch, invalidFields, set, setSecret, changes, reset };
 }
 
 /** List settings are sets, so a re-added entry in another position is no change. */

@@ -2,7 +2,6 @@
 import { type SystemSettings } from "@abinest/contracts";
 import { useI18n } from "vue-i18n";
 
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import SettingsSwitch from "@/components/settings/SettingsSwitch.vue";
@@ -13,7 +12,12 @@ const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
 const updates = useSettingsGroup("updates", () => props.settings.updates);
-const { dirty, invalid, saving, error, save } = useSettingsSave(updates);
+const { saving, save } = useSettingsSave(updates, {
+  title: "systemSettings.updates.title",
+  labels: {
+    checkEnabled: "systemSettings.updates.check",
+  },
+});
 </script>
 
 <template>
@@ -31,9 +35,6 @@ const { dirty, invalid, saving, error, save } = useSettingsSave(updates);
         :disabled="saving"
         @change="updates.set('checkEnabled', $event)"
       />
-      <template #footer>
-        <SettingsFooter :dirty="dirty" :invalid="invalid" :saving="saving" :error="error" />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>

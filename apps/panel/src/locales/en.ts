@@ -579,6 +579,23 @@ export default {
     title: "System settings",
     description: "Settings that apply to everyone. Changes take effect right away.",
     saved: "Settings saved.",
+    saveBar: {
+      on: "On",
+      off: "Off",
+      changes: "{count} change | {count} changes",
+      from: "Old",
+      to: "New",
+      label: "Unsaved changes",
+      unsaved: "Unsaved changes: {sections}",
+      invalid: "Fix these to save: {sections}",
+      discard: "Discard changes",
+    },
+    unsaved: {
+      title: "Unsaved changes",
+      content: "If you leave this tab now, your changes will be lost.",
+      discard: "Discard changes",
+      stay: "Keep editing",
+    },
     tabs: {
       general: "General",
       access: "Access",
@@ -621,7 +638,6 @@ export default {
       linksDescription: "How long a link that adds people to a project can work.",
       maxDuration: "Longest link duration",
       maxDurationHint: "Also ends older links. A link older than this stops working.",
-      saveNote: "Save covers all access settings.",
     },
     passwords: {
       complexityTitle: "Password rules",
@@ -649,7 +665,6 @@ export default {
       expiryDays: "Days until a password expires",
       expiryNote:
         "People with an expired password can sign in, but can only change their password until they do. Counting starts from the last change, so a shorter limit expires some passwords at once.",
-      saveNote: "Save covers all password settings.",
     },
     general: {
       title: "App name",
@@ -726,7 +741,7 @@ export default {
         "An email address. You can put a name before it, with the address in angle brackets.",
       sendTest: "Send test email",
       testSent: "Test email sent to {email}.",
-      noteUnsaved: "Save covers both mail sections. Save before sending a test.",
+      noteUnsaved: "Save your changes before sending a test.",
       noteTest: "A test goes to {email}.",
       noteOff: "Turn on and save email sending to send a test.",
     },

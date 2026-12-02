@@ -10,7 +10,6 @@ import { useI18n } from "vue-i18n";
 
 import ExtensionListEditor from "@/components/settings/ExtensionListEditor.vue";
 import SettingsField from "@/components/settings/SettingsField.vue";
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import { useSettingsGroup } from "@/composables/useSettingsGroup";
@@ -23,7 +22,15 @@ const FIRST_ATTACHMENT_LIMIT = 10;
 
 const { t } = useI18n();
 const files = useSettingsGroup("files", () => props.settings.files);
-const { dirty, invalid, saving, error, save } = useSettingsSave(files);
+const { saving, save } = useSettingsSave(files, {
+  title: "systemSettings.tabs.files",
+  labels: {
+    maxByteSize: "systemSettings.files.maxSize",
+    maxAttachments: "systemSettings.files.maxAttachments",
+    allowedExtensions: "systemSettings.files.types",
+  },
+  format: formatChange,
+});
 
 // Rounded for display only; the draft keeps the exact bytes until the admin types a new size.
 const sizeInMib = computed(() => {
@@ -77,6 +84,19 @@ function limitTypes(limited: boolean): void {
     return;
   }
   files.set("allowedExtensions", lastList ?? props.settings.files.allowedExtensions ?? []);
+}
+
+function formatChange(field: string, value: unknown): string | undefined {
+  if (field === "maxByteSize" && typeof value === "number") {
+    return String(Math.round((value / BYTES_PER_MIB) * 100) / 100);
+  }
+  if (field === "maxAttachments" && value === null) {
+    return t("systemSettings.files.attachmentsUnlimited");
+  }
+  if (field === "allowedExtensions" && value === null) {
+    return t("systemSettings.files.typesAll");
+  }
+  return undefined;
 }
 </script>
 
@@ -162,9 +182,6 @@ function limitTypes(limited: boolean): void {
       <NText class="files-name-check" depth="3" tag="p">
         {{ t("systemSettings.files.nameCheck") }}
       </NText>
-      <template #footer>
-        <SettingsFooter :dirty="dirty" :invalid="invalid" :saving="saving" :error="error" />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>
