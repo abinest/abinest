@@ -1024,3 +1024,90 @@ describe("access tab", () => {
     expect(api.patchSystemSettings.mock.calls).toEqual([["access", { allowedEmailDomains: null }]]);
   });
 });
+
+describe("passwords tab", () => {
+  const policyWith = (passwordPolicy: Overrides["passwordPolicy"]) => response({ passwordPolicy });
+  const radios = (group: string) =>
+    find(`.${group}`)
+      .findAll("input[type='radio']")
+      .map((radio) => (radio.element as HTMLInputElement).checked);
+  const text = () => wrapper?.text() ?? "";
+
+  async function choose(group: string, index: number): Promise<void> {
+    await find(`.${group}`).findAll("input[type='radio']")[index]?.setValue();
+    await settle();
+  }
+
+  beforeEach(() => {
+    i18n.global.locale.value = "en";
+  });
+
+  it("shows the defaults with Save off", async () => {
+    await open("passwords");
+
+    expect(input("field-min-length").element.value).toBe("8");
+    expect(radios("field-history-mode")).toEqual([false, true]);
+    expect(input("field-history-count").element.value).toBe("5");
+    expect(radios("field-expiry-mode")).toEqual([false, true]);
+    expect(input("field-expiry-days").element.value).toBe("90");
+    expect(saveDisabled("field-min-length")).toBe(true);
+  });
+
+  it("sends null when expiry is set to never", async () => {
+    await open("passwords");
+    api.patchSystemSettings.mockResolvedValue(response().settings.passwordPolicy);
+
+    await choose("field-expiry-mode", 0);
+    expect(wrapper?.find(".field-expiry-days").exists()).toBe(false);
+    await save("field-min-length");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["passwordPolicy", { expiryDays: null }]]);
+  });
+
+  it("sends 0 when history is turned off", async () => {
+    await open("passwords");
+    api.patchSystemSettings.mockResolvedValue(response().settings.passwordPolicy);
+
+    await choose("field-history-mode", 0);
+    expect(wrapper?.find(".field-history-count").exists()).toBe(false);
+    await save("field-min-length");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([["passwordPolicy", { historyCount: 0 }]]);
+  });
+
+  it("shows never expires and no history when stored that way", async () => {
+    await open("passwords", policyWith({ expiryDays: null, historyCount: 0 }));
+
+    expect(radios("field-expiry-mode")).toEqual([true, false]);
+    expect(radios("field-history-mode")).toEqual([true, false]);
+  });
+
+  it("sends only the changed class switch", async () => {
+    await open("passwords");
+    api.patchSystemSettings.mockResolvedValue(response().settings.passwordPolicy);
+
+    await find(".n-switch").trigger("click");
+    await settle();
+    await save("field-min-length");
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["passwordPolicy", { requireUppercase: true }],
+    ]);
+  });
+
+  it("blocks a length below the fixed limit", async () => {
+    await open("passwords");
+
+    await type("field-min-length", "7");
+
+    expect(text()).toContain("Enter a length from 8 to 128.");
+    expect(saveDisabled("field-min-length")).toBe(true);
+  });
+
+  it("states what the settings do not do", async () => {
+    await open("passwords");
+
+    expect(text()).toContain("Nobody is asked to change a password they already have.");
+    expect(text()).toContain("can only change their password until they do");
+  });
+});

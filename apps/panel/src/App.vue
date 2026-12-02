@@ -16,12 +16,14 @@ import { computed, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useAccountAppearance } from "@/composables/useAccountAppearance";
+import { usePasswordExpiryRedirect } from "@/composables/usePasswordExpiryRedirect";
 import { usePublicSettings } from "@/composables/usePublicSettings";
 import { useThemeStore } from "@/stores/theme.store";
 
 const { locale } = useI18n();
 const { isDark } = storeToRefs(useThemeStore());
 useAccountAppearance();
+usePasswordExpiryRedirect();
 
 const { appName } = usePublicSettings();
 watchEffect(() => {

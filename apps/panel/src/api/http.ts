@@ -21,6 +21,15 @@ function readCookie(name: string): string | undefined {
   return undefined;
 }
 
+function isPasswordExpiredBody(body: unknown): boolean {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    "code" in body &&
+    body.code === "AUTH_PASSWORD_EXPIRED"
+  );
+}
+
 /** Shared axios instance: cookies + CSRF header, never Authorization. */
 export const http = axios.create({
   baseURL: API_BASE_URL,
@@ -48,6 +57,10 @@ http.interceptors.response.use(
     if (error.response.status === 401) {
       const auth = useAuthStore();
       auth.clearSession();
+    }
+
+    if (error.response.status === 403 && isPasswordExpiredBody(error.response.data)) {
+      useAuthStore().markPasswordExpired();
     }
 
     return Promise.reject(error);

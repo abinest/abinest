@@ -1,6 +1,8 @@
 import { type UserRole } from "@abinest/contracts";
 import { createRouter, createWebHistory } from "vue-router";
 
+import { passwordExpiryRedirect } from "./password-expiry-guard";
+
 import { useAuthStore } from "@/stores/auth.store";
 
 declare module "vue-router" {
@@ -37,6 +39,18 @@ export const router = createRouter({
           component: () => import("@/views/auth/RegisterView.vue"),
         },
         { path: "", redirect: { name: "login" } },
+      ],
+    },
+    {
+      path: "/password-expired",
+      component: () => import("@/layouts/AuthLayout.vue"),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: "",
+          name: "password-expired",
+          component: () => import("@/views/auth/PasswordExpiredView.vue"),
+        },
       ],
     },
     {
@@ -169,6 +183,13 @@ router.beforeEach(async (to) => {
 
   if (needsAuth && !auth.isAuthenticated) {
     return { name: "login", query: { redirect: to.fullPath } };
+  }
+
+  if (auth.isAuthenticated) {
+    const redirect = passwordExpiryRedirect(auth.passwordExpired, to);
+    if (redirect) {
+      return redirect;
+    }
   }
 
   if (guestOnly && auth.isAuthenticated) {

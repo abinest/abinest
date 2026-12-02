@@ -1,4 +1,9 @@
-import { type PublicSettings, systemSettingDefaults, type UploadLimits } from "@abinest/contracts";
+import {
+  type PasswordComplexity,
+  type PublicSettings,
+  systemSettingDefaults,
+  type UploadLimits,
+} from "@abinest/contracts";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, type ComputedRef } from "vue";
 
@@ -11,6 +16,12 @@ const DEFAULT_APP_NAME = "abinest";
 function defaultAccess(): PublicSettings["access"] {
   const { registration, projectCreation, maxJoinLinkDuration } = systemSettingDefaults("access");
   return { registration, projectCreation, maxJoinLinkDuration };
+}
+
+function defaultPasswordPolicy(): PasswordComplexity {
+  const { minLength, requireUppercase, requireLowercase, requireDigit, requireSymbol } =
+    systemSettingDefaults("passwordPolicy");
+  return { minLength, requireUppercase, requireLowercase, requireDigit, requireSymbol };
 }
 
 // Storage can throw in private windows or when site data is blocked.
@@ -45,6 +56,8 @@ export function usePublicSettings(): {
   callsEnabled: ComputedRef<boolean>;
   /** The defaults while unknown: the API still rejects what a setting forbids. */
   access: ComputedRef<PublicSettings["access"]>;
+  /** The defaults while unknown: the API still decides whether a password is accepted. */
+  passwordPolicy: ComputedRef<PasswordComplexity>;
   /** Null while unknown. */
   uploadLimits: ComputedRef<UploadLimits | null>;
   /** Reads again, resolving to null when the read fails. */
@@ -58,6 +71,7 @@ export function usePublicSettings(): {
     appName: computed(() => settings.data.value?.appName ?? stored ?? DEFAULT_APP_NAME),
     callsEnabled: computed(() => settings.data.value?.callsEnabled === true),
     access: computed(() => settings.data.value?.access ?? defaultAccess()),
+    passwordPolicy: computed(() => settings.data.value?.passwordPolicy ?? defaultPasswordPolicy()),
     uploadLimits: computed(() => settings.data.value?.uploadLimits ?? null),
     async readUploadLimits() {
       try {
