@@ -117,7 +117,7 @@ watch(
 
 <style scoped>
 .user-menu-status {
-  border: 1px solid var(--menu-line);
+  border: 1px solid var(--divider-color);
   border-radius: 8px;
 }
 
@@ -128,7 +128,7 @@ watch(
 
 .user-menu-status-chevron {
   flex-shrink: 0;
-  color: var(--menu-ink-muted);
+  color: var(--text-color-3);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -138,7 +138,7 @@ watch(
 
 .user-menu-status-list {
   padding: 3px;
-  border-top: 1px solid var(--menu-line);
+  border-top: 1px solid var(--divider-color);
 }
 
 .user-menu-status-option {
@@ -147,7 +147,7 @@ watch(
 
 .user-menu-status-option[aria-pressed="true"] {
   font-weight: 600;
-  color: var(--menu-ink);
+  color: var(--text-color-2);
 }
 
 .user-menu-status-option[aria-disabled="true"] {

@@ -13,7 +13,7 @@ colors:
   presence-available: "#18a058"
   presence-away: "#f0a020"
   presence-busy: "#d03050"
-  presence-offline: "#8b8f97"
+  presence-offline: "rgb(118, 124, 130)"
   alert-count: "#d03050"
 typography:
   title:
@@ -94,14 +94,14 @@ The palette is Naive UI's default green-led light/dark system, with the active m
 - **Naive Dark Border:** The dark-mode control and container boundary.
 
 ### State
-- **Presence:** Available, away, busy (also do not disturb), and offline (also appear offline) use fixed dot colors (`presence-*`, light values), with a surface-colored ring. `PresenceDot` owns them and declares lighter dark-mode values.
-- **Alert Count:** The mention trigger's count is a small fixed red (`alert-count`) with white digits. Room unread counts use the primary instead.
+- **Presence:** Available, away, busy (also do not disturb), and offline (also appear offline) take the theme's success, warning, error, and muted text colors, with a card-colored ring. `PresenceDot` owns the mapping; the frontmatter `presence-*` values are the light theme's.
+- **Alert Count:** The mention trigger's count is a small badge in the theme error color (`alert-count` in light mode) with base-color digits. Room unread counts use the primary instead.
 
 ### Named Rules
 
-**The Theme Authority Rule.** Use Naive UI's default light and dark theme roles through `NConfigProvider`; do not introduce `themeOverrides`, duplicate palette objects, or a competing custom theme.
+**The Theme Authority Rule.** Naive UI's default light and dark themes are the only palette. `NConfigProvider` renders them and `theme.store` mirrors their `common` tokens on `:root`; never copy a value by hand. Do not introduce `themeOverrides`, duplicate palette objects, or a competing custom theme.
 
-**The Accent Bridge Rule.** `--primary-color` may carry the current Naive primary into product-specific accent mixes, but it must not redefine Naive component styling.
+**The Theme Variable Rule.** Panel CSS takes theme colors, radii, and shadows from the `:root` theme variables (`--primary-color`, `--divider-color`, `--card-color`), never from component-private `--n-*` variables, and does not mix neutral lines or fills from `currentColor`. It must not redefine Naive component styling.
 
 ## Typography
 
@@ -145,7 +145,7 @@ The system is flat by default. Naive borders, surface tones, hover fills, and li
 - **Naive Overlay Levels:** Use the active Naive theme's built-in low, medium, and high shadows for library popovers, modals, dialogs, and other elevated primitives.
 - **Floating Call Surfaces:** The call bar and the incoming call card are not library overlays, so they take the active theme's `boxShadow2` and `boxShadow3` values.
 - **Selected Segment** (`box-shadow: 0 1px 3px rgb(0 0 0 / 0.16)`): The light-mode selected side of the account menu's theme switch. In dark mode a 22% ink fill carries the selection.
-- **Editor Suggestion Lists:** The mention and command lists float at the caret outside Naive overlays, on a two-layer soft shadow: `0 10px 28px -8px` plus `0 2px 8px -2px` black at 18% and 8% in light mode, and `0 12px 32px -8px` plus `0 2px 10px -2px` at 55% and 35% in dark mode.
+- **Editor Suggestion Lists:** The mention and command lists float at the caret outside Naive overlays and take the active theme's `boxShadow2`.
 
 ### Named Rules
 
@@ -186,7 +186,7 @@ Naive UI components are the first choice for every standard control and containe
 - **Error / Disabled:** Keep validation on the field and use Naive error and disabled states.
 
 ### Navigation
-- **Style:** The directory is a dense project outline built from its own rows, not library buttons. It sits on a second neutral (3% theme ink over the theme surface). Rows are 30px with 13px text and a 6px radius; on coarse pointers they are 40px. Project monograms, room-kind glyphs, faces, and drag handles share one 20px column with no stepped indentation. Levels read by type: 20px monogram plus semibold project name; 12px muted workspace label; regular room name. The open room takes a 14% primary tint, semibold ink, and a primary glyph. Unread rows turn semibold with a trailing primary count pill. The mention trigger carries a small red count.
+- **Style:** The directory is a dense project outline built from its own rows, not library buttons. It sits on the theme card color. Rows are 30px with 13px text and a 6px radius; on coarse pointers they are 40px. Project monograms, room-kind glyphs, faces, and drag handles share one 20px column with no stepped indentation. Levels read by type: 20px monogram plus semibold project name; 12px muted workspace label; regular room name. The open room takes a 14% primary tint, semibold ink, and a primary glyph. Unread rows turn semibold with a trailing primary count pill. The mention trigger carries a small red count.
 - **Behavior:** Project headers stick while their rooms scroll. A collapsed project or workspace shows the unread total of its active rooms. On hover-capable devices, row actions and the expanded chevron appear on row hover or keyboard focus, and an action stays visible while its menu is open; on touch they are always visible. Edit mode swaps the glyph for a drag handle so labels keep their position. Mobile reuses the same column inside `NDrawer`. Menus, popovers, dialogs, and skeletons stay Naive.
 - **Source:** Shared tokens and row primitives live in `src/components/layout/directory/`. Use `DirectoryAction` for icon actions in the column.
 
@@ -247,7 +247,7 @@ Naive UI components are the first choice for every standard control and containe
 - **Do** import Naive UI components by name and keep `NConfigProvider` on the default light theme or `darkTheme`.
 - **Do** use Naive props for hierarchy, state, density, loading, validation, borders, shape, and layout before adding CSS.
 - **Do** keep custom CSS scoped, semantic, and limited to product-specific layout or composition.
-- **Do** carry the current primary into custom feedback through `--primary-color` and theme-owned `--n-*` variables already exposed on the relevant Naive component.
+- **Do** carry theme colors into custom CSS through the `:root` theme variables, such as `--primary-color` for accents.
 - **Do** preserve equivalent structure and hierarchy for Turkish and English localized content.
 
 ### Don't:

@@ -23,7 +23,7 @@ const emit = defineEmits<{ navigate: [] }>();
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  border-top: 1px solid var(--dir-line, var(--n-border-color));
+  border-top: 1px solid var(--divider-color);
 }
 
 .directory-footer-menu {

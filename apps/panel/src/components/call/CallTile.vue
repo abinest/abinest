@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type CallParticipant } from "@abinest/contracts";
 import { MicOffIcon } from "@lucide/vue";
-import { NCard, NIcon, NTag, NText, useThemeVars } from "naive-ui";
+import { NCard, NIcon, NTag, NText } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -21,8 +21,6 @@ const props = withDefaults(
 
 const { t } = useI18n();
 // The tile is tinted, so the badge takes the plain surface colour to stand off it.
-const theme = useThemeVars();
-
 const label = computed(() => personLabel(props.participant.user));
 const mutedLabel = computed(() =>
   props.self ? t("calls.mutedBadge") : t("calls.peerMuted", { name: label.value }),
@@ -105,7 +103,7 @@ const mutedLabel = computed(() =>
   height: 32px;
   place-items: center;
   border-radius: 50%;
-  background: v-bind("theme.cardColor");
+  background: var(--card-color);
 }
 
 .call-tile-identity {

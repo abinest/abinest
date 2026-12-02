@@ -28,38 +28,23 @@ const style = computed(() => ({
   display: inline-block;
   flex-shrink: 0;
   border-radius: 999px;
-  box-shadow: 0 0 0 1.5px var(--n-color, #fff);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--card-color) 30%, transparent);
 }
 
 .presence-dot--available {
-  background: #18a058;
+  background: var(--success-color);
 }
 
 .presence-dot--away {
-  background: #f0a020;
+  background: var(--warning-color);
 }
 
 .presence-dot--busy {
-  background: #d03050;
+  background: var(--error-color);
 }
 
+/* The text color is translucent in dark mode and the dot sits on an avatar. */
 .presence-dot--offline {
-  background: #8b8f97;
-}
-
-:global([data-theme="dark"] .presence-dot--available) {
-  background: #63e2b7;
-}
-
-:global([data-theme="dark"] .presence-dot--away) {
-  background: #f2c97d;
-}
-
-:global([data-theme="dark"] .presence-dot--busy) {
-  background: #e88080;
-}
-
-:global([data-theme="dark"] .presence-dot--offline) {
-  background: #6b6f76;
+  background: linear-gradient(var(--text-color-3), var(--text-color-3)), var(--card-color);
 }
 </style>

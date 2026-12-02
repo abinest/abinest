@@ -29,14 +29,13 @@ describe("PresenceDot compiled styles", () => {
     }
   });
 
-  it("has a dark rule for each tone", () => {
-    const selectors = compiledSelectors();
+  it("colors each tone from a theme variable", () => {
+    const [style] = parse(readFileSync(SOURCE, "utf8")).descriptor.styles;
     for (const tone of ["available", "away", "busy", "offline"]) {
-      const dark = new RegExp(`^\\[data-theme=["']?dark["']?\\] \\.presence-dot--${tone}$`);
-      assert.ok(
-        selectors.some((selector) => dark.test(selector)),
-        `no dark rule for ${tone}`,
-      );
+      const rule = new RegExp(`\\.presence-dot--${tone}\\s*\\{[^}]*background:([^;]+);`);
+      const background = style?.content.match(rule)?.[1] ?? "";
+      assert.match(background, /var\(--/, `no theme variable for ${tone}`);
+      assert.doesNotMatch(background, /#|rgb/, `fixed color for ${tone}`);
     }
   });
 });

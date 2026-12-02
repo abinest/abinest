@@ -625,7 +625,7 @@ function onRootEditSubmit(value: {
 .message-edit {
   flex-shrink: 0;
   opacity: 0;
-  color: var(--n-text-color-3, currentColor);
+  color: var(--text-color-3);
   transition:
     opacity 0.12s ease,
     background-color 0.12s ease,

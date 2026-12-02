@@ -42,8 +42,6 @@ import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { isRoomRouteName } from "@/router";
 
-import "@/components/layout/directory/directory.css";
-
 const props = defineProps<{
   showArchived: boolean;
 }>();
@@ -730,11 +728,11 @@ function projectUnread(project: DirectoryProject): number {
   top: 0;
   z-index: 1;
   padding-block: 8px 2px;
-  background: var(--dir-surface);
+  background: var(--card-color);
 }
 
 .directory-row--project {
-  color: var(--dir-ink);
+  color: var(--text-color-2);
   font-weight: 600;
 }
 
@@ -745,16 +743,16 @@ function projectUnread(project: DirectoryProject): number {
   align-items: center;
   justify-content: center;
   height: 20px;
-  border: 1px solid var(--dir-line);
+  border: 1px solid var(--divider-color);
   border-radius: 5px;
-  background: var(--n-color, #fff);
+  background: var(--card-color);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
 .directory-row--workspace {
-  color: var(--dir-ink-muted);
+  color: var(--text-color-3);
   font-size: 12px;
   font-weight: 500;
 }
@@ -770,7 +768,7 @@ function projectUnread(project: DirectoryProject): number {
 .directory-chevron {
   flex-shrink: 0;
   margin-inline-start: -3px;
-  color: var(--dir-ink-muted);
+  color: var(--text-color-3);
   transition:
     transform 150ms ease-out,
     opacity 120ms ease-out;
@@ -808,7 +806,7 @@ function projectUnread(project: DirectoryProject): number {
 
 .directory-private {
   padding-top: 8px;
-  border-top: 1px solid var(--dir-line);
+  border-top: 1px solid var(--divider-color);
 }
 
 .directory-section-header {
@@ -821,7 +819,7 @@ function projectUnread(project: DirectoryProject): number {
 }
 
 .directory-section-label {
-  color: var(--dir-ink-muted);
+  color: var(--text-color-3);
   font-size: 12px;
   font-weight: 500;
 }
@@ -842,8 +840,8 @@ function projectUnread(project: DirectoryProject): number {
   align-items: center;
   height: 20px;
   border-radius: 999px;
-  background: var(--dir-pressed);
-  color: var(--dir-ink-muted);
+  background: var(--pressed-color);
+  color: var(--text-color-3);
 }
 
 .directory-private-entry--archived > .directory-face {
@@ -859,7 +857,7 @@ function projectUnread(project: DirectoryProject): number {
 }
 
 .directory-empty {
-  color: var(--dir-ink-muted);
+  color: var(--text-color-3);
 }
 
 .directory-skeleton {

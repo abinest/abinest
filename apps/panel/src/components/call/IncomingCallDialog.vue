@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type CallView } from "@abinest/contracts";
 import { PhoneIcon, PhoneOffIcon } from "@lucide/vue";
-import { NButton, NCard, NIcon, NText, useMessage, useThemeVars } from "naive-ui";
+import { NButton, NCard, NIcon, NText, useMessage } from "naive-ui";
 import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -15,9 +15,6 @@ const { t } = useI18n();
 const message = useMessage();
 const calls = useCallStore();
 const { callErrorMessage } = useCallError();
-// Naive's overlay elevation; a plain element has no theme CSS variables to read it from.
-const theme = useThemeVars();
-
 // Held so the content does not blank out while the closing transition runs.
 const shown = shallowRef<CallView | null>(null);
 const pending = ref<"accept" | "decline" | null>(null);
@@ -195,7 +192,7 @@ async function decline(): Promise<void> {
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   border-radius: 10px;
-  box-shadow: v-bind("theme.boxShadow3");
+  box-shadow: var(--box-shadow-3);
 }
 
 .incoming-call-body {

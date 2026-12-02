@@ -769,27 +769,6 @@ function rowId(index: number): string {
 </template>
 
 <style scoped>
-.shell-spotlight {
-  /* Solid modal surface — avoid translucent mixes with the page behind. */
-  --n-color-modal: var(--n-color);
-  background-color: var(--n-color) !important;
-}
-
-.shell-spotlight :deep(.n-card__content),
-.shell-spotlight :deep(.n-card-header),
-.shell-spotlight :deep(.n-card__footer) {
-  background-color: var(--n-color);
-}
-
-.shell-spotlight :deep(.n-card-header) {
-  padding: 12px 14px 10px;
-  border-bottom: 1px solid var(--n-border-color);
-}
-
-.shell-spotlight :deep(.n-card__footer) {
-  border-top: 1px solid var(--n-border-color);
-}
-
 .shell-spotlight-body {
   min-height: 148px;
 }
@@ -874,13 +853,13 @@ function rowId(index: number): string {
   place-items: center;
   width: 28px;
   height: 28px;
-  background: var(--n-action-color);
+  background: var(--action-color);
   border-radius: 8px;
 }
 
 .shell-spotlight-archive-icon {
   flex-shrink: 0;
-  color: var(--n-text-color-3);
+  color: var(--text-color-3);
 }
 
 .shell-spotlight-footer {

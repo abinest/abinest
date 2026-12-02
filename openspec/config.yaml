@@ -83,7 +83,7 @@ rules:
       branch for this change (default `feat/<change-name>`; accept a custom
       name). This question is mandatory, not a minor detail. Do not create the
       branch during propose. If yes, make the first task "Create git branch
-      `<name>` from the current HEAD"; if no, add no branch task.
+      `<name>` from the latest `origin/main`"; if no, add no branch task.
     - Agent verification tasks are lint, typecheck, unit/integration tests, and
       package builds for the touched packages. Do not add a checkbox the
       implementer must tick for rendered UI.
@@ -110,11 +110,14 @@ operations:
   apply:
     guidance:
       - 'If tasks.md starts with a "Create git branch" task, run it before any
-        investigation or code edit: create the branch with `git switch -c
-        <name>` and tick the checkbox. The user approved this during propose, so
-        apart from the "Pull request" task block it is the only git state change
-        you may make. If tasks.md has no such task, stay on the current branch
-        and do not create one.'
+        investigation or code edit: run `git fetch origin main`, create the
+        branch with `git switch -c <name> --no-track origin/main` and tick the
+        checkbox. Always branch from the freshly fetched `origin/main`, never
+        from the current HEAD or the local `main`, even if the task says
+        otherwise. If the fetch or the switch fails, stop and ask. The user
+        approved this during propose, so apart from the "Pull request" task
+        block it is the only git state change you may make. If tasks.md has no
+        such task, stay on the current branch and do not create one.'
       - 'Run the "Pull request" task block only after every other task is ticked
         and the user says to continue. If the current branch is `main`, stop and
         ask which branch to use. If the branch already has an open pull request,

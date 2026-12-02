@@ -236,7 +236,7 @@ function openChat(): void {
   min-width: 0;
   min-height: 40px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--divider-color);
 }
 
 .call-view-title {
@@ -313,7 +313,7 @@ function openChat(): void {
   justify-content: center;
   min-height: 84px;
   padding-top: 16px;
-  border-top: 1px solid var(--n-border-color);
+  border-top: 1px solid var(--divider-color);
 }
 
 .call-view-note {

@@ -301,7 +301,7 @@ function personLabel(person: MessageAuthor | null): string {
 .room-view-stream :deep(.message-stream-scroller),
 .room-view-threads {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--n-text-color) 25%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--text-color-2) 25%, transparent) transparent;
 }
 
 .room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar,
@@ -319,17 +319,17 @@ function personLabel(person: MessageAuthor | null): string {
 .room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-thumb,
 .room-view-threads::-webkit-scrollbar-thumb {
   border-radius: 5px;
-  background-color: color-mix(in srgb, var(--n-text-color) 25%, transparent);
+  background-color: color-mix(in srgb, var(--text-color-2) 25%, transparent);
 }
 
 .room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-thumb:hover,
 .room-view-threads::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--n-text-color) 40%, transparent);
+  background-color: color-mix(in srgb, var(--text-color-2) 40%, transparent);
 }
 
 .room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-thumb:active,
 .room-view-threads::-webkit-scrollbar-thumb:active {
-  background-color: color-mix(in srgb, var(--n-text-color) 52%, transparent);
+  background-color: color-mix(in srgb, var(--text-color-2) 52%, transparent);
 }
 
 .room-view-stream :deep(.message-stream-scroller)::-webkit-scrollbar-corner,

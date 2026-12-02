@@ -30,7 +30,7 @@ const emit = defineEmits<{ activate: [] }>();
   padding: 4px 8px 4px 0;
   border: 0;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--primary-color, currentColor) 8%, transparent);
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
   text-align: start;
   cursor: pointer;
 }

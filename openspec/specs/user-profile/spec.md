@@ -32,19 +32,6 @@ A signed-in caller MUST be able to update their own `name` through the API. The 
 - **WHEN** a caller without a valid session updates the profile name
 - **THEN** the system responds with `401` and does not change the user
 
-
-#### Scenario: Name update succeeds
-- **WHEN** a signed-in caller sends a valid name
-- **THEN** the response is the updated public user with that name and unchanged email and role
-
-#### Scenario: Name clear
-- **WHEN** a signed-in caller sends `name: null`
-- **THEN** the stored name is null and the public user returns a null name
-
-#### Scenario: Unauthenticated update
-- **WHEN** a caller without a valid session updates the profile name
-- **THEN** the system responds with `401` and does not change the user
-
 ### Requirement: Public user exposes avatarUpdatedAt
 `GET /auth/me` and every successful profile name, availability, avatar, or preferences mutation response MUST include `avatarUpdatedAt` as an ISO datetime string when set, or null when the user has no avatar, MUST include the caller's raw `availability`, and MUST include the resolved `preferences` bag from the user-preferences capability. Clients MUST NOT receive storage keys or avatar URLs in the JSON body.
 

@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { NSkeleton, NTag, NText } from "naive-ui";
-import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { type CommandSuggestionItem } from "@/components/rooms/messageCommand";
-import { useThemeStore } from "@/stores/theme.store";
 
 const props = withDefaults(
   defineProps<{
@@ -17,7 +15,6 @@ const props = withDefaults(
 );
 
 const { t } = useI18n();
-const { isDark } = storeToRefs(useThemeStore());
 const selectedIndex = ref(0);
 const listEl = ref<HTMLElement | null>(null);
 
@@ -73,7 +70,6 @@ defineExpose({ onKeyDown });
   <div
     ref="listEl"
     class="command-suggestion"
-    :class="{ 'command-suggestion--dark': isDark }"
     role="listbox"
     :aria-label="t('rooms.commandHint')"
     :aria-busy="loading || undefined"
@@ -123,23 +119,12 @@ defineExpose({ onKeyDown });
   max-height: min(16rem, 44vh);
   overflow: auto;
   padding: 4px;
-  border: 1px solid rgb(224, 224, 230);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
-  color: rgb(31, 34, 37);
-  box-shadow:
-    0 10px 28px -8px color-mix(in srgb, #000 18%, transparent),
-    0 2px 8px -2px color-mix(in srgb, #000 8%, transparent);
+  background: var(--popover-color);
+  color: var(--text-color-1);
+  box-shadow: var(--box-shadow-2);
   scrollbar-width: thin;
-}
-
-.command-suggestion--dark {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: rgb(16, 16, 20);
-  color: rgba(255, 255, 255, 0.9);
-  box-shadow:
-    0 12px 32px -8px color-mix(in srgb, #000 55%, transparent),
-    0 2px 10px -2px color-mix(in srgb, #000 35%, transparent);
 }
 
 .command-suggestion-empty {
@@ -203,7 +188,7 @@ defineExpose({ onKeyDown });
 .command-suggestion-meta {
   font-size: 12px;
   line-height: 1.3;
-  color: color-mix(in srgb, currentColor 58%, transparent);
+  color: var(--text-color-3);
 }
 
 .command-suggestion-hint {

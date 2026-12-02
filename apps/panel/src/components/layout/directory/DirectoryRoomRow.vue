@@ -75,3 +75,139 @@ const draggable = computed(() => props.editing && !archived.value);
     </span>
   </div>
 </template>
+
+<style>
+.directory-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--dir-radius);
+  color: var(--text-color-2);
+  transition: background-color 120ms ease-out;
+}
+
+.directory-row:hover {
+  background: var(--hover-color);
+}
+
+.directory-row:has(> .directory-row-main:active) {
+  background: var(--pressed-color);
+}
+
+.directory-row--unread {
+  color: var(--text-color-2);
+  font-weight: 600;
+}
+
+.directory-row--archived {
+  color: var(--text-color-3);
+}
+
+.directory-row--active,
+.directory-row--active:hover {
+  background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+  color: var(--text-color-2);
+  font-weight: 600;
+}
+
+.directory-row--active .directory-glyph {
+  color: var(--primary-color);
+}
+
+.directory-row-main {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--dir-row-height);
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--dir-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.directory-row-main:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
+}
+
+.directory-glyph {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-color-3);
+}
+
+.directory-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.directory-state-glyph {
+  flex-shrink: 0;
+  color: var(--text-color-3);
+}
+
+.directory-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding-inline-end: 3px;
+}
+
+.directory-drag-handle {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  margin-inline-start: 8px;
+  color: var(--text-color-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.directory-drag-handle:active {
+  cursor: grabbing;
+}
+
+.directory-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Hidden with opacity so the controls stay in the tab order. */
+@media (hover: hover) {
+  .directory-row-actions:not(.directory-row-actions--pinned) {
+    opacity: 0;
+  }
+
+  .directory-row:hover > .directory-row-actions,
+  .directory-row:focus-within > .directory-row-actions,
+  .directory-row > .directory-row-actions:has(.directory-action--open) {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .directory-row {
+    transition: none;
+  }
+}
+</style>

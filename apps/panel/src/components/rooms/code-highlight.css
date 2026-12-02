@@ -2,9 +2,9 @@
 .message-code-block {
   margin: 0.35rem 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: color-mix(in srgb, currentColor 4%, transparent);
+  background: var(--action-color);
 }
 
 .code-block-header,
@@ -14,8 +14,8 @@
   justify-content: flex-end;
   min-height: 2rem;
   padding: 0.25rem 0.4rem;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-bottom: 1px solid var(--divider-color);
+  background: var(--hover-color);
 }
 
 .message-code-language {
@@ -28,10 +28,10 @@
   line-height: 20px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: color-mix(in srgb, currentColor 78%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  color: var(--text-color-3);
+  border: 1px solid var(--border-color);
   border-radius: 3px;
-  background: color-mix(in srgb, currentColor 7%, transparent);
+  background: var(--code-color);
 }
 
 .code-block-view pre,
