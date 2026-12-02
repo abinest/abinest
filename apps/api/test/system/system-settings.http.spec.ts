@@ -183,41 +183,53 @@ describe("system settings HTTP", () => {
   it("patches a group for an admin", async () => {
     sessions.authenticate.mockResolvedValue(ADMIN);
 
-    const res = await patch("/api/v1/system/settings/auth").send({ sessionIdleHours: 8 });
+    const res = await patch("/api/v1/system/settings/security").send({ sessionIdleHours: 8 });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       sessionTtlDays: 7,
       sessionIdleHours: 8,
       emailVerificationRequired: false,
+      passwordMinLength: 8,
+      passwordRequireUppercase: false,
+      passwordRequireLowercase: false,
+      passwordRequireDigit: false,
+      passwordRequireSymbol: false,
+      passwordHistoryCount: 5,
+      passwordExpiryDays: 90,
     });
   });
 
-  it("patches the password policy and keeps the rest of the group", async () => {
+  it("patches the password fields and keeps the rest of the group", async () => {
     sessions.authenticate.mockResolvedValue(ADMIN);
 
-    const res = await patch("/api/v1/system/settings/passwordPolicy").send({
-      requireDigit: true,
-      expiryDays: null,
+    const res = await patch("/api/v1/system/settings/security").send({
+      passwordRequireDigit: true,
+      passwordExpiryDays: null,
     });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      minLength: 8,
-      requireUppercase: false,
-      requireLowercase: false,
-      requireDigit: true,
-      requireSymbol: false,
-      historyCount: 5,
-      expiryDays: null,
+    expect(res.body).toMatchObject({
+      passwordMinLength: 8,
+      passwordRequireDigit: true,
+      passwordHistoryCount: 5,
+      passwordExpiryDays: null,
     });
+  });
+
+  it.each(["auth", "passwordPolicy"])("answers 404 for the removed %s group", async (group) => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await patch(`/api/v1/system/settings/${group}`).send({ sessionIdleHours: 8 });
+
+    expect(res.status).toBe(404);
   });
 
   it.each([
     ["an empty body", "general", {}],
-    ["a minimum length below the fixed limit", "passwordPolicy", { minLength: 7 }],
-    ["a history count above 24", "passwordPolicy", { historyCount: 25 }],
-    ["a zero expiry", "passwordPolicy", { expiryDays: 0 }],
+    ["a minimum length below the fixed limit", "security", { passwordMinLength: 7 }],
+    ["a history count above 24", "security", { passwordHistoryCount: 25 }],
+    ["a zero expiry", "security", { passwordExpiryDays: 0 }],
     ["an unknown field", "updates", { interval: 5 }],
     ["the silent log level", "diagnostics", { logLevel: "silent" }],
   ])("answers 422 for %s", async (_label, group, body) => {

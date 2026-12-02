@@ -12,8 +12,8 @@ import { useSettingsSave } from "@/composables/useSettingsSave";
 const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
-const auth = useSettingsGroup("auth", () => props.settings.auth);
-const { saving, save } = useSettingsSave(auth, {
+const security = useSettingsGroup("security", () => props.settings.security);
+const { saving, save } = useSettingsSave(security, {
   title: "systemSettings.auth.emailVerificationTitle",
   labels: {
     emailVerificationRequired: "systemSettings.auth.emailVerification",
@@ -22,11 +22,11 @@ const { saving, save } = useSettingsSave(auth, {
 
 // Turning it off stays possible while mail is off; only turning it on needs mail.
 const locked = computed(
-  () => !props.settings.mail.enabled && !auth.values.value.emailVerificationRequired,
+  () => !props.settings.mail.enabled && !security.values.value.emailVerificationRequired,
 );
 const hint = computed(() => {
   if (!props.settings.mail.enabled) {
-    return auth.values.value.emailVerificationRequired
+    return security.values.value.emailVerificationRequired
       ? t("systemSettings.auth.emailVerificationIdle")
       : t("systemSettings.auth.emailVerificationNeedsMail");
   }
@@ -45,9 +45,9 @@ const hint = computed(() => {
         class="field-email-verification"
         :label="t('systemSettings.auth.emailVerification')"
         :hint="hint"
-        :value="auth.values.value.emailVerificationRequired"
+        :value="security.values.value.emailVerificationRequired"
         :disabled="locked || saving"
-        @change="auth.set('emailVerificationRequired', $event)"
+        @change="security.set('emailVerificationRequired', $event)"
       />
     </SettingsSection>
   </SettingsForm>

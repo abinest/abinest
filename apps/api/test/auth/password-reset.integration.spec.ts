@@ -48,8 +48,8 @@ describeDb("password reset against PostgreSQL", () => {
     sendTemplate = jest.fn();
     const settings = fakeAccessSettings(
       {},
-      { historyCount: 5, expiryDays: 30, minLength: 8 },
-      { mail: { enabled: true } },
+      { passwordHistoryCount: 5, passwordExpiryDays: 30, passwordMinLength: 8 },
+      { enabled: true },
     );
     const sessions = new SessionService(prisma, settings);
     const emailCodes = new EmailCodeService(

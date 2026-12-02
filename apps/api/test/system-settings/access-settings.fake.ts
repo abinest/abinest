@@ -4,21 +4,16 @@ import { type SystemSettingsService } from "../../src/system-settings/system-set
 
 export function fakeAccessSettings(
   overrides: Partial<ResolvedSystemSettings<"access">> = {},
-  passwordPolicy: Partial<ResolvedSystemSettings<"passwordPolicy">> = {},
-  others: {
-    auth?: Partial<ResolvedSystemSettings<"auth">>;
-    mail?: Partial<ResolvedSystemSettings<"mail">>;
-  } = {},
+  security: Partial<ResolvedSystemSettings<"security">> = {},
+  mail: Partial<ResolvedSystemSettings<"mail">> = {},
 ): SystemSettingsService {
   return {
     get: (group: string) => {
       switch (group) {
-        case "passwordPolicy":
-          return { ...systemSettingDefaults("passwordPolicy"), ...passwordPolicy };
-        case "auth":
-          return { ...systemSettingDefaults("auth"), ...others.auth };
+        case "security":
+          return { ...systemSettingDefaults("security"), ...security };
         case "mail":
-          return { ...systemSettingDefaults("mail"), ...others.mail };
+          return { ...systemSettingDefaults("mail"), ...mail };
         default:
           return { ...systemSettingDefaults("access"), ...overrides };
       }

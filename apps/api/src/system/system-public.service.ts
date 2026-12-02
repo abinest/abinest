@@ -1,4 +1,4 @@
-import { type PublicSettings } from "@abinest/contracts";
+import { type PublicSettings, securityPasswordComplexity } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { areCallsEnabled } from "../calls/calls-enabled";
@@ -16,20 +16,12 @@ export class SystemPublicService {
     // Never spread a settings group here: a field added to it later would become public.
     const { maxByteSize, allowedExtensions, maxAttachments } = this.settings.get("files");
     const { registration, projectCreation, maxJoinLinkDuration } = this.settings.get("access");
-    const { minLength, requireUppercase, requireLowercase, requireDigit, requireSymbol } =
-      this.settings.get("passwordPolicy");
     return {
       appName: this.settings.get("general").appName,
       callsEnabled: areCallsEnabled(this.config, this.settings),
       uploadLimits: { maxByteSize, allowedExtensions, maxAttachments },
       access: { registration, projectCreation, maxJoinLinkDuration },
-      passwordPolicy: {
-        minLength,
-        requireUppercase,
-        requireLowercase,
-        requireDigit,
-        requireSymbol,
-      },
+      passwordPolicy: securityPasswordComplexity(this.settings.get("security")),
       passwordResetEnabled: this.settings.get("mail").enabled,
     };
   }

@@ -1,6 +1,7 @@
 import {
   type PasswordComplexity,
   type PublicSettings,
+  securityPasswordComplexity,
   systemSettingDefaults,
   type UploadLimits,
 } from "@abinest/contracts";
@@ -19,9 +20,7 @@ function defaultAccess(): PublicSettings["access"] {
 }
 
 function defaultPasswordPolicy(): PasswordComplexity {
-  const { minLength, requireUppercase, requireLowercase, requireDigit, requireSymbol } =
-    systemSettingDefaults("passwordPolicy");
-  return { minLength, requireUppercase, requireLowercase, requireDigit, requireSymbol };
+  return securityPasswordComplexity(systemSettingDefaults("security"));
 }
 
 // Storage can throw in private windows or when site data is blocked.

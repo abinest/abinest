@@ -57,7 +57,7 @@ export class SessionService {
   ): Promise<{ rawToken: string; sessionId: string }> {
     const rawToken = randomBytes(48).toString("base64url");
     const now = Date.now();
-    const { sessionTtlDays, sessionIdleHours } = this.settings.get("auth");
+    const { sessionTtlDays, sessionIdleHours } = this.settings.get("security");
     const expiresAt = new Date(now + sessionTtlDays * DAY_IN_MS);
     const idleExpiresAt = new Date(
       Math.min(now + sessionIdleHours * HOUR_IN_MS, expiresAt.getTime()),
@@ -117,7 +117,7 @@ export class SessionService {
     if (slideIdle) {
       const nextIdle = new Date(
         Math.min(
-          now + this.settings.get("auth").sessionIdleHours * HOUR_IN_MS,
+          now + this.settings.get("security").sessionIdleHours * HOUR_IN_MS,
           existing.expiresAt.getTime(),
         ),
       );
@@ -134,7 +134,7 @@ export class SessionService {
       role: userRoleSchema.parse(existing.user.role),
       passwordExpired: isPasswordExpired(
         existing.user.passwordChangedAt,
-        this.settings.get("passwordPolicy").expiryDays,
+        this.settings.get("security").passwordExpiryDays,
       ),
       emailVerificationPending:
         !existing.user.emailVerified && isEmailVerificationRequired(this.settings),
@@ -193,7 +193,7 @@ export class SessionService {
   }
 
   absoluteMaxAgeMs(): number {
-    return this.settings.get("auth").sessionTtlDays * DAY_IN_MS;
+    return this.settings.get("security").sessionTtlDays * DAY_IN_MS;
   }
 
   private async emitRevoked(sessionIds: string[]): Promise<void> {

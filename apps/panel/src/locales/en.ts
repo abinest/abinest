@@ -599,7 +599,7 @@ export default {
     tabs: {
       general: "General",
       access: "Access",
-      authentication: "Authentication",
+      security: "Security",
       email: "Email",
       notifications: "Notifications",
       files: "Files",

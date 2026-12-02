@@ -9,6 +9,7 @@ import {
   systemSettingSecretFields,
   systemSettingsResponseSchema,
   systemSettingValuesSchema,
+  securityPasswordComplexity,
 } from "../../src/system/settings.schema";
 
 function valid<G extends (typeof SYSTEM_SETTING_GROUPS)[number]>(
@@ -25,15 +26,14 @@ describe("system settings registry", () => {
   it("has exactly the closed group set", () => {
     assert.deepEqual([...SYSTEM_SETTING_GROUPS].sort(), [
       "access",
-      "auth",
       "calls",
       "diagnostics",
       "files",
       "general",
       "mail",
       "notifications",
-      "passwordPolicy",
       "plugins",
+      "security",
       "updates",
     ]);
     assert.equal(systemSettingGroupSchema.safeParse("theme").success, false);
@@ -41,10 +41,17 @@ describe("system settings registry", () => {
 
   it("defaults match the spec and validate", () => {
     assert.deepEqual(systemSettingDefaults("general"), { appName: "abinest" });
-    assert.deepEqual(systemSettingDefaults("auth"), {
+    assert.deepEqual(systemSettingDefaults("security"), {
       sessionTtlDays: 7,
       sessionIdleHours: 12,
       emailVerificationRequired: false,
+      passwordMinLength: 8,
+      passwordRequireUppercase: false,
+      passwordRequireLowercase: false,
+      passwordRequireDigit: false,
+      passwordRequireSymbol: false,
+      passwordHistoryCount: 5,
+      passwordExpiryDays: 90,
     });
     assert.deepEqual(systemSettingDefaults("mail"), {
       enabled: false,
@@ -73,30 +80,21 @@ describe("system settings registry", () => {
       projectCreation: "everyone",
       maxJoinLinkDuration: "unlimited",
     });
-    assert.deepEqual(systemSettingDefaults("passwordPolicy"), {
-      minLength: 8,
-      requireUppercase: false,
-      requireLowercase: false,
-      requireDigit: false,
-      requireSymbol: false,
-      historyCount: 5,
-      expiryDays: 90,
-    });
     for (const group of SYSTEM_SETTING_GROUPS) {
       assert.equal(valid(group, {}), true, group);
     }
   });
 
   it("returns a fresh defaults object each time", () => {
-    const first = systemSettingDefaults("auth");
+    const first = systemSettingDefaults("security");
     first.sessionTtlDays = 99;
-    assert.equal(systemSettingDefaults("auth").sessionTtlDays, 7);
+    assert.equal(systemSettingDefaults("security").sessionTtlDays, 7);
   });
 
   it("lists secrets per group", () => {
     assert.deepEqual(systemSettingSecretFields("mail"), ["password"]);
     assert.deepEqual(systemSettingSecretFields("plugins"), ["registryToken"]);
-    assert.deepEqual(systemSettingSecretFields("auth"), []);
+    assert.deepEqual(systemSettingSecretFields("security"), []);
   });
 });
 
@@ -107,23 +105,23 @@ describe("system settings validation bounds", () => {
     assert.equal(valid("general", { appName: "a".repeat(61) }), false);
   });
 
-  it("auth ranges and idle within TTL", () => {
-    assert.equal(valid("auth", { sessionTtlDays: 0 }), false);
-    assert.equal(valid("auth", { sessionTtlDays: 365 }), true);
-    assert.equal(valid("auth", { sessionTtlDays: 366 }), false);
-    assert.equal(valid("auth", { sessionIdleHours: 0 }), false);
-    assert.equal(valid("auth", { sessionTtlDays: 30, sessionIdleHours: 720 }), true);
-    assert.equal(valid("auth", { sessionTtlDays: 30, sessionIdleHours: 721 }), false);
-    assert.equal(valid("auth", { sessionTtlDays: 1, sessionIdleHours: 48 }), false);
-    assert.equal(valid("auth", { sessionTtlDays: 1, sessionIdleHours: 24 }), true);
-    assert.equal(valid("auth", { sessionTtlDays: 1.5 }), false);
+  it("security ranges and idle within TTL", () => {
+    assert.equal(valid("security", { sessionTtlDays: 0 }), false);
+    assert.equal(valid("security", { sessionTtlDays: 365 }), true);
+    assert.equal(valid("security", { sessionTtlDays: 366 }), false);
+    assert.equal(valid("security", { sessionIdleHours: 0 }), false);
+    assert.equal(valid("security", { sessionTtlDays: 30, sessionIdleHours: 720 }), true);
+    assert.equal(valid("security", { sessionTtlDays: 30, sessionIdleHours: 721 }), false);
+    assert.equal(valid("security", { sessionTtlDays: 1, sessionIdleHours: 48 }), false);
+    assert.equal(valid("security", { sessionTtlDays: 1, sessionIdleHours: 24 }), true);
+    assert.equal(valid("security", { sessionTtlDays: 1.5 }), false);
   });
 
-  it("auth.emailVerificationRequired is a boolean that can be patched alone", () => {
-    assert.equal(valid("auth", { emailVerificationRequired: true }), true);
-    assert.equal(valid("auth", { emailVerificationRequired: "true" }), false);
+  it("security.emailVerificationRequired is a boolean that can be patched alone", () => {
+    assert.equal(valid("security", { emailVerificationRequired: true }), true);
+    assert.equal(valid("security", { emailVerificationRequired: "true" }), false);
     assert.equal(
-      systemSettingPatchSchema("auth").safeParse({ emailVerificationRequired: true }).success,
+      systemSettingPatchSchema("security").safeParse({ emailVerificationRequired: true }).success,
       true,
     );
   });
@@ -274,39 +272,58 @@ describe("system settings validation bounds", () => {
   });
 });
 
-describe("passwordPolicy bounds", () => {
-  it("minLength stays within the fixed 8 to 128 limit", () => {
-    assert.equal(valid("passwordPolicy", { minLength: 7 }), false);
-    assert.equal(valid("passwordPolicy", { minLength: 8 }), true);
-    assert.equal(valid("passwordPolicy", { minLength: 128 }), true);
-    assert.equal(valid("passwordPolicy", { minLength: 129 }), false);
+describe("security password field bounds", () => {
+  it("passwordMinLength stays within the fixed 8 to 128 limit", () => {
+    assert.equal(valid("security", { passwordMinLength: 7 }), false);
+    assert.equal(valid("security", { passwordMinLength: 8 }), true);
+    assert.equal(valid("security", { passwordMinLength: 128 }), true);
+    assert.equal(valid("security", { passwordMinLength: 129 }), false);
   });
 
-  it("historyCount is 0 to 24", () => {
-    assert.equal(valid("passwordPolicy", { historyCount: -1 }), false);
-    assert.equal(valid("passwordPolicy", { historyCount: 0 }), true);
-    assert.equal(valid("passwordPolicy", { historyCount: 24 }), true);
-    assert.equal(valid("passwordPolicy", { historyCount: 25 }), false);
+  it("passwordHistoryCount is 0 to 24", () => {
+    assert.equal(valid("security", { passwordHistoryCount: -1 }), false);
+    assert.equal(valid("security", { passwordHistoryCount: 0 }), true);
+    assert.equal(valid("security", { passwordHistoryCount: 24 }), true);
+    assert.equal(valid("security", { passwordHistoryCount: 25 }), false);
   });
 
-  it("expiryDays is 1 to 3650 or null", () => {
-    assert.equal(valid("passwordPolicy", { expiryDays: 0 }), false);
-    assert.equal(valid("passwordPolicy", { expiryDays: 1 }), true);
-    assert.equal(valid("passwordPolicy", { expiryDays: 3650 }), true);
-    assert.equal(valid("passwordPolicy", { expiryDays: 3651 }), false);
-    assert.equal(valid("passwordPolicy", { expiryDays: null }), true);
+  it("passwordExpiryDays is 1 to 3650 or null", () => {
+    assert.equal(valid("security", { passwordExpiryDays: 0 }), false);
+    assert.equal(valid("security", { passwordExpiryDays: 1 }), true);
+    assert.equal(valid("security", { passwordExpiryDays: 3650 }), true);
+    assert.equal(valid("security", { passwordExpiryDays: 3651 }), false);
+    assert.equal(valid("security", { passwordExpiryDays: null }), true);
   });
 
   it("requires booleans and rejects unknown fields", () => {
-    assert.equal(valid("passwordPolicy", { requireDigit: "yes" }), false);
-    assert.equal(valid("passwordPolicy", { requireEmoji: true }), false);
+    assert.equal(valid("security", { passwordRequireDigit: "yes" }), false);
+    assert.equal(valid("security", { passwordRequireEmoji: true }), false);
   });
 
   it("patches null expiry and partial bodies", () => {
-    const patch = systemSettingPatchSchema("passwordPolicy");
-    assert.equal(patch.safeParse({ expiryDays: null }).success, true);
-    assert.equal(patch.safeParse({ requireDigit: true }).success, true);
-    assert.equal(patch.safeParse({ historyCount: null }).success, false);
+    const patch = systemSettingPatchSchema("security");
+    assert.equal(patch.safeParse({ passwordExpiryDays: null }).success, true);
+    assert.equal(patch.safeParse({ passwordRequireDigit: true }).success, true);
+    assert.equal(patch.safeParse({ passwordHistoryCount: null }).success, false);
+  });
+});
+
+describe("securityPasswordComplexity", () => {
+  it("drops the password prefix and every other security field", () => {
+    assert.deepEqual(
+      securityPasswordComplexity({
+        ...systemSettingDefaults("security"),
+        passwordMinLength: 12,
+        passwordRequireDigit: true,
+      }),
+      {
+        minLength: 12,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireDigit: true,
+        requireSymbol: false,
+      },
+    );
   });
 });
 
@@ -317,7 +334,10 @@ describe("system settings patch schemas", () => {
   });
 
   it("accepts a partial body", () => {
-    assert.equal(systemSettingPatchSchema("auth").safeParse({ sessionIdleHours: 8 }).success, true);
+    assert.equal(
+      systemSettingPatchSchema("security").safeParse({ sessionIdleHours: 8 }).success,
+      true,
+    );
   });
 
   it("accepts a string or null only for secret fields", () => {
@@ -332,7 +352,7 @@ describe("system settings patch schemas", () => {
       true,
     );
     assert.equal(
-      systemSettingPatchSchema("auth").safeParse({ sessionTtlDays: null }).success,
+      systemSettingPatchSchema("security").safeParse({ sessionTtlDays: null }).success,
       false,
     );
   });

@@ -603,7 +603,7 @@ const tr: MessageSchema = {
     tabs: {
       general: "Genel",
       access: "Erişim",
-      authentication: "Kimlik doğrulama",
+      security: "Güvenlik",
       email: "E-posta",
       notifications: "Bildirimler",
       files: "Dosyalar",

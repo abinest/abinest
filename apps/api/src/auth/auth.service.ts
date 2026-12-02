@@ -11,6 +11,7 @@ import {
   PASSWORD_HISTORY_MAX,
   type PasswordViolation,
   type PublicUser,
+  securityPasswordComplexity,
   type UpdateAvailabilityInput,
   type UpdateProfileInput,
   userRoleSchema,
@@ -86,7 +87,10 @@ export class AuthService {
       throw new AppException(ErrorCode.AUTH_EMAIL_IN_USE, { detail: "Email already in use." });
     }
 
-    this.assertPasswordPolicy("password", evaluatePasswordPolicy(this.policy(), dto.password));
+    this.assertPasswordPolicy(
+      "password",
+      evaluatePasswordPolicy(securityPasswordComplexity(this.security()), dto.password),
+    );
 
     const verificationRequired = isEmailVerificationRequired(this.settings);
     const passwordHash = await argon2.hash(dto.password);
@@ -359,8 +363,8 @@ export class AuthService {
     }
   }
 
-  private policy() {
-    return this.settings.get("passwordPolicy");
+  private security() {
+    return this.settings.get("security");
   }
 
   private assertPasswordPolicy(field: string, violations: PasswordViolation[]): void {
@@ -426,9 +430,12 @@ export class AuthService {
   }
 
   private async assertPasswordAllowed(userId: string, password: string): Promise<void> {
-    const policy = this.policy();
-    const violations: PasswordViolation[] = evaluatePasswordPolicy(policy, password);
-    if (await this.matchesHistory(userId, password, policy.historyCount)) {
+    const security = this.security();
+    const violations: PasswordViolation[] = evaluatePasswordPolicy(
+      securityPasswordComplexity(security),
+      password,
+    );
+    if (await this.matchesHistory(userId, password, security.passwordHistoryCount)) {
       violations.push("history");
     }
     this.assertPasswordPolicy("newPassword", violations);
@@ -490,7 +497,7 @@ export class AuthService {
   private present(user: User): PublicUser {
     return toPublicUser(
       user,
-      passwordExpiresAt(user.passwordChangedAt, this.policy().expiryDays),
+      passwordExpiresAt(user.passwordChangedAt, this.security().passwordExpiryDays),
       !user.emailVerified && isEmailVerificationRequired(this.settings),
     );
   }

@@ -13,8 +13,8 @@ import { useSettingsSave } from "@/composables/useSettingsSave";
 const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
-const auth = useSettingsGroup("auth", () => props.settings.auth);
-const { saving, save } = useSettingsSave(auth, {
+const security = useSettingsGroup("security", () => props.settings.security);
+const { saving, save } = useSettingsSave(security, {
   title: "systemSettings.auth.title",
   labels: {
     sessionTtlDays: "systemSettings.auth.ttlDays",
@@ -34,26 +34,26 @@ const { saving, save } = useSettingsSave(auth, {
           :label="t('systemSettings.auth.ttlDays')"
           :hint="t('systemSettings.auth.ttlDaysHint')"
           rule="ttlDays"
-          :invalid="auth.invalidFields.value.has('sessionTtlDays')"
+          :invalid="security.invalidFields.value.has('sessionTtlDays')"
         >
           <NInputNumber
             class="field-ttl-days"
             placeholder=""
-            :value="auth.values.value.sessionTtlDays"
-            @update:value="auth.set('sessionTtlDays', $event)"
+            :value="security.values.value.sessionTtlDays"
+            @update:value="security.set('sessionTtlDays', $event)"
           />
         </SettingsField>
         <SettingsField
           :label="t('systemSettings.auth.idleHours')"
           :hint="t('systemSettings.auth.idleHoursHint')"
           rule="idleHours"
-          :invalid="auth.invalidFields.value.has('sessionIdleHours')"
+          :invalid="security.invalidFields.value.has('sessionIdleHours')"
         >
           <NInputNumber
             class="field-idle-hours"
             placeholder=""
-            :value="auth.values.value.sessionIdleHours"
-            @update:value="auth.set('sessionIdleHours', $event)"
+            :value="security.values.value.sessionIdleHours"
+            @update:value="security.set('sessionIdleHours', $event)"
           />
         </SettingsField>
       </SettingsFieldRow>

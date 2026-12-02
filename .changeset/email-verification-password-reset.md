@@ -4,11 +4,11 @@
 "@abinest/panel": minor
 ---
 
-**Breaking:** the change-password endpoint moved, and the Passwords settings tab is now Authentication. People can confirm their email with a code and reset a forgotten password with one. There is no new environment variable.
+**Breaking:** the change-password endpoint moved, and the Passwords settings tab is now Security. People can confirm their email with a code and reset a forgotten password with one. There is no new environment variable.
 
 - **Breaking:** `POST /api/v1/auth/change-password` is now `POST /api/v1/auth/password/change`. The old path is gone. The panel is updated; other API clients must switch.
-- **Breaking:** the Passwords tab under Settings is now **Authentication**. It also holds the session lifetime, which moved from General, and the new email verification switch. `?tab=passwords` no longer selects a tab.
-- **Email verification** is off by default. An admin turns on `auth.emailVerificationRequired` under Settings > Authentication, and only while mail is enabled (`PATCH /api/v1/system/settings/auth` answers `422` otherwise). It applies only while mail is on, without a restart.
+- **Breaking:** the Passwords tab under Settings is now **Security**. It also holds the session lifetime, which moved from General, and the new email verification switch. `?tab=passwords` no longer selects a tab.
+- **Email verification** is off by default. An admin turns on `security.emailVerificationRequired` under Settings > Security, and only while mail is enabled (`PATCH /api/v1/system/settings/security` answers `422` otherwise). It applies only while mail is on, without a restart.
   - With it on, a new person is signed in and emailed a 6-digit code. Until they enter it, every API request except `GET /api/v1/auth/me`, `POST /api/v1/verification/email/confirm` and `POST /api/v1/verification/email/resend` answers `403` with `EMAIL_NOT_VERIFIED`, real-time connections are refused, and the panel shows only a verification screen. This comes before the expired password check.
   - With it off, a new person is created as verified.
   - Turning it off, or turning mail off, lifts the restriction. People who never verified stay unverified.
