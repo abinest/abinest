@@ -100,12 +100,12 @@ sequenceDiagram
     participant D as Database
     participant S as SessionService
 
-    V->>A: POST /auth/password-reset/request
+    V->>A: POST /auth/password/reset/request
     A->>D: find user by email
     A->>C: issue(PASSWORD_RESET) if user and not BOT
     A-->>V: 204 (same for every address)
 
-    V->>A: POST /auth/password-reset/confirm
+    V->>A: POST /auth/password/reset/confirm
     A->>C: verify code (attempt counted)
     A->>A: policy and history check
     A->>D: transaction: usedAt, password, history, emailVerified

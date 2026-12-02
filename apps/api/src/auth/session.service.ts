@@ -164,10 +164,18 @@ export class SessionService {
 
   /** Revokes every active session for the user except `keepSessionId`. */
   async revokeOthers(userId: string, keepSessionId: string): Promise<void> {
+    await this.revokeActive(userId, keepSessionId);
+  }
+
+  async revokeAll(userId: string): Promise<void> {
+    await this.revokeActive(userId);
+  }
+
+  private async revokeActive(userId: string, exceptSessionId?: string): Promise<void> {
     const rows = await this.prisma.session.findMany({
       where: {
         userId,
-        id: { not: keepSessionId },
+        ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}),
         revokedAt: null,
       },
       select: { id: true },

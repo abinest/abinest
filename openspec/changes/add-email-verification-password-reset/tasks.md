@@ -37,12 +37,12 @@
 
 ## 6. Password reset (API)
 
-- [ ] 6.1 Extract the password write (hash, `passwordChangedAt`, history row and pruning) from `AuthService.changePassword` into a shared method, and verify the existing change-password tests still pass unchanged
-- [ ] 6.2 Add `SessionService.revokeAll(userId)` that revokes every active session and fires the disconnect hook, and verify a unit test with two sessions
-- [ ] 6.3 Add public `POST /auth/password-reset/request` (D7: `MAIL_DISABLED` first, then `204` for every path, background send with logged failures) and verify HTTP tests that unknown, `BOT`, known, within-60-seconds and SMTP-failure cases return identical responses and that only the known case sends an email
-- [ ] 6.4 Add public `POST /auth/password-reset/confirm` (D6: verify code, then policy and history, then one transaction, then `revokeAll`), and verify HTTP tests for the correct code, unknown address, reused code, verification code as reset code, weak password keeping the code usable, history rejection, expired password cleared, `emailVerified` set, all sessions revoked and no `sid` cookie set
+- [x] 6.1 Extract the password write (hash, `passwordChangedAt`, history row and pruning) from `AuthService.changePassword` into a shared method, and verify the existing change-password tests still pass unchanged
+- [x] 6.2 Add `SessionService.revokeAll(userId)` that revokes every active session and fires the disconnect hook, and verify a unit test with two sessions
+- [x] 6.3 Add public `POST /auth/password/reset/request` (D7: `MAIL_DISABLED` first, then `204` for every path, background send with logged failures) and verify HTTP tests that unknown, `BOT`, known, within-60-seconds and SMTP-failure cases return identical responses and that only the known case sends an email
+- [x] 6.4 Add public `POST /auth/password/reset/confirm` (D6: verify code, then policy and history, then one transaction, then `revokeAll`), and verify HTTP tests for the correct code, unknown address, reused code, verification code as reset code, weak password keeping the code usable, history rejection, expired password cleared, `emailVerified` set, all sessions revoked and no `sid` cookie set
 - [x] 6.5 Add `passwordResetEnabled` (`mail.enabled`) to `GET /system/public`, and verify the public settings HTTP tests for the default body, enabling mail, and no other `mail` field
-- [ ] 6.6 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/api` and verify it passes
+- [x] 6.6 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/api` and verify it passes
 
 ## 7. Admin action (API)
 

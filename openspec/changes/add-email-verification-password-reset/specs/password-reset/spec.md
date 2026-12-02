@@ -7,7 +7,7 @@ Lets a user who forgot their password set a new one with a code sent to their em
 ## ADDED Requirements
 
 ### Requirement: Password reset exists only while mail is enabled
-`POST /auth/password-reset/request` and `POST /auth/password-reset/confirm` MUST be public. While the resolved `mail.enabled` is `false`, both MUST be rejected with `422` and `MAIL_DISABLED`, and no code MUST be issued. The answer MUST NOT depend on the address.
+`POST /auth/password/reset/request` and `POST /auth/password/reset/confirm` MUST be public. While the resolved `mail.enabled` is `false`, both MUST be rejected with `422` and `MAIL_DISABLED`, and no code MUST be issued. The answer MUST NOT depend on the address.
 
 #### Scenario: Mail disabled
 - **WHEN** `mail.enabled` is `false` and a visitor requests a reset for any address
@@ -18,7 +18,7 @@ Lets a user who forgot their password set a new one with a code sent to their em
 - **THEN** the system responds with `204` and the address receives a 6-digit code
 
 ### Requirement: A reset request does not reveal whether the address is registered
-`POST /auth/password-reset/request` MUST accept `{ "email": string }` and, while mail is enabled, MUST answer `204` for every address of a valid shape, whether or not it belongs to a user. An unknown address, a `BOT` account, and a registered address that asked for a code less than 60 seconds ago MUST receive the same `204` with no email sent. The response MUST NOT wait for the email to be delivered, and a delivery failure MUST NOT change the response.
+`POST /auth/password/reset/request` MUST accept `{ "email": string }` and, while mail is enabled, MUST answer `204` for every address of a valid shape, whether or not it belongs to a user. An unknown address, a `BOT` account, and a registered address that asked for a code less than 60 seconds ago MUST receive the same `204` with no email sent. The response MUST NOT wait for the email to be delivered, and a delivery failure MUST NOT change the response.
 
 #### Scenario: Unknown address
 - **WHEN** a visitor requests a reset for an address that has no account
@@ -41,7 +41,7 @@ Lets a user who forgot their password set a new one with a code sent to their em
 - **THEN** the code is issued for that account
 
 ### Requirement: A reset code sets a new password
-`POST /auth/password-reset/confirm` MUST accept `{ "email": string, "code": string, "newPassword": string }` and answer `204` for a correct code. A reset code MUST follow the lifecycle that `email-verification` defines for email codes, with purpose `PASSWORD_RESET`. A wrong, expired, used or locked code, and any code for an unknown address or a `BOT` account, MUST produce the same `422` and `EMAIL_CODE_INVALID`.
+`POST /auth/password/reset/confirm` MUST accept `{ "email": string, "code": string, "newPassword": string }` and answer `204` for a correct code. A reset code MUST follow the lifecycle that `email-verification` defines for email codes, with purpose `PASSWORD_RESET`. A wrong, expired, used or locked code, and any code for an unknown address or a `BOT` account, MUST produce the same `422` and `EMAIL_CODE_INVALID`.
 
 #### Scenario: Correct code
 - **WHEN** a visitor confirms with the emailed code and an acceptable new password

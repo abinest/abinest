@@ -811,3 +811,169 @@ describe("AuthService email verification", () => {
     });
   });
 });
+
+describe("AuthService password reset", () => {
+  const known = { id: "user-1", role: "USER" };
+  const input = { email: "Ali@Acme.com", code: "123456", newPassword: "new-password-9" };
+  const tx = {
+    user: { update: jest.fn() },
+    passwordHistory: { create: jest.fn(), findMany: jest.fn(), deleteMany: jest.fn() },
+  };
+  const prisma = {
+    user: { findUnique: jest.fn() },
+    passwordHistory: { findMany: jest.fn() },
+    $transaction: jest.fn(),
+  };
+  const sessions = { create: jest.fn(), revokeAll: jest.fn() };
+  const emailCodes = { issue: jest.fn(), check: jest.fn(), consume: jest.fn() };
+  let hashMock: jest.SpyInstance;
+
+  function build(options: { mailEnabled?: boolean; policy?: object } = {}): AuthService {
+    return new AuthService(
+      prisma as unknown as PrismaService,
+      sessions as unknown as SessionService,
+      {} as unknown as ImageProcessService,
+      {} as unknown as StorageService,
+      fakeAccessSettings({}, options.policy, { mail: { enabled: options.mailEnabled ?? true } }),
+      emailCodes as never,
+    );
+  }
+
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest spy on CJS export
+    hashMock = jest.spyOn(require("argon2") as typeof Argon2, "hash").mockResolvedValue("new-hash");
+    prisma.user.findUnique.mockResolvedValue(known);
+    prisma.passwordHistory.findMany.mockResolvedValue([]);
+    prisma.$transaction.mockImplementation((run: (client: typeof tx) => unknown) => run(tx));
+    tx.passwordHistory.findMany.mockResolvedValue([]);
+    emailCodes.issue.mockResolvedValue(true);
+    emailCodes.check.mockResolvedValue(true);
+    emailCodes.consume.mockResolvedValue(true);
+    sessions.revokeAll.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    hashMock.mockRestore();
+  });
+
+  describe("requestPasswordReset", () => {
+    it("fails with MAIL_DISABLED before looking the address up", async () => {
+      await expect(
+        build({ mailEnabled: false }).requestPasswordReset(input.email),
+      ).rejects.toMatchObject({
+        code: ErrorCode.MAIL_DISABLED,
+      });
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("issues a reset code for a registered address, matched in lower case", async () => {
+      await build().requestPasswordReset(input.email);
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { email: "ali@acme.com" } }),
+      );
+      expect(emailCodes.issue).toHaveBeenCalledWith("user-1", "PASSWORD_RESET");
+    });
+
+    it.each([
+      ["an unknown address", null],
+      ["a BOT", { id: "bot-1", role: "BOT" }],
+    ])("resolves quietly and issues nothing for %s", async (_name, row) => {
+      prisma.user.findUnique.mockResolvedValue(row);
+
+      await expect(build().requestPasswordReset(input.email)).resolves.toBeUndefined();
+      expect(emailCodes.issue).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a refused resend", new AppException(ErrorCode.RATE_LIMITED)],
+      ["an SMTP failure", new AppException(ErrorCode.MAIL_SEND_FAILED)],
+      ["an unexpected error", new Error("boom")],
+    ])("resolves the same way after %s", async (_name, failure) => {
+      emailCodes.issue.mockRejectedValue(failure);
+
+      await expect(build().requestPasswordReset(input.email)).resolves.toBeUndefined();
+      await flush();
+    });
+
+    it("does not wait for the email to be delivered", async () => {
+      emailCodes.issue.mockReturnValue(new Promise(() => undefined));
+
+      await expect(build().requestPasswordReset(input.email)).resolves.toBeUndefined();
+    });
+  });
+
+  describe("confirmPasswordReset", () => {
+    it("sets the password, verifies the email and signs the user out everywhere", async () => {
+      await build().confirmPasswordReset(input);
+
+      expect(emailCodes.check).toHaveBeenCalledWith("user-1", "PASSWORD_RESET", "123456");
+      expect(emailCodes.consume).toHaveBeenCalledWith("user-1", "PASSWORD_RESET", "123456", tx);
+      expect(tx.user.update).toHaveBeenCalledWith({
+        where: { id: "user-1" },
+        data: {
+          emailVerified: true,
+          passwordHash: "new-hash",
+          passwordChangedAt: expect.any(Date) as Date,
+        },
+      });
+      expect(tx.passwordHistory.create).toHaveBeenCalledWith({
+        data: { userId: "user-1", passwordHash: "new-hash" },
+      });
+      expect(sessions.revokeAll).toHaveBeenCalledWith("user-1");
+      expect(sessions.create).not.toHaveBeenCalled();
+    });
+
+    it("fails with MAIL_DISABLED while mail is off", async () => {
+      await expect(build({ mailEnabled: false }).confirmPasswordReset(input)).rejects.toMatchObject(
+        {
+          code: ErrorCode.MAIL_DISABLED,
+        },
+      );
+    });
+
+    it.each([
+      ["an unknown address", null],
+      ["a BOT", { id: "bot-1", role: "BOT" }],
+    ])("answers EMAIL_CODE_INVALID for %s without checking a code", async (_name, row) => {
+      prisma.user.findUnique.mockResolvedValue(row);
+
+      await expect(build().confirmPasswordReset(input)).rejects.toMatchObject({
+        code: ErrorCode.EMAIL_CODE_INVALID,
+      });
+      expect(emailCodes.check).not.toHaveBeenCalled();
+    });
+
+    it("answers EMAIL_CODE_INVALID for a wrong code and looks at nothing else", async () => {
+      emailCodes.check.mockResolvedValue(false);
+
+      await expect(build().confirmPasswordReset(input)).rejects.toMatchObject({
+        code: ErrorCode.EMAIL_CODE_INVALID,
+      });
+      expect(prisma.passwordHistory.findMany).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("rejects a weak password without using the code up", async () => {
+      await expect(
+        build({ policy: { minLength: 20 } }).confirmPasswordReset(input),
+      ).rejects.toMatchObject({ code: ErrorCode.PASSWORD_POLICY_VIOLATION });
+      expect(emailCodes.consume).not.toHaveBeenCalled();
+      expect(tx.user.update).not.toHaveBeenCalled();
+      expect(sessions.revokeAll).not.toHaveBeenCalled();
+    });
+
+    it("answers EMAIL_CODE_INVALID when another request used the code first", async () => {
+      emailCodes.consume.mockResolvedValue(false);
+
+      await expect(build().confirmPasswordReset(input)).rejects.toMatchObject({
+        code: ErrorCode.EMAIL_CODE_INVALID,
+      });
+      expect(tx.user.update).not.toHaveBeenCalled();
+      expect(sessions.revokeAll).not.toHaveBeenCalled();
+    });
+  });
+});

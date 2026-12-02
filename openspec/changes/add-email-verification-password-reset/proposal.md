@@ -14,6 +14,7 @@ Registration signs the user in without confirming the email address, so `User.em
 - An admin can mark a user as verified from the user detail screen. Marking a user as unverified is not possible.
 - `GET /system/public` reports whether password reset is available.
 - Every existing user, the bootstrap admin and plugin personas are verified. A migration backfills `emailVerified` for existing rows.
+- **BREAKING:** `POST /auth/change-password` moves to `POST /auth/password/change`, next to the new `POST /auth/password/reset/request` and `POST /auth/password/reset/confirm`. The old path is removed. The panel is updated in the same change; other API clients must switch.
 - New panel text in English and Turkish, and documentation in `abinest/docs`.
 
 Database work (every item is enumerated in the delta specs): a new `EmailCode` model with an `EmailCodePurpose` enum, and a data migration that sets `emailVerified = true` for all existing users.

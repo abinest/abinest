@@ -390,4 +390,34 @@ describe("SessionService", () => {
     });
     expect(hook).toHaveBeenCalledWith(["sess-a", "sess-b"]);
   });
+
+  it("revokes every active session, keeping none, and notifies the disconnect hook", async () => {
+    prisma.session.findMany.mockResolvedValue([{ id: "sess-a" }, { id: "sess-b" }]);
+    prisma.session.updateMany.mockResolvedValue({ count: 2 });
+    const hook = jest.fn();
+    service.onSessionsRevoked(hook);
+
+    await service.revokeAll("user-1");
+
+    expect(prisma.session.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", revokedAt: null },
+      select: { id: true },
+    });
+    expect(prisma.session.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["sess-a", "sess-b"] }, revokedAt: null },
+      data: { revokedAt: expect.any(Date) as Date },
+    });
+    expect(hook).toHaveBeenCalledWith(["sess-a", "sess-b"]);
+  });
+
+  it("does nothing when the user has no active session", async () => {
+    prisma.session.findMany.mockResolvedValue([]);
+    const hook = jest.fn();
+    service.onSessionsRevoked(hook);
+
+    await service.revokeAll("user-1");
+
+    expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    expect(hook).not.toHaveBeenCalled();
+  });
 });

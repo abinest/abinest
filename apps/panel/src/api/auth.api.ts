@@ -52,7 +52,7 @@ export const authApi = {
   },
 
   async changePassword(input: ChangePasswordInput): Promise<void> {
-    await http.post("/auth/change-password", input);
+    await http.post("/auth/password/change", input);
   },
 
   async uploadAvatar(file: File): Promise<PublicUser> {
