@@ -7,6 +7,7 @@ import { RealtimeModule } from "../realtime/realtime.module";
 import { AuthAvatarController } from "./auth-avatar.controller";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
+import { EmailCodeService } from "./email-code.service";
 import { CsrfGuard } from "./guards/csrf.guard";
 import { RolesGuard } from "./guards/roles.guard";
 import { SessionGuard } from "./guards/session.guard";
@@ -17,12 +18,13 @@ import { SessionService } from "./session.service";
   controllers: [AuthController, AuthAvatarController],
   providers: [
     AuthService,
+    EmailCodeService,
     SessionService,
     // Order: CSRF on mutations, then session auth, then roles.
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [SessionService, AuthService],
+  exports: [SessionService, AuthService, EmailCodeService],
 })
 export class AuthModule {}

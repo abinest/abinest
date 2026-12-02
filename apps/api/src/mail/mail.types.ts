@@ -21,7 +21,8 @@ export interface SendTemplateMailInput {
 }
 
 /** Built-in template identifiers. Add new ones alongside their `.mjml` files. */
-export type MailTemplateId = "notification" | "system-test";
+export type MailTemplateId =
+  "notification" | "system-test" | "email-verification" | "password-reset";
 
 export interface RenderedMail {
   subject: string;

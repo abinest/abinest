@@ -15,15 +15,15 @@
 ## 3. Database
 
 - [x] 3.1 Add the `EmailCodePurpose` enum, the `EmailCode` model (`email_codes`, `@@unique([userId, purpose])`, cascade on `userId`) and `User.emailCodes` to `apps/api/prisma/schema.prisma`, as the `email-verification` spec lists
-- [ ] 3.2 Create the migration with the API create-only migration script, append `UPDATE "users" SET "emailVerified" = true;` to it, and verify `pnpm --filter @abinest/api db:deploy` applies cleanly on a database that has unverified users and leaves every row verified
+- [x] 3.2 Create the migration with the API create-only migration script, append `UPDATE "users" SET "emailVerified" = true;` to it, and verify `pnpm --filter @abinest/api db:deploy` applies cleanly on a database that has unverified users and leaves every row verified
 - [x] 3.3 Verify the bootstrap admin seed and plugin persona creation still write `emailVerified: true` with a test assertion in the existing seed and plugins specs
 
 ## 4. Email codes and mail templates
 
-- [ ] 4.1 Add `EmailCodeService` in `apps/api/src/auth` with `issue(userId, purpose)` (D3: `updateMany` on `issuedAt <= now - 60s`, otherwise `create` and map `P2002` to `RATE_LIMITED`) and `verify(userId, purpose, code)` (D4: atomic attempt increment, constant-time HMAC compare, guarded `usedAt` update), and verify with unit tests for expiry, single use, 5-attempt lock, replacement, 60-second interval, and 20 parallel wrong guesses
-- [ ] 4.2 Derive the HMAC key from `JWT_ACCESS_SECRET` through `AppConfigService`, bound to user id and purpose, and verify a test shows the same code hashes differently per user and purpose and no plain code is stored
-- [ ] 4.3 Add the `email-verification` and `password-reset` mail templates (`.mjml` and `.txt`, English, 6-digit code, 15 minutes, no link), register them in `MailTemplateRegistry`, and verify rendering tests show the code, the application name and no URL
-- [ ] 4.4 Make `issue` skip `BOT` users and reject while mail is disabled, and verify tests for both
+- [x] 4.1 Add `EmailCodeService` in `apps/api/src/auth` with `issue(userId, purpose)` (D3: `updateMany` on `issuedAt <= now - 60s`, otherwise `create` and map `P2002` to `RATE_LIMITED`) and `verify(userId, purpose, code)` (D4: atomic attempt increment, constant-time HMAC compare, guarded `usedAt` update), and verify with unit tests for expiry, single use, 5-attempt lock, replacement, 60-second interval, and 20 parallel wrong guesses
+- [x] 4.2 Derive the HMAC key from `JWT_ACCESS_SECRET` through `AppConfigService`, bound to user id and purpose, and verify a test shows the same code hashes differently per user and purpose and no plain code is stored
+- [x] 4.3 Add the `email-verification` and `password-reset` mail templates (`.mjml` and `.txt`, English, 6-digit code, 15 minutes, no link), register them in `MailTemplateRegistry`, and verify rendering tests show the code, the application name and no URL
+- [x] 4.4 Make `issue` skip `BOT` users and reject while mail is disabled, and verify tests for both
 
 ## 5. Verification flow (API)
 
