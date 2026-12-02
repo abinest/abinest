@@ -6,7 +6,6 @@ import { useI18n } from "vue-i18n";
 import SecretField from "@/components/settings/SecretField.vue";
 import SettingsField from "@/components/settings/SettingsField.vue";
 import SettingsFieldRow from "@/components/settings/SettingsFieldRow.vue";
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import { useSettingsGroup } from "@/composables/useSettingsGroup";
@@ -16,7 +15,14 @@ const props = defineProps<{ settings: SystemSettings; secretsWritable: boolean }
 
 const { t } = useI18n();
 const plugins = useSettingsGroup("plugins", () => props.settings.plugins);
-const { dirty, invalid, saving, error, save } = useSettingsSave(plugins);
+const { saving, save } = useSettingsSave(plugins, {
+  title: "systemSettings.plugins.title",
+  labels: {
+    registryRepo: "systemSettings.plugins.repo",
+    registryCacheTtlSeconds: "systemSettings.plugins.cacheTtl",
+    registryToken: "systemSettings.plugins.token",
+  },
+});
 </script>
 
 <template>
@@ -63,9 +69,6 @@ const { dirty, invalid, saving, error, save } = useSettingsSave(plugins);
         :invalid="plugins.invalidFields.value.has('registryToken')"
         @change="plugins.setSecret('registryToken', $event)"
       />
-      <template #footer>
-        <SettingsFooter :dirty="dirty" :invalid="invalid" :saving="saving" :error="error" />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>

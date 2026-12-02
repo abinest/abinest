@@ -583,6 +583,23 @@ const tr: MessageSchema = {
     title: "Sistem ayarları",
     description: "Herkes için geçerli ayarlar. Değişiklikler hemen uygulanır.",
     saved: "Ayarlar kaydedildi.",
+    saveBar: {
+      on: "Açık",
+      off: "Kapalı",
+      changes: "{count} değişiklik",
+      from: "Eski",
+      to: "Yeni",
+      label: "Kaydedilmemiş değişiklikler",
+      unsaved: "Kaydedilmemiş değişiklikler: {sections}",
+      invalid: "Kaydetmek için şunları düzelt: {sections}",
+      discard: "Değişiklikleri at",
+    },
+    unsaved: {
+      title: "Kaydedilmemiş değişiklikler",
+      content: "Bu sekmeden şimdi ayrılırsan değişikliklerin kaybolacak.",
+      discard: "Değişiklikleri at",
+      stay: "Düzenlemeye devam et",
+    },
     tabs: {
       general: "Genel",
       access: "Erişim",
@@ -625,7 +642,6 @@ const tr: MessageSchema = {
       linksDescription: "Bir projeye kişi ekleyen linkin ne kadar süre çalışabileceği.",
       maxDuration: "En uzun link süresi",
       maxDurationHint: "Eski linkleri de sonlandırır. Bu süreden eski bir link çalışmaz olur.",
-      saveNote: "Kaydet, tüm erişim ayarlarını kapsar.",
     },
     passwords: {
       complexityTitle: "Parola kuralları",
@@ -653,7 +669,6 @@ const tr: MessageSchema = {
       expiryDays: "Parolanın süresi dolana kadar gün",
       expiryNote:
         "Parolasının süresi dolanlar giriş yapabilir, ancak parolalarını değiştirene kadar başka bir şey yapamaz. Sayım son değişiklikten başlar, bu yüzden daha kısa bir sınır bazı parolaların süresini hemen doldurur.",
-      saveNote: "Kaydet tüm parola ayarlarını kapsar.",
     },
     general: {
       title: "Uygulama adı",
@@ -728,7 +743,7 @@ const tr: MessageSchema = {
       fromHint: "Bir e-posta adresi. Başına bir ad yazıp adresi köşeli ayraç içine alabilirsin.",
       sendTest: "Deneme e-postası gönder",
       testSent: "Deneme e-postası {email} adresine gönderildi.",
-      noteUnsaved: "Kaydet iki e-posta bölümünü de kapsar. Denemeden önce kaydet.",
+      noteUnsaved: "Deneme göndermeden önce değişiklikleri kaydet.",
       noteTest: "Deneme e-postası {email} adresine gider.",
       noteOff: "Deneme göndermek için e-posta gönderimini açıp kaydet.",
     },

@@ -217,9 +217,9 @@ Naive UI components are the first choice for every standard control and containe
 - **Behavior:** Hover or focus-within on a chip overlays a dark scrim with light actions: download plus inspect on images, download only on other files. Inspect opens Naive's image preview. Confirmed files download from the message content URL. Chips use the same primary-tint hover as message rows.
 
 ### Settings Sections
-- **Style:** A section title and muted description beside a small Naive card of `NFormItem` fields. A soft-segmented card footer holds a note on the left, secondary actions, and a primary Save on the right. A divider separates consecutive sections.
-- **Behavior:** One form per settings group shares one Save. Save stays disabled until the form is changed and valid, and the form is disabled while saving. Failures show as text in the footer.
-- **Source:** `src/components/settings/` (`SettingsForm`, `SettingsSection`, `SettingsField`, `SettingsFooter`).
+- **Style:** A section title and muted description beside a small Naive card of `NFormItem` fields. Cards carry no Save: a sticky `SettingsSaveBar` appears while something is unsaved, lists each change as old then new behind a chevron, and holds Discard changes and a primary Save. A soft-segmented card footer is used only for a section's own secondary action. A divider separates consecutive sections.
+- **Behavior:** One Save stores every changed group and reports success once. It is disabled while a change is invalid, and a form is disabled while it saves. Failures show as text in the save bar. Leaving a changed tab or the page asks to discard first.
+- **Source:** `src/components/settings/` (`SettingsForm`, `SettingsSection`, `SettingsField`, `SettingsSaveBar`, `UnsavedSettingsGuard`).
 
 ### Voice Calls
 - **Style:** Compositions of Naive cards with 10px corners. They share one identity unit: face, strong name, and a 12px status line with tabular digits. The primary marks a ringing or live call; the theme error type marks hang-up, decline, and missed calls. Mute turns warning while on.

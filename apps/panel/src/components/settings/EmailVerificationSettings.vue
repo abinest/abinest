@@ -3,7 +3,6 @@ import { type SystemSettings } from "@abinest/contracts";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import SettingsFooter from "@/components/settings/SettingsFooter.vue";
 import SettingsForm from "@/components/settings/SettingsForm.vue";
 import SettingsSection from "@/components/settings/SettingsSection.vue";
 import SettingsSwitch from "@/components/settings/SettingsSwitch.vue";
@@ -14,7 +13,12 @@ const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
 const auth = useSettingsGroup("auth", () => props.settings.auth);
-const { dirty, invalid, saving, error, save } = useSettingsSave(auth);
+const { saving, save } = useSettingsSave(auth, {
+  title: "systemSettings.auth.emailVerificationTitle",
+  labels: {
+    emailVerificationRequired: "systemSettings.auth.emailVerification",
+  },
+});
 
 // Turning it off stays possible while mail is off; only turning it on needs mail.
 const locked = computed(
@@ -45,9 +49,6 @@ const hint = computed(() => {
         :disabled="locked || saving"
         @change="auth.set('emailVerificationRequired', $event)"
       />
-      <template #footer>
-        <SettingsFooter :dirty="dirty" :invalid="invalid" :saving="saving" :error="error" />
-      </template>
     </SettingsSection>
   </SettingsForm>
 </template>
