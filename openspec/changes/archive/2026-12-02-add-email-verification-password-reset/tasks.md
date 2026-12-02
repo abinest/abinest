@@ -66,4 +66,4 @@
 
 ## 10. Pull request
 
-- [ ] 10.1 Commit the remaining work, push the branch, and open a pull request against `main`, with an English title and description that lists the `abinest/docs` pages changed
+- [x] 10.1 Commit the remaining work, push the branch, and open a pull request against `main`, with an English title and description that lists the `abinest/docs` pages changed
