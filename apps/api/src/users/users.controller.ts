@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 
 import { Roles } from "../auth/decorators/roles.decorator";
 
@@ -19,6 +29,12 @@ export class UsersController {
   @Get(":id")
   get(@Param("id") id: string) {
     return this.users.get(id);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post(":id/verify-email")
+  verifyEmail(@Param("id") id: string) {
+    return this.users.verifyEmail(id);
   }
 
   @Patch(":id")

@@ -52,6 +52,11 @@ export const usersApi = {
     return adminUserSchema.parse(data);
   },
 
+  async verifyEmail(id: string): Promise<AdminUser> {
+    const { data } = await http.post<unknown>(`/users/${encodeURIComponent(id)}/verify-email`);
+    return adminUserSchema.parse(data);
+  },
+
   /**
    * Same-origin avatar URL for `<img>` / `NAvatar` `:src`.
    * Session cookie authenticates the GET; `v` cache-busts after replace.

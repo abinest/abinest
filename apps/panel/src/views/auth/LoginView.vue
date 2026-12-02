@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { loginSchema } from "@abinest/contracts";
-import { type FormInst, NAlert, NButton, NForm, NFormItem, NInput, useMessage } from "naive-ui";
+import {
+  type FormInst,
+  NA,
+  NAlert,
+  NButton,
+  NForm,
+  NFormItem,
+  NInput,
+  NText,
+  useMessage,
+} from "naive-ui";
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -20,7 +30,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const message = useMessage();
 const { messageFor } = useErrorMessage();
-const { access } = usePublicSettings();
+const { access, passwordResetEnabled } = usePublicSettings();
 
 const formRef = ref<FormInst | null>(null);
 const submitting = ref(false);
@@ -118,6 +128,12 @@ async function onSubmit(): Promise<void> {
     </NButton>
   </NForm>
 
+  <NText v-if="passwordResetEnabled === true" class="login-forgot" tag="p">
+    <RouterLink v-slot="{ href, navigate }" :to="{ name: 'forgot-password' }" custom>
+      <NA :href="href" @click="navigate">{{ t("passwordReset.forgotLink") }}</NA>
+    </RouterLink>
+  </NText>
+
   <EntrySwitch
     v-if="canSignUp"
     :prompt="t('auth.noAccount')"
@@ -129,5 +145,10 @@ async function onSubmit(): Promise<void> {
 <style scoped>
 .entry-error {
   margin-bottom: 16px;
+}
+
+.login-forgot {
+  margin: 16px 0 0;
+  text-align: center;
 }
 </style>

@@ -46,23 +46,23 @@
 
 ## 7. Admin action (API)
 
-- [ ] 7.1 Add `POST /users/:id/verify-email` to `UsersController` (admin only, idempotent, `404 USER_NOT_FOUND` for missing and `BOT`), keep `emailVerified` out of the update DTO, and verify HTTP tests for pending user released, already verified, unknown user, non-admin `403`, and `422` when `emailVerified` is sent in an update
+- [x] 7.1 Add `POST /users/:id/verify-email` to `UsersController` (admin only, idempotent, `404 USER_NOT_FOUND` for missing and `BOT`), keep `emailVerified` out of the update DTO, and verify HTTP tests for pending user released, already verified, unknown user, non-admin `403`, and `422` when `emailVerified` is sent in an update
 
 ## 8. Panel
 
-- [ ] 8.1 Add `emailVerificationPending` to the auth store, map `EMAIL_NOT_VERIFIED` in `http.ts`, and add a router guard modelled on the password-expiry guard that opens `/verify-email` with the `redirect` query, and verify unit tests for the guard (pending, not pending, join-link redirect kept)
-- [ ] 8.2 Add the verification screen (code entry, resend, sign out, request on entry except right after registration, `429` ignored, return to the requested page) and verify component tests for each of those behaviours and the `EMAIL_CODE_INVALID` message
-- [ ] 8.3 Add the forgot-password and reset-password views and routes, the Forgot password link on the sign-in page gated by `passwordResetEnabled`, the live password rules on the reset form, and the success message on sign-in, and verify component tests for link hidden, same confirmation for any address, wrong code, policy violation and success
-- [ ] 8.4 Add the `emailVerificationRequired` switch and its explanatory text to the General tab, disabled while stored `mail.enabled` is `false` unless already on, and verify component tests for mail off, mail on, and stored-on-with-mail-off
-- [ ] 8.5 Add the Mark as verified action to the user detail screen for unverified users only, and verify component tests for unverified and verified users
-- [ ] 8.6 Add every new string to `en.ts` and `tr.ts` including the new error codes, and verify the locale parity test passes
-- [ ] 8.7 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/panel` and verify it passes
+- [x] 8.1 Add `emailVerificationPending` to the auth store, map `EMAIL_NOT_VERIFIED` in `http.ts`, and add a router guard modelled on the password-expiry guard that opens `/verify-email` with the `redirect` query, and verify unit tests for the guard (pending, not pending, join-link redirect kept)
+- [x] 8.2 Add the verification screen (code entry as one box per digit that submits on the last digit, resend, sign out, request on entry except right after registration, `429` ignored, return to the requested page) and verify component tests for each of those behaviours and the `EMAIL_CODE_INVALID` message
+- [x] 8.3 Add the forgot-password and reset-password views and routes, the Forgot password link on the sign-in page gated by `passwordResetEnabled`, the live password rules on the reset form, and the success message on sign-in, and verify component tests for link hidden, same confirmation for any address, wrong code, policy violation and success
+- [x] 8.4 Add the `emailVerificationRequired` switch and its explanatory text to a new Authentication tab (the renamed Passwords tab, which also takes the session lifetime from General), disabled while stored `mail.enabled` is `false` unless already on, and verify component tests for mail off, mail on, and stored-on-with-mail-off
+- [x] 8.5 Add the Mark as verified action to the user detail screen for unverified users only, and verify component tests for unverified and verified users
+- [x] 8.6 Add every new string to `en.ts` and `tr.ts` including the new error codes, and verify the locale parity test passes
+- [x] 8.7 Run `pnpm exec turbo run lint typecheck test --filter=@abinest/panel` and verify it passes
 
 ## 9. Release and documentation
 
-- [ ] 9.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` (minor) that describes the setting, the new endpoints and error codes, the `passwordResetEnabled` field, the migration that verifies every existing user, and that there is no new environment variable
-- [ ] 9.2 Update `abinest/docs` and verify the pages build with `pnpm build` in that repository: add `self-hosting/features/email-verification.md` (setting, mail requirement, codes, limits, admin action, password reset), update `self-hosting/requirements.md` (features table: verification and password reset need mail), update `self-hosting/upgrading.md` (every existing user becomes verified), and link from `self-hosting/features/password-policy.md` to the reset behaviour
-- [ ] 9.3 Run `pnpm exec turbo run lint typecheck test build` from the repository root and verify it passes, then run `openspec validate add-email-verification-password-reset --strict` and verify only the two pre-existing long-requirement warnings remain
+- [x] 9.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` (minor) that describes the setting, the new endpoints and error codes, the `passwordResetEnabled` field, the migration that verifies every existing user, and that there is no new environment variable
+- [x] 9.2 Update `abinest/docs` and verify the pages build with `pnpm build` in that repository: add `self-hosting/features/email-verification.md` (setting, mail requirement, codes, limits, admin action, password reset), update `self-hosting/requirements.md` (features table: verification and password reset need mail), update `self-hosting/upgrading.md` (every existing user becomes verified), and link from `self-hosting/features/password-policy.md` to the reset behaviour
+- [x] 9.3 Run `pnpm exec turbo run lint typecheck test build` from the repository root and verify it passes, then run `openspec validate add-email-verification-password-reset --strict` and verify only the two pre-existing long-requirement warnings remain
 
 ## 10. Pull request
 

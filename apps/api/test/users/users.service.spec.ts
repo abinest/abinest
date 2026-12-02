@@ -41,6 +41,13 @@ describe("updateAdminUserSchema", () => {
     expect(updateAdminUserSchema.safeParse({ name: null }).success).toBe(true);
   });
 
+  it("rejects emailVerified and any other unknown key", () => {
+    expect(updateAdminUserSchema.safeParse({ emailVerified: false }).success).toBe(false);
+    expect(updateAdminUserSchema.safeParse({ name: "Ada", emailVerified: false }).success).toBe(
+      false,
+    );
+  });
+
   it("rejects role BOT", () => {
     expect(updateAdminUserSchema.safeParse({ role: "BOT" }).success).toBe(false);
   });
@@ -202,5 +209,39 @@ describe("UsersService", () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { name: "New" } }),
     );
+  });
+
+  describe("verifyEmail", () => {
+    it("marks an unverified user as verified and returns the public user", async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: "user-1", role: "USER" });
+      prisma.user.update.mockResolvedValue(userRow({ role: "USER", emailVerified: true }));
+
+      const result = await service.verifyEmail("user-1");
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "user-1" }, data: { emailVerified: true } }),
+      );
+      expect(result).toMatchObject({ id: "user-1", emailVerified: true });
+      expect(JSON.stringify(result)).not.toContain("passwordHash");
+    });
+
+    it("succeeds without changing anything for a verified user", async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: "user-1", role: "USER" });
+      prisma.user.update.mockResolvedValue(userRow({ role: "USER", emailVerified: true }));
+
+      await expect(service.verifyEmail("user-1")).resolves.toMatchObject({ emailVerified: true });
+    });
+
+    it.each([
+      ["a missing user", null],
+      ["a BOT", { id: "bot-1", role: "BOT" }],
+    ])("answers USER_NOT_FOUND for %s", async (_name, row) => {
+      prisma.user.findUnique.mockResolvedValue(row);
+
+      await expect(service.verifyEmail("x")).rejects.toMatchObject({
+        code: ErrorCode.USER_NOT_FOUND,
+      });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
   });
 });

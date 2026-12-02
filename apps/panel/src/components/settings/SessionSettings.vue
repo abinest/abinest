@@ -21,7 +21,6 @@ const { dirty, invalid, saving, error, save } = useSettingsSave(auth);
 <template>
   <SettingsForm :saving="saving" @save="save">
     <SettingsSection
-      divided
       :title="t('systemSettings.auth.title')"
       :description="t('systemSettings.auth.description')"
     >

@@ -1,6 +1,7 @@
 import { type UserRole } from "@abinest/contracts";
 import { createRouter, createWebHistory } from "vue-router";
 
+import { emailVerificationRedirect } from "./email-verification-guard";
 import { passwordExpiryRedirect } from "./password-expiry-guard";
 
 import { useAuthStore } from "@/stores/auth.store";
@@ -38,7 +39,29 @@ export const router = createRouter({
           name: "register",
           component: () => import("@/views/auth/RegisterView.vue"),
         },
+        {
+          path: "forgot-password",
+          name: "forgot-password",
+          component: () => import("@/views/auth/ForgotPasswordView.vue"),
+        },
+        {
+          path: "reset-password",
+          name: "reset-password",
+          component: () => import("@/views/auth/ResetPasswordView.vue"),
+        },
         { path: "", redirect: { name: "login" } },
+      ],
+    },
+    {
+      path: "/verify-email",
+      component: () => import("@/layouts/AuthLayout.vue"),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: "",
+          name: "verify-email",
+          component: () => import("@/views/auth/EmailVerificationView.vue"),
+        },
       ],
     },
     {
@@ -186,7 +209,9 @@ router.beforeEach(async (to) => {
   }
 
   if (auth.isAuthenticated) {
-    const redirect = passwordExpiryRedirect(auth.passwordExpired, to);
+    const redirect =
+      emailVerificationRedirect(auth.emailVerificationPending, to) ??
+      (auth.emailVerificationPending ? null : passwordExpiryRedirect(auth.passwordExpired, to));
     if (redirect) {
       return redirect;
     }

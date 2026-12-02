@@ -192,6 +192,29 @@ When the verification screen opens, the panel MUST request a code, except right 
 - **WHEN** a pending user reloads the screen 10 seconds after a code was sent
 - **THEN** the screen shows no error and the earlier code stays valid
 
+### Requirement: The verification screen takes the code one digit per box
+The verification screen MUST show one box for each digit of the code. A box MUST accept only a digit, and a pasted code MUST fill the boxes. The screen MUST submit by itself when the last digit is entered, and MUST also keep a confirm action for a code that is not complete, which MUST be refused with the translated message for an invalid code field. The boxes MUST ask a phone for the numeric keypad and MUST each have a translated accessible name.
+
+#### Scenario: Six boxes
+- **WHEN** a pending user opens the verification screen
+- **THEN** six boxes are shown and each asks for the numeric keypad
+
+#### Scenario: Digits only
+- **WHEN** the user types a letter into a box
+- **THEN** the box stays empty
+
+#### Scenario: Last digit submits
+- **WHEN** the user enters the sixth digit
+- **THEN** the code is sent without pressing confirm
+
+#### Scenario: Pasted code
+- **WHEN** the user pastes a 6-digit code into the first box
+- **THEN** all boxes are filled and the code is sent
+
+#### Scenario: Incomplete code
+- **WHEN** the user enters 2 digits and chooses confirm
+- **THEN** nothing is sent and the screen says to enter the 6-digit code
+
 ### Requirement: Verification text is available in English and Turkish
 Every string this feature adds to the panel, including the verification screen, the settings text, the admin action and the error messages for its codes, MUST be translated in English and Turkish.
 

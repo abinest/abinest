@@ -68,6 +68,7 @@ function setExpiryDays(days: number | null): void {
 <template>
   <SettingsForm :saving="saving" @save="save">
     <SettingsSection
+      divided
       :title="t('systemSettings.passwords.complexityTitle')"
       :description="t('systemSettings.passwords.complexityDescription')"
     >

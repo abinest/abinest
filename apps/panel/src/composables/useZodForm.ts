@@ -8,6 +8,7 @@ export type ValidationField =
   | "currentPassword"
   | "newPassword"
   | "name"
+  | "code"
   | "description"
   | "message"
   | "threadTitle";

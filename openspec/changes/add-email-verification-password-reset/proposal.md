@@ -32,7 +32,7 @@ Database work (every item is enumerated in the delta specs): a new `EmailCode` m
 - `public-settings`: `GET /system/public` gains `passwordResetEnabled`.
 - `admin-users`: an admin can mark a user as verified.
 - `mail-delivery`: two new templates for verification and reset codes.
-- `panel-system-settings`: the General tab edits `emailVerificationRequired` and explains its mail dependency.
+- `panel-system-settings`: the Passwords tab becomes Authentication and also holds the session lifetime (moved from General) and a new email verification switch that explains its mail dependency.
 - `password-policy`: a password reset records password history like any other password choice.
 
 ## Impact

@@ -1,0 +1,27 @@
+meta {
+  name: Verify Email
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/users/{{userId}}/verify-email
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+docs {
+  Admin only. Marks the user's email as verified; calling it for a verified user changes nothing.
+  There is no way to mark a user as unverified. A missing id or a BOT answers 404 USER_NOT_FOUND.
+}
+
+tests {
+  test("returns the verified public user", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().emailVerified).to.equal(true);
+  });
+}

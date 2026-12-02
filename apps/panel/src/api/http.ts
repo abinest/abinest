@@ -21,13 +21,8 @@ function readCookie(name: string): string | undefined {
   return undefined;
 }
 
-function isPasswordExpiredBody(body: unknown): boolean {
-  return (
-    typeof body === "object" &&
-    body !== null &&
-    "code" in body &&
-    body.code === "AUTH_PASSWORD_EXPIRED"
-  );
+function hasProblemCode(body: unknown, code: string): boolean {
+  return typeof body === "object" && body !== null && "code" in body && body.code === code;
 }
 
 /** Shared axios instance: cookies + CSRF header, never Authorization. */
@@ -59,8 +54,18 @@ http.interceptors.response.use(
       auth.clearSession();
     }
 
-    if (error.response.status === 403 && isPasswordExpiredBody(error.response.data)) {
+    if (
+      error.response.status === 403 &&
+      hasProblemCode(error.response.data, "AUTH_PASSWORD_EXPIRED")
+    ) {
       useAuthStore().markPasswordExpired();
+    }
+
+    if (
+      error.response.status === 403 &&
+      hasProblemCode(error.response.data, "EMAIL_NOT_VERIFIED")
+    ) {
+      useAuthStore().markEmailVerificationPending();
     }
 
     return Promise.reject(error);

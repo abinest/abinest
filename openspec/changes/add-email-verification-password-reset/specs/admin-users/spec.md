@@ -19,7 +19,7 @@
 
 #### Scenario: Non-admin
 - **WHEN** a signed-in `USER` calls the endpoint
-- **THEN** the system responds with `403` and `FORBIDDEN`
+- **THEN** the system responds with `403` and `AUTH_INSUFFICIENT_ROLE` and the user is unchanged
 
 #### Scenario: No way back
 - **WHEN** an admin sends `emailVerified` `false` in a user update
