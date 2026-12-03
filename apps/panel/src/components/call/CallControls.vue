@@ -5,6 +5,8 @@ import {
   PhoneOffIcon,
   ScreenShareIcon,
   ScreenShareOffIcon,
+  VideoIcon,
+  VideoOffIcon,
 } from "@lucide/vue";
 import { NButton, NFlex, NIcon, useMessage } from "naive-ui";
 import { computed, ref } from "vue";
@@ -30,6 +32,9 @@ const canShare = supportsScreenShare();
 const shareLabel = computed(() =>
   calls.sharing ? t("calls.screen.stop") : t("calls.screen.share"),
 );
+const cameraLabel = computed(() =>
+  calls.cameraOn ? t("calls.camera.turnOff") : t("calls.camera.turnOn"),
+);
 
 async function hangUp(): Promise<void> {
   const callId = calls.current?.id;
@@ -50,6 +55,14 @@ async function hangUp(): Promise<void> {
 async function toggleMute(): Promise<void> {
   try {
     await calls.toggleMute();
+  } catch (error) {
+    message.error(callErrorMessage(error));
+  }
+}
+
+async function toggleCamera(): Promise<void> {
+  try {
+    await calls.setCamera(!calls.cameraOn);
   } catch (error) {
     message.error(callErrorMessage(error));
   }
@@ -92,6 +105,26 @@ async function toggleShare(): Promise<void> {
       </template>
     </NButton>
     <CallDeviceMenu v-if="dock" />
+    <NButton
+      v-if="dock && calls.phase === 'in-call'"
+      data-action="camera"
+      class="call-control"
+      circle
+      size="large"
+      :secondary="!calls.cameraOn"
+      :type="calls.cameraOn ? 'primary' : 'default'"
+      :disabled="calls.joining || calls.cameraChanging"
+      :aria-label="cameraLabel"
+      :title="cameraLabel"
+      @click="toggleCamera"
+    >
+      <template #icon>
+        <NIcon :size="22">
+          <VideoIcon v-if="calls.cameraOn" />
+          <VideoOffIcon v-else />
+        </NIcon>
+      </template>
+    </NButton>
     <!-- Disabled while joining: there is no media session to share through yet. -->
     <NButton
       v-if="dock && canShare && calls.phase === 'in-call'"
@@ -100,7 +133,7 @@ async function toggleShare(): Promise<void> {
       circle
       size="large"
       :secondary="!calls.sharing"
-      :type="calls.sharing ? 'warning' : 'default'"
+      :type="calls.sharing ? 'primary' : 'default'"
       :disabled="calls.joining"
       :aria-label="shareLabel"
       :title="shareLabel"

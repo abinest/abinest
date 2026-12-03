@@ -552,6 +552,13 @@ export default {
         "That microphone couldn't be opened. Close other apps using it, or choose another.",
       speakerFailed: "Audio couldn't move to that speaker. Choose another.",
     },
+    camera: {
+      turnOn: "Turn camera on",
+      turnOff: "Turn camera off",
+      video: "Video from {name}",
+      failed:
+        "Your camera couldn't be turned on. Check that it's connected and your browser allows access.",
+    },
     screen: {
       failed: "Your screen couldn't be shared. Try again.",
       share: "Share screen",

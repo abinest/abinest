@@ -48,6 +48,8 @@ export const useCallStore = defineStore("call", () => {
   const canSelectSpeaker = computed(() => signals.value.canSelectSpeaker);
   const sharing = computed(() => signals.value.localSharing);
   const remoteScreen = computed(() => signals.value.remoteScreen);
+  const cameraOn = computed(() => signals.value.localCamera);
+  const cameras = computed(() => signals.value.cameras);
   /** True from the microphone request until the audio is connected, or the attempt fails. */
   const joining = ref(false);
   const endingCallId = ref<string | null>(null);
@@ -63,6 +65,8 @@ export const useCallStore = defineStore("call", () => {
   let session: CallMediaSession | null = null;
   // Held per session: a start left over from an ended call settles late and must not block the next.
   let screenShareStarting: CallMediaSession | null = null;
+  const cameraChangingIn = shallowRef<CallMediaSession | null>(null);
+  const cameraChanging = computed(() => cameraChangingIn.value !== null);
 
   // Listens only while holding media: an idle tab must stay eligible for the back-forward cache.
   watch(
@@ -145,6 +149,7 @@ export const useCallStore = defineStore("call", () => {
     localCallId.value = null;
     muted.value = false;
     signals.value = IDLE_CALL_SIGNALS;
+    cameraChangingIn.value = null;
     void closing?.disconnect().catch(() => undefined);
   }
 
@@ -342,6 +347,21 @@ export const useCallStore = defineStore("call", () => {
     await session?.stopScreenShare();
   }
 
+  async function setCamera(on: boolean): Promise<void> {
+    const held = session;
+    if (!held || cameraChangingIn.value === held) {
+      return;
+    }
+    cameraChangingIn.value = held;
+    try {
+      await held.setCamera(on);
+    } finally {
+      if (cameraChangingIn.value === held) {
+        cameraChangingIn.value = null;
+      }
+    }
+  }
+
   function dismissEnded(): void {
     lastEnded.value = null;
   }
@@ -370,6 +390,9 @@ export const useCallStore = defineStore("call", () => {
     canSelectSpeaker,
     sharing,
     remoteScreen,
+    cameraOn,
+    cameras,
+    cameraChanging,
     joining,
     lastEnded,
     endedCalls,
@@ -394,6 +417,7 @@ export const useCallStore = defineStore("call", () => {
     selectDevice,
     startScreenShare,
     stopScreenShare,
+    setCamera,
     dismissEnded,
     leaveForUnload,
     reset,

@@ -66,7 +66,12 @@ const endedCall = (id: string) => view(id, "ENDED", { bora: "LEFT", me: "LEFT" }
 describe("call store", () => {
   let microphone: { track: object; release: ReturnType<typeof vi.fn> };
   let session: Record<
-    "setMuted" | "switchDevice" | "startScreenShare" | "stopScreenShare" | "disconnect",
+    | "setMuted"
+    | "switchDevice"
+    | "startScreenShare"
+    | "stopScreenShare"
+    | "setCamera"
+    | "disconnect",
     ReturnType<typeof vi.fn>
   >;
 
@@ -81,6 +86,7 @@ describe("call store", () => {
       switchDevice: vi.fn().mockResolvedValue(undefined),
       startScreenShare: vi.fn().mockResolvedValue(undefined),
       stopScreenShare: vi.fn().mockResolvedValue(undefined),
+      setCamera: vi.fn().mockResolvedValue(undefined),
       disconnect: vi.fn().mockResolvedValue(undefined),
     };
     media.requestMicrophone.mockResolvedValue(microphone);
@@ -829,6 +835,97 @@ describe("call store", () => {
       store.apply(endedCall("c1"));
       expect(store.sharing).toBe(false);
       expect(store.remoteScreen).toBeNull();
+    });
+  });
+
+  describe("camera", () => {
+    function pending(): { promise: Promise<void>; resolve: () => void } {
+      let resolve: () => void = () => undefined;
+      const promise = new Promise<void>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    }
+
+    it.each([true, false])("forwards turning the camera on or off (%s)", async (on) => {
+      const store = await holding(active("c1"));
+
+      await store.setCamera(on);
+
+      expect(session.setCamera).toHaveBeenCalledWith(on);
+    });
+
+    it("ignores a second press until the first change settles", async () => {
+      const store = await holding(active("c1"));
+      const change = pending();
+      session.setCamera.mockReturnValueOnce(change.promise);
+      const first = store.setCamera(true);
+
+      expect(store.cameraChanging).toBe(true);
+      await store.setCamera(false);
+      expect(session.setCamera).toHaveBeenCalledTimes(1);
+
+      change.resolve();
+      await first;
+      expect(store.cameraChanging).toBe(false);
+    });
+
+    it("lets a failed change be tried again", async () => {
+      const store = await holding(active("c1"));
+      session.setCamera.mockRejectedValueOnce(new Error("refused"));
+
+      await expect(store.setCamera(true)).rejects.toThrow("refused");
+      expect(store.cameraChanging).toBe(false);
+      await store.setCamera(true);
+
+      expect(session.setCamera).toHaveBeenCalledTimes(2);
+    });
+
+    it("starts the call accepted with End & accept with the camera off", async () => {
+      const store = await holding(active("c1"));
+      const change = pending();
+      session.setCamera.mockReturnValueOnce(change.promise);
+      const first = store.setCamera(true);
+      signalsListener(0)({
+        ...IDLE_CALL_SIGNALS,
+        localCamera: true,
+        cameras: new Map([["me", {} as MediaStream]]),
+      });
+      expect(store.cameraOn).toBe(true);
+      media.connectCallMedia.mockResolvedValue({ ...session });
+      store.apply(ringingMe("c2", "cem"));
+      api.accept.mockResolvedValueOnce({ call: active("c2", "cem"), connection });
+
+      await store.accept("c2", { endActive: true });
+
+      expect(store.cameraOn).toBe(false);
+      expect(store.cameras.size).toBe(0);
+      expect(store.cameraChanging).toBe(false);
+      change.resolve();
+      await first;
+    });
+
+    it("drops the camera when the call ends", async () => {
+      const store = await holding(active("c1"));
+      signalsListener(0)({
+        ...IDLE_CALL_SIGNALS,
+        localCamera: true,
+        cameras: new Map([["me", {} as MediaStream]]),
+      });
+
+      store.apply(endedCall("c1"));
+
+      expect(store.cameraOn).toBe(false);
+      expect(store.cameras.size).toBe(0);
+    });
+
+    it("does nothing without call media", async () => {
+      const store = useCallStore();
+
+      await store.setCamera(true);
+
+      expect(session.setCamera).not.toHaveBeenCalled();
+      expect(store.cameraChanging).toBe(false);
     });
   });
 });
