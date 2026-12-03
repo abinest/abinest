@@ -32,7 +32,7 @@ describe("LiveKitServerClient.createConnection", () => {
     expect(claims.video?.room).toBe("call_c1");
   });
 
-  it("grants microphone and screen share publishing and subscribing, without camera", async () => {
+  it("grants microphone, camera and screen share publishing and subscribing, without data", async () => {
     const claims = await claimsFor("c1", "u1");
 
     expect(claims.video).toEqual({
@@ -40,7 +40,7 @@ describe("LiveKitServerClient.createConnection", () => {
       room: "call_c1",
       canSubscribe: true,
       canPublish: true,
-      canPublishSources: ["microphone", "screen_share", "screen_share_audio"],
+      canPublishSources: ["microphone", "camera", "screen_share", "screen_share_audio"],
       canPublishData: false,
       canUpdateOwnMetadata: false,
     });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AudioDeviceError,
+  CameraError,
   type CallMediaSession,
   type CallMicrophone,
   connectCallMedia,
@@ -35,9 +36,11 @@ const livekit = vi.hoisted(() => {
   };
   const createLocalAudioTrack = vi.fn();
   const createLocalScreenTracks = vi.fn();
+  const createLocalVideoTrack = vi.fn();
   return {
     createLocalAudioTrack,
     createLocalScreenTracks,
+    createLocalVideoTrack,
     getLocalDevices,
     handlers,
     publication,
@@ -49,6 +52,8 @@ const livekit = vi.hoisted(() => {
 vi.mock("livekit-client", () => ({
   createLocalAudioTrack: livekit.createLocalAudioTrack,
   createLocalScreenTracks: livekit.createLocalScreenTracks,
+  createLocalVideoTrack: livekit.createLocalVideoTrack,
+  TrackEvent: { Restarted: "restarted" },
   Room: Object.assign(
     vi.fn(function Room() {
       return livekit.room;
@@ -192,7 +197,7 @@ describe("call media", () => {
     livekit.handlers.get("subscribed")!(track, {}, remote("bora"));
     expect(document.body.contains(track.player)).toBe(true);
 
-    livekit.handlers.get("unsubscribed")!(track);
+    livekit.handlers.get("unsubscribed")!(track, {}, remote("bora"));
     expect(document.body.contains(track.player)).toBe(false);
   });
 
@@ -412,10 +417,10 @@ describe("call media", () => {
       const track = remoteScreen();
       emit("subscribed", track, screen, remote("bora"));
 
-      emit("unsubscribed", remoteAudio());
+      emit("unsubscribed", remoteAudio(), {}, remote("bora"));
       expect(lastSignals().remoteScreen).not.toBeNull();
 
-      emit("unsubscribed", track);
+      emit("unsubscribed", track, screen, remote("bora"));
       expect(lastSignals().remoteScreen).toBeNull();
     });
 
@@ -436,7 +441,7 @@ describe("call media", () => {
       expect(document.body.contains(track.player)).toBe(true);
       expect(onSignals.mock.calls.some(([next]) => next.remoteScreen)).toBe(false);
 
-      emit("unsubscribed", track);
+      emit("unsubscribed", track, { source: "screen_share_audio" }, remote("bora"));
       expect(document.body.contains(track.player)).toBe(false);
     });
 
@@ -461,6 +466,360 @@ describe("call media", () => {
 
       emit("localTrackUnpublished", screen);
       expect(lastSignals().localSharing).toBe(false);
+    });
+  });
+
+  describe("camera signals", () => {
+    beforeEach(() => {
+      vi.stubGlobal(
+        "MediaStream",
+        class {
+          constructor(readonly tracks: unknown[]) {}
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    async function connect() {
+      await connectCallMedia(connection, microphone, onDropped, onSignals);
+      onSignals.mockClear();
+    }
+
+    function remoteCamera(isMuted = false) {
+      const track = { kind: "video", mediaStreamTrack: { kind: "video" }, detach: () => [] };
+      return { track, publication: { source: "camera", isMuted, track } };
+    }
+
+    it("reports a peer's camera as a stream", async () => {
+      await connect();
+      const { track, publication } = remoteCamera();
+
+      emit("subscribed", track, publication, remote("bora"));
+
+      expect(lastSignals().cameras.get("bora").tracks).toEqual([track.mediaStreamTrack]);
+      expect(lastSignals().localCamera).toBe(false);
+      expect(lastSignals().remoteScreen).toBeNull();
+    });
+
+    it("waits for a camera subscribed while muted to be unmuted", async () => {
+      await connect();
+      const { track, publication } = remoteCamera(true);
+
+      emit("subscribed", track, publication, remote("bora"));
+      expect(onSignals).not.toHaveBeenCalled();
+
+      publication.isMuted = false;
+      emit("trackUnmuted", publication, remote("bora"));
+      expect(lastSignals().cameras.has("bora")).toBe(true);
+    });
+
+    it("drops the stream while the camera is muted", async () => {
+      await connect();
+      const { track, publication } = remoteCamera();
+      emit("subscribed", track, publication, remote("bora"));
+
+      publication.isMuted = true;
+      emit("trackMuted", publication, remote("bora"));
+      expect(lastSignals().cameras.has("bora")).toBe(false);
+
+      publication.isMuted = false;
+      emit("trackUnmuted", publication, remote("bora"));
+      expect(lastSignals().cameras.has("bora")).toBe(true);
+    });
+
+    it.each([
+      [
+        "its track is unsubscribed",
+        ({ track, publication }: ReturnType<typeof remoteCamera>) =>
+          emit("unsubscribed", track, publication, remote("bora")),
+      ],
+      ["its owner leaves", () => emit("participantDisconnected", remote("bora"))],
+    ])("forgets a camera when %s", async (_case, end) => {
+      await connect();
+      const camera = remoteCamera();
+      emit("subscribed", camera.track, camera.publication, remote("bora"));
+
+      end(camera);
+
+      expect(lastSignals().cameras.has("bora")).toBe(false);
+    });
+
+    it("keeps microphone mute state apart from the camera's", async () => {
+      await connect();
+      const { publication } = remoteCamera(true);
+
+      emit("trackMuted", publication, remote("bora"));
+      emit("trackMuted", publication, livekit.room.localParticipant);
+
+      expect(onSignals).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("camera", () => {
+    const capture = livekit.createLocalVideoTrack;
+    const { publishTrack, unpublishTrack } = livekit.room.localParticipant;
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        "MediaStream",
+        class {
+          constructor(readonly tracks: unknown[]) {}
+        },
+      );
+      capture.mockReset();
+      unpublishTrack.mockReset().mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    // Mirrors LiveKit: mute and unmute report through the room, and unmute reopens the device.
+    function camera() {
+      const listeners = new Map<string, () => void>();
+      const publication = { source: "camera", isMuted: false, track: undefined as unknown };
+      const report = (event: string) => emit(event, publication, livekit.room.localParticipant);
+      const track = {
+        mediaStreamTrack: { id: "first" },
+        stop: vi.fn(),
+        on: vi.fn((event: string, listener: () => void) => listeners.set(event, listener)),
+        mute: vi.fn(async () => {
+          publication.isMuted = true;
+          report("trackMuted");
+        }),
+        unmute: vi.fn(async () => {
+          track.mediaStreamTrack = { id: "reopened" };
+          listeners.get("restarted")?.();
+          publication.isMuted = false;
+          report("trackUnmuted");
+        }),
+      };
+      publication.track = track;
+      capture.mockResolvedValue(track);
+      const restart = () => {
+        track.mediaStreamTrack = { id: "restarted" };
+        listeners.get("restarted")!();
+      };
+      return { track, publication, restart };
+    }
+
+    async function connect() {
+      const session = await connectCallMedia(connection, microphone, onDropped, onSignals);
+      publishTrack.mockClear();
+      publishTrack.mockImplementation(async (track: { mediaStreamTrack: unknown }) => {
+        const publication = { source: "camera", isMuted: false, track };
+        emit("localTrackPublished", publication, livekit.room.localParticipant);
+        return publication;
+      });
+      return session;
+    }
+
+    function ownStream() {
+      return lastSignals().cameras.get("ada")?.tracks;
+    }
+
+    it("publishes a camera on the first time it is turned on", async () => {
+      const { track } = camera();
+      const session = await connect();
+      expect(capture).not.toHaveBeenCalled();
+
+      await session.setCamera(true);
+
+      expect(publishTrack).toHaveBeenCalledWith(track, { source: "camera" });
+      expect(lastSignals().localCamera).toBe(true);
+      expect(ownStream()).toEqual([track.mediaStreamTrack]);
+    });
+
+    it("stops the device when turned off and reuses the publication when turned on", async () => {
+      const { track } = camera();
+      const session = await connect();
+      await session.setCamera(true);
+
+      await session.setCamera(false);
+      expect(track.mute).toHaveBeenCalledTimes(1);
+      expect(lastSignals().localCamera).toBe(false);
+      expect(ownStream()).toBeUndefined();
+
+      await session.setCamera(true);
+      expect(track.unmute).toHaveBeenCalledTimes(1);
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(publishTrack).toHaveBeenCalledTimes(1);
+      expect(ownStream()).toEqual([{ id: "reopened" }]);
+    });
+
+    it("shows the camera as off when LiveKit mutes a lost device", async () => {
+      const { track } = camera();
+      const session = await connect();
+      await session.setCamera(true);
+
+      await track.mute();
+
+      expect(lastSignals().localCamera).toBe(false);
+    });
+
+    it("follows a camera that LiveKit reopened on a new media track", async () => {
+      const { restart } = camera();
+      const session = await connect();
+      await session.setCamera(true);
+
+      restart();
+
+      expect(ownStream()).toEqual([{ id: "restarted" }]);
+    });
+
+    it("ignores a reopened camera that is off", async () => {
+      const { restart } = camera();
+      const session = await connect();
+      await session.setCamera(true);
+      await session.setCamera(false);
+
+      restart();
+
+      expect(lastSignals().localCamera).toBe(false);
+    });
+
+    it("does nothing when turned off before it was ever on", async () => {
+      const session = await connect();
+
+      await session.setCamera(false);
+
+      expect(capture).not.toHaveBeenCalled();
+    });
+
+    it.each(["NotAllowedError", "NotFoundError", "NotReadableError"])(
+      "reports a %s capture as a camera error",
+      async (name) => {
+        const session = await connect();
+        capture.mockRejectedValue(new DOMException("no camera", name));
+
+        await expect(session.setCamera(true)).rejects.toBeInstanceOf(CameraError);
+
+        expect(publishTrack).not.toHaveBeenCalled();
+        expect(onDropped).not.toHaveBeenCalled();
+      },
+    );
+
+    it("leaves nothing captured when the publish is refused", async () => {
+      const { track } = camera();
+      const session = await connect();
+      publishTrack.mockRejectedValueOnce(new Error("insufficient permissions"));
+
+      await expect(session.setCamera(true)).rejects.toBeInstanceOf(CameraError);
+
+      expect(unpublishTrack).toHaveBeenCalledWith(track);
+      expect(track.stop).toHaveBeenCalled();
+
+      await session.setCamera(true);
+      expect(capture).toHaveBeenCalledTimes(2);
+    });
+
+    it("reports a camera that does not reopen", async () => {
+      const { track } = camera();
+      const session = await connect();
+      await session.setCamera(true);
+      await session.setCamera(false);
+      track.unmute.mockRejectedValueOnce(new DOMException("busy", "NotReadableError"));
+
+      await expect(session.setCamera(true)).rejects.toBeInstanceOf(CameraError);
+
+      expect(lastSignals().localCamera).toBe(false);
+    });
+
+    it("ignores a failure to turn off", async () => {
+      const { track } = camera();
+      const session = await connect();
+      await session.setCamera(true);
+      track.mute.mockRejectedValueOnce(new Error("busy"));
+
+      await expect(session.setCamera(false)).resolves.toBeUndefined();
+    });
+
+    it.each([
+      ["hang-up while on", false, async (session: CallMediaSession) => session.disconnect()],
+      ["a dropped connection", false, async () => emit("disconnected")],
+      ["hang-up while off", true, async (session: CallMediaSession) => session.disconnect()],
+    ])("stops the camera on %s", async (_case, off, end) => {
+      const { track } = camera();
+      const session = await connect();
+      await session.setCamera(true);
+      if (off) {
+        await session.setCamera(false);
+      }
+      expect(track.stop).not.toHaveBeenCalled();
+
+      await end(session);
+
+      expect(track.stop).toHaveBeenCalled();
+    });
+
+    it("drops a camera granted after the call ended", async () => {
+      const { track } = camera();
+      let grant: (value: unknown) => void = () => undefined;
+      capture.mockReturnValue(
+        new Promise((resolve) => {
+          grant = resolve;
+        }),
+      );
+      const session = await connect();
+      const starting = session.setCamera(true);
+      await session.disconnect();
+
+      grant(track);
+      await starting;
+
+      expect(track.stop).toHaveBeenCalled();
+      expect(publishTrack).not.toHaveBeenCalled();
+    });
+
+    it("stops at once and stays quiet when the call ends during publishing", async () => {
+      const { track } = camera();
+      let refuse: (error: Error) => void = () => undefined;
+      const session = await connect();
+      publishTrack.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+      );
+      const starting = session.setCamera(true);
+      await vi.waitFor(() => expect(publishTrack).toHaveBeenCalled());
+
+      await session.disconnect();
+      expect(track.stop).toHaveBeenCalled();
+
+      refuse(new Error("timed out"));
+      await expect(starting).resolves.toBeUndefined();
+    });
+
+    it("stops a camera that reopens after the call ended", async () => {
+      const { track } = camera();
+      let reopen: () => void = () => undefined;
+      const session = await connect();
+      await session.setCamera(true);
+      await session.setCamera(false);
+      track.unmute.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          reopen = resolve;
+        }),
+      );
+      const starting = session.setCamera(true);
+      await session.disconnect();
+
+      reopen();
+      await starting;
+
+      expect(track.stop).toHaveBeenCalled();
+    });
+
+    it("captures nothing after the call ended", async () => {
+      const session = await connect();
+      await session.disconnect();
+
+      await session.setCamera(true);
+
+      expect(capture).not.toHaveBeenCalled();
     });
   });
 
