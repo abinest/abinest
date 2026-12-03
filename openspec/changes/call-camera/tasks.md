@@ -29,9 +29,9 @@
 
 ## 6. Release notes, docs and integration
 
-- [ ] 6.1 Add a changeset in `.changeset/` for `@abinest/api` and `@abinest/panel` describing turning the camera on during a call; verify the file is listed by `pnpm changeset status`
-- [ ] 6.2 In `abinest/docs`, add a "Camera" section to `self-hosting/features/calls.md` next to "Screen sharing": no configuration, about 2.3 Mbit/s per sender to LiveKit and at most about 1.7 Mbit/s to the viewer, doubled when both have the camera on and added to any screen share, and calls running during the upgrade cannot turn the camera on. When the docs repo is not available, list the edits in the PR description; verify the page or the PR description names them
-- [ ] 6.3 Run `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm exec turbo run lint`; verify all pass
+- [x] 6.1 Add a changeset in `.changeset/` for `@abinest/api` and `@abinest/panel` describing turning the camera on during a call; verify the file is listed by `pnpm changeset status`
+- [x] 6.2 In `abinest/docs`, add a "Camera" section to `self-hosting/features/calls.md` next to "Screen sharing": no configuration, about 2.3 Mbit/s per sender to LiveKit and at most about 1.7 Mbit/s to the viewer, doubled when both have the camera on and added to any screen share, and calls running during the upgrade cannot turn the camera on. When the docs repo is not available, list the edits in the PR description; verify the page or the PR description names them
+- [x] 6.3 Run `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm exec turbo run lint`; verify all pass
 
 ## 7. Pull request
 

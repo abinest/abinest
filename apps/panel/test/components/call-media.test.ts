@@ -1138,7 +1138,12 @@ describe("call media", () => {
   });
 
   describe("microphone capture", () => {
-    const processing = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const processing = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      voiceIsolation: true,
+      autoGainControl: true,
+    };
     const track = { stop: vi.fn() };
 
     beforeEach(() => {
