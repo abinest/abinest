@@ -1,0 +1,37 @@
+meta {
+  name: Join group call
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/calls/{{callId}}/join
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "endActive": false
+  }
+}
+
+tests {
+  test("joins the group call and returns a media connection", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.call.roomKind).to.equal("GROUP");
+    expect(body.call.status).to.equal("ACTIVE");
+    expect(body.connection.token).to.be.a("string");
+  });
+}
+
+docs {
+  Sign in as an active member of the group who is not in the call, including one who left, declined
+  or missed the ring. Set `endActive` to true to end the call you are already in. A private call
+  answers `ROOM_KIND_INVALID` and an ended call `CALL_ENDED`.
+}

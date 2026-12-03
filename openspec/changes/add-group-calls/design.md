@@ -43,7 +43,8 @@ See proposal.md for motivation and the delta specs for the required behavior.
 ### D1. Lock the call row, then decide
 
 Each group call transition starts by locking the call row with
-`tx.call.update({ where: { id }, data: { updatedAt: new Date() } })`. Then it reads the participants,
+`tx.call.updateMany({ where: { id, status: { not: "ENDED" } }, data: { updatedAt: new Date() } })`.
+An ended call matches nothing, so its row stays untouched. Then the transition reads the participants,
 applies the participant change and runs `settle()`:
 
 ```
@@ -62,8 +63,14 @@ at a time. The same update moves `updatedAt`, which the call view uses as its ve
 `UPDATE` takes the lock, so this needs no raw `SELECT ... FOR UPDATE`. Private transitions also move
 `updatedAt` through Prisma's `@updatedAt`, because they update the call row.
 
-Lock order is always `Room` before `Call`. A group change locks the room first, as it does today, and
-then the call. Call transitions lock only the call row, and read room membership without a lock.
+Lock order is always `Call` before `Room`. Ending a call locks the call row and then updates the room
+row, because `writeSystemMessage` increments the room's message sequence. A group removal therefore
+locks the room's live call before it locks the group (D5). Otherwise a removal and the last hang-up
+could deadlock. Call transitions take no other room lock, and read room membership without one.
+
+Making every call transition lock the room first was considered and rejected. Updating the `Room` row
+moves its `updatedAt`, which orders the directory, so that lock would need a raw
+`SELECT ... FOR UPDATE`.
 
 ```mermaid
 flowchart TD
@@ -139,12 +146,20 @@ considered and rejected, because `joinedAt` already identifies the join.
 
 ### D5. Group membership changes call into the calls service
 
-`CallsModule` exports `CallsService`, and `RoomsModule` imports `CallsModule`. Inside the existing
-`removeParticipant()` transaction, after `leftAt` is set, `calls.leaveGroupCall(tx, roomId, userId)`
-locks the live call of that room, if there is one. It sets the user's `JOINED` or `RINGING` row to
-`LEFT`, runs `settle()`, and returns what to publish. After commit, `RoomsService` calls
-`calls.publish(result)`, which emits the events (D1, D3), sends notifications and disconnects the user
-from the media server.
+`CallsModule` exports `CallsService`, and `RoomsModule` imports `CallsModule`. The existing
+`removeParticipant()` transaction calls it twice:
+
+1. Before `lockGroup()`, `calls.lockRoomCall(tx, roomId)` locks the live call of that room, if there
+   is one (D1 lock order).
+2. After `leftAt` is set, `calls.leaveGroupCall(tx, roomId, userId)` looks the live call up again,
+   sets the user's `JOINED` or `RINGING` row to `LEFT`, runs `settle()`, and returns what to publish.
+
+The second lookup also finds a call that started after step 1. Locking that one happens while the room
+is held, which is the reverse order. A deadlock then needs the new call to end within the same few
+milliseconds, and that is preferred over leaving the removed user in it.
+
+After commit, `RoomsService` calls `calls.publish(result)`, which emits the events (D1, D3), sends
+notifications and disconnects the user from the media server.
 
 ### D6. Missed rings are tracked per participant
 
@@ -212,6 +227,14 @@ index serves both queries.
 - **[A modified client ignores the takeover]** → Viewers still see only the latest share. Enforcing a
   single share on the server needs a share endpoint and LiveKit permission updates, which is out of
   scope.
+- **[A call starts while a participant is being removed]** → `start()` reads membership without a
+  lock, so a call committed after the second lookup in D5 can still include the removed user. Accept
+  and join reject them, and their ring times out. If they started the call, they stay in it until they
+  hang up. The window is a few milliseconds. Locking the room in `start()` was rejected for the reason
+  in D1.
+- **[Two users switch to each other's calls with `endActive` at once]** → Each transaction locks its
+  target call and then the other one, so they can deadlock. PostgreSQL aborts one, which fails without
+  writing anything and can be retried.
 - **[LiveKit is unreachable while someone is removed]** → Their participation is already `LEFT`, so
   their panel releases the media on the `call.updated` it receives. A later reconnect with the old
   token is removed by the `participant_joined` check.

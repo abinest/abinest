@@ -3,7 +3,14 @@ import { type INestApplication } from "@nestjs/common";
 import request from "supertest";
 
 import { createWebhookApp } from "./calls-webhook.app";
-import { participantLeft, postWebhook, signWebhook, WEBHOOK_PATH } from "./livekit-webhook.fixture";
+import {
+  participantJoined,
+  participantLeft,
+  postWebhook,
+  roomFinished,
+  signWebhook,
+  WEBHOOK_PATH,
+} from "./livekit-webhook.fixture";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -55,6 +62,34 @@ describe("LiveKit webhook HTTP", () => {
     expect(event.event).toBe("participant_left");
     expect(event.room?.name).toBe("call_c1");
     expect(event.participant?.identity).toBe("u1");
+  });
+
+  it.each([
+    ["participant_left", participantLeft("c1", "u1", "session-1"), "session-1"],
+    ["participant_joined", participantJoined("c1", "u1", "session-1"), "session-1"],
+    ["participant_left", participantLeft("c1", "u1"), ""],
+  ])("passes %s on with the participant's metadata", async (name, payload, metadata) => {
+    await post(payload, await signWebhook(payload, apiKey, apiSecret)).expect(200);
+
+    expect(calls.handleMediaEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: name,
+        participant: expect.objectContaining({ identity: "u1", metadata }) as unknown,
+      }),
+    );
+  });
+
+  it("passes room_finished on with the media room's name", async () => {
+    const payload = roomFinished("c1");
+
+    await post(payload, await signWebhook(payload, apiKey, apiSecret)).expect(200);
+
+    expect(calls.handleMediaEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "room_finished",
+        room: expect.objectContaining({ name: "call_c1" }) as unknown,
+      }),
+    );
   });
 
   it.each([

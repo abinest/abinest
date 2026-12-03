@@ -23,12 +23,25 @@ export function postWebhook(server: unknown, body: string, authorization?: strin
   return (authorization ? call.set("Authorization", authorization) : call).send(body);
 }
 
-export function participantLeft(callId: string, identity: string): string {
+function participantEvent(
+  event: string,
+  callId: string,
+  identity: string,
+  metadata?: string,
+): string {
   return JSON.stringify({
-    event: "participant_left",
+    event,
     room: { name: `call_${callId}` },
-    participant: { identity },
+    participant: { identity, metadata },
   });
+}
+
+export function participantLeft(callId: string, identity: string, metadata?: string): string {
+  return participantEvent("participant_left", callId, identity, metadata);
+}
+
+export function participantJoined(callId: string, identity: string, metadata?: string): string {
+  return participantEvent("participant_joined", callId, identity, metadata);
 }
 
 export function roomFinished(callId: string): string {

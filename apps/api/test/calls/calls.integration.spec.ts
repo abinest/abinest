@@ -28,7 +28,13 @@ import { type SystemSettingsService } from "../../src/system-settings/system-set
 import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 import { createWebhookApp } from "./calls-webhook.app";
-import { participantLeft, postWebhook, roomFinished, signWebhook } from "./livekit-webhook.fixture";
+import {
+  participantJoined,
+  participantLeft,
+  postWebhook,
+  roomFinished,
+  signWebhook,
+} from "./livekit-webhook.fixture";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -63,6 +69,8 @@ describeDb("calls PostgreSQL flows", () => {
     emitToUser: jest.fn(record("user")),
   } as unknown as RealtimePublisher;
   const notify = jest.fn();
+  const mediaServer = new LiveKitServerClient(config as unknown as AppConfigService);
+  const removeMedia = jest.spyOn(mediaServer, "removeParticipant");
 
   let prisma: PrismaService;
   let calls: CallsService;
@@ -71,20 +79,16 @@ describeDb("calls PostgreSQL flows", () => {
     prisma = new PrismaService(config as unknown as AppConfigService);
     await prisma.$connect();
     const appConfig = config as unknown as AppConfigService;
-    calls = new CallsService(
-      prisma,
-      appConfig,
-      settings,
-      new LiveKitServerClient(appConfig),
-      realtime,
-      { notify } as unknown as NotificationService,
-    );
+    calls = new CallsService(prisma, appConfig, settings, mediaServer, realtime, {
+      notify,
+    } as unknown as NotificationService);
   });
 
   beforeEach(() => {
     emitted.length = 0;
     callsSetting.enabled = true;
     notify.mockReset().mockResolvedValue(undefined);
+    removeMedia.mockReset().mockResolvedValue(undefined);
   });
 
   afterAll(async () => {
@@ -790,6 +794,8 @@ describeDb("calls PostgreSQL flows", () => {
       expect(callMissedNotificationDataSchema.parse(parsed.data)).toEqual({
         callId,
         roomId: room,
+        roomKind: "PRIVATE",
+        roomName: null,
         callerId: ada,
         callerName: "note-ada",
         callerEmail: expect.stringContaining("note-ada") as string,
@@ -1110,6 +1116,79 @@ describeDb("calls PostgreSQL flows", () => {
         expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
         expect(await prisma.message.count({ where: { callId } })).toBe(1);
       }
+    });
+  });
+
+  function notified() {
+    return notify.mock.calls.map(([input]) => notifyInputSchema.parse(input));
+  }
+
+  describe("group missed-call notifications", () => {
+    it("notifies a missed ring in a completed call, naming the group", async () => {
+      const { ada, bora, cem, room, callId } = await groupActive("n-done");
+      await prisma.room.update({ where: { id: room }, data: { name: "Project Team" } });
+
+      await calls.hangUp(ada, callId);
+      await calls.hangUp(bora, callId);
+
+      expect((await snapshot(callId)).status).toBe("ENDED");
+      expect(notified()).toEqual([
+        {
+          userId: cem,
+          type: "call.missed",
+          title: "Missed call from n-done-ada in Project Team",
+          body: "You missed a call from n-done-ada in Project Team.",
+          data: {
+            callId,
+            roomId: room,
+            roomKind: "GROUP",
+            roomName: "Project Team",
+            callerId: ada,
+            callerName: "n-done-ada",
+            callerEmail: expect.stringContaining("n-done-ada") as string,
+          },
+        },
+      ]);
+    });
+
+    it("names an unnamed group as each recipient sees it", async () => {
+      const { ada, bora, cem, callId } = await groupRinging("n-unnamed");
+
+      await calls.hangUp(ada, callId);
+
+      const names = Object.fromEntries(
+        notified().map((input) => [
+          input.userId,
+          callMissedNotificationDataSchema.parse(input.data).roomName,
+        ]),
+      );
+      expect(names).toEqual({
+        [bora]: "n-unnamed-ada, n-unnamed-cem",
+        [cem]: "n-unnamed-ada, n-unnamed-bora",
+      });
+    });
+
+    it("notifies nobody who declined or joined", async () => {
+      const declined = await groupRinging("n-declined");
+      await calls.decline(declined.bora, declined.callId);
+      await calls.decline(declined.cem, declined.callId);
+      const joined = await groupActive("n-joined");
+      await calls.join(joined.cem, joined.callId, {});
+      await calls.hangUp(joined.ada, joined.callId);
+      await calls.hangUp(joined.bora, joined.callId);
+      await calls.hangUp(joined.cem, joined.callId);
+
+      expect((await snapshot(joined.callId)).status).toBe("ENDED");
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("skips the participant who declined a cancelled call", async () => {
+      const { ada, bora, cem, callId } = await groupRinging("n-skip");
+      await calls.decline(bora, callId);
+
+      await calls.hangUp(ada, callId);
+
+      expect(notified().map((input) => input.userId)).toEqual([cem]);
     });
   });
 
@@ -1473,6 +1552,117 @@ describeDb("calls PostgreSQL flows", () => {
       expect(emitted).toEqual([]);
     });
 
+    async function sessionOf(callId: string, userId: string): Promise<string> {
+      const row = await prisma.callParticipant.findUniqueOrThrow({
+        where: { callId_userId: { callId, userId } },
+      });
+      return row.joinedAt!.toISOString();
+    }
+
+    it("puts each join's time in its media token", async () => {
+      const { ada, bora, cem, callId } = await groupRinging("wh-token");
+      const verifier = new TokenVerifier(liveKit.apiKey, liveKit.apiSecret);
+      const metadataOf = async (token: string) => (await verifier.verify(token)).metadata;
+
+      const accepted = await calls.accept(bora, callId, {});
+      const joined = await calls.join(cem, callId, {});
+      const solo = await user("wh-token-solo");
+      const { call, connection } = await calls.start(solo, await groupRoom([solo, ada]));
+
+      expect(await metadataOf(accepted.connection.token)).toBe(await sessionOf(callId, bora));
+      expect(await metadataOf(joined.connection.token)).toBe(await sessionOf(callId, cem));
+      expect(await metadataOf(connection.token)).toBe(await sessionOf(call.id, call.callerId));
+    });
+
+    it("ignores a late leave from a session before the rejoin", async () => {
+      const { bora, callId } = await groupActive("wh-stale");
+      const earlier = await sessionOf(callId, bora);
+      await calls.hangUp(bora, callId);
+      await calls.join(bora, callId, {});
+      const before = await stored(callId);
+      emitted.length = 0;
+
+      await deliver(participantLeft(callId, bora, earlier));
+
+      expect(await stored(callId)).toEqual(before);
+      expect(emitted).toEqual([]);
+    });
+
+    it.each(["its current session", "no session"] as const)(
+      "applies a leave with %s to that participant only",
+      async (kind) => {
+        const prefix = kind === "no session" ? "wh-legacy" : "wh-current";
+        const { ada, bora, cem, callId } = await groupActive(prefix);
+        await calls.accept(cem, callId, {});
+        const session = kind === "no session" ? undefined : await sessionOf(callId, bora);
+
+        await deliver(participantLeft(callId, bora, session));
+
+        expect(await snapshot(callId)).toMatchObject({
+          status: "ACTIVE",
+          participants: {
+            [ada]: ["JOINED", ada],
+            [bora]: ["LEFT", null],
+            [cem]: ["JOINED", cem],
+          },
+        });
+      },
+    );
+
+    it.each(["ringing", "active"] as const)(
+      "leaves everyone and ends a %s group call when its room finishes",
+      async (state) => {
+        const group = await (state === "active" ? groupActive : groupRinging)(`wh-gend-${state}`);
+
+        await deliver(roomFinished(group.callId));
+        await deliver(roomFinished(group.callId));
+
+        expect(await snapshot(group.callId)).toMatchObject({
+          status: "ENDED",
+          outcome: state === "active" ? "COMPLETED" : "CANCELLED",
+          participants: { [group.ada]: ["LEFT", null], [group.cem]: ["MISSED", null] },
+        });
+        expect(await prisma.message.count({ where: { callId: group.callId } })).toBe(1);
+      },
+    );
+
+    it("disconnects whoever connects without being joined on that session", async () => {
+      const { ada, bora, cem, callId } = await groupActive("wh-admit");
+      const earlier = await sessionOf(callId, bora);
+
+      await deliver(participantJoined(callId, bora, earlier));
+      await deliver(participantJoined(callId, ada));
+      expect(removeMedia).not.toHaveBeenCalled();
+
+      await calls.hangUp(bora, callId);
+      await deliver(participantJoined(callId, bora, earlier));
+      await deliver(participantJoined(callId, cem));
+      await calls.join(bora, callId, {});
+      await deliver(participantJoined(callId, bora, earlier));
+      await calls.hangUp(ada, callId);
+      await calls.hangUp(bora, callId);
+      await deliver(participantJoined(callId, ada));
+
+      expect(removeMedia.mock.calls).toEqual([
+        [callId, bora],
+        [callId, cem],
+        [callId, bora],
+        [callId, ada],
+      ]);
+    });
+
+    it("keeps a private call's media rules", async () => {
+      const { bora, callId } = await ringing("wh-private");
+
+      await deliver(participantJoined(callId, bora, "anything"));
+      expect(removeMedia).not.toHaveBeenCalled();
+
+      await calls.accept(bora, callId, {});
+      await deliver(participantLeft(callId, bora, "another-session"));
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+    });
+
     it("changes nothing for a forged event", async () => {
       const { callId } = await active("wh-forged");
       const body = roomFinished(callId);
@@ -1610,6 +1800,113 @@ describeDb("calls PostgreSQL flows", () => {
         expect(await prisma.message.count({ where: { callId } })).toBe(
           accepted.status === "fulfilled" ? 0 : 1,
         );
+      }
+    });
+
+    async function waitForState(callId: string, userId: string, state: string): Promise<void> {
+      for (let attempt = 0; attempt < 500; attempt += 1) {
+        if ((await snapshot(callId)).participants[userId]![0] === state) {
+          return;
+        }
+      }
+      throw new Error(`participant never became ${state}`);
+    }
+
+    it.each(["its timer", "a sweep after a restart"] as const)(
+      "misses the unanswered ring of an answered group call from %s",
+      async (path) => {
+        const restarted = path !== "its timer";
+        if (!restarted) {
+          bootSweeper();
+        }
+        const { ada, bora, cem, callId } = await groupActive(`t-${restarted ? "sweep" : "timer"}`);
+
+        if (restarted) {
+          jest.advanceTimersByTime(31_000);
+          bootSweeper();
+          jest.advanceTimersByTime(2_000);
+        } else {
+          jest.advanceTimersByTime(30_000);
+        }
+        await waitForState(callId, cem, "MISSED");
+        await sweeper.sweepExpiredRings();
+        await calls.timeout(callId);
+
+        expect(await snapshot(callId)).toMatchObject({
+          status: "ACTIVE",
+          participants: {
+            [ada]: ["JOINED", ada],
+            [bora]: ["JOINED", bora],
+            [cem]: ["MISSED", null],
+          },
+        });
+        // The publish follows the commit that waitForState saw.
+        for (let read = 0; read < 500 && notify.mock.calls.length === 0; read += 1) {
+          await snapshot(callId);
+        }
+        expect(emittedNames()).toEqual(["call.updated"]);
+
+        await calls.hangUp(ada, callId);
+        await calls.hangUp(bora, callId);
+        expect(notified().map((input) => input.userId)).toEqual([cem]);
+      },
+    );
+
+    it("ends an unanswered group call as missed for everyone it rang", async () => {
+      bootSweeper();
+      const { bora, cem, callId } = await groupRinging("t-unanswered");
+      await expire(callId);
+
+      await calls.timeout(callId);
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "MISSED" });
+      expect(
+        notified()
+          .map((input) => input.userId)
+          .sort(),
+      ).toEqual([bora, cem].sort());
+    });
+
+    it("writes nothing for an ended call or one with nobody left ringing", async () => {
+      bootSweeper();
+      const answered = await groupActive("t-quiet");
+      await calls.join(answered.cem, answered.callId, {});
+      const over = await groupRinging("t-over");
+      await calls.hangUp(over.ada, over.callId);
+      await expire(answered.callId);
+      await expire(over.callId);
+      const before = [await stored(answered.callId), await stored(over.callId)];
+      emitted.length = 0;
+      notify.mockClear();
+
+      await sweeper.sweepExpiredRings();
+      await calls.timeout(answered.callId);
+      await calls.timeout(over.callId);
+
+      expect([await stored(answered.callId), await stored(over.callId)]).toEqual(before);
+      expect(emitted).toEqual([]);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("settles an answer that races the group ring timeout", async () => {
+      bootSweeper();
+      for (let round = 0; round < 8; round += 1) {
+        const { cem, callId } = await groupActive(`t-race${round}`);
+        await expire(callId);
+        notify.mockClear();
+
+        const [accepted, timedOut] = await Promise.allSettled([
+          calls.accept(cem, callId, {}),
+          calls.timeout(callId),
+        ]);
+
+        expect(timedOut.status).toBe("fulfilled");
+        const state = await snapshot(callId);
+        expect(state.status).toBe("ACTIVE");
+        expect(state.participants[cem]![0]).toBe(
+          accepted.status === "fulfilled" ? "JOINED" : "MISSED",
+        );
+        expect(notify).toHaveBeenCalledTimes(accepted.status === "fulfilled" ? 0 : 1);
       }
     });
 

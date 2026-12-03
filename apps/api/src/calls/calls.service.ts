@@ -1,9 +1,11 @@
 import {
   type AcceptCallInput,
   type AcceptCallResponse,
+  type CallConnection,
   type CallLiveList,
   CALL_MISSED_NOTIFICATION_TYPE,
   type CallMissedNotificationData,
+  callRoomKindSchema,
   type CallView,
   ErrorCode,
   type JoinCallInput,
@@ -21,6 +23,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { loadVisibleRoom } from "../rooms/room-access";
 import { publishSystemMessage, writeSystemMessage } from "../rooms/room-system-messages";
+import { activeParticipantsInclude, groupDisplayName } from "../rooms/rooms.mapper";
 import { SystemSettingsService } from "../system-settings/system-settings.service";
 
 import { areCallsEnabled } from "./calls-enabled";
@@ -29,6 +32,7 @@ import {
   callIdFromMediaRoom,
   LIVEKIT_CLIENT,
   type LiveKitClient,
+  mediaSessionOf,
   type MediaWebhookEvent,
 } from "./livekit.client";
 
@@ -47,6 +51,7 @@ type CallRef = Prisma.CallGetPayload<{ select: typeof callRefSelect }>;
 interface CallChange {
   row: CallViewRow;
   message?: Message;
+  missedUserIds?: string[];
 }
 
 type EndedCall = Required<CallChange>;
@@ -65,6 +70,11 @@ function callRecipients(view: CallView, activeUserIds: string[], removedUserId?:
     return view.participants.map((item) => item.user.id);
   }
   return removedUserId ? [...activeUserIds, removedUserId] : activeUserIds;
+}
+
+// A token without a session was issued before an upgrade, and its call must still be able to end.
+function isCurrentSession(session: string, joinedAt: Date | null): boolean {
+  return !session || (joinedAt !== null && session === mediaSessionOf(joinedAt));
 }
 
 @Injectable()
@@ -136,7 +146,7 @@ export class CallsService {
     await this.publishUpdated(view);
     return {
       call: view,
-      connection: await this.liveKit.createConnection(row.id, userId),
+      connection: await this.createConnection(row, userId),
     };
   }
 
@@ -225,10 +235,12 @@ export class CallsService {
     if (!call || call.ringExpiresAt.getTime() > Date.now()) {
       return;
     }
-    const ended = await this.prisma.$transaction((tx) =>
-      this.endCall(tx, call, "RINGING", "MISSED"),
+    const change = await this.prisma.$transaction(
+      async (tx) =>
+        (await this.endCall(tx, call, "RINGING", "MISSED")) ??
+        (call.room.kind === "GROUP" ? await this.missRingingParticipants(tx, call.id) : null),
     );
-    await this.publishEnded(ended);
+    await this.publish(change);
   }
 
   /** Only an active call: a ringing one may not have a media room yet. */
@@ -243,7 +255,7 @@ export class CallsService {
     const ended = await this.prisma.$transaction((tx) =>
       this.endCall(tx, call, "ACTIVE", "COMPLETED"),
     );
-    await this.publishEnded(ended);
+    await this.publish(ended);
   }
 
   async handleMediaEvent(event: MediaWebhookEvent): Promise<void> {
@@ -251,21 +263,55 @@ export class CallsService {
     if (!callId) {
       return;
     }
-    if (event.event === "participant_left" && event.participant) {
-      await this.mediaLeft(callId, event.participant.identity);
+    const { participant } = event;
+    if (event.event === "participant_left" && participant) {
+      await this.mediaLeft(callId, participant.identity, participant.metadata);
+    } else if (event.event === "participant_joined" && participant) {
+      await this.mediaJoined(callId, participant.identity, participant.metadata);
     } else if (event.event === "room_finished") {
       await this.mediaRoomFinished(callId);
     }
   }
 
-  private async mediaLeft(callId: string, userId: string): Promise<void> {
-    const participant = await this.prisma.callParticipant.findUnique({
-      where: { callId_userId: { callId, userId } },
-      select: { state: true, call: { select: callRefSelect } },
-    });
-    if (participant?.state === "JOINED") {
-      await this.hangUpCall(participant.call);
+  private async mediaLeft(callId: string, userId: string, session: string): Promise<void> {
+    const call = await this.readMediaCall(callId, userId);
+    const participant = call?.participants.at(0);
+    if (!call || participant?.state !== "JOINED") {
+      return;
     }
+    if (call.room.kind !== "GROUP") {
+      await this.hangUpCall(call);
+      return;
+    }
+    if (!isCurrentSession(session, participant.joinedAt)) {
+      return;
+    }
+    const change = await this.prisma.$transaction((tx) =>
+      this.leaveCall(tx, userId, call, participant.joinedAt),
+    );
+    await this.publish(change);
+  }
+
+  // A removed participant can reconnect with a token they still hold.
+  private async mediaJoined(callId: string, userId: string, session: string): Promise<void> {
+    const call = await this.readMediaCall(callId, userId);
+    if (call?.room.kind !== "GROUP") {
+      return;
+    }
+    const participant = call.participants.at(0);
+    if (participant?.state !== "JOINED" || !isCurrentSession(session, participant.joinedAt)) {
+      await this.liveKit.removeParticipant(callId, userId);
+    }
+  }
+
+  private readMediaCall(callId: string, userId: string) {
+    return this.prisma.call.findUnique({
+      where: { id: callId },
+      select: {
+        ...callRefSelect,
+        participants: { where: { userId }, select: { state: true, joinedAt: true } },
+      },
+    });
   }
 
   private async mediaRoomFinished(callId: string): Promise<void> {
@@ -280,7 +326,7 @@ export class CallsService {
 
   private async hangUpCall(call: CallRef): Promise<void> {
     const ended = await this.prisma.$transaction((tx) => this.endByHangUp(tx, call));
-    await this.publishEnded(ended);
+    await this.publish(ended);
   }
 
   // Unique live columns, not a prior read, hold both "one call" rules across replicas.
@@ -437,10 +483,12 @@ export class CallsService {
     return (await this.settle(tx, call, status)) ?? { row: await this.readCall(tx, call.id) };
   }
 
+  /** `joinedAt` limits the leave to that join, so a rejoin that commits first is not undone. */
   private async leaveCall(
     tx: Prisma.TransactionClient,
     userId: string,
     call: CallRef,
+    joinedAt?: Date | null,
   ): Promise<CallChange | null> {
     if (call.room.kind !== "GROUP") {
       return this.endByHangUp(tx, call);
@@ -450,7 +498,7 @@ export class CallsService {
       return null;
     }
     const left = await tx.callParticipant.updateMany({
-      where: { callId: call.id, userId, state: "JOINED" },
+      where: { callId: call.id, userId, state: "JOINED", ...(joinedAt ? { joinedAt } : {}) },
       data: { state: "LEFT", leftAt: new Date(), liveUserId: null },
     });
     if (left.count === 0) {
@@ -476,7 +524,7 @@ export class CallsService {
       where: { id: callId },
       select: { status: true },
     });
-    return status as LiveCallStatus;
+    return status === "ENDED" ? null : status;
   }
 
   // Only safe under lockLiveCall: otherwise two leavers can each still see the other joined.
@@ -496,6 +544,28 @@ export class CallsService {
       return this.endCall(tx, call, status, "DECLINED");
     }
     return null;
+  }
+
+  private async missRingingParticipants(
+    tx: Prisma.TransactionClient,
+    callId: string,
+  ): Promise<CallChange | null> {
+    // Checked before the lock so that a call with nobody left ringing is not written at all.
+    const ringing = await tx.callParticipant.count({ where: { callId, state: "RINGING" } });
+    if (ringing === 0 || !(await this.lockLiveCall(tx, callId))) {
+      return null;
+    }
+    const missedUserIds = await this.markRingingMissed(tx, callId);
+    return { row: await this.readCall(tx, callId), missedUserIds };
+  }
+
+  private async markRingingMissed(tx: Prisma.TransactionClient, callId: string): Promise<string[]> {
+    const missed = await tx.callParticipant.updateManyAndReturn({
+      where: { callId, state: "RINGING" },
+      data: { state: "MISSED" },
+      select: { userId: true },
+    });
+    return missed.map((item) => item.userId);
   }
 
   /** A missing call and someone else's call are indistinguishable to the caller. */
@@ -555,10 +625,7 @@ export class CallsService {
       where: { callId: call.id, state: "JOINED" },
       data: { state: "LEFT", leftAt: now, liveUserId: null },
     });
-    await tx.callParticipant.updateMany({
-      where: { callId: call.id, state: "RINGING" },
-      data: { state: "MISSED" },
-    });
+    const missedUserIds = await this.markRingingMissed(tx, call.id);
     // The call row is already ENDED here, so the message carries its final summary.
     const message = await writeSystemMessage(tx, {
       roomId: call.roomId,
@@ -571,16 +638,12 @@ export class CallsService {
       where: { roomId: call.roomId, leftAt: null, hiddenAt: { not: null } },
       data: { hiddenAt: null },
     });
-    return { row: await this.readCall(tx, call.id), message };
+    return { row: await this.readCall(tx, call.id), message, missedUserIds };
   }
 
   // The call has already committed, so nothing here may fail the request: an accept with
   // endActive would otherwise lose the media connection for the call it just joined.
-  private async publishEnded(ended: EndedCall | null): Promise<void> {
-    if (!ended) {
-      return;
-    }
-    const { row, message } = ended;
+  private async publishEnded(row: CallViewRow, message: Message): Promise<void> {
     try {
       const view = toCallView(row);
       const activeUserIds = await this.activeRoomUserIds(row.roomId);
@@ -590,7 +653,6 @@ export class CallsService {
     } catch (error) {
       this.logger.error({ error, callId: row.id }, "Publishing an ended call failed");
     }
-    await this.notifyMissed(row);
   }
 
   private async connect(
@@ -602,20 +664,29 @@ export class CallsService {
     await this.publishUpdated(view);
     return {
       call: view,
-      connection: await this.liveKit.createConnection(row.id, userId),
+      connection: await this.createConnection(row, userId),
     };
+  }
+
+  private createConnection(row: CallViewRow, userId: string): Promise<CallConnection> {
+    const joinedAt = row.participants.find((item) => item.userId === userId)?.joinedAt;
+    if (!joinedAt) {
+      throw new AppException(ErrorCode.INTERNAL_ERROR, { detail: "The join has no start time." });
+    }
+    return this.liveKit.createConnection(row.id, userId, joinedAt);
   }
 
   private async publish(change: CallChange | null): Promise<void> {
     if (!change) {
       return;
     }
-    const { row, message } = change;
+    const { row, message, missedUserIds = [] } = change;
     if (message) {
-      await this.publishEnded({ row, message });
+      await this.publishEnded(row, message);
     } else {
       await this.publishUpdated(toCallView(row));
     }
+    await this.notifyMissed(row, missedUserIds);
   }
 
   private async publishUpdated(view: CallView): Promise<void> {
@@ -636,36 +707,52 @@ export class CallsService {
     return rows.map((row) => row.userId);
   }
 
-  private async notifyMissed(row: CallViewRow): Promise<void> {
-    if (row.outcome !== "MISSED" && row.outcome !== "CANCELLED") {
-      return;
-    }
+  private async notifyMissed(row: CallViewRow, userIds: string[]): Promise<void> {
     const caller = row.participants.find((item) => item.userId === row.callerId)?.user;
-    if (!caller) {
+    if (userIds.length === 0 || !caller) {
       return;
     }
     const trimmed = caller.name?.trim() ?? "";
     const callerName = trimmed.length > 0 ? trimmed : null;
     const label = callerName ?? caller.email;
-    const data: CallMissedNotificationData = {
-      callId: row.id,
-      roomId: row.roomId,
-      callerId: row.callerId,
-      callerName,
-      callerEmail: caller.email,
-    };
-    for (const participant of row.participants.filter((item) => item.state === "MISSED")) {
+    const roomKind = callRoomKindSchema.parse(row.room.kind);
+    const group = roomKind === "GROUP" ? await this.readGroupNaming(row) : null;
+    for (const userId of userIds) {
+      const roomName = group ? groupDisplayName(group.name, group.participants, userId) : null;
+      const from = roomName ? `${label} in ${roomName}` : label;
+      const data: CallMissedNotificationData = {
+        callId: row.id,
+        roomId: row.roomId,
+        roomKind,
+        roomName,
+        callerId: row.callerId,
+        callerName,
+        callerEmail: caller.email,
+      };
       try {
         await this.notifications.notify({
-          userId: participant.userId,
+          userId,
           type: CALL_MISSED_NOTIFICATION_TYPE,
-          title: `Missed call from ${label}`.slice(0, 200),
-          body: `You missed a call from ${label}.`,
+          title: `Missed call from ${from}`.slice(0, 200),
+          body: `You missed a call from ${from}.`,
           data,
         });
       } catch (error) {
         this.logger.error({ error, callId: row.id }, "Missed call notification failed");
       }
+    }
+  }
+
+  // A failed lookup still lets the notification go out, without the group's name.
+  private async readGroupNaming(row: CallViewRow) {
+    try {
+      return await this.prisma.room.findUnique({
+        where: { id: row.roomId },
+        select: { name: true, participants: activeParticipantsInclude },
+      });
+    } catch (error) {
+      this.logger.error({ error, callId: row.id }, "Naming a missed group call failed");
+      return null;
     }
   }
 

@@ -21,21 +21,21 @@
 
 ## 4. API: ring timeouts and missed notifications
 
-- [ ] 4.1 Make every transition return the user ids it moved to `MISSED`, and notify exactly those users (D6). Include `roomKind` and `roomName` (the group name as each recipient sees it) in the data, and name the group in the stored title. Test a missed ring in a completed group call, no notification on decline or join, and private outcomes unchanged; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
-- [ ] 4.2 Extend `timeout()` and `call-sweeper.service.ts` so that `ACTIVE` group calls past `ringExpiresAt` move their ringing participants to `MISSED` and stay `ACTIVE`, from both the timer and the sweep. Extend `call-sweeper.service.spec.ts` with an answered group call, a sweep after restart, and an already-ended call; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
+- [x] 4.1 Make every transition return the user ids it moved to `MISSED`, and notify exactly those users (D6). Include `roomKind` and `roomName` (the group name as each recipient sees it) in the data, and name the group in the stored title. Test a missed ring in a completed group call, no notification on decline or join, and private outcomes unchanged; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
+- [x] 4.2 Extend `timeout()` and `call-sweeper.service.ts` so that `ACTIVE` group calls past `ringExpiresAt` move their ringing participants to `MISSED` and stay `ACTIVE`, from both the timer and the sweep. Extend `call-sweeper.service.spec.ts` with an answered group call, a sweep after restart, and an already-ended call; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
 
 ## 5. API: media server
 
-- [ ] 5.1 In `livekit.client.ts`, write `joinedAt` into the token metadata and add `removeParticipant(callId, userId)`, which logs and ignores not-found and unreachable errors. Pass `joinedAt` from start, accept and join. Extend `livekit.client.spec.ts` with the metadata and removal calls; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
-- [ ] 5.2 In the webhook handling, apply group `participant_left` only for the current session (a missing metadata counts as current), make group `room_finished` leave every joined participant, and handle `participant_joined` by removing a user who is not `JOINED` or whose session does not match. Keep the private behavior. Extend `calls-webhook.http.spec.ts` and the fixture with a stale leave, a leave by one of three, room finished, and a token reused after removal; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
+- [x] 5.1 In `livekit.client.ts`, write `joinedAt` into the token metadata and add `removeParticipant(callId, userId)`, which logs and ignores not-found and unreachable errors. Pass `joinedAt` from start, accept and join. Extend `livekit.client.spec.ts` with the metadata and removal calls; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
+- [x] 5.2 In the webhook handling, apply group `participant_left` only for the current session (a missing metadata counts as current), make group `room_finished` leave every joined participant, and handle `participant_joined` by removing a user who is not `JOINED` or whose session does not match. Keep the private behavior. Extend `calls-webhook.http.spec.ts` and the fixture with a stale leave, a leave by one of three, room finished, and a token reused after removal; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
 
 ## 6. API: leaving the group
 
-- [ ] 6.1 Export `CallsService` from `CallsModule` and import it in `RoomsModule`. In `RoomsService.removeParticipant()`, call `leaveGroupCall(tx, roomId, userId)` inside the transaction after `leftAt` is set. After commit, publish its result, including the removed user's final `call.updated`, and disconnect the user from the media room (D5). Extend `rooms.group-chat.integration.spec.ts` or `calls.integration.spec.ts` with removal while joined, removal while ringing, the last joined participant leaving the group, and a group change that succeeds while LiveKit is unreachable; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
+- [ ] 6.1 Export `CallsService` from `CallsModule` and import it in `RoomsModule`. In `RoomsService.removeParticipant()`, inside the transaction, call `lockRoomCall(tx, roomId)` before `lockGroup()` and `leaveGroupCall(tx, roomId, userId)` after `leftAt` is set (D5, lock order in D1). After commit, publish its result, including the removed user's final `call.updated`, and disconnect the user from the media room (D5). Extend `rooms.group-chat.integration.spec.ts` or `calls.integration.spec.ts` with removal while joined, removal while ringing, the last joined participant leaving the group, a removal racing the last hang-up, and a group change that succeeds while LiveKit is unreachable; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
 
 ## 7. Bruno
 
-- [ ] 7.1 Add `bruno/calls/join.bru` for `POST /calls/:id/join` with an `endActive` example, following `accept.bru`; verify the request appears in the `calls` folder with the same environment variables as `accept.bru`
+- [x] 7.1 Add `bruno/calls/join.bru` for `POST /calls/:id/join` with an `endActive` example, following `accept.bru`; verify the request appears in the `calls` folder with the same environment variables as `accept.bru`
 
 ## 8. Panel: call store
 

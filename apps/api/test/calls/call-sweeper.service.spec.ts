@@ -128,6 +128,49 @@ describe("CallSweeperService media rooms", () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 
+  describe("ring expiry", () => {
+    function storedCalls(...stored: { id: string; status: string }[]): void {
+      prisma.call.findMany.mockImplementation(({ where }: { where: { status: string } }) =>
+        Promise.resolve(stored.filter((call) => call.status === where.status)),
+      );
+    }
+
+    it("times out an answered group call that still rings someone", async () => {
+      storedCalls({ id: "unanswered", status: "RINGING" }, { id: "answered", status: "ACTIVE" });
+
+      await sweeper.sweepExpiredRings();
+
+      expect(calls.timeout.mock.calls).toEqual([["unanswered"], ["answered"]]);
+      expect(prisma.call.findMany).toHaveBeenLastCalledWith({
+        where: {
+          status: "ACTIVE",
+          ringExpiresAt: { lte: now },
+          room: { kind: "GROUP" },
+          participants: { some: { state: "RINGING" } },
+        },
+        select: { id: true },
+      });
+    });
+
+    it("sweeps an answered group call after a restart, with no timer for it", async () => {
+      storedCalls({ id: "answered", status: "ACTIVE" });
+      liveKit.listRoomNames.mockResolvedValue(["call_answered"]);
+
+      sweeper.onApplicationBootstrap();
+      await jest.advanceTimersByTimeAsync(2_000);
+
+      expect(calls.timeout.mock.calls).toEqual([["answered"]]);
+    });
+
+    it("leaves an ended call alone", async () => {
+      storedCalls({ id: "over", status: "ENDED" });
+
+      await sweeper.sweepExpiredRings();
+
+      expect(calls.timeout).not.toHaveBeenCalled();
+    });
+  });
+
   it("never touches the media server while calls are disabled", async () => {
     config.callsConfigured = false;
 
