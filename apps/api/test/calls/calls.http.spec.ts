@@ -172,27 +172,27 @@ describe("calls HTTP", () => {
     });
   });
 
-  describe("accept", () => {
-    function accept(body: object) {
+  describe.each(["accept", "join"] as const)("%s", (method) => {
+    function post(body: object) {
       return request(app.getHttpServer() as never)
-        .post("/api/v1/calls/c1/accept")
+        .post(`/api/v1/calls/c1/${method}`)
         .set("Cookie", "sid=raw")
         .send(body);
     }
 
     it.each([{}, { endActive: true }])("responds 200 for body %j", async (body) => {
-      const spy = jest.spyOn(app.get(CallsService), "accept").mockResolvedValueOnce({} as never);
+      const spy = jest.spyOn(app.get(CallsService), method).mockResolvedValueOnce({} as never);
 
-      await accept(body).expect(200);
+      await post(body).expect(200);
 
       expect(spy).toHaveBeenCalledWith("u1", "c1", body);
       spy.mockRestore();
     });
 
     it.each([{ endActive: "true" }, { userId: "u2" }])("rejects body %j", async (body) => {
-      const spy = jest.spyOn(app.get(CallsService), "accept");
+      const spy = jest.spyOn(app.get(CallsService), method);
 
-      const response = await accept(body).expect(422);
+      const response = await post(body).expect(422);
 
       expect(response.body).toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
       expect(spy).not.toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe("calls HTTP", () => {
     it("responds 409 CALLS_DISABLED while disabled", async () => {
       config.callsConfigured = false;
 
-      const response = await accept({}).expect(409);
+      const response = await post({}).expect(409);
 
       expect(response.body).toMatchObject({ code: ErrorCode.CALLS_DISABLED });
     });

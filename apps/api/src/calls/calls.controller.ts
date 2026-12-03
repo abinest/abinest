@@ -5,6 +5,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
 import { CallsService } from "./calls.service";
 import { AcceptCallDto } from "./dto/accept-call.dto";
+import { JoinCallDto } from "./dto/join-call.dto";
 import { StartCallDto } from "./dto/start-call.dto";
 
 @Controller()
@@ -29,6 +30,12 @@ export class CallsController {
   @HttpCode(200)
   accept(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() dto: AcceptCallDto) {
     return this.calls.accept(user.userId, id, dto);
+  }
+
+  @Post("calls/:id/join")
+  @HttpCode(200)
+  join(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() dto: JoinCallDto) {
+    return this.calls.join(user.userId, id, dto);
   }
 
   @Post("calls/:id/decline")

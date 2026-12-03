@@ -6,6 +6,7 @@ import {
   type CallMissedNotificationData,
   type CallView,
   ErrorCode,
+  type JoinCallInput,
   type Message,
   type StartCallResponse,
 } from "@abinest/contracts";
@@ -42,10 +43,20 @@ const callRefSelect = {
 
 type CallRef = Prisma.CallGetPayload<{ select: typeof callRefSelect }>;
 
-interface EndedCall {
+/** A committed change to publish. A message means the change ended the call. */
+interface CallChange {
   row: CallViewRow;
-  message: Message;
+  message?: Message;
 }
+
+type EndedCall = Required<CallChange>;
+
+interface JoinedCall {
+  row: CallViewRow;
+  previous: CallChange | null;
+}
+
+type LiveCallStatus = Exclude<CallStatus, "ENDED">;
 
 type RingStartedListener = (callId: string, ringExpiresAt: Date) => void;
 
@@ -98,22 +109,26 @@ export class CallsService {
   async start(userId: string, roomId: string): Promise<StartCallResponse> {
     this.assertAvailable(areCallsEnabled(this.config, this.settings));
     const room = await loadVisibleRoom(this.prisma, userId, roomId);
-    if (room.kind !== "PRIVATE") {
+    if (room.kind !== "PRIVATE" && room.kind !== "GROUP") {
       throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
-        detail: "Calls are only available in private rooms.",
+        detail: "Calls are only available in private and group rooms.",
       });
     }
-    const other = await this.prisma.roomParticipant.findFirst({
-      where: { roomId, userId: { not: userId } },
+    const others = await this.prisma.roomParticipant.findMany({
+      where: { roomId, userId: { not: userId }, leftAt: null },
       select: { userId: true },
     });
-    if (!other) {
+    if (others.length === 0) {
       throw new AppException(ErrorCode.USER_NOT_FOUND, {
         detail: "There is nobody to call in this room.",
       });
     }
 
-    const row = await this.createRingingCall(roomId, userId, other.userId);
+    const row = await this.createRingingCall(
+      roomId,
+      userId,
+      others.map((other) => other.userId),
+    );
     for (const listener of this.ringStartedListeners) {
       listener(row.id, row.ringExpiresAt);
     }
@@ -136,44 +151,34 @@ export class CallsService {
       throw this.notRinging();
     }
 
-    const { row, ended } = await this.prisma.$transaction(async (tx) => {
-      const now = new Date();
-      // The conditional write is what makes the first accept win across replicas.
-      const claimed = await tx.call.updateMany({
-        where: { id: call.id, status: "RINGING" },
-        data: { status: "ACTIVE", answeredAt: now },
-      });
-      if (claimed.count === 0) {
-        throw this.notRinging();
-      }
+    const joined = await this.prisma.$transaction((tx) =>
+      call.room.kind === "GROUP"
+        ? this.joinGroupCall(tx, userId, call, { ...input, answering: true })
+        : this.answerPrivateCall(tx, userId, call, input),
+    );
+    return this.connect(userId, joined);
+  }
 
-      const current = await tx.callParticipant.findUnique({
-        where: { liveUserId: userId },
-        select: { call: { select: callRefSelect } },
-      });
-      if (current && !input.endActive) {
-        throw this.busy();
-      }
-      const previous = current ? await this.endByHangUp(tx, current.call) : null;
-
-      await this.claim(
-        tx.callParticipant.update({
-          where: { callId_userId: { callId: call.id, userId } },
-          data: { state: "JOINED", liveUserId: userId, joinedAt: now },
-        }),
-        ErrorCode.CALL_BUSY,
-        "You are already in a call.",
-      );
-      return { row: await this.readCall(tx, call.id), ended: previous };
+  async join(userId: string, callId: string, input: JoinCallInput): Promise<AcceptCallResponse> {
+    this.assertAvailable(this.config.callsConfigured);
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: callRefSelect,
     });
+    if (!call) {
+      throw this.notFound();
+    }
+    if (call.room.kind !== "GROUP") {
+      await this.loadOwnCall(userId, callId);
+      throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
+        detail: "Only group calls can be joined.",
+      });
+    }
 
-    await this.publishEnded(ended);
-    const view = toCallView(row);
-    await this.publishUpdated(view);
-    return {
-      call: view,
-      connection: await this.liveKit.createConnection(row.id, userId),
-    };
+    const joined = await this.prisma.$transaction((tx) =>
+      this.joinGroupCall(tx, userId, call, { ...input, answering: false }),
+    );
+    return this.connect(userId, joined);
   }
 
   async decline(userId: string, callId: string): Promise<CallView> {
@@ -183,15 +188,18 @@ export class CallsService {
       throw this.notRinging();
     }
 
-    const ended = await this.prisma.$transaction(async (tx) => {
+    const change = await this.prisma.$transaction(async (tx) => {
+      if (call.room.kind === "GROUP") {
+        return this.declineGroupCall(tx, userId, call);
+      }
       const result = await this.endCall(tx, call, "RINGING", "DECLINED", userId);
       if (!result) {
         throw this.notRinging();
       }
       return result;
     });
-    await this.publishEnded(ended);
-    return toCallView(ended.row);
+    await this.publish(change);
+    return toCallView(change.row);
   }
 
   async hangUp(userId: string, callId: string): Promise<CallView> {
@@ -201,11 +209,11 @@ export class CallsService {
       throw new AppException(ErrorCode.CALL_NOT_JOINED, { detail: "You are not in this call." });
     }
 
-    const { row, ended } = await this.prisma.$transaction(async (tx) => {
-      const result = await this.endByHangUp(tx, call);
-      return { row: result?.row ?? (await this.readCall(tx, call.id)), ended: result };
+    const { row, change } = await this.prisma.$transaction(async (tx) => {
+      const result = await this.leaveCall(tx, userId, call);
+      return { row: result?.row ?? (await this.readCall(tx, call.id)), change: result };
     });
-    await this.publishEnded(ended);
+    await this.publish(change);
     return toCallView(row);
   }
 
@@ -280,7 +288,7 @@ export class CallsService {
   private createRingingCall(
     roomId: string,
     callerId: string,
-    calleeId: string,
+    calleeIds: string[],
   ): Promise<CallViewRow> {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
@@ -311,11 +319,183 @@ export class CallsService {
         ErrorCode.CALL_BUSY,
         "You are already in a call.",
       );
-      await tx.callParticipant.create({
-        data: { callId: call.id, userId: calleeId, state: "RINGING" },
+      await tx.callParticipant.createMany({
+        data: calleeIds.map((userId) => ({ callId: call.id, userId, state: "RINGING" as const })),
       });
       return this.readCall(tx, call.id);
     });
+  }
+
+  private async answerPrivateCall(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    call: CallRef,
+    input: AcceptCallInput,
+  ): Promise<JoinedCall> {
+    const now = new Date();
+    // The conditional write is what makes the first accept win across replicas.
+    const claimed = await tx.call.updateMany({
+      where: { id: call.id, status: "RINGING" },
+      data: { status: "ACTIVE", answeredAt: now },
+    });
+    if (claimed.count === 0) {
+      throw this.notRinging();
+    }
+
+    const current = await tx.callParticipant.findUnique({
+      where: { liveUserId: userId },
+      select: { call: { select: callRefSelect } },
+    });
+    if (current && !input.endActive) {
+      throw this.busy();
+    }
+    const previous = current ? await this.leaveCall(tx, userId, current.call) : null;
+
+    await this.claim(
+      tx.callParticipant.update({
+        where: { callId_userId: { callId: call.id, userId } },
+        data: { state: "JOINED", liveUserId: userId, joinedAt: now },
+      }),
+      ErrorCode.CALL_BUSY,
+      "You are already in a call.",
+    );
+    return { row: await this.readCall(tx, call.id), previous };
+  }
+
+  // Membership is read after the lock, so a concurrent group removal either is seen here or
+  // finds the joined participant once this commits.
+  private async joinGroupCall(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    call: CallRef,
+    { endActive, answering }: { endActive?: boolean; answering: boolean },
+  ): Promise<JoinedCall> {
+    const status = await this.lockLiveCall(tx, call.id);
+    const key = { callId_userId: { callId: call.id, userId } };
+    if (answering) {
+      const participant = await tx.callParticipant.findUnique({
+        where: key,
+        select: { state: true },
+      });
+      if (participant?.state !== "RINGING") {
+        throw this.notRinging();
+      }
+    }
+    const member = await tx.roomParticipant.findFirst({
+      where: { roomId: call.roomId, userId, leftAt: null },
+      select: { id: true },
+    });
+    if (!member) {
+      throw this.notFound();
+    }
+    if (!status) {
+      throw new AppException(ErrorCode.CALL_ENDED, { detail: "The call has ended." });
+    }
+
+    const current = await tx.callParticipant.findUnique({
+      where: { liveUserId: userId },
+      select: { call: { select: callRefSelect } },
+    });
+    if (current && (current.call.id === call.id || !endActive)) {
+      throw this.busy();
+    }
+    const previous = current ? await this.leaveCall(tx, userId, current.call) : null;
+
+    const now = new Date();
+    const joined = { state: "JOINED" as const, liveUserId: userId, joinedAt: now, leftAt: null };
+    await this.claim(
+      tx.callParticipant.upsert({
+        where: key,
+        create: { callId: call.id, userId, ...joined },
+        update: joined,
+      }),
+      ErrorCode.CALL_BUSY,
+      "You are already in a call.",
+    );
+    if (status === "RINGING") {
+      await tx.call.update({
+        where: { id: call.id },
+        data: { status: "ACTIVE", answeredAt: now },
+      });
+    }
+    return { row: await this.readCall(tx, call.id), previous };
+  }
+
+  private async declineGroupCall(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    call: CallRef,
+  ): Promise<CallChange> {
+    const status = await this.lockLiveCall(tx, call.id);
+    const declined = await tx.callParticipant.updateMany({
+      where: { callId: call.id, userId, state: "RINGING" },
+      data: { state: "DECLINED" },
+    });
+    if (!status || declined.count === 0) {
+      throw this.notRinging();
+    }
+    return (await this.settle(tx, call, status)) ?? { row: await this.readCall(tx, call.id) };
+  }
+
+  private async leaveCall(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    call: CallRef,
+  ): Promise<CallChange | null> {
+    if (call.room.kind !== "GROUP") {
+      return this.endByHangUp(tx, call);
+    }
+    const status = await this.lockLiveCall(tx, call.id);
+    if (!status) {
+      return null;
+    }
+    const left = await tx.callParticipant.updateMany({
+      where: { callId: call.id, userId, state: "JOINED" },
+      data: { state: "LEFT", leftAt: new Date(), liveUserId: null },
+    });
+    if (left.count === 0) {
+      return null;
+    }
+    return (await this.settle(tx, call, status)) ?? { row: await this.readCall(tx, call.id) };
+  }
+
+  // Most group transitions change only participants, so writing the call row is what orders them.
+  // Ended calls are excluded to leave their rows untouched.
+  private async lockLiveCall(
+    tx: Prisma.TransactionClient,
+    callId: string,
+  ): Promise<LiveCallStatus | null> {
+    const locked = await tx.call.updateMany({
+      where: { id: callId, status: { not: "ENDED" } },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count === 0) {
+      return null;
+    }
+    const { status } = await tx.call.findUniqueOrThrow({
+      where: { id: callId },
+      select: { status: true },
+    });
+    return status as LiveCallStatus;
+  }
+
+  // Only safe under lockLiveCall: otherwise two leavers can each still see the other joined.
+  private async settle(
+    tx: Prisma.TransactionClient,
+    call: CallRef,
+    status: LiveCallStatus,
+  ): Promise<EndedCall | null> {
+    const remaining = await tx.callParticipant.findMany({
+      where: { callId: call.id, state: { in: ["JOINED", "RINGING"] } },
+      select: { state: true },
+    });
+    if (!remaining.some((item) => item.state === "JOINED")) {
+      return this.endCall(tx, call, status, status === "ACTIVE" ? "COMPLETED" : "CANCELLED");
+    }
+    if (status === "RINGING" && !remaining.some((item) => item.state === "RINGING")) {
+      return this.endCall(tx, call, status, "DECLINED");
+    }
+    return null;
   }
 
   /** A missing call and someone else's call are indistinguishable to the caller. */
@@ -328,7 +508,7 @@ export class CallsService {
       },
     });
     if (!participant) {
-      throw new AppException(ErrorCode.CALL_NOT_FOUND, { detail: "Call not found." });
+      throw this.notFound();
     }
     return { ...participant.call, participantState: participant.state };
   }
@@ -413,6 +593,31 @@ export class CallsService {
     await this.notifyMissed(row);
   }
 
+  private async connect(
+    userId: string,
+    { row, previous }: JoinedCall,
+  ): Promise<AcceptCallResponse> {
+    await this.publish(previous);
+    const view = toCallView(row);
+    await this.publishUpdated(view);
+    return {
+      call: view,
+      connection: await this.liveKit.createConnection(row.id, userId),
+    };
+  }
+
+  private async publish(change: CallChange | null): Promise<void> {
+    if (!change) {
+      return;
+    }
+    const { row, message } = change;
+    if (message) {
+      await this.publishEnded({ row, message });
+    } else {
+      await this.publishUpdated(toCallView(row));
+    }
+  }
+
   private async publishUpdated(view: CallView): Promise<void> {
     try {
       const activeUserIds =
@@ -473,6 +678,10 @@ export class CallsService {
       }
       throw error;
     }
+  }
+
+  private notFound(): AppException {
+    return new AppException(ErrorCode.CALL_NOT_FOUND, { detail: "Call not found." });
   }
 
   private notRinging(): AppException {

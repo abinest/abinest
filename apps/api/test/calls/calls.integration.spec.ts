@@ -47,6 +47,7 @@ describeDb("calls PostgreSQL flows", () => {
   const callsSetting = { enabled: true };
   const settings = { get: () => callsSetting } as unknown as SystemSettingsService;
   const roomIds: string[] = [];
+  const projectIds: string[] = [];
   const userIds: string[] = [];
 
   const emitted: [string, unknown][] = [];
@@ -88,6 +89,7 @@ describeDb("calls PostgreSQL flows", () => {
 
   afterAll(async () => {
     await prisma.room.deleteMany({ where: { id: { in: roomIds } } });
+    await prisma.project.deleteMany({ where: { id: { in: projectIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await prisma.$disconnect();
   });
@@ -119,7 +121,7 @@ describeDb("calls PostgreSQL flows", () => {
     return room.id;
   }
 
-  async function groupRoom(activeIds: string[], formerIds: string[]): Promise<string> {
+  async function groupRoom(activeIds: string[], formerIds: string[] = []): Promise<string> {
     const departure = { leftAt: new Date(), leftSequence: 0, nameAtLeave: "group" };
     const room = await prisma.room.create({
       data: {
@@ -135,6 +137,25 @@ describeDb("calls PostgreSQL flows", () => {
       select: { id: true },
     });
     roomIds.push(room.id);
+    return room.id;
+  }
+
+  async function workspaceRoom(userId: string, kind: "ANNOUNCEMENT" | "CHAT"): Promise<string> {
+    const slug = `calls-it-${kind.toLowerCase()}-${suffix}`;
+    const project = await prisma.project.create({
+      data: {
+        name: "calls",
+        slug,
+        memberships: { create: { userId, role: "ADMIN" } },
+        workspaces: { create: { name: "calls", slug, position: 0 } },
+      },
+      select: { id: true, workspaces: { select: { id: true } } },
+    });
+    projectIds.push(project.id);
+    const room = await prisma.room.create({
+      data: { name: "calls", slug, kind, position: 0, workspaceId: project.workspaces[0]!.id },
+      select: { id: true },
+    });
     return room.id;
   }
 
@@ -273,12 +294,43 @@ describeDb("calls PostgreSQL flows", () => {
       expect(await callsIn(room)).toEqual([]);
     });
 
-    it("rejects a group room", async () => {
-      const [a, b] = await Promise.all(["group-a", "group-b"].map(user));
-      const room = await privateRoom(a!, b!);
-      await prisma.room.update({ where: { id: room }, data: { kind: "GROUP" } });
+    it("rings every other active participant of a group", async () => {
+      const [ada, bora, cem, deniz] = await Promise.all(
+        ["ring-ada", "ring-bora", "ring-cem", "ring-deniz"].map(user),
+      );
+      const room = await groupRoom([ada!, bora!, cem!], [deniz!]);
 
-      await expect(calls.start(a!, room)).rejects.toEqual(rejection(ErrorCode.ROOM_KIND_INVALID));
+      const { call } = await calls.start(ada!, room);
+
+      expect(call).toMatchObject({ roomKind: "GROUP", status: "RINGING", callerId: ada });
+      expect((await snapshot(call.id)).participants).toEqual({
+        [ada!]: ["JOINED", ada],
+        [bora!]: ["RINGING", null],
+        [cem!]: ["RINGING", null],
+      });
+    });
+
+    it("rejects a group with nobody else left", async () => {
+      const [ada, deniz] = await Promise.all(["solo-ada", "solo-deniz"].map(user));
+      const room = await groupRoom([ada!], [deniz!]);
+
+      await expect(calls.start(ada!, room)).rejects.toEqual(rejection(ErrorCode.USER_NOT_FOUND));
+      expect(await callsIn(room)).toEqual([]);
+    });
+
+    it("rejects a participant who left the group", async () => {
+      const [ada, bora, deniz] = await Promise.all(["gone-a", "gone-b", "gone-d"].map(user));
+      const room = await groupRoom([ada!, bora!], [deniz!]);
+
+      await expect(calls.start(deniz!, room)).rejects.toEqual(rejection(ErrorCode.ROOM_NOT_FOUND));
+      expect(await callsIn(room)).toEqual([]);
+    });
+
+    it.each(["ANNOUNCEMENT", "CHAT"] as const)("rejects a %s room", async (kind) => {
+      const ada = await user(`workspace-${kind}`);
+      const room = await workspaceRoom(ada, kind);
+
+      await expect(calls.start(ada, room)).rejects.toEqual(rejection(ErrorCode.ROOM_KIND_INVALID));
       expect(await callsIn(room)).toEqual([]);
     });
 
@@ -919,6 +971,394 @@ describeDb("calls PostgreSQL flows", () => {
       expect(await liveIds(bora)).toEqual([callId]);
       expect(await liveIds(deniz)).toEqual([callId]);
       expect(await liveIds(eve)).toEqual([]);
+    });
+  });
+
+  async function groupRinging(prefix: string) {
+    const [ada, bora, cem] = await Promise.all(
+      ["ada", "bora", "cem"].map((name) => user(`${prefix}-${name}`)),
+    );
+    const room = await groupRoom([ada!, bora!, cem!]);
+    const { call } = await calls.start(ada!, room);
+    emitted.length = 0;
+    return { ada: ada!, bora: bora!, cem: cem!, room, callId: call.id };
+  }
+
+  async function groupActive(prefix: string) {
+    const group = await groupRinging(prefix);
+    await calls.accept(group.bora, group.callId, {});
+    emitted.length = 0;
+    return group;
+  }
+
+  function stored(callId: string) {
+    return prisma.call.findUniqueOrThrow({
+      where: { id: callId },
+      include: { participants: { orderBy: { userId: "asc" } } },
+    });
+  }
+
+  function emittedNames(): string[] {
+    return emitted.map(([name]) => name);
+  }
+
+  describe("group decline and hang-up", () => {
+    it("keeps ringing when one of two declines", async () => {
+      const { ada, bora, cem, callId } = await groupRinging("g-dec-one");
+
+      const view = await calls.decline(bora, callId);
+
+      expect(view.status).toBe("RINGING");
+      expect((await snapshot(callId)).participants).toEqual({
+        [ada]: ["JOINED", ada],
+        [bora]: ["DECLINED", null],
+        [cem]: ["RINGING", null],
+      });
+      expect(emittedNames()).toEqual(["call.updated"]);
+    });
+
+    it("ends as declined once everyone declined", async () => {
+      const { ada, bora, cem, callId } = await groupRinging("g-dec-all");
+      await calls.decline(bora, callId);
+
+      const view = await calls.decline(cem, callId);
+
+      expect(view).toMatchObject({ status: "ENDED", outcome: "DECLINED" });
+      expect((await snapshot(callId)).participants).toEqual({
+        [ada]: ["LEFT", null],
+        [bora]: ["DECLINED", null],
+        [cem]: ["DECLINED", null],
+      });
+    });
+
+    it("stays active when someone declines an answered call", async () => {
+      const { cem, callId } = await groupActive("g-dec-active");
+
+      const view = await calls.decline(cem, callId);
+
+      expect(view.status).toBe("ACTIVE");
+      expect((await snapshot(callId)).participants[cem]).toEqual(["DECLINED", null]);
+    });
+
+    it("stays active when one of three leaves, and advances the view", async () => {
+      const { ada, bora, cem, callId } = await groupActive("g-leave-one");
+      const { call: before } = await calls.accept(cem, callId, {});
+
+      const view = await calls.hangUp(bora, callId);
+
+      expect(view.status).toBe("ACTIVE");
+      expect(Date.parse(view.updatedAt)).toBeGreaterThan(Date.parse(before.updatedAt));
+      expect((await snapshot(callId)).participants).toEqual({
+        [ada]: ["JOINED", ada],
+        [bora]: ["LEFT", null],
+        [cem]: ["JOINED", cem],
+      });
+    });
+
+    it("completes when the last joined participant leaves", async () => {
+      const { ada, bora, cem, callId } = await groupActive("g-leave-last");
+      await calls.hangUp(ada, callId);
+      expect((await snapshot(callId)).status).toBe("ACTIVE");
+
+      const view = await calls.hangUp(bora, callId);
+
+      expect(view).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+      expect((await snapshot(callId)).participants[cem]).toEqual(["MISSED", null]);
+      expect(await prisma.message.count({ where: { callId } })).toBe(1);
+    });
+
+    it("cancels when the caller hangs up before anyone answers", async () => {
+      const { ada, bora, cem, callId } = await groupRinging("g-cancel");
+
+      const view = await calls.hangUp(ada, callId);
+
+      expect(view).toMatchObject({ status: "ENDED", outcome: "CANCELLED" });
+      expect((await snapshot(callId)).participants).toEqual({
+        [ada]: ["LEFT", null],
+        [bora]: ["MISSED", null],
+        [cem]: ["MISSED", null],
+      });
+    });
+
+    it("writes and announces nothing for a rejected or repeated request", async () => {
+      const { ada, bora, cem, callId } = await groupActive("g-silent");
+      const live = await stored(callId);
+
+      await expect(calls.decline(bora, callId)).rejects.toEqual(
+        rejection(ErrorCode.CALL_NOT_RINGING),
+      );
+      await expect(calls.hangUp(cem, callId)).rejects.toEqual(rejection(ErrorCode.CALL_NOT_JOINED));
+      expect(await stored(callId)).toEqual(live);
+      expect(emitted).toEqual([]);
+
+      await calls.hangUp(ada, callId);
+      await calls.hangUp(bora, callId);
+      const ended = await stored(callId);
+      emitted.length = 0;
+
+      await expect(calls.hangUp(bora, callId)).resolves.toMatchObject({ status: "ENDED" });
+      expect(await stored(callId)).toEqual(ended);
+      expect(emitted).toEqual([]);
+    });
+
+    it("ends exactly once when the last two leave together", async () => {
+      for (let round = 0; round < 8; round += 1) {
+        const { ada, bora, callId } = await groupActive(`g-both${round}`);
+
+        await Promise.all([calls.hangUp(ada, callId), calls.hangUp(bora, callId)]);
+
+        expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+        expect(await prisma.message.count({ where: { callId } })).toBe(1);
+      }
+    });
+  });
+
+  describe("group accept and join", () => {
+    it("lets two people answer at the same moment", async () => {
+      for (let round = 0; round < 5; round += 1) {
+        const { ada, bora, cem, callId } = await groupRinging(`g-two${round}`);
+
+        const responses = await Promise.all([
+          calls.accept(bora, callId, {}),
+          calls.accept(cem, callId, {}),
+        ]);
+
+        expect(responses.map((item) => item.connection.token)).toEqual([
+          expect.any(String),
+          expect.any(String),
+        ]);
+        expect(await snapshot(callId)).toMatchObject({
+          status: "ACTIVE",
+          participants: {
+            [ada]: ["JOINED", ada],
+            [bora]: ["JOINED", bora],
+            [cem]: ["JOINED", cem],
+          },
+        });
+      }
+    });
+
+    it("keeps the answer time when someone answers a call in progress", async () => {
+      const { cem, callId } = await groupActive("g-late");
+      const { answeredAt } = await stored(callId);
+
+      const { call } = await calls.accept(cem, callId, {});
+
+      expect(call.answeredAt).toBe(answeredAt!.toISOString());
+    });
+
+    it("rejects an accept once the participant is no longer ringing", async () => {
+      const { ada, bora, cem, callId } = await groupActive("g-notringing");
+      await prisma.callParticipant.update({
+        where: { callId_userId: { callId, userId: cem } },
+        data: { state: "MISSED" },
+      });
+
+      await expect(calls.accept(cem, callId, {})).rejects.toEqual(
+        rejection(ErrorCode.CALL_NOT_RINGING),
+      );
+      await calls.hangUp(ada, callId);
+      await calls.hangUp(bora, callId);
+      await expect(calls.accept(cem, callId, {})).rejects.toEqual(
+        rejection(ErrorCode.CALL_NOT_RINGING),
+      );
+    });
+
+    it("lets a participant rejoin after leaving", async () => {
+      const { bora, callId } = await groupActive("g-rejoin");
+      await calls.hangUp(bora, callId);
+
+      const response = await calls.join(bora, callId, {});
+
+      expect(startCallResponseSchema.safeParse(response).success).toBe(true);
+      expect(response.call.participants.find((item) => item.user.id === bora)).toMatchObject({
+        state: "JOINED",
+        leftAt: null,
+      });
+    });
+
+    it("lets someone join after declining or missing the ring", async () => {
+      const { bora, cem, callId } = await groupRinging("g-after");
+      await calls.decline(cem, callId);
+      await calls.accept(bora, callId, {});
+
+      await calls.join(cem, callId, {});
+      expect((await snapshot(callId)).participants[cem]).toEqual(["JOINED", cem]);
+
+      await calls.hangUp(cem, callId);
+      await prisma.callParticipant.update({
+        where: { callId_userId: { callId, userId: cem } },
+        data: { state: "MISSED" },
+      });
+      await calls.join(cem, callId, {});
+      expect((await snapshot(callId)).participants[cem]).toEqual(["JOINED", cem]);
+    });
+
+    it.each(["RINGING", "ACTIVE"] as const)(
+      "adds a member who was added to the group while the call was %s",
+      async (status) => {
+        const start = status === "ACTIVE" ? groupActive : groupRinging;
+        const { room, callId } = await start(`g-added-${status}`);
+        const deniz = await user(`g-added-deniz-${status}`);
+        await prisma.roomParticipant.create({ data: { roomId: room, userId: deniz } });
+
+        const { call } = await calls.join(deniz, callId, {});
+
+        expect(call.status).toBe("ACTIVE");
+        expect(call.answeredAt).not.toBeNull();
+        expect((await snapshot(callId)).participants[deniz]).toEqual(["JOINED", deniz]);
+        expect(emittedNames()).toEqual(["call.updated"]);
+      },
+    );
+
+    it("hides a live or ended call from outsiders and former participants", async () => {
+      const { ada, bora, cem, room, callId } = await groupActive("g-hidden");
+      const stranger = await user("g-hidden-stranger");
+      await prisma.roomParticipant.update({
+        where: { roomId_userId: { roomId: room, userId: cem } },
+        data: { leftAt: new Date(), leftSequence: 0, nameAtLeave: "group" },
+      });
+      const before = await stored(callId);
+
+      for (const [userId, id] of [
+        [cem, callId],
+        [stranger, callId],
+        [bora, "missing-call"],
+      ] as const) {
+        await expect(calls.join(userId, id, {})).rejects.toEqual(
+          rejection(ErrorCode.CALL_NOT_FOUND),
+        );
+      }
+      expect(await stored(callId)).toEqual(before);
+      expect(emitted).toEqual([]);
+
+      await calls.hangUp(ada, callId);
+      await calls.hangUp(bora, callId);
+      await expect(calls.join(cem, callId, {})).rejects.toEqual(
+        rejection(ErrorCode.CALL_NOT_FOUND),
+      );
+    });
+
+    it("rejects joining a private call", async () => {
+      const { bora, callId } = await ringing("j-private");
+      const stranger = await user("j-private-stranger");
+      emitted.length = 0;
+
+      await expect(calls.join(bora, callId, {})).rejects.toEqual(
+        rejection(ErrorCode.ROOM_KIND_INVALID),
+      );
+      await expect(calls.join(stranger, callId, {})).rejects.toEqual(
+        rejection(ErrorCode.CALL_NOT_FOUND),
+      );
+      expect((await snapshot(callId)).status).toBe("RINGING");
+      expect(emitted).toEqual([]);
+    });
+
+    it("rejects joining an ended call", async () => {
+      const { ada, bora, callId } = await groupRinging("g-over");
+      await calls.hangUp(ada, callId);
+      const ended = await stored(callId);
+      emitted.length = 0;
+
+      await expect(calls.join(bora, callId, {})).rejects.toEqual(rejection(ErrorCode.CALL_ENDED));
+      expect(await stored(callId)).toEqual(ended);
+      expect(emitted).toEqual([]);
+    });
+
+    it("rejects while not configured, but not while only switched off", async () => {
+      const { bora, callId } = await groupActive("g-config");
+      await calls.hangUp(bora, callId);
+      config.callsConfigured = false;
+
+      await expect(calls.join(bora, callId, {})).rejects.toEqual(
+        rejection(ErrorCode.CALLS_DISABLED),
+      );
+
+      config.callsConfigured = true;
+      callsSetting.enabled = false;
+      await calls.join(bora, callId, {});
+      expect((await snapshot(callId)).participants[bora]).toEqual(["JOINED", bora]);
+    });
+
+    it("rejects a second join of the same call, even with endActive", async () => {
+      const { bora, callId } = await groupActive("g-same");
+      const before = await stored(callId);
+
+      for (const input of [{}, { endActive: true }]) {
+        await expect(calls.join(bora, callId, input)).rejects.toEqual(
+          rejection(ErrorCode.CALL_BUSY),
+        );
+      }
+      expect(await stored(callId)).toEqual(before);
+      expect(emitted).toEqual([]);
+    });
+
+    it("leaves another group call to join with endActive, and only then", async () => {
+      const first = await groupActive("g-swap-first");
+      const second = await groupActive("g-swap-second");
+      await prisma.roomParticipant.create({ data: { roomId: second.room, userId: first.bora } });
+
+      await expect(calls.join(first.bora, second.callId, {})).rejects.toEqual(
+        rejection(ErrorCode.CALL_BUSY),
+      );
+      expect(emitted).toEqual([]);
+
+      await calls.join(first.bora, second.callId, { endActive: true });
+
+      expect(await snapshot(first.callId)).toMatchObject({
+        status: "ACTIVE",
+        participants: { [first.bora]: ["LEFT", null] },
+      });
+      expect((await snapshot(second.callId)).participants[first.bora]).toEqual([
+        "JOINED",
+        first.bora,
+      ]);
+      expect(emittedNames()).toEqual(["call.updated", "call.updated"]);
+    });
+
+    it("ends a private call to join a group call with endActive", async () => {
+      const group = await groupActive("g-from-private");
+      const current = await activeBetween(group.cem, await user("g-from-private-other"));
+
+      await calls.join(group.cem, group.callId, { endActive: true });
+
+      expect(await snapshot(current)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+      expect((await snapshot(group.callId)).participants[group.cem]).toEqual(["JOINED", group.cem]);
+    });
+
+    it("keeps the group call going when its member accepts a private call", async () => {
+      const group = await groupActive("g-to-private");
+      const other = await user("g-to-private-other");
+      const { call } = await calls.start(other, await privateRoom(other, group.bora));
+
+      await calls.accept(group.bora, call.id, { endActive: true });
+
+      expect(await snapshot(group.callId)).toMatchObject({
+        status: "ACTIVE",
+        participants: { [group.ada]: ["JOINED", group.ada], [group.bora]: ["LEFT", null] },
+      });
+    });
+
+    it("settles a join that races the last leave", async () => {
+      for (let round = 0; round < 8; round += 1) {
+        const { ada, bora, cem, callId } = await groupActive(`g-race${round}`);
+        await calls.hangUp(bora, callId);
+
+        const [joined, left] = await Promise.allSettled([
+          calls.join(cem, callId, {}),
+          calls.hangUp(ada, callId),
+        ]);
+
+        expect(left.status).toBe("fulfilled");
+        const state = await snapshot(callId);
+        if (joined.status === "fulfilled") {
+          expect(state.status).toBe("ACTIVE");
+          expect(state.participants[cem]).toEqual(["JOINED", cem]);
+        } else {
+          expect(joined.reason).toMatchObject({ code: ErrorCode.CALL_ENDED });
+          expect(state.status).toBe("ENDED");
+        }
+      }
     });
   });
 
