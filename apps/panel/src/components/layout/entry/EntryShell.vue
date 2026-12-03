@@ -41,17 +41,22 @@ import ThemeToggle from "@/components/layout/ThemeToggle.vue";
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--text-color-base) 3%, var(--body-color));
+  --entry-pattern-strength: 15%;
+}
+/* Dark lines on a light surface read fainter than light lines on a dark one at the same alpha. */
+:root[data-theme="dark"] .entry-field {
+  --entry-pattern-strength: 9%;
 }
 .entry-field::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: color-mix(in srgb, var(--text-color-base) 12%, transparent);
+  background: color-mix(in srgb, var(--text-color-base) var(--entry-pattern-strength), transparent);
   /* Centred on 50vh to follow the sticky logo, not the field's own centre. */
   mask:
     url("@/assets/honeycomb-pattern.svg") 0 0 / 69.28px 120px repeat,
-    radial-gradient(circle at 50% 50vh, transparent 12rem, #000 40rem);
+    radial-gradient(circle at 50% 50vh, transparent 10rem, #000 26rem);
   mask-composite: intersect;
 }
 
