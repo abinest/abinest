@@ -124,7 +124,7 @@ function onSubmit(value: {
 <template>
   <NFlex vertical :size="16">
     <template v-if="!readOnly">
-      <NButton v-if="!composerOpen" block @click="composerOpen = true">
+      <NButton v-if="!composerOpen" class="thread-list-post" block @click="composerOpen = true">
         {{ t("rooms.postInChannel") }}
       </NButton>
       <ThreadComposer
