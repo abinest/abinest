@@ -192,7 +192,7 @@ function personLabel(person: MessageAuthor | null): string {
 
 <template>
   <div class="room-view">
-    <RoomHeader v-if="room" :room="room" @open-roster="rosterOpen = true">
+    <RoomHeader v-if="room" class="room-view-header" :room="room" @open-roster="rosterOpen = true">
       <template v-if="!isLeft" #actions>
         <NFlex align="center" :size="8" :wrap="false">
           <PluginSlot
@@ -269,11 +269,31 @@ function personLabel(person: MessageAuthor | null): string {
 
 <style scoped>
 .room-view {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+}
+
+.room-view::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--text-color-base) 2%, transparent);
+  mask: url("@/assets/honeycomb-pattern.svg") 0 0 / 69.28px 120px repeat;
+}
+
+/* The composers also render inside thread cards, where the card colour must stay. */
+.room-view-header,
+.room-view-stream :deep(.message-composer),
+.room-view-threads > :deep(.thread-composer),
+.room-view-threads > :deep(.thread-list-post) {
+  background: var(--body-color);
 }
 
 .room-view-pending,

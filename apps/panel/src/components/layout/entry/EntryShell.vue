@@ -36,10 +36,23 @@ import ThemeToggle from "@/components/layout/ThemeToggle.vue";
 }
 
 .entry-field {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--text-color-base) 3%, var(--body-color));
+}
+.entry-field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--text-color-base) 12%, transparent);
+  /* Centred on 50vh to follow the sticky logo, not the field's own centre. */
+  mask:
+    url("@/assets/honeycomb-pattern.svg") 0 0 / 69.28px 120px repeat,
+    radial-gradient(circle at 50% 50vh, transparent 12rem, #000 40rem);
+  mask-composite: intersect;
 }
 
 .entry-field-logo {
