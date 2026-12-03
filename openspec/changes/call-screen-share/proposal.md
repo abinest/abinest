@@ -21,7 +21,8 @@ every incoming track that is not audio. Tracks issue #22.
 - Stopping from the browser's own control updates the panel. When sharing stops, the call view returns
   to its voice layout and the call continues. Ending the call stops the capture.
 - Away from the call view, the call bar and the directory banner show that the other participant is
-  sharing. A new share does not navigate to the call view, and there is no floating video.
+  sharing, and tell the sharer that their own screen is being shared. A new share does not navigate to
+  the call view, and there is no floating video.
 - Audio of a shared browser tab is included where the browser supports it. System audio is never
   offered and the panel's own tab is never offered for capture, so the other participant's voice
   cannot reach the shared audio and echo back. Mute keeps affecting only the microphone.

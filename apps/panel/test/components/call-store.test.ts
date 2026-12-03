@@ -65,7 +65,10 @@ const endedCall = (id: string) => view(id, "ENDED", { bora: "LEFT", me: "LEFT" }
 
 describe("call store", () => {
   let microphone: { track: object; release: ReturnType<typeof vi.fn> };
-  let session: Record<"setMuted" | "switchDevice" | "disconnect", ReturnType<typeof vi.fn>>;
+  let session: Record<
+    "setMuted" | "switchDevice" | "startScreenShare" | "stopScreenShare" | "disconnect",
+    ReturnType<typeof vi.fn>
+  >;
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -76,6 +79,8 @@ describe("call store", () => {
     session = {
       setMuted: vi.fn().mockResolvedValue(undefined),
       switchDevice: vi.fn().mockResolvedValue(undefined),
+      startScreenShare: vi.fn().mockResolvedValue(undefined),
+      stopScreenShare: vi.fn().mockResolvedValue(undefined),
       disconnect: vi.fn().mockResolvedValue(undefined),
     };
     media.requestMicrophone.mockResolvedValue(microphone);
@@ -724,6 +729,106 @@ describe("call store", () => {
       expect(store.liveCalls).toEqual([]);
       expect(store.phase).toBe("idle");
       expect(session.disconnect).toHaveBeenCalled();
+    });
+  });
+
+  describe("screen share", () => {
+    function pending(): { promise: Promise<void>; resolve: () => void } {
+      let resolve: () => void = () => undefined;
+      const promise = new Promise<void>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    }
+
+    it("starts the share before yielding, within the user action", async () => {
+      const store = await holding(active("c1"));
+
+      const starting = store.startScreenShare();
+
+      expect(session.startScreenShare).toHaveBeenCalledTimes(1);
+      await starting;
+    });
+
+    it("ignores a second start until the first settles", async () => {
+      const store = await holding(active("c1"));
+      const picker = pending();
+      session.startScreenShare.mockReturnValueOnce(picker.promise);
+      const first = store.startScreenShare();
+
+      await store.startScreenShare();
+      expect(session.startScreenShare).toHaveBeenCalledTimes(1);
+
+      picker.resolve();
+      await first;
+      await store.startScreenShare();
+      expect(session.startScreenShare).toHaveBeenCalledTimes(2);
+    });
+
+    it("lets a failed start be tried again", async () => {
+      const store = await holding(active("c1"));
+      session.startScreenShare.mockRejectedValueOnce(new Error("refused"));
+
+      await expect(store.startScreenShare()).rejects.toThrow("refused");
+      await store.startScreenShare();
+
+      expect(session.startScreenShare).toHaveBeenCalledTimes(2);
+    });
+
+    it("lets a new call share while the ended call's start is still pending", async () => {
+      const store = await holding(active("c1"));
+      const stale = pending();
+      const current = pending();
+      session.startScreenShare
+        .mockReturnValueOnce(stale.promise)
+        .mockReturnValueOnce(current.promise);
+      const first = store.startScreenShare();
+      store.apply(endedCall("c1"));
+      media.connectCallMedia.mockResolvedValue({ ...session });
+      api.accept.mockResolvedValueOnce({ call: active("c2", "cem"), connection });
+      await store.accept("c2");
+
+      const second = store.startScreenShare();
+      expect(session.startScreenShare).toHaveBeenCalledTimes(2);
+
+      stale.resolve();
+      await first;
+      await store.startScreenShare();
+      expect(session.startScreenShare).toHaveBeenCalledTimes(2);
+
+      current.resolve();
+      await second;
+    });
+
+    it("stops the share", async () => {
+      const store = await holding(active("c1"));
+
+      await store.stopScreenShare();
+
+      expect(session.stopScreenShare).toHaveBeenCalledTimes(1);
+    });
+
+    it("does nothing without call media", async () => {
+      const store = useCallStore();
+
+      await store.startScreenShare();
+      await store.stopScreenShare();
+
+      expect(session.startScreenShare).not.toHaveBeenCalled();
+      expect(session.stopScreenShare).not.toHaveBeenCalled();
+    });
+
+    it("exposes both shares and drops them when the call ends", async () => {
+      const store = await holding(active("c1"));
+      const remoteScreen = { userId: "bora", stream: {} as MediaStream };
+
+      signalsListener(0)({ ...IDLE_CALL_SIGNALS, localSharing: true, remoteScreen });
+      expect(store.sharing).toBe(true);
+      expect(store.remoteScreen?.userId).toBe("bora");
+
+      store.apply(endedCall("c1"));
+      expect(store.sharing).toBe(false);
+      expect(store.remoteScreen).toBeNull();
     });
   });
 });

@@ -2,12 +2,26 @@
 import { type CallConnection } from "@abinest/contracts";
 
 // Not inline: verbatimModuleSyntax would keep a bare import and load livekit-client eagerly.
-import type { LocalAudioTrack, Participant } from "livekit-client";
+import type {
+  LocalAudioTrack,
+  LocalTrack,
+  Participant,
+  RemoteTrack,
+  ScreenShareCaptureOptions,
+  TrackPublication,
+} from "livekit-client";
 
 export class MicrophoneUnavailableError extends Error {
   constructor(cause?: unknown) {
     super("Microphone is not available", { cause });
     this.name = "MicrophoneUnavailableError";
+  }
+}
+
+export class ScreenShareError extends Error {
+  constructor(cause?: unknown) {
+    super("Screen share could not start", { cause });
+    this.name = "ScreenShareError";
   }
 }
 
@@ -27,6 +41,14 @@ export class AudioDeviceError extends Error {
 // Chromium's aliases for a real device that is listed on its own too.
 const ALIAS_DEVICE_IDS = new Set(["default", "communications"]);
 
+// The panel tab and system audio carry the other participant's voice, which would echo back to them.
+const SCREEN_SHARE_OPTIONS: ScreenShareCaptureOptions = {
+  audio: true,
+  selfBrowserSurface: "exclude",
+  systemAudio: "exclude",
+  suppressLocalAudioPlayback: false,
+};
+
 export interface CallMicrophone {
   track: LocalAudioTrack;
   release(): void;
@@ -41,6 +63,8 @@ export interface CallMediaSignals {
   quality: CallConnectionQuality;
   reconnecting: boolean;
   localMuted: boolean;
+  remoteScreen: Readonly<{ userId: string; stream: MediaStream }> | null;
+  localSharing: boolean;
   devices: Readonly<Record<CallDeviceKind, readonly MediaDeviceInfo[]>>;
   activeDevices: Readonly<Partial<Record<CallDeviceKind, string>>>;
   canSelectSpeaker: boolean;
@@ -52,6 +76,8 @@ export const IDLE_CALL_SIGNALS: CallMediaSignals = Object.freeze({
   quality: "unknown",
   reconnecting: false,
   localMuted: false,
+  remoteScreen: null,
+  localSharing: false,
   devices: { audioinput: [], audiooutput: [] },
   activeDevices: {},
   canSelectSpeaker: false,
@@ -61,7 +87,17 @@ export interface CallMediaSession {
   setMuted(muted: boolean): Promise<void>;
   /** `default` selects the system default. */
   switchDevice(kind: CallDeviceKind, deviceId: string): Promise<void>;
+  /** Call straight from a user action: Safari refuses a capture requested after an await. */
+  startScreenShare(): Promise<void>;
+  stopScreenShare(): Promise<void>;
   disconnect(): Promise<void>;
+}
+
+export function supportsScreenShare(): boolean {
+  // mediaDevices does not exist on an insecure origin, and phone browsers lack getDisplayMedia.
+  return (
+    "mediaDevices" in navigator && typeof navigator.mediaDevices.getDisplayMedia === "function"
+  );
 }
 
 export async function requestMicrophone(deviceId?: string): Promise<CallMicrophone> {
@@ -96,7 +132,8 @@ export async function connectCallMedia(
   onSignals: (signals: CallMediaSignals) => void = () => undefined,
   outputDeviceId?: string,
 ): Promise<CallMediaSession> {
-  const { Room, RoomEvent, Track, supportsAudioOutputSelection } = await import("livekit-client");
+  const { createLocalScreenTracks, Room, RoomEvent, Track, supportsAudioOutputSelection } =
+    await import("livekit-client");
   const canSelectSpeaker = supportsAudioOutputSelection();
 
   async function listDevices(kind: CallDeviceKind): Promise<MediaDeviceInfo[]> {
@@ -121,6 +158,8 @@ export async function connectCallMedia(
     ...(output ? { audioOutput: { deviceId: output } } : {}),
   });
   const players = new Set<HTMLMediaElement>();
+  let screenTrack: RemoteTrack | undefined;
+  const localScreenTracks = new Set<LocalTrack>();
   let closed = false;
   let signals = IDLE_CALL_SIGNALS;
 
@@ -156,6 +195,12 @@ export async function connectCallMedia(
     }
   }
 
+  function readLocalShare(publication: TrackPublication, localSharing: boolean): void {
+    if (publication.source === Track.Source.ScreenShare) {
+      report({ localSharing });
+    }
+  }
+
   async function readDevices(): Promise<void> {
     const [audioinput, audiooutput] = await Promise.all(
       (["audioinput", "audiooutput"] as const).map(async (kind) =>
@@ -172,16 +217,30 @@ export async function connectCallMedia(
     }
   }
 
+  function stopScreenCapture(): void {
+    for (const track of localScreenTracks) {
+      track.stop();
+    }
+    localScreenTracks.clear();
+  }
+
   function cleanUp(): void {
     closed = true;
     for (const player of players) {
       player.remove();
     }
     players.clear();
+    stopScreenCapture();
     microphone.release();
   }
 
-  room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+  room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+    if (publication.source === Track.Source.ScreenShare) {
+      screenTrack = track;
+      const stream = new MediaStream([track.mediaStreamTrack]);
+      report({ remoteScreen: { userId: participant.identity, stream } });
+      return;
+    }
     if (track.kind !== Track.Kind.Audio) {
       return;
     }
@@ -191,6 +250,9 @@ export async function connectCallMedia(
     document.body.append(player);
   });
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
+    if (track === screenTrack) {
+      report({ remoteScreen: null });
+    }
     for (const player of track.detach()) {
       players.delete(player);
       player.remove();
@@ -203,6 +265,9 @@ export async function connectCallMedia(
     speaking.delete(participant.identity);
     remoteMuted.delete(participant.identity);
     report({ speaking, remoteMuted });
+    if (signals.remoteScreen?.userId === participant.identity) {
+      report({ remoteScreen: null });
+    }
   });
   room.on(RoomEvent.TrackMuted, (publication, participant) => {
     if (publication.source === Track.Source.Microphone) {
@@ -214,6 +279,8 @@ export async function connectCallMedia(
       setMicrophoneMuted(participant, false);
     }
   });
+  room.on(RoomEvent.LocalTrackPublished, (publication) => readLocalShare(publication, true));
+  room.on(RoomEvent.LocalTrackUnpublished, (publication) => readLocalShare(publication, false));
   room.on(RoomEvent.MediaDevicesChanged, () => void readDevices());
   room.on(RoomEvent.ActiveDeviceChanged, (kind, deviceId) => {
     if (kind !== "videoinput") {
@@ -342,7 +409,49 @@ export async function connectCallMedia(
       }
     }
 
+    async function publishScreen(tracks: LocalTrack[]): Promise<void> {
+      // All settle first: a publish still in flight has no publication to take back yet.
+      const results = await Promise.allSettled(
+        tracks.map((track) => room.localParticipant.publishTrack(track)),
+      );
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) {
+        await Promise.all(
+          tracks.map(async (track) => {
+            await room.localParticipant.unpublishTrack(track).catch(() => undefined);
+            track.stop();
+          }),
+        );
+        throw failed.reason;
+      }
+    }
+
+    async function startScreenShare(): Promise<void> {
+      try {
+        // Not setScreenShareEnabled: it hands over the tracks too late to stop a pick made after the call.
+        // Copied because LiveKit writes its default resolution into the options.
+        const tracks = await createLocalScreenTracks({ ...SCREEN_SHARE_OPTIONS });
+        for (const track of tracks) {
+          localScreenTracks.add(track);
+        }
+        if (closed) {
+          stopScreenCapture();
+          return;
+        }
+        await publishScreen(tracks);
+      } catch (error) {
+        // A dismissed picker, which browsers report the same way as a denied permission.
+        const dismissed = error instanceof DOMException && error.name === "NotAllowedError";
+        if (closed || dismissed) {
+          return;
+        }
+        throw new ScreenShareError(error);
+      }
+    }
+
     return {
+      startScreenShare: () => whileOpen(startScreenShare),
+      stopScreenShare: () => whileOpen(() => room.localParticipant.setScreenShareEnabled(false)),
       setMuted: (muted) => whileOpen(() => (muted ? publication.mute() : unmute())),
       switchDevice: (kind, deviceId) =>
         whileOpen(() =>

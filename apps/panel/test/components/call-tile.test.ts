@@ -33,6 +33,16 @@ describe("CallTile", () => {
     expect(wrapper.find(".call-tile-face--speaking").exists()).toBe(false);
   });
 
+  it("keeps the speaking and muted indicators when compact", () => {
+    const wrapper = tile({ compact: true, speaking: true, muted: true });
+
+    expect(wrapper.find(".call-tile--compact").exists()).toBe(true);
+    expect(wrapper.find(".call-tile-face--speaking").exists()).toBe(true);
+    expect(wrapper.find("[role='img']").exists()).toBe(true);
+    expect(wrapper.find(".call-tile-status").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Bora");
+  });
+
   it("identifies the current user", () => {
     expect(tile({ self: true }).text()).toContain(t("calls.you"));
   });

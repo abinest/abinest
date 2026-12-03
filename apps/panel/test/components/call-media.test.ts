@@ -1,11 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AudioDeviceError,
+  type CallMediaSession,
   type CallMicrophone,
   connectCallMedia,
   MicrophoneUnavailableError,
   requestMicrophone,
+  ScreenShareError,
+  supportsScreenShare,
 } from "@/lib/call-media";
 
 const livekit = vi.hoisted(() => {
@@ -22,12 +25,19 @@ const livekit = vi.hoisted(() => {
     startAudio: vi.fn(),
     switchActiveDevice: vi.fn(),
     getActiveDevice: vi.fn(),
-    localParticipant: { identity: "ada", publishTrack: vi.fn() },
+    localParticipant: {
+      identity: "ada",
+      publishTrack: vi.fn(),
+      unpublishTrack: vi.fn(),
+      setScreenShareEnabled: vi.fn(),
+    },
     remoteParticipants: new Map<string, unknown>(),
   };
   const createLocalAudioTrack = vi.fn();
+  const createLocalScreenTracks = vi.fn();
   return {
     createLocalAudioTrack,
+    createLocalScreenTracks,
     getLocalDevices,
     handlers,
     publication,
@@ -38,6 +48,7 @@ const livekit = vi.hoisted(() => {
 
 vi.mock("livekit-client", () => ({
   createLocalAudioTrack: livekit.createLocalAudioTrack,
+  createLocalScreenTracks: livekit.createLocalScreenTracks,
   Room: Object.assign(
     vi.fn(function Room() {
       return livekit.room;
@@ -59,10 +70,17 @@ vi.mock("livekit-client", () => ({
     Reconnected: "reconnected",
     MediaDevicesChanged: "mediaDevicesChanged",
     ActiveDeviceChanged: "activeDeviceChanged",
+    LocalTrackPublished: "localTrackPublished",
+    LocalTrackUnpublished: "localTrackUnpublished",
   },
   Track: {
     Kind: { Audio: "audio", Video: "video" },
-    Source: { Microphone: "microphone", Camera: "camera" },
+    Source: {
+      Microphone: "microphone",
+      Camera: "camera",
+      ScreenShare: "screen_share",
+      ScreenShareAudio: "screen_share_audio",
+    },
   },
 }));
 
@@ -100,6 +118,10 @@ function listDevices(ids: Partial<Record<MediaDeviceKind, string[]>>): void {
 function remoteAudio() {
   const player = document.createElement("audio");
   return { kind: "audio", attach: () => player, detach: () => [player], player };
+}
+
+function remoteScreen() {
+  return { kind: "video", mediaStreamTrack: { kind: "video" }, detach: () => [] };
 }
 
 describe("call media", () => {
@@ -351,6 +373,258 @@ describe("call media", () => {
       emit("activeSpeakersChanged", [remote("bora")]);
 
       expect(onSignals).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("screen share signals", () => {
+    const screen = { source: "screen_share" };
+
+    beforeEach(() => {
+      // happy-dom's MediaStream does not keep the tracks it is given.
+      vi.stubGlobal(
+        "MediaStream",
+        class {
+          constructor(readonly tracks: unknown[]) {}
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    async function connect() {
+      await connectCallMedia(connection, microphone, onDropped, onSignals);
+    }
+
+    it("reports the peer's screen as a stream", async () => {
+      await connect();
+      const track = remoteScreen();
+
+      emit("subscribed", track, screen, remote("bora"));
+
+      expect(lastSignals().remoteScreen.userId).toBe("bora");
+      expect(lastSignals().remoteScreen.stream.tracks).toEqual([track.mediaStreamTrack]);
+    });
+
+    it("clears the screen only when its own track goes away", async () => {
+      await connect();
+      const track = remoteScreen();
+      emit("subscribed", track, screen, remote("bora"));
+
+      emit("unsubscribed", remoteAudio());
+      expect(lastSignals().remoteScreen).not.toBeNull();
+
+      emit("unsubscribed", track);
+      expect(lastSignals().remoteScreen).toBeNull();
+    });
+
+    it("clears the screen of a participant who leaves", async () => {
+      await connect();
+      emit("subscribed", remoteScreen(), screen, remote("bora"));
+
+      emit("participantDisconnected", remote("bora"));
+
+      expect(lastSignals().remoteScreen).toBeNull();
+    });
+
+    it("plays shared audio like any remote audio", async () => {
+      await connect();
+      const track = remoteAudio();
+
+      emit("subscribed", track, { source: "screen_share_audio" }, remote("bora"));
+      expect(document.body.contains(track.player)).toBe(true);
+      expect(onSignals.mock.calls.some(([next]) => next.remoteScreen)).toBe(false);
+
+      emit("unsubscribed", track);
+      expect(document.body.contains(track.player)).toBe(false);
+    });
+
+    it("does not read muted shared audio as a muted peer", async () => {
+      await connect();
+      onSignals.mockClear();
+
+      emit("trackMuted", { source: "screen_share_audio" }, remote("bora"));
+
+      expect(onSignals).not.toHaveBeenCalled();
+    });
+
+    it("follows whether this tab's screen is published", async () => {
+      await connect();
+      onSignals.mockClear();
+
+      emit("localTrackPublished", { source: "microphone" });
+      expect(onSignals).not.toHaveBeenCalled();
+
+      emit("localTrackPublished", screen);
+      expect(lastSignals().localSharing).toBe(true);
+
+      emit("localTrackUnpublished", screen);
+      expect(lastSignals().localSharing).toBe(false);
+    });
+  });
+
+  describe("screen share", () => {
+    const capture = livekit.createLocalScreenTracks;
+    const { publishTrack, unpublishTrack, setScreenShareEnabled } = livekit.room.localParticipant;
+    const video = { source: "screen_share", stop: vi.fn() };
+    const audio = { source: "screen_share_audio", stop: vi.fn() };
+
+    beforeEach(() => {
+      capture.mockReset().mockResolvedValue([video, audio]);
+      unpublishTrack.mockReset().mockResolvedValue(undefined);
+      setScreenShareEnabled.mockReset().mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    async function connect() {
+      const session = await connectCallMedia(connection, microphone, onDropped, onSignals);
+      publishTrack.mockClear();
+      return session;
+    }
+
+    it("captures tab audio without the panel tab or system audio", async () => {
+      const session = await connect();
+
+      await session.startScreenShare();
+
+      expect(capture).toHaveBeenCalledWith({
+        audio: true,
+        selfBrowserSurface: "exclude",
+        systemAudio: "exclude",
+        suppressLocalAudioPlayback: false,
+      });
+    });
+
+    it("requests the capture before yielding, within the user action", async () => {
+      const session = await connect();
+
+      const starting = session.startScreenShare();
+
+      expect(capture).toHaveBeenCalledTimes(1);
+      await starting;
+    });
+
+    it("publishes the screen and its audio", async () => {
+      const session = await connect();
+
+      await session.startScreenShare();
+
+      expect(publishTrack.mock.calls).toEqual([[video], [audio]]);
+    });
+
+    it("stays quiet when the picker is dismissed", async () => {
+      capture.mockRejectedValue(new DOMException("dismissed", "NotAllowedError"));
+      const session = await connect();
+
+      await expect(session.startScreenShare()).resolves.toBeUndefined();
+      expect(publishTrack).not.toHaveBeenCalled();
+    });
+
+    it("reports any other capture failure as a screen share error", async () => {
+      capture.mockRejectedValue(new DOMException("no source", "NotReadableError"));
+      const session = await connect();
+
+      await expect(session.startScreenShare()).rejects.toBeInstanceOf(ScreenShareError);
+      expect(onDropped).not.toHaveBeenCalled();
+    });
+
+    it("leaves nothing shared or captured when one track cannot be published", async () => {
+      const session = await connect();
+      publishTrack.mockImplementation(async (track: unknown) => {
+        if (track === audio) {
+          throw new Error("refused");
+        }
+        return livekit.publication;
+      });
+
+      await expect(session.startScreenShare()).rejects.toBeInstanceOf(ScreenShareError);
+
+      expect(unpublishTrack.mock.calls).toEqual([[video], [audio]]);
+      expect(video.stop).toHaveBeenCalled();
+      expect(audio.stop).toHaveBeenCalled();
+    });
+
+    it("stops the share", async () => {
+      const session = await connect();
+
+      await session.stopScreenShare();
+
+      expect(setScreenShareEnabled).toHaveBeenCalledWith(false);
+    });
+
+    it.each([
+      ["hang-up", async (session: CallMediaSession) => session.disconnect()],
+      ["a dropped connection", async () => emit("disconnected")],
+    ])("stops the capture on %s", async (_case, end) => {
+      const session = await connect();
+      await session.startScreenShare();
+      expect(video.stop).not.toHaveBeenCalled();
+
+      await end(session);
+
+      expect(video.stop).toHaveBeenCalled();
+      expect(audio.stop).toHaveBeenCalled();
+    });
+
+    it("drops a surface picked after the call ended", async () => {
+      let pick: (tracks: unknown[]) => void = () => undefined;
+      capture.mockReturnValue(
+        new Promise((resolve) => {
+          pick = resolve;
+        }),
+      );
+      const session = await connect();
+      const starting = session.startScreenShare();
+      await session.disconnect();
+
+      pick([video, audio]);
+      await starting;
+
+      expect(video.stop).toHaveBeenCalled();
+      expect(audio.stop).toHaveBeenCalled();
+      expect(publishTrack).not.toHaveBeenCalled();
+    });
+
+    it("stops at once and stays quiet when the call ends during publishing", async () => {
+      let refuse: (error: Error) => void = () => undefined;
+      const session = await connect();
+      publishTrack.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+      );
+      const starting = session.startScreenShare();
+      await vi.waitFor(() => expect(publishTrack).toHaveBeenCalledTimes(2));
+
+      await session.disconnect();
+      expect(video.stop).toHaveBeenCalled();
+      expect(audio.stop).toHaveBeenCalled();
+
+      refuse(new Error("timed out"));
+      await expect(starting).resolves.toBeUndefined();
+    });
+
+    it("captures nothing after the call ended", async () => {
+      const session = await connect();
+      await session.disconnect();
+
+      await session.startScreenShare();
+
+      expect(capture).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["with screen capture", { mediaDevices: { getDisplayMedia: vi.fn() } }, true],
+      ["without screen capture", { mediaDevices: {} }, false],
+      ["on an insecure origin", {}, false],
+    ])("detects a browser %s", (_case, browser, supported) => {
+      vi.stubGlobal("navigator", browser);
+
+      expect(supportsScreenShare()).toBe(supported);
     });
   });
 

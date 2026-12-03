@@ -46,6 +46,8 @@ export const useCallStore = defineStore("call", () => {
   const devices = computed(() => signals.value.devices);
   const activeDevices = computed(() => signals.value.activeDevices);
   const canSelectSpeaker = computed(() => signals.value.canSelectSpeaker);
+  const sharing = computed(() => signals.value.localSharing);
+  const remoteScreen = computed(() => signals.value.remoteScreen);
   /** True from the microphone request until the audio is connected, or the attempt fails. */
   const joining = ref(false);
   const endingCallId = ref<string | null>(null);
@@ -59,6 +61,8 @@ export const useCallStore = defineStore("call", () => {
   const synced = ref(false);
   const syncsInFlight = new Set<Set<string>>();
   let session: CallMediaSession | null = null;
+  // Held per session: a start left over from an ended call settles late and must not block the next.
+  let screenShareStarting: CallMediaSession | null = null;
 
   // Listens only while holding media: an idle tab must stay eligible for the back-forward cache.
   watch(
@@ -318,6 +322,26 @@ export const useCallStore = defineStore("call", () => {
     }
   }
 
+  /** Nothing may be awaited before the session call: Safari requires it within the user action. */
+  async function startScreenShare(): Promise<void> {
+    const held = session;
+    if (!held || screenShareStarting === held) {
+      return;
+    }
+    screenShareStarting = held;
+    try {
+      await held.startScreenShare();
+    } finally {
+      if (screenShareStarting === held) {
+        screenShareStarting = null;
+      }
+    }
+  }
+
+  async function stopScreenShare(): Promise<void> {
+    await session?.stopScreenShare();
+  }
+
   function dismissEnded(): void {
     lastEnded.value = null;
   }
@@ -344,6 +368,8 @@ export const useCallStore = defineStore("call", () => {
     devices,
     activeDevices,
     canSelectSpeaker,
+    sharing,
+    remoteScreen,
     joining,
     lastEnded,
     endedCalls,
@@ -366,6 +392,8 @@ export const useCallStore = defineStore("call", () => {
     hangUp,
     toggleMute,
     selectDevice,
+    startScreenShare,
+    stopScreenShare,
     dismissEnded,
     leaveForUnload,
     reset,

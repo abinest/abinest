@@ -125,6 +125,21 @@ While the other participant of the held call is sharing and this tab is not on t
 - **WHEN** Bora is sharing while Ada is on a room page with the directory in a closed drawer
 - **THEN** the call bar shows that Bora is sharing
 
+### Requirement: The held call reminds the sharer away from the call view
+While this tab is sharing and is not on the call's view, the call bar or the directory banner, whichever shows the held call, MUST say in words, with an active-locale label, that the user is sharing. It MUST be distinguishable from the mark for the other participant's share.
+
+#### Scenario: Sharer leaves the call view
+- **WHEN** Ada is sharing and opens a room page
+- **THEN** the directory banner or call bar says Ada is sharing
+
+#### Scenario: Both share
+- **WHEN** Ada and Bora are both sharing and Ada is on a room page
+- **THEN** Ada sees both that she is sharing and that Bora is sharing, as two different marks
+
+#### Scenario: Sharer stops from the browser
+- **WHEN** Ada stops sharing from the browser's own control while on a room page
+- **THEN** the mark for her own share disappears
+
 ### Requirement: Ending the call stops the capture
 When this tab's call media ends for any reason, including hang-up, remote end, End & accept, connection loss and page leave, the screen capture MUST stop, so the browser no longer shows the screen as shared.
 
@@ -144,7 +159,7 @@ A share MUST be shown only by the tab that holds the call's media. A call view, 
 - **THEN** that tab shows no shared screen and no sharing indicator
 
 ### Requirement: Screen share text is localized
-The Share, Stop and full screen control names, the sharing status, the sharing indicator, the shared screen's label and the screen share error MUST be available in English and Turkish and follow the active locale.
+The Share, Stop and full screen control names, the sharing status, the sharing indicator, the sharer's own sharing mark, the shared screen's label and the screen share error MUST be available in English and Turkish and follow the active locale.
 
 #### Scenario: Turkish locale
 - **WHEN** the panel locale is Turkish and Bora shares his screen

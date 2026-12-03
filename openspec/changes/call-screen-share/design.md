@@ -14,11 +14,13 @@ See proposal.md for motivation and specs for the required behavior.
   dock (`CallControls` with `dock`). `CallBar.vue` and `DirectoryCallBanner.vue` show the held call
   through `CallIdentity.vue`. Controls that exist only on the call view are gated on `dock`, as
   `CallDeviceMenu` is.
-- livekit-client 2.25.0: in its normal path, `setScreenShareEnabled(true, options)` reaches
-  `getDisplayMedia` synchronously in the same call (no await before it). When the captured video
-  track ends, for example from the browser's own "Stop sharing" bar, LiveKit unpublishes it and emits
-  `LocalTrackUnpublished`. A tab capture with audio yields a second track with source
-  `ScreenShareAudio`. The default resolution is 1080p at 30 fps.
+- livekit-client 2.25.0: `createLocalScreenTracks(options)` reaches `getDisplayMedia` synchronously
+  in the same call (no await before it). When a published screen track ends, for example from the
+  browser's own "Stop sharing" bar, LiveKit unpublishes it and emits `LocalTrackUnpublished`. A tab
+  capture with audio yields a second track with source `ScreenShareAudio`. The default resolution is
+  1080p at 30 fps.
+- `setScreenShareEnabled(true)` hands the tracks over only after they are published. On a room that
+  has disconnected, the publish waits 15 seconds before it stops them.
 
 ## Goals / Non-Goals
 
@@ -38,10 +40,14 @@ See proposal.md for motivation and specs for the required behavior.
 `canPublishSources` becomes `[MICROPHONE, SCREEN_SHARE, SCREEN_SHARE_AUDIO]`. `CAMERA` stays out, so
 the media server keeps refusing camera tracks. The test that pins the grant changes with it.
 
-### D2. LiveKit creates the screen tracks
+### D2. LiveKit creates the screen tracks, the session publishes them
 
-The session gets `startScreenShare()` and `stopScreenShare()`, which call
-`room.localParticipant.setScreenShareEnabled(true | false, options)`. Options:
+The session gets `startScreenShare()` and `stopScreenShare()`. Start creates the tracks with
+`createLocalScreenTracks(options)`, keeps their references, and publishes each with
+`room.localParticipant.publishTrack`. If any publish fails, it waits for all of them to settle, then
+unpublishes and stops every track, so no half share stays up. Stop calls
+`room.localParticipant.setScreenShareEnabled(false)`, which unpublishes and stops both tracks.
+Options:
 
 ```ts
 { audio: true, selfBrowserSurface: "exclude", systemAudio: "exclude", suppressLocalAudioPlayback: false }
@@ -55,18 +61,23 @@ The session gets `startScreenShare()` and `stopScreenShare()`, which call
   without changing this design.
 - `suppressLocalAudioPlayback: false` keeps the shared tab audible to the sharer.
 
-Alternative rejected: calling `getDisplayMedia` ourselves and publishing the tracks, as the microphone
-was published before #20. LiveKit already pairs the audio track, unpublishes on track end and stops
-tracks it created on unpublish. Doing it ourselves would duplicate that and add ways to leak a capture.
+Alternative rejected: `setScreenShareEnabled(true, options)`. It gives no reference to the capture
+until publishing has finished, so a surface picked after the call ended stays captured, and shown as
+shared by the browser, until LiveKit's 15 second publish timeout (see D6).
+
+Alternative rejected: calling `getDisplayMedia` ourselves, as the microphone was captured before
+#20. LiveKit already builds both tracks with their sources, unpublishes on track end and stops tracks
+on unpublish. Doing it ourselves would duplicate that.
 
 ### D3. The user action reaches `getDisplayMedia` without an await
 
 `CallControls` → `calls.startScreenShare()` → `session.startScreenShare()` →
-`setScreenShareEnabled`. Each step calls the next before its first `await`. `whileOpen` already
+`createLocalScreenTracks`. Each step calls the next before its first `await`. `whileOpen` already
 satisfies this: an async function runs synchronously until its first `await`. No step may load a
 module, read devices or wait for a pending action first. A store flag `screenShareStarting` makes a
-second click a no-op while the picker is open. A panel test pins this chain by asserting that
-`setScreenShareEnabled` was called before the click handler's promise yields.
+second click a no-op while the picker is open, and is cleared when the call media is released, since
+a start left over from an ended call settles late. A panel test pins this chain by asserting that
+`createLocalScreenTracks` was called before the start promise yields.
 
 ### D4. Dismissing the picker is not an error
 
@@ -102,10 +113,11 @@ not a LiveKit one, so the boundary holds.
 
 ### D6. Capture is stopped on every end path
 
-`cleanUp()` stops the tracks of the local `ScreenShare` and `ScreenShareAudio` publications before it
-releases the microphone. `onDropped` reaches `cleanUp()` without `room.disconnect()`, so LiveKit's own
-stop-on-unpublish is not relied on. A start that settles after the session closed (picker still open
-when the call ends) stops any screen tracks it produced, mirroring `releaseIfClosed`.
+`cleanUp()` stops every screen track the session created before it releases the microphone, whether
+it is published or still publishing. `onDropped` reaches `cleanUp()` without `room.disconnect()`, so
+LiveKit's own stop-on-unpublish is not relied on. A surface picked after the session closed (picker
+still open when the call ends) is stopped at once and never published. A start that fails after the
+session closed reports no error.
 
 ### D7. Browser support is a plain check
 
@@ -143,15 +155,25 @@ Viewing needs nothing extra.
   `object-fit: contain` keeps the whole screen visible.
 - Full screen uses `requestFullscreen()` on the stage element, which holds only the video and its
   full screen control, so full screen shows no tiles. The control is shown only when
-  `document.fullscreenEnabled` is true, which excludes iPhone Safari.
+  `document.fullscreenEnabled` is true, which excludes iPhone Safari. It turns into an exit control
+  while the stage is full screen, for devices without an Esc key.
 - `CallTile` gets a `compact` prop: smaller avatar, same speaking and muted indicators.
 - `CallControls` shows the Share or Stop control when `dock`, the phase is `in-call` and
   `supportsScreenShare()`. Share stays enabled while `remoteScreen` is set. `remoteScreen` and
   `localSharing` are independent, so both sharing needs no extra state: the view shows the stage
-  for the remote screen and the sharing line for the local one.
+  for the remote screen and the sharing line for the local one. Share is disabled only while the tab
+  is still joining, when there is no media session to share through.
+- The sharing line is plain text. It is announced through the view's one existing live region, which
+  must exist before its text changes; a second region would break that rule.
 - `CallIdentity` gets a `sharing` prop that adds a screen icon with an accessible label naming the
   sharer. `CallBar` and `DirectoryCallBanner` pass `signals.remoteScreen !== null`. Both components
-  already hide the held call on its own call view.
+  already hide the held call on its own call view. The identity sits inside the button that opens the
+  call, whose own name hides its content from assistive technology, so the button points at the
+  indicator with `aria-describedby`.
+- The sharer's own mark is a warning tag with a word, like the muted tag, so it cannot be confused
+  with the icon for the other participant's share. The identity's status line wraps, because the
+  timer and both tags do not fit on one line in the narrowest directory. `useCallShareMarks` holds
+  what the two surfaces share.
 
 ### D9. Flow
 
@@ -168,8 +190,14 @@ sequenceDiagram
   U->>C: Share
   C->>S: startScreenShare()
   S->>M: session.startScreenShare()
-  M->>L: setScreenShareEnabled(true, options)
+  M->>L: createLocalScreenTracks(options)
   L->>L: getDisplayMedia (same task)
+  L-->>M: screen tracks (kept by the session)
+  alt session closed meanwhile
+    M->>M: stop tracks, publish nothing
+  else still open
+    M->>L: publishTrack(each track)
+  end
   L-->>M: LocalTrackPublished(ScreenShare)
   M-->>S: signals.localSharing = true
   L-->>B: TrackSubscribed(ScreenShare)

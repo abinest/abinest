@@ -11,6 +11,7 @@ import CallIdentity from "@/components/call/CallIdentity.vue";
 import CallWaitingNotice from "@/components/call/CallWaitingNotice.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
 import { useCallEndStatus } from "@/composables/useCallEndStatus";
+import { useCallShareMarks } from "@/composables/useCallShareMarks";
 import { useCallViewRoute } from "@/composables/useCallViewRoute";
 import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
@@ -59,6 +60,7 @@ const visible = computed(
     (showsHeld.value || endedCall.value !== null || calls.waiting.length > 0),
 );
 const outgoing = computed(() => calls.phase === "outgoing");
+const { peerSharing, peerSharingId, ownSharingId, describedBy } = useCallShareMarks();
 
 function openCall(): void {
   const callId = calls.current?.id;
@@ -96,6 +98,7 @@ watch(
             text
             :aria-label="t('calls.openCall', { name: personLabel(peer) })"
             :title="t('calls.openCall', { name: personLabel(peer) })"
+            :aria-describedby="describedBy"
             @click="openCall"
           >
             <CallIdentity
@@ -104,6 +107,10 @@ watch(
               :ringing="outgoing"
               :live="!outgoing"
               :muted="calls.muted"
+              :sharing="peerSharing"
+              :sharing-id="peerSharingId"
+              :own-sharing="calls.sharing"
+              :own-sharing-id="ownSharingId"
             />
           </NButton>
           <CallControls />

@@ -8,7 +8,11 @@ import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtur
 
 import CallBar from "@/components/call/CallBar.vue";
 import { formatCallDuration } from "@/lib/call-duration";
-import { MicrophoneUnavailableError } from "@/lib/call-media";
+import {
+  type CallMediaSignals,
+  IDLE_CALL_SIGNALS,
+  MicrophoneUnavailableError,
+} from "@/lib/call-media";
 import { i18n } from "@/plugins/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
@@ -406,6 +410,96 @@ describe("CallBar", () => {
       expect(toast.error).toHaveBeenCalledWith(t("calls.micUnavailable"));
       expect(waitingRows()).toHaveLength(1);
       expect(useCallStore().current?.id).toBe("c1");
+    });
+  });
+
+  describe("screen share indicator", () => {
+    const peerScreen = () => ({ userId: "bora", stream: {} as MediaStream });
+    const indicator = () => wrapper.find(".call-identity-sharing");
+
+    async function signal(change: Partial<CallMediaSignals>): Promise<void> {
+      const report = media.connectCallMedia.mock.lastCall![3] as (next: CallMediaSignals) => void;
+      report({ ...IDLE_CALL_SIGNALS, ...change });
+      await flushPromises();
+    }
+
+    it.each(["en", "tr"] as const)(
+      "names the sharer on the way to the call in %s",
+      async (locale) => {
+        i18n.global.locale.value = locale;
+        await holdActive();
+
+        await signal({ remoteScreen: peerScreen() });
+
+        expect(indicator().attributes("aria-label")).toBe(
+          t("calls.screen.peerSharing", { name: "Bora" }),
+        );
+        expect(wrapper.get(".call-bar-open").attributes("aria-describedby")).toBe(
+          indicator().attributes("id"),
+        );
+      },
+    );
+
+    it("goes away when the peer stops", async () => {
+      await holdActive();
+      await signal({ remoteScreen: peerScreen() });
+
+      await signal({});
+
+      expect(indicator().exists()).toBe(false);
+      expect(wrapper.get(".call-bar-open").attributes("aria-describedby")).toBeUndefined();
+    });
+
+    const ownMark = () => wrapper.find(".call-identity-own-share");
+    const description = () => wrapper.get(".call-bar-open").attributes("aria-describedby");
+
+    it.each(["en", "tr"] as const)("tells me in words that I am sharing in %s", async (locale) => {
+      i18n.global.locale.value = locale;
+      await holdActive();
+
+      await signal({ localSharing: true });
+
+      expect(ownMark().text()).toBe(t("calls.screen.sharingBadge"));
+      expect(ownMark().attributes("aria-label")).toBe(t("calls.screen.sharing"));
+      expect(description()).toBe(ownMark().attributes("id"));
+      expect(indicator().exists()).toBe(false);
+    });
+
+    it("keeps my mark apart from the peer's when both share", async () => {
+      await holdActive();
+
+      await signal({ localSharing: true, remoteScreen: peerScreen() });
+
+      expect(description()).toBe(`${ownMark().attributes("id")} ${indicator().attributes("id")}`);
+      expect(ownMark().attributes("id")).not.toBe(indicator().attributes("id"));
+    });
+
+    it("drops my mark when my share stops", async () => {
+      await holdActive();
+      await signal({ localSharing: true });
+
+      await signal({});
+
+      expect(ownMark().exists()).toBe(false);
+      expect(description()).toBeUndefined();
+    });
+
+    it("stays on the page, shows no screen and offers no Share", async () => {
+      await holdActive();
+
+      await signal({ remoteScreen: peerScreen() });
+
+      expect(router.currentRoute.value.fullPath).toBe("/");
+      expect(wrapper.find("video").exists()).toBe(false);
+      expect(wrapper.find("[data-action='share']").exists()).toBe(false);
+    });
+
+    it("shows nothing for a call held elsewhere", async () => {
+      useCallStore().apply(activeCall("elsewhere"));
+      await flushPromises();
+
+      expect(bar().exists()).toBe(false);
+      expect(indicator().exists()).toBe(false);
     });
   });
 });
