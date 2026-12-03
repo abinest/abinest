@@ -211,9 +211,9 @@ sequenceDiagram
 
 ## Risks / Trade-offs
 
-- [A 1080p30 share adds a few Mbit/s per direction through the media server, and TURN is off] →
-  The docs check in tasks covers bandwidth and the UDP/TCP ports. LiveKit's default resolution cap
-  stays in place.
+- [A share adds up to about 3 Mbit/s per sharer through the media server, and TURN is off] →
+  The docs check in tasks covers bandwidth and the UDP/TCP ports. LiveKit's defaults stay in place:
+  1080p capture, encoded at up to 15 fps.
 - [Safari's user-gesture rule is untested] → D3 keeps the chain synchronous and a test pins it.
   Manual check in Safari before release.
 - [An operating-system denial on macOS looks like a dismissed picker and shows no error] → Accepted.
