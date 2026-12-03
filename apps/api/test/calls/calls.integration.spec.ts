@@ -67,6 +67,7 @@ describeDb("calls PostgreSQL flows", () => {
     emitDirectoryChanged: jest.fn(record("directory.changed")),
     emitMessageCreated: jest.fn(record("message.created")),
     emitToUser: jest.fn(record("user")),
+    removeUserFromRoom: jest.fn(),
   } as unknown as RealtimePublisher;
   const notify = jest.fn();
   const mediaServer = new LiveKitServerClient(config as unknown as AppConfigService);
@@ -196,6 +197,15 @@ describeDb("calls PostgreSQL flows", () => {
       where: { roomId: { in: rooms } },
       include: { participants: true },
     });
+  }
+
+  function roomsService(): RoomsService {
+    return new RoomsService(
+      prisma,
+      realtime,
+      new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings()),
+      calls,
+    );
   }
 
   function rejection(code: ErrorCode) {
@@ -698,11 +708,7 @@ describeDb("calls PostgreSQL flows", () => {
 
     it("reveals a hidden first-time room with one unread call message", async () => {
       const [ada, bora] = await Promise.all(["hidden-ada", "hidden-bora"].map(user));
-      const rooms = new RoomsService(
-        prisma,
-        realtime,
-        new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings()),
-      );
+      const rooms = roomsService();
       const room = (await rooms.openPrivate(ada!, bora!)).id;
       roomIds.push(room);
       const visibleToBora = async () =>
@@ -1458,6 +1464,122 @@ describeDb("calls PostgreSQL flows", () => {
       });
       expect(await prisma.message.count({ where: { callId: answered.callId } })).toBe(1);
       expect((await snapshot(unanswered.callId)).status).toBe("RINGING");
+    });
+  });
+
+  describe("leaving the group", () => {
+    function callUpdates() {
+      return emitted
+        .filter(([name]) => name === "call.updated")
+        .map(([, args]) => {
+          const [view, recipients] = args as [CallView, string[]];
+          return { view, recipients: [...recipients].sort() };
+        });
+    }
+
+    function stateIn(view: CallView, userId: string) {
+      return view.participants.find((item) => item.user.id === userId)?.state;
+    }
+
+    function hasLeftRoom(roomId: string, userId: string) {
+      return prisma.roomParticipant
+        .findUniqueOrThrow({ where: { roomId_userId: { roomId, userId } } })
+        .then((row) => row.leftAt !== null);
+    }
+
+    it("takes a joined member out of the call and tells them once", async () => {
+      const { ada, bora, cem, room, callId } = await groupActive("l-joined");
+
+      await roomsService().removeParticipant(ada, room, bora);
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ACTIVE" });
+      expect((await snapshot(callId)).participants[bora]).toEqual(["LEFT", null]);
+      const [update, ...rest] = callUpdates();
+      expect(rest).toEqual([]);
+      expect(update!.recipients).toEqual([ada, bora, cem].sort());
+      expect(stateIn(update!.view, bora)).toBe("LEFT");
+      expect(removeMedia.mock.calls).toEqual([[callId, bora]]);
+
+      emitted.length = 0;
+      await calls.accept(cem, callId, {});
+      expect(callUpdates().map((item) => item.recipients)).toEqual([[ada, cem].sort()]);
+    });
+
+    it("closes the ring of a removed member without a missed call", async () => {
+      const { ada, bora, cem, room, callId } = await groupActive("l-ringing");
+
+      await roomsService().removeParticipant(bora, room, cem);
+
+      expect((await snapshot(callId)).participants[cem]).toEqual(["LEFT", null]);
+      const [update] = callUpdates();
+      expect(update!.recipients).toEqual([ada, bora, cem].sort());
+      expect(stateIn(update!.view, cem)).toBe("LEFT");
+      expect(notified()).toEqual([]);
+      await expect(calls.accept(cem, callId, {})).rejects.toEqual(
+        rejection(ErrorCode.CALL_NOT_RINGING),
+      );
+    });
+
+    it("completes the call when its last joined participant leaves the group", async () => {
+      const { ada, bora, cem, room, callId } = await groupActive("l-last");
+      await calls.hangUp(bora, callId);
+      emitted.length = 0;
+
+      await roomsService().removeParticipant(ada, room, ada);
+
+      expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+      expect((await snapshot(callId)).participants[ada]).toEqual(["LEFT", null]);
+      expect(await prisma.message.count({ where: { callId } })).toBe(1);
+      expect(callUpdates().map((item) => item.recipients)).toEqual([[ada, bora, cem].sort()]);
+      expect(notified().map((item) => item.userId)).toEqual([cem]);
+      expect(removeMedia.mock.calls).toEqual([[callId, ada]]);
+    });
+
+    it("cuts the media of a member who had already left the call, without a call update", async () => {
+      const { ada, cem, room, callId } = await groupActive("l-declined");
+      await calls.decline(cem, callId);
+      emitted.length = 0;
+
+      await roomsService().removeParticipant(ada, room, cem);
+
+      expect((await snapshot(callId)).participants[cem]).toEqual(["DECLINED", null]);
+      expect(callUpdates()).toEqual([]);
+      expect(removeMedia.mock.calls).toEqual([[callId, cem]]);
+    });
+
+    it("leaves the media server alone when the group has no live call", async () => {
+      const [ada, bora] = await Promise.all(["l-idle-ada", "l-idle-bora"].map(user));
+      const room = await groupRoom([ada!, bora!]);
+
+      await roomsService().removeParticipant(ada!, room, bora!);
+
+      expect(removeMedia).not.toHaveBeenCalled();
+    });
+
+    it("changes the group even when the media server cannot be reached", async () => {
+      const { ada, bora, room, callId } = await groupActive("l-offline");
+      removeMedia.mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
+
+      await expect(roomsService().removeParticipant(ada, room, bora)).resolves.toBeUndefined();
+
+      expect(await hasLeftRoom(room, bora)).toBe(true);
+      expect((await snapshot(callId)).participants[bora]).toEqual(["LEFT", null]);
+    });
+
+    it("ends exactly once when a removal races the last hang-up", async () => {
+      for (let round = 0; round < 8; round += 1) {
+        const { ada, bora, cem, room, callId } = await groupActive(`l-race${round}`);
+        await calls.hangUp(bora, callId);
+
+        await Promise.all([
+          roomsService().removeParticipant(bora, room, cem),
+          calls.hangUp(ada, callId),
+        ]);
+
+        expect(await hasLeftRoom(room, cem)).toBe(true);
+        expect(await snapshot(callId)).toMatchObject({ status: "ENDED", outcome: "COMPLETED" });
+        expect(await prisma.message.count({ where: { callId } })).toBe(1);
+      }
     });
   });
 

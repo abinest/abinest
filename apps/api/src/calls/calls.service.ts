@@ -63,6 +63,12 @@ interface JoinedCall {
 
 type LiveCallStatus = Exclude<CallStatus, "ENDED">;
 
+interface GroupDeparture {
+  callId: string;
+  userId: string;
+  change: CallChange | null;
+}
+
 type RingStartedListener = (callId: string, ringExpiresAt: Date) => void;
 
 function callRecipients(view: CallView, activeUserIds: string[], removedUserId?: string): string[] {
@@ -243,6 +249,50 @@ export class CallsService {
     await this.publish(change);
   }
 
+  async lockRoomCall(tx: Prisma.TransactionClient, roomId: string): Promise<void> {
+    const call = await this.findRoomCall(tx, roomId);
+    if (call) {
+      await this.lockLiveCall(tx, call.id);
+    }
+  }
+
+  // Returned for a live call even if the user was not in it: a media connection can outlive that.
+  async leaveGroupCall(
+    tx: Prisma.TransactionClient,
+    roomId: string,
+    userId: string,
+  ): Promise<GroupDeparture | null> {
+    // Looked up again because a call can start after lockRoomCall ran.
+    const call = await this.findRoomCall(tx, roomId);
+    const status = call ? await this.lockLiveCall(tx, call.id) : null;
+    if (!call || !status) {
+      return null;
+    }
+    const left = await tx.callParticipant.updateMany({
+      where: { callId: call.id, userId, state: { in: ["JOINED", "RINGING"] } },
+      data: { state: "LEFT", leftAt: new Date(), liveUserId: null },
+    });
+    const change =
+      left.count === 0
+        ? null
+        : ((await this.settle(tx, call, status)) ?? { row: await this.readCall(tx, call.id) });
+    return { callId: call.id, userId, change };
+  }
+
+  /** Call only after the group change has committed. */
+  async publishGroupDeparture(departure: GroupDeparture | null): Promise<void> {
+    if (!departure) {
+      return;
+    }
+    const { callId, userId, change } = departure;
+    await this.publish(change, userId);
+    try {
+      await this.liveKit.removeParticipant(callId, userId);
+    } catch (error) {
+      this.logger.error({ error, callId, userId }, "Disconnecting a departed member failed");
+    }
+  }
+
   /** Only an active call: a ringing one may not have a media room yet. */
   async mediaRoomGone(callId: string): Promise<void> {
     const call = await this.prisma.call.findUnique({
@@ -327,6 +377,10 @@ export class CallsService {
   private async hangUpCall(call: CallRef): Promise<void> {
     const ended = await this.prisma.$transaction((tx) => this.endByHangUp(tx, call));
     await this.publish(ended);
+  }
+
+  private findRoomCall(tx: Prisma.TransactionClient, roomId: string): Promise<CallRef | null> {
+    return tx.call.findUnique({ where: { liveRoomId: roomId }, select: callRefSelect });
   }
 
   // Unique live columns, not a prior read, hold both "one call" rules across replicas.
@@ -643,11 +697,15 @@ export class CallsService {
 
   // The call has already committed, so nothing here may fail the request: an accept with
   // endActive would otherwise lose the media connection for the call it just joined.
-  private async publishEnded(row: CallViewRow, message: Message): Promise<void> {
+  private async publishEnded(
+    row: CallViewRow,
+    message: Message,
+    removedUserId?: string,
+  ): Promise<void> {
     try {
       const view = toCallView(row);
       const activeUserIds = await this.activeRoomUserIds(row.roomId);
-      this.realtime.emitCallUpdated(view, callRecipients(view, activeUserIds));
+      this.realtime.emitCallUpdated(view, callRecipients(view, activeUserIds, removedUserId));
       this.realtime.emitDirectoryChanged(activeUserIds, row.roomId);
       await publishSystemMessage(this.prisma, this.realtime, message);
     } catch (error) {
@@ -676,24 +734,24 @@ export class CallsService {
     return this.liveKit.createConnection(row.id, userId, joinedAt);
   }
 
-  private async publish(change: CallChange | null): Promise<void> {
+  private async publish(change: CallChange | null, removedUserId?: string): Promise<void> {
     if (!change) {
       return;
     }
     const { row, message, missedUserIds = [] } = change;
     if (message) {
-      await this.publishEnded(row, message);
+      await this.publishEnded(row, message, removedUserId);
     } else {
-      await this.publishUpdated(toCallView(row));
+      await this.publishUpdated(toCallView(row), removedUserId);
     }
     await this.notifyMissed(row, missedUserIds);
   }
 
-  private async publishUpdated(view: CallView): Promise<void> {
+  private async publishUpdated(view: CallView, removedUserId?: string): Promise<void> {
     try {
       const activeUserIds =
         view.roomKind === "GROUP" ? await this.activeRoomUserIds(view.roomId) : [];
-      this.realtime.emitCallUpdated(view, callRecipients(view, activeUserIds));
+      this.realtime.emitCallUpdated(view, callRecipients(view, activeUserIds, removedUserId));
     } catch (error) {
       this.logger.error({ error, callId: view.id }, "Publishing a call update failed");
     }

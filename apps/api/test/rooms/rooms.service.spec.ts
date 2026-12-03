@@ -8,6 +8,7 @@ import {
   roomParticipantSchema,
 } from "@abinest/contracts";
 
+import { type CallsService } from "../../src/calls/calls.service";
 import { type MessageFilesService } from "../../src/messages/message-files.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { RoomsController } from "../../src/rooms/rooms.controller";
@@ -197,6 +198,7 @@ describe("RoomsService", () => {
     prisma as unknown as PrismaService,
     realtime as never,
     {} as MessageFilesService,
+    {} as CallsService,
   );
 
   beforeEach(() => {

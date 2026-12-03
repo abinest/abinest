@@ -31,7 +31,7 @@
 
 ## 6. API: leaving the group
 
-- [ ] 6.1 Export `CallsService` from `CallsModule` and import it in `RoomsModule`. In `RoomsService.removeParticipant()`, inside the transaction, call `lockRoomCall(tx, roomId)` before `lockGroup()` and `leaveGroupCall(tx, roomId, userId)` after `leftAt` is set (D5, lock order in D1). After commit, publish its result, including the removed user's final `call.updated`, and disconnect the user from the media room (D5). Extend `rooms.group-chat.integration.spec.ts` or `calls.integration.spec.ts` with removal while joined, removal while ringing, the last joined participant leaving the group, a removal racing the last hang-up, and a group change that succeeds while LiveKit is unreachable; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
+- [x] 6.1 Export `CallsService` from `CallsModule` and import it in `RoomsModule`. In `RoomsService.removeParticipant()`, inside the transaction, call `lockRoomCall(tx, roomId)` before `lockGroup()` and `leaveGroupCall(tx, roomId, userId)` after `leftAt` is set (D5, lock order in D1). After commit, publish its result, including the removed user's final `call.updated`, and disconnect the user from the media room (D5). Extend `rooms.group-chat.integration.spec.ts` or `calls.integration.spec.ts` with removal while joined, removal while ringing, the last joined participant leaving the group, a removal racing the last hang-up, and a group change that succeeds while LiveKit is unreachable; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`
 
 ## 7. Bruno
 

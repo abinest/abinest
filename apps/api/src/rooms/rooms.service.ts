@@ -16,6 +16,7 @@ import {
 } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 
+import { CallsService } from "../calls/calls.service";
 import { AppException } from "../common/errors/app.exception";
 import { allocateSlug, isUniqueViolation, slugifyName } from "../common/slug";
 import { type Prisma } from "../generated/prisma/client";
@@ -63,6 +64,7 @@ export class RoomsService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimePublisher,
     private readonly messageFiles: MessageFilesService,
+    private readonly calls: CallsService,
   ) {}
 
   async directory(
@@ -493,6 +495,8 @@ export class RoomsService {
     const leaving = targetUserId === userId;
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // Ending a call writes to its room, so every transaction locks the call first.
+      await this.calls.lockRoomCall(tx, room.id);
       const locked = await this.lockGroup(tx, room.id, userId);
       const active = await tx.roomParticipant.findMany({
         where: { roomId: room.id, leftAt: null },
@@ -522,13 +526,15 @@ export class RoomsService {
           hiddenAt: null,
         },
       });
-      return { message, participantIds: await this.participantIds(tx, room.id) };
+      const departure = await this.calls.leaveGroupCall(tx, room.id, targetUserId);
+      return { message, departure, participantIds: await this.participantIds(tx, room.id) };
     });
 
     // Before the fan-out, so the departed user does not receive their own departure live.
     this.realtime.removeUserFromRoom(targetUserId, room.id);
     this.realtime.emitDirectoryChanged([...result.participantIds, targetUserId], room.id);
     await publishSystemMessage(this.prisma, this.realtime, result.message);
+    await this.calls.publishGroupDeparture(result.departure);
   }
 
   async markRead(userId: string, roomId: string, input: MarkRoomReadInput = {}): Promise<Room> {

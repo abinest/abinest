@@ -6,6 +6,7 @@ import { createGroupRoomSchema, renameGroupRoomSchema } from "@abinest/contracts
 import { config as loadEnv } from "dotenv";
 import { Server } from "socket.io";
 
+import { type CallsService } from "../../src/calls/calls.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
@@ -156,7 +157,11 @@ describeDb("group chat realtime delivery", () => {
       } as unknown as StorageService,
       fakeFilesSettings(),
     );
-    rooms = new RoomsService(prisma, publisher, messageFiles);
+    rooms = new RoomsService(prisma, publisher, messageFiles, {
+      lockRoomCall: () => Promise.resolve(),
+      leaveGroupCall: () => Promise.resolve(null),
+      publishGroupDeparture: () => Promise.resolve(),
+    } as unknown as CallsService);
     messages = new MessagesService(
       prisma,
       publisher,

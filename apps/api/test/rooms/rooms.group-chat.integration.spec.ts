@@ -10,6 +10,7 @@ import {
 } from "@abinest/contracts";
 import { config as loadEnv } from "dotenv";
 
+import { type CallsService } from "../../src/calls/calls.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { MentionNotifier } from "../../src/messages/mention-notifier";
 import { MessageCreateGuards } from "../../src/messages/message-create-guards";
@@ -121,7 +122,11 @@ describeDb("group chat PostgreSQL flows", () => {
       fakeFilesSettings(),
     );
     files = messageFiles;
-    rooms = new RoomsService(prisma, realtime as unknown as RealtimePublisher, messageFiles);
+    rooms = new RoomsService(prisma, realtime as unknown as RealtimePublisher, messageFiles, {
+      lockRoomCall: () => Promise.resolve(),
+      leaveGroupCall: () => Promise.resolve(null),
+      publishGroupDeparture: () => Promise.resolve(),
+    } as unknown as CallsService);
     messages = new MessagesService(
       prisma,
       realtime as unknown as RealtimePublisher,

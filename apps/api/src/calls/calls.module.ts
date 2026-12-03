@@ -21,5 +21,6 @@ import { LIVEKIT_CLIENT, LiveKitServerClient } from "./livekit.client";
       inject: [AppConfigService],
     },
   ],
+  exports: [CallsService],
 })
 export class CallsModule {}
