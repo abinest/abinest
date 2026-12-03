@@ -15,7 +15,12 @@ import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtur
 
 import CallScreenStage from "@/components/call/CallScreenStage.vue";
 import CallTile from "@/components/call/CallTile.vue";
-import { type CallMediaSignals, IDLE_CALL_SIGNALS, ScreenShareError } from "@/lib/call-media";
+import {
+  CameraError,
+  type CallMediaSignals,
+  IDLE_CALL_SIGNALS,
+  ScreenShareError,
+} from "@/lib/call-media";
 import { i18n } from "@/plugins/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
@@ -67,6 +72,7 @@ describe("CallView", () => {
     setMuted: vi.fn(),
     startScreenShare: vi.fn(),
     stopScreenShare: vi.fn(),
+    setCamera: vi.fn(),
     disconnect: vi.fn(),
   };
   let router: Router;
@@ -84,6 +90,7 @@ describe("CallView", () => {
     media.supportsScreenShare.mockReturnValue(true);
     session.startScreenShare.mockResolvedValue(undefined);
     session.stopScreenShare.mockResolvedValue(undefined);
+    session.setCamera.mockResolvedValue(undefined);
     session.setMuted.mockResolvedValue(undefined);
     session.disconnect.mockResolvedValue(undefined);
     router = testRouter(createMemoryHistory());
@@ -411,6 +418,96 @@ describe("CallView", () => {
     });
   });
 
+  describe("camera", () => {
+    const cameraControl = () => control("camera");
+    const cameraLabel = () => cameraControl().attributes("aria-label");
+    // happy-dom only accepts its own MediaStream as a source.
+    const bothCameras = () =>
+      new Map([
+        ["me", new MediaStream()],
+        ["bora", new MediaStream()],
+      ]);
+
+    it("offers no camera control while calling", async () => {
+      await startOutgoing();
+
+      await open();
+
+      expect(cameraControl().exists()).toBe(false);
+    });
+
+    it("turns the camera on and off from the dock", async () => {
+      await holdActive();
+      await open();
+      expect(cameraLabel()).toBe(t("calls.camera.turnOn"));
+
+      await cameraControl().trigger("click");
+      await flushPromises();
+      expect(session.setCamera).toHaveBeenLastCalledWith(true);
+
+      await signal({ localCamera: true, cameras: bothCameras() });
+      expect(cameraLabel()).toBe(t("calls.camera.turnOff"));
+
+      await cameraControl().trigger("click");
+      await flushPromises();
+      expect(session.setCamera).toHaveBeenLastCalledWith(false);
+    });
+
+    it("keeps the control disabled until the change settles", async () => {
+      await holdActive();
+      await open();
+      let settle: () => void = () => undefined;
+      session.setCamera.mockReturnValue(new Promise<void>((resolve) => (settle = resolve)));
+
+      await cameraControl().trigger("click");
+      await flushPromises();
+      expect(cameraControl().attributes()).toHaveProperty("disabled");
+
+      settle();
+      await flushPromises();
+      expect(cameraControl().attributes()).not.toHaveProperty("disabled");
+    });
+
+    it("reports a camera error and keeps the call live", async () => {
+      await holdActive();
+      await open();
+      session.setCamera.mockRejectedValue(new CameraError());
+
+      await cameraControl().trigger("click");
+      await flushPromises();
+
+      expect(toast.error).toHaveBeenCalledWith(t("calls.camera.failed"));
+      expect(api.hangUp).not.toHaveBeenCalled();
+      expect(cameraLabel()).toBe(t("calls.camera.turnOn"));
+    });
+
+    it("shows each camera on its owner's tile and mirrors only mine", async () => {
+      await holdActive();
+      await open();
+      const cameras = bothCameras();
+
+      await signal({ localCamera: true, cameras });
+
+      expect(tileOf("me").props()).toMatchObject({ stream: cameras.get("me"), mirrored: true });
+      expect(tileOf("bora").props()).toMatchObject({
+        stream: cameras.get("bora"),
+        mirrored: false,
+      });
+    });
+
+    it("shows avatars under a shared screen and the video again afterwards", async () => {
+      await holdActive();
+      await open();
+      const cameras = bothCameras();
+
+      await signal({ cameras, remoteScreen: { userId: "bora", stream: new MediaStream() } });
+      expect(tiles().map((tile) => tile.props("stream"))).toEqual([null, null]);
+
+      await signal({ cameras });
+      expect(tileOf("bora").props("stream")).toBe(cameras.get("bora"));
+    });
+  });
+
   describe("ended", () => {
     it("shows the outcome and duration until the user leaves", async () => {
       await holdActive();
@@ -532,6 +629,16 @@ describe("CallView", () => {
   });
 
   describe("held elsewhere", () => {
+    it("offers no camera control and shows no video", async () => {
+      api.live.mockResolvedValue({ calls: [activeCall("c1")] });
+      await synced();
+
+      await open();
+
+      expect(control("camera").exists()).toBe(false);
+      expect(wrapper!.find("video").exists()).toBe(false);
+    });
+
     it("says the call is on another tab or device and sends nothing", async () => {
       api.live.mockResolvedValue({ calls: [activeCall("c1")] });
       await synced();

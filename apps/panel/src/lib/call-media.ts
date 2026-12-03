@@ -5,6 +5,7 @@ import { type CallConnection } from "@abinest/contracts";
 import type {
   LocalAudioTrack,
   LocalTrack,
+  LocalVideoTrack,
   Participant,
   RemoteTrack,
   ScreenShareCaptureOptions,
@@ -22,6 +23,13 @@ export class ScreenShareError extends Error {
   constructor(cause?: unknown) {
     super("Screen share could not start", { cause });
     this.name = "ScreenShareError";
+  }
+}
+
+export class CameraError extends Error {
+  constructor(cause?: unknown) {
+    super("Camera could not be turned on", { cause });
+    this.name = "CameraError";
   }
 }
 
@@ -65,6 +73,8 @@ export interface CallMediaSignals {
   localMuted: boolean;
   remoteScreen: Readonly<{ userId: string; stream: MediaStream }> | null;
   localSharing: boolean;
+  cameras: ReadonlyMap<string, MediaStream>;
+  localCamera: boolean;
   devices: Readonly<Record<CallDeviceKind, readonly MediaDeviceInfo[]>>;
   activeDevices: Readonly<Partial<Record<CallDeviceKind, string>>>;
   canSelectSpeaker: boolean;
@@ -78,6 +88,8 @@ export const IDLE_CALL_SIGNALS: CallMediaSignals = Object.freeze({
   localMuted: false,
   remoteScreen: null,
   localSharing: false,
+  cameras: new Map<string, MediaStream>(),
+  localCamera: false,
   devices: { audioinput: [], audiooutput: [] },
   activeDevices: {},
   canSelectSpeaker: false,
@@ -90,6 +102,7 @@ export interface CallMediaSession {
   /** Call straight from a user action: Safari refuses a capture requested after an await. */
   startScreenShare(): Promise<void>;
   stopScreenShare(): Promise<void>;
+  setCamera(on: boolean): Promise<void>;
   disconnect(): Promise<void>;
 }
 
@@ -108,6 +121,7 @@ export async function requestMicrophone(deviceId?: string): Promise<CallMicropho
     track = await createLocalAudioTrack({
       echoCancellation: true,
       noiseSuppression: true,
+      voiceIsolation: true,
       autoGainControl: true,
       // LiveKit tries a string id exactly first, then falls back to another device.
       ...(deviceId ? { deviceId } : {}),
@@ -132,8 +146,15 @@ export async function connectCallMedia(
   onSignals: (signals: CallMediaSignals) => void = () => undefined,
   outputDeviceId?: string,
 ): Promise<CallMediaSession> {
-  const { createLocalScreenTracks, Room, RoomEvent, Track, supportsAudioOutputSelection } =
-    await import("livekit-client");
+  const {
+    createLocalScreenTracks,
+    createLocalVideoTrack,
+    Room,
+    RoomEvent,
+    Track,
+    TrackEvent,
+    supportsAudioOutputSelection,
+  } = await import("livekit-client");
   const canSelectSpeaker = supportsAudioOutputSelection();
 
   async function listDevices(kind: CallDeviceKind): Promise<MediaDeviceInfo[]> {
@@ -160,6 +181,7 @@ export async function connectCallMedia(
   const players = new Set<HTMLMediaElement>();
   let screenTrack: RemoteTrack | undefined;
   const localScreenTracks = new Set<LocalTrack>();
+  let cameraTrack: LocalVideoTrack | undefined;
   let closed = false;
   let signals = IDLE_CALL_SIGNALS;
 
@@ -195,6 +217,26 @@ export async function connectCallMedia(
     }
   }
 
+  function showCamera(identity: string, track: MediaStreamTrack | undefined): void {
+    if (!track && !signals.cameras.has(identity)) {
+      return;
+    }
+    const cameras = new Map(signals.cameras);
+    if (track) {
+      cameras.set(identity, new MediaStream([track]));
+    } else {
+      cameras.delete(identity);
+    }
+    report({ cameras, localCamera: cameras.has(room.localParticipant.identity) });
+  }
+
+  function readCamera(participant: Participant, publication: TrackPublication): void {
+    if (publication.source === Track.Source.Camera) {
+      const track = publication.isMuted ? undefined : publication.track?.mediaStreamTrack;
+      showCamera(participant.identity, track);
+    }
+  }
+
   function readLocalShare(publication: TrackPublication, localSharing: boolean): void {
     if (publication.source === Track.Source.ScreenShare) {
       report({ localSharing });
@@ -224,6 +266,11 @@ export async function connectCallMedia(
     localScreenTracks.clear();
   }
 
+  function stopCamera(): void {
+    cameraTrack?.stop();
+    cameraTrack = undefined;
+  }
+
   function cleanUp(): void {
     closed = true;
     for (const player of players) {
@@ -231,6 +278,7 @@ export async function connectCallMedia(
     }
     players.clear();
     stopScreenCapture();
+    stopCamera();
     microphone.release();
   }
 
@@ -241,6 +289,10 @@ export async function connectCallMedia(
       report({ remoteScreen: { userId: participant.identity, stream } });
       return;
     }
+    if (publication.source === Track.Source.Camera) {
+      readCamera(participant, publication);
+      return;
+    }
     if (track.kind !== Track.Kind.Audio) {
       return;
     }
@@ -249,9 +301,12 @@ export async function connectCallMedia(
     players.add(player);
     document.body.append(player);
   });
-  room.on(RoomEvent.TrackUnsubscribed, (track) => {
+  room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
     if (track === screenTrack) {
       report({ remoteScreen: null });
+    }
+    if (publication.source === Track.Source.Camera) {
+      showCamera(participant.identity, undefined);
     }
     for (const player of track.detach()) {
       players.delete(player);
@@ -265,6 +320,7 @@ export async function connectCallMedia(
     speaking.delete(participant.identity);
     remoteMuted.delete(participant.identity);
     report({ speaking, remoteMuted });
+    showCamera(participant.identity, undefined);
     if (signals.remoteScreen?.userId === participant.identity) {
       report({ remoteScreen: null });
     }
@@ -273,14 +329,24 @@ export async function connectCallMedia(
     if (publication.source === Track.Source.Microphone) {
       setMicrophoneMuted(participant, true);
     }
+    readCamera(participant, publication);
   });
   room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
     if (publication.source === Track.Source.Microphone) {
       setMicrophoneMuted(participant, false);
     }
+    readCamera(participant, publication);
   });
-  room.on(RoomEvent.LocalTrackPublished, (publication) => readLocalShare(publication, true));
-  room.on(RoomEvent.LocalTrackUnpublished, (publication) => readLocalShare(publication, false));
+  room.on(RoomEvent.LocalTrackPublished, (publication) => {
+    readLocalShare(publication, true);
+    readCamera(room.localParticipant, publication);
+  });
+  room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+    readLocalShare(publication, false);
+    if (publication.source === Track.Source.Camera) {
+      showCamera(room.localParticipant.identity, undefined);
+    }
+  });
   room.on(RoomEvent.MediaDevicesChanged, () => void readDevices());
   room.on(RoomEvent.ActiveDeviceChanged, (kind, deviceId) => {
     if (kind !== "videoinput") {
@@ -391,10 +457,11 @@ export async function connectCallMedia(
       }
     }
 
-    // A capture reopened after the call ended would leave the microphone in use.
+    // A capture reopened after the call ended would leave the device in use.
     function releaseIfClosed(): void {
       if (closed) {
         microphone.release();
+        stopCamera();
       }
     }
 
@@ -449,7 +516,45 @@ export async function connectCallMedia(
       }
     }
 
+    async function publishCamera(): Promise<void> {
+      // Not setCameraEnabled: it hands over the track too late to stop one granted after the call.
+      const track = await createLocalVideoTrack();
+      cameraTrack = track;
+      if (closed) {
+        stopCamera();
+        return;
+      }
+      // LiveKit reopens an ended camera on a new media track without any mute event.
+      track.on(TrackEvent.Restarted, () => {
+        if (signals.localCamera) {
+          showCamera(room.localParticipant.identity, track.mediaStreamTrack);
+        }
+      });
+      try {
+        await room.localParticipant.publishTrack(track, { source: Track.Source.Camera });
+      } catch (error) {
+        await room.localParticipant.unpublishTrack(track).catch(() => undefined);
+        stopCamera();
+        throw error;
+      }
+    }
+
+    async function turnCameraOn(): Promise<void> {
+      try {
+        await (cameraTrack ? cameraTrack.unmute() : publishCamera());
+      } catch (error) {
+        if (!closed) {
+          throw new CameraError(error);
+        }
+      }
+    }
+
+    async function turnCameraOff(): Promise<void> {
+      await cameraTrack?.mute().catch(() => undefined);
+    }
+
     return {
+      setCamera: (on) => whileOpen(on ? turnCameraOn : turnCameraOff),
       startScreenShare: () => whileOpen(startScreenShare),
       stopScreenShare: () => whileOpen(() => room.localParticipant.setScreenShareEnabled(false)),
       setMuted: (muted) => whileOpen(() => (muted ? publication.mute() : unmute())),

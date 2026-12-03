@@ -10,7 +10,7 @@ import { i18n } from "@/plugins/i18n";
 const t = (key: string, params: Record<string, unknown> = {}) => i18n.global.t(key, params);
 const bora = activeCall("c1").participants[0]!;
 
-function tile(props: Record<string, boolean> = {}) {
+function tile(props: Record<string, unknown> = {}) {
   return mount(CallTile, {
     props: { participant: bora, ...props },
     global: { plugins: [i18n] },
@@ -76,6 +76,58 @@ describe("CallTile", () => {
     const badge = tile({ muted: true, self: true }).get("[role='img']");
 
     expect(badge.attributes("aria-label")).toBe(t("calls.mutedBadge"));
+  });
+
+  // happy-dom only accepts its own MediaStream as a source.
+  const stream = () => new MediaStream();
+  const video = (wrapper: ReturnType<typeof tile>) => wrapper.get("video");
+
+  it("shows the camera in place of the avatar, and follows a new stream", async () => {
+    const first = stream();
+    const wrapper = tile({ stream: first });
+
+    expect(wrapper.find(".n-avatar").exists()).toBe(false);
+    expect((video(wrapper).element as HTMLVideoElement).srcObject).toBe(first);
+    expect((video(wrapper).element as HTMLVideoElement).muted).toBe(true);
+    expect(video(wrapper).attributes()).toHaveProperty("autoplay");
+    expect(video(wrapper).attributes()).toHaveProperty("playsinline");
+    expect(wrapper.text()).toContain("Bora");
+
+    const second = stream();
+    await wrapper.setProps({ stream: second });
+    expect((video(wrapper).element as HTMLVideoElement).srcObject).toBe(second);
+  });
+
+  it("returns to the avatar when the stream goes away", async () => {
+    const wrapper = tile({ stream: stream() });
+
+    await wrapper.setProps({ stream: null });
+
+    expect(wrapper.find("video").exists()).toBe(false);
+    expect(wrapper.find(".n-avatar").exists()).toBe(true);
+  });
+
+  it.each(["en", "tr"] as const)("names the participant on the video in %s", (locale) => {
+    i18n.global.locale.value = locale;
+
+    const wrapper = tile({ stream: stream() });
+
+    expect(video(wrapper).attributes("aria-label")).toBe(t("calls.camera.video", { name: "Bora" }));
+  });
+
+  it("mirrors the video only when asked", async () => {
+    const wrapper = tile({ stream: stream() });
+    expect(video(wrapper).classes()).not.toContain("call-tile-video--mirrored");
+
+    await wrapper.setProps({ mirrored: true });
+    expect(video(wrapper).classes()).toContain("call-tile-video--mirrored");
+  });
+
+  it("keeps the muted and speaking indicators on video", () => {
+    const wrapper = tile({ stream: stream(), muted: true, speaking: true });
+
+    expect(wrapper.find("[role='img']").exists()).toBe(true);
+    expect(wrapper.find(".call-tile-face--speaking video").exists()).toBe(true);
   });
 });
 

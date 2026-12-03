@@ -2,7 +2,7 @@
 import { type CallParticipant } from "@abinest/contracts";
 import { MicOffIcon } from "@lucide/vue";
 import { NCard, NIcon, NTag, NText } from "naive-ui";
-import { computed } from "vue";
+import { computed, useTemplateRef, watchPostEffect } from "vue";
 import { useI18n } from "vue-i18n";
 
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
@@ -16,8 +16,18 @@ const props = withDefaults(
     speaking?: boolean;
     muted?: boolean;
     compact?: boolean;
+    stream?: MediaStream | null;
+    mirrored?: boolean;
   }>(),
-  { self: false, ringing: false, speaking: false, muted: false, compact: false },
+  {
+    self: false,
+    ringing: false,
+    speaking: false,
+    muted: false,
+    compact: false,
+    stream: null,
+    mirrored: false,
+  },
 );
 
 const { t } = useI18n();
@@ -26,6 +36,13 @@ const label = computed(() => personLabel(props.participant.user));
 const mutedLabel = computed(() =>
   props.self ? t("calls.mutedBadge") : t("calls.peerMuted", { name: label.value }),
 );
+const video = useTemplateRef<HTMLVideoElement>("video");
+
+watchPostEffect(() => {
+  if (video.value) {
+    video.value.srcObject = props.stream;
+  }
+});
 </script>
 
 <template>
@@ -39,11 +56,23 @@ const mutedLabel = computed(() =>
     <span
       class="call-tile-face"
       :class="{
+        'call-tile-face--video': stream,
         'call-tile-face--ringing': ringing,
         'call-tile-face--speaking': speaking,
       }"
     >
-      <PersonAvatar :person="participant.user" :size="compact ? 40 : 112" />
+      <!-- Muted: the participant's audio already plays through the call's audio players. -->
+      <video
+        v-if="stream"
+        ref="video"
+        class="call-tile-video"
+        :class="{ 'call-tile-video--mirrored': mirrored }"
+        muted
+        autoplay
+        playsinline
+        :aria-label="t('calls.camera.video', { name: label })"
+      />
+      <PersonAvatar v-else :person="participant.user" :size="compact ? 40 : 112" />
       <span v-if="muted" class="call-tile-muted" role="img" :aria-label="mutedLabel">
         <NText type="warning">
           <NIcon :size="compact ? 12 : 18"><MicOffIcon /></NIcon>
@@ -88,6 +117,28 @@ const mutedLabel = computed(() =>
   border-radius: 50%;
 }
 
+.call-tile-face--video {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 0;
+  border-radius: 10px;
+  background: var(--action-color);
+}
+
+/* Out of flow, so the capture's own size never changes the tile's. */
+.call-tile-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+}
+
+.call-tile-video--mirrored {
+  transform: scaleX(-1);
+}
+
 .call-tile-face--speaking {
   outline: 3px solid var(--primary-color);
   outline-offset: 4px;
@@ -113,6 +164,11 @@ const mutedLabel = computed(() =>
   place-items: center;
   border-radius: 50%;
   background: var(--card-color);
+}
+
+.call-tile-face--video .call-tile-muted {
+  right: 8px;
+  bottom: 8px;
 }
 
 .call-tile-identity {

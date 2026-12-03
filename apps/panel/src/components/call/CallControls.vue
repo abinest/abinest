@@ -5,6 +5,8 @@ import {
   PhoneOffIcon,
   ScreenShareIcon,
   ScreenShareOffIcon,
+  VideoIcon,
+  VideoOffIcon,
 } from "@lucide/vue";
 import { NButton, NFlex, NIcon, useMessage } from "naive-ui";
 import { computed, ref } from "vue";
@@ -15,11 +17,10 @@ import { useCallError } from "@/composables/useCallError";
 import { supportsScreenShare } from "@/lib/call-media";
 import { useCallStore } from "@/stores/call.store";
 
-withDefaults(defineProps<{ block?: boolean; dock?: boolean; hangUpLabel?: string }>(), {
-  block: false,
-  dock: false,
-  hangUpLabel: undefined,
-});
+const props = withDefaults(
+  defineProps<{ block?: boolean; dock?: boolean; hangUpLabel?: string }>(),
+  { block: false, dock: false, hangUpLabel: undefined },
+);
 
 const { t } = useI18n();
 const message = useMessage();
@@ -29,6 +30,9 @@ const hangingUp = ref(false);
 const canShare = supportsScreenShare();
 const shareLabel = computed(() =>
   calls.sharing ? t("calls.screen.stop") : t("calls.screen.share"),
+);
+const cameraLabel = computed(() =>
+  calls.cameraOn ? t("calls.camera.turnOff") : t("calls.camera.turnOn"),
 );
 
 async function hangUp(): Promise<void> {
@@ -50,6 +54,15 @@ async function hangUp(): Promise<void> {
 async function toggleMute(): Promise<void> {
   try {
     await calls.toggleMute();
+  } catch (error) {
+    message.error(callErrorMessage(error));
+  }
+}
+
+async function toggleCamera(): Promise<void> {
+  try {
+    // Away from the call view the control only ever turns the camera off.
+    await calls.setCamera(props.dock && !calls.cameraOn);
   } catch (error) {
     message.error(callErrorMessage(error));
   }
@@ -92,6 +105,26 @@ async function toggleShare(): Promise<void> {
       </template>
     </NButton>
     <CallDeviceMenu v-if="dock" />
+    <NButton
+      v-if="dock ? calls.phase === 'in-call' : calls.cameraOn"
+      data-action="camera"
+      class="call-control"
+      :circle="!block"
+      :size="dock ? 'large' : 'medium'"
+      :secondary="!calls.cameraOn"
+      :type="calls.cameraOn ? 'primary' : 'default'"
+      :disabled="calls.joining || calls.cameraChanging"
+      :aria-label="cameraLabel"
+      :title="cameraLabel"
+      @click="toggleCamera"
+    >
+      <template #icon>
+        <NIcon :size="dock ? 22 : undefined">
+          <VideoIcon v-if="calls.cameraOn" />
+          <VideoOffIcon v-else />
+        </NIcon>
+      </template>
+    </NButton>
     <!-- Disabled while joining: there is no media session to share through yet. -->
     <NButton
       v-if="dock && canShare && calls.phase === 'in-call'"
@@ -100,7 +133,7 @@ async function toggleShare(): Promise<void> {
       circle
       size="large"
       :secondary="!calls.sharing"
-      :type="calls.sharing ? 'warning' : 'default'"
+      :type="calls.sharing ? 'primary' : 'default'"
       :disabled="calls.joining"
       :aria-label="shareLabel"
       :title="shareLabel"

@@ -64,6 +64,8 @@ const tiles = computed(() => {
         ringing: participant.state === "RINGING",
         speaking: held.value && calls.signals.speaking.has(id),
         muted: held.value && (self ? calls.muted : calls.signals.remoteMuted.has(id)),
+        stream: held.value && !screen.value ? (calls.cameras.get(id) ?? null) : null,
+        mirrored: self,
       };
     })
     .sort((left, right) => Number(right.self) - Number(left.self));

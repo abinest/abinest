@@ -43,6 +43,7 @@ export class LiveKitServerClient implements LiveKitClient {
       canPublish: true,
       canPublishSources: [
         TrackSource.MICROPHONE,
+        TrackSource.CAMERA,
         TrackSource.SCREEN_SHARE,
         TrackSource.SCREEN_SHARE_AUDIO,
       ],

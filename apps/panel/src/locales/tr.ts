@@ -556,6 +556,13 @@ const tr: MessageSchema = {
         "Bu mikrofon açılamadı. Onu kullanan diğer uygulamaları kapatın veya başka bir cihaz seçin.",
       speakerFailed: "Ses bu hoparlöre aktarılamadı. Başka bir cihaz seçin.",
     },
+    camera: {
+      turnOn: "Kamerayı aç",
+      turnOff: "Kamerayı kapat",
+      video: "{name} kamera görüntüsü",
+      failed:
+        "Kameranız açılamadı. Bağlı olduğunu ve tarayıcınızın erişime izin verdiğini kontrol edin.",
+    },
     screen: {
       failed: "Ekranınız paylaşılamadı. Tekrar deneyin.",
       share: "Ekranı paylaş",
