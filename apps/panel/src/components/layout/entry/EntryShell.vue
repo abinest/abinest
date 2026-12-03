@@ -56,7 +56,7 @@ import ThemeToggle from "@/components/layout/ThemeToggle.vue";
   /* Centred on 50vh to follow the sticky logo, not the field's own centre. */
   mask:
     url("@/assets/honeycomb-pattern.svg") 0 0 / 69.28px 120px repeat,
-    radial-gradient(circle at 50% 50vh, transparent 10rem, #000 26rem);
+    radial-gradient(circle at 50% 50vh, transparent 10rem, black 26rem);
   mask-composite: intersect;
 }
 
