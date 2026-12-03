@@ -276,6 +276,12 @@ function personLabel(person: MessageAuthor | null): string {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  --room-pattern-strength: 4%;
+}
+
+/* Dark lines on a light surface read fainter than light lines on a dark one at the same alpha. */
+:root[data-theme="dark"] .room-view {
+  --room-pattern-strength: 2%;
 }
 
 .room-view::before {
@@ -284,7 +290,7 @@ function personLabel(person: MessageAuthor | null): string {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: color-mix(in srgb, var(--text-color-base) 2%, transparent);
+  background: color-mix(in srgb, var(--text-color-base) var(--room-pattern-strength), transparent);
   mask: url("@/assets/honeycomb-pattern.svg") 0 0 / 69.28px 120px repeat;
 }
 
