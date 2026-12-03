@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { type CallRoomKind } from "@abinest/contracts";
 import { PhoneIcon } from "@lucide/vue";
 import { NButton, NIcon, useMessage } from "naive-ui";
 import { computed, ref } from "vue";
@@ -11,6 +12,7 @@ import { useCallStore } from "@/stores/call.store";
 
 const props = defineProps<{
   roomId: string;
+  roomKind: CallRoomKind;
 }>();
 
 const { t } = useI18n();
@@ -18,16 +20,25 @@ const message = useMessage();
 const calls = useCallStore();
 const { callsEnabled, refresh } = usePublicSettings();
 const { callErrorMessage } = useCallError();
-const starting = ref(false);
+const pending = ref(false);
 
+const roomCall = computed(() => calls.callInRoom(props.roomId));
+const joinable = computed(() => {
+  const call = roomCall.value;
+  return call && props.roomKind === "GROUP" && calls.participationOf(call)?.state !== "JOINED"
+    ? call
+    : null;
+});
+const label = computed(() => t(joinable.value ? "calls.joinCall" : "calls.start"));
 const unavailable = computed(
-  () => calls.isBusy || calls.joining || calls.callInRoom(props.roomId) !== null,
+  () => calls.isBusy || calls.joining || (roomCall.value !== null && joinable.value === null),
 );
 
-async function start(): Promise<void> {
-  starting.value = true;
+async function enterCall(): Promise<void> {
+  const call = joinable.value;
+  pending.value = true;
   try {
-    await calls.start(props.roomId);
+    await (call ? calls.join(call.id) : calls.start(props.roomId));
   } catch (error) {
     message.error(callErrorMessage(error));
     if (normalizeError(error).code === "CALLS_DISABLED") {
@@ -36,7 +47,7 @@ async function start(): Promise<void> {
     // On CALL_IN_PROGRESS this brings in the existing call, so it can be answered.
     await calls.sync().catch(() => undefined);
   } finally {
-    starting.value = false;
+    pending.value = false;
   }
 }
 </script>
@@ -44,18 +55,22 @@ async function start(): Promise<void> {
 <template>
   <NButton
     v-if="callsEnabled"
-    quaternary
-    circle
-    :loading="starting"
+    :type="joinable ? 'primary' : 'default'"
+    :quaternary="!joinable"
+    :circle="!joinable"
+    :secondary="joinable !== null"
+    :round="joinable !== null"
+    :loading="pending"
     :disabled="unavailable"
-    :aria-label="t('calls.start')"
-    :title="t('calls.start')"
-    @click="start"
+    :aria-label="label"
+    :title="label"
+    @click="enterCall"
   >
     <template #icon>
       <NIcon>
         <PhoneIcon />
       </NIcon>
     </template>
+    <template v-if="joinable">{{ t("calls.join") }}</template>
   </NButton>
 </template>

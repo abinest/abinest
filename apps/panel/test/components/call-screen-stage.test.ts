@@ -72,6 +72,16 @@ describe("CallScreenStage", () => {
     );
   });
 
+  it("renames the screen when someone else takes over", async () => {
+    const wrapper = stage();
+
+    await wrapper.setProps({ stream: new MediaStream(), sharer: "Cem" });
+
+    expect(wrapper.get("video").attributes("aria-label")).toBe(
+      t("calls.screen.stage", { name: "Cem" }),
+    );
+  });
+
   it("takes only the stage full screen, and back", async () => {
     const wrapper = stage();
     const button = wrapper.get("[data-action='fullscreen']");

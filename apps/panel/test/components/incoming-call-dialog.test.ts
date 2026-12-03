@@ -3,7 +3,8 @@ import { AxiosError, type AxiosResponse } from "axios";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activeCall, endedCall, ringingForMe } from "./call-fixtures";
+import { activeCall, endedCall, groupCall, groupDirectory, ringingForMe } from "./call-fixtures";
+import { queryPlugin } from "./helpers";
 
 import IncomingCallDialog from "@/components/call/IncomingCallDialog.vue";
 import { MicrophoneUnavailableError } from "@/lib/call-media";
@@ -14,8 +15,10 @@ import { useCallStore } from "@/stores/call.store";
 const api = vi.hoisted(() => ({ live: vi.fn(), accept: vi.fn(), decline: vi.fn() }));
 const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const rooms = vi.hoisted(() => ({ directory: vi.fn() }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/api/rooms.api", () => ({ roomsApi: rooms }));
 vi.mock("@/lib/call-media", async (original) => ({
   ...(await original<object>()),
   ...media,
@@ -40,6 +43,7 @@ describe("IncomingCallDialog", () => {
     useAuthStore().setUser({ id: "me" } as never);
     i18n.global.locale.value = "en";
     api.live.mockResolvedValue({ calls: [] });
+    rooms.directory.mockResolvedValue(groupDirectory("Project Team"));
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
     media.connectCallMedia.mockResolvedValue({ setMuted: vi.fn(), disconnect: vi.fn() });
     api.accept.mockResolvedValue({
@@ -56,7 +60,7 @@ describe("IncomingCallDialog", () => {
 
   async function render(): Promise<void> {
     wrapper = mount(IncomingCallDialog, {
-      global: { plugins: [i18n], stubs: { transition: true } },
+      global: { plugins: [i18n, queryPlugin()], stubs: { transition: true } },
       attachTo: document.body,
     });
     await flushPromises();
@@ -98,6 +102,39 @@ describe("IncomingCallDialog", () => {
     expect(dialog().text()).toContain("bora@example.com");
     expect(dialog().text()).not.toContain(t("calls.busyElsewhere"));
   });
+
+  it.each([
+    ["en", "Project Team"],
+    ["tr", "Ada, Bora"],
+  ] as const)(
+    "heads a group card with the group and names the caller in %s",
+    async (locale, name) => {
+      i18n.global.locale.value = locale;
+      rooms.directory.mockResolvedValue(groupDirectory(name));
+      await render();
+
+      useCallStore().apply(
+        groupCall(
+          [
+            ["bora", "JOINED"],
+            ["me", "RINGING"],
+            ["cem", "RINGING"],
+          ],
+          { status: "RINGING" },
+        ),
+      );
+      await flushPromises();
+
+      const caller = i18n.global.t("calls.incomingFrom", { name: "Bora" });
+      expect(dialog().get("h2").text()).toBe(name);
+      expect(dialog().text()).toContain(caller);
+      expect(dialog().find(".person-avatar").exists()).toBe(true);
+      expect(dialog().text()).not.toContain("bora@example.com");
+      expect(page().get(".incoming-call-announcer").text()).toBe(
+        `${t("calls.incoming")}: ${name}, ${caller}`,
+      );
+    },
+  );
 
   it("takes no focus from what the user is typing in", async () => {
     const field = document.body.appendChild(document.createElement("textarea"));

@@ -1223,6 +1223,25 @@ describeDb("calls PostgreSQL flows", () => {
       }
     });
 
+    it("versions the later of two concurrent answers after the earlier one", async () => {
+      const joinedIn = (view: CallView) =>
+        view.participants.filter((item) => item.state === "JOINED").length;
+      for (let round = 0; round < 8; round += 1) {
+        const { bora, cem, callId } = await groupRinging(`g-version${round}`);
+
+        const responses = await Promise.all([
+          calls.accept(bora, callId, {}),
+          calls.accept(cem, callId, {}),
+        ]);
+
+        const [earlier, later] = responses
+          .map((item) => item.call)
+          .sort((left, right) => joinedIn(left) - joinedIn(right));
+        expect(Date.parse(later!.updatedAt)).toBeGreaterThan(Date.parse(earlier!.updatedAt));
+        expect((await stored(callId)).updatedAt.toISOString()).toBe(later!.updatedAt);
+      }
+    });
+
     it("keeps the answer time when someone answers a call in progress", async () => {
       const { cem, callId } = await groupActive("g-late");
       const { answeredAt } = await stored(callId);

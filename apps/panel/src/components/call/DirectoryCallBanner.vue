@@ -7,9 +7,9 @@ import { useRouter } from "vue-router";
 import CallControls from "@/components/call/CallControls.vue";
 import CallIdentity from "@/components/call/CallIdentity.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
+import { useCallLabel } from "@/composables/useCallLabel";
 import { useCallShareMarks } from "@/composables/useCallShareMarks";
 import { useCallViewRoute } from "@/composables/useCallViewRoute";
-import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
 
 const emit = defineEmits<{ navigate: [] }>();
@@ -19,16 +19,16 @@ const router = useRouter();
 const calls = useCallStore();
 const { elapsed } = useCallElapsed();
 const { shownCallId } = useCallViewRoute();
+const { callPeer, callLabel } = useCallLabel();
 
-const peer = computed(() =>
-  calls.current ? calls.otherParticipantOf(calls.current)?.user : undefined,
-);
+const peer = computed(() => (calls.current ? callPeer(calls.current) : undefined));
+const label = computed(() => (calls.current ? callLabel(calls.current) : null));
 const visible = computed(() => calls.current !== null && calls.current.id !== shownCallId.value);
 const status = computed(() =>
   calls.phase === "outgoing" ? t("calls.calling") : (elapsed.value ?? ""),
 );
 
-const { peerSharing, peerSharingId, ownSharingId, describedBy } = useCallShareMarks();
+const { peerSharer, peerSharingId, ownSharingId, describedBy } = useCallShareMarks();
 
 function openCall(): void {
   const callId = calls.current?.id;
@@ -43,24 +43,25 @@ function openCall(): void {
 
 <template>
   <!-- No live region: the call bar announces this state. -->
-  <section v-if="visible && peer" class="directory-call" :aria-label="t('calls.activeCall')">
+  <section v-if="visible && label" class="directory-call" :aria-label="t('calls.activeCall')">
     <NCard class="directory-call-card" size="small">
       <NButton
         class="directory-call-open"
         text
-        :aria-label="t('calls.openCall', { name: personLabel(peer) })"
-        :title="t('calls.openCall', { name: personLabel(peer) })"
+        :aria-label="t('calls.openCall', { name: label })"
+        :title="t('calls.openCall', { name: label })"
         :aria-describedby="describedBy"
         @click="openCall"
       >
         <CallIdentity
+          :label="label"
           :person="peer"
           :status="status"
           :size="32"
           :ringing="calls.phase === 'outgoing'"
           :live="calls.phase === 'in-call'"
           :muted="calls.muted"
-          :sharing="peerSharing"
+          :sharer="peerSharer"
           :sharing-id="peerSharingId"
           :own-sharing="calls.sharing"
           :own-sharing-id="ownSharingId"

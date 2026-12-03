@@ -1,11 +1,11 @@
-import { type CallView } from "@abinest/contracts";
+import { type CallParticipantState, type CallRoomKind, type CallView } from "@abinest/contracts";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { flushPromises, mount } from "@vue/test-utils";
 import { AxiosError, type AxiosResponse } from "axios";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activeCall, ringingForMe } from "./call-fixtures";
+import { activeCall, groupCall, ringingForMe } from "./call-fixtures";
 
 import RoomCallButton from "@/components/call/RoomCallButton.vue";
 import { MicrophoneUnavailableError } from "@/lib/call-media";
@@ -14,7 +14,7 @@ import "@/plugins/query";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
 
-const api = vi.hoisted(() => ({ live: vi.fn(), start: vi.fn() }));
+const api = vi.hoisted(() => ({ live: vi.fn(), start: vi.fn(), join: vi.fn() }));
 const publicApi = vi.hoisted(() => ({ read: vi.fn() }));
 const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
@@ -52,9 +52,9 @@ describe("RoomCallButton", () => {
     media.connectCallMedia.mockResolvedValue({ setMuted: vi.fn(), disconnect: vi.fn() });
   });
 
-  async function render(roomId = "room-c1") {
+  async function render(roomId = "room-c1", roomKind: CallRoomKind = "PRIVATE") {
     const wrapper = mount(RoomCallButton, {
-      props: { roomId },
+      props: { roomId, roomKind },
       global: { plugins: [i18n, [VueQueryPlugin, { queryClient: new QueryClient() }]] as never },
     });
     await flushPromises();
@@ -153,6 +153,121 @@ describe("RoomCallButton", () => {
     window.dispatchEvent(new Event(event));
 
     await vi.waitFor(() => expect(wrapper.find("button").exists()).toBe(false));
+  });
+
+  describe("in a group", () => {
+    const others: [string, CallParticipantState][] = [
+      ["ada", "JOINED"],
+      ["bora", "JOINED"],
+    ];
+    const renderGroup = () => render("room-g", "GROUP");
+
+    it("starts a call while the group has none", async () => {
+      api.start.mockResolvedValue({ call: groupCall(others), connection: { token: "t" } });
+      const wrapper = await renderGroup();
+      const button = wrapper.get("button");
+      expect(button.attributes("aria-label")).toBe(t("calls.start"));
+
+      await button.trigger("click");
+      await flushPromises();
+
+      expect(api.start).toHaveBeenCalledWith("room-g");
+      expect(api.join).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, [string, CallParticipantState][]]>([
+      ["was never rung", others],
+      ["is still ringing", [...others, ["me", "RINGING"]]],
+      ["left", [...others, ["me", "LEFT"]]],
+      ["declined", [...others, ["me", "DECLINED"]]],
+    ])("offers Join when the user %s", async (_label, states) => {
+      useCallStore().apply(groupCall(states));
+
+      const button = (await renderGroup()).get("button");
+
+      expect(button.text()).toBe(t("calls.join"));
+      expect(button.attributes("aria-label")).toBe(t("calls.joinCall"));
+      expect(button.attributes("disabled")).toBeUndefined();
+    });
+
+    it.each(["en", "tr"] as const)("names Join in %s", async (locale) => {
+      i18n.global.locale.value = locale;
+      useCallStore().apply(groupCall(others));
+
+      const button = (await renderGroup()).get("button");
+
+      expect(button.text()).toBe(t("calls.join"));
+      expect(button.attributes("aria-label")).toBe(t("calls.joinCall"));
+    });
+
+    it("asks for the microphone before joining", async () => {
+      const order: string[] = [];
+      media.requestMicrophone.mockImplementation(() => {
+        order.push("microphone");
+        return Promise.resolve({ release: vi.fn() });
+      });
+      api.join.mockImplementation(() => {
+        order.push("join");
+        return Promise.resolve({
+          call: groupCall([...others, ["me", "JOINED"]]),
+          connection: { token: "t" },
+        });
+      });
+      useCallStore().apply(groupCall(others));
+      const wrapper = await renderGroup();
+
+      await wrapper.get("button").trigger("click");
+      await flushPromises();
+
+      expect(order).toEqual(["microphone", "join"]);
+      expect(api.join).toHaveBeenCalledWith("g", {});
+      expect(api.start).not.toHaveBeenCalled();
+      expect(useCallStore().localCallId).toBe("g");
+    });
+
+    it("joins only once when clicked twice", async () => {
+      api.join.mockReturnValue(new Promise(() => undefined));
+      useCallStore().apply(groupCall(others));
+      const wrapper = await renderGroup();
+
+      await wrapper.get("button").trigger("click");
+      await wrapper.get("button").trigger("click");
+      await flushPromises();
+
+      expect(api.join).toHaveBeenCalledTimes(1);
+      expect(wrapper.get("button").attributes("disabled")).toBeDefined();
+    });
+
+    it("disables Join while the user is on another call", async () => {
+      useCallStore().apply(groupCall(others));
+      useCallStore().apply(activeCall("other"));
+
+      const button = (await renderGroup()).get("button");
+
+      expect(button.text()).toBe(t("calls.join"));
+      expect(button.attributes("disabled")).toBeDefined();
+    });
+
+    it("offers no Join for a call the user is already in", async () => {
+      useCallStore().apply(groupCall([...others, ["me", "JOINED"]]));
+
+      const button = (await renderGroup()).get("button");
+
+      expect(button.attributes("aria-label")).toBe(t("calls.start"));
+      expect(button.attributes("disabled")).toBeDefined();
+    });
+
+    it("explains why a join failed", async () => {
+      api.join.mockRejectedValue(apiError("CALL_ENDED"));
+      useCallStore().apply(groupCall(others));
+      const wrapper = await renderGroup();
+
+      await wrapper.get("button").trigger("click");
+      await flushPromises();
+
+      expect(toast.error).toHaveBeenCalledWith(t("errors.CALL_ENDED"));
+      expect(wrapper.get("button").attributes("aria-label")).toBe(t("calls.start"));
+    });
   });
 
   it("shows the existing call after CALL_IN_PROGRESS", async () => {

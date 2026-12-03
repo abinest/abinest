@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Component, defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
+import { endedCall, groupCall } from "./call-fixtures";
+
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
 import MentionInbox from "@/components/layout/MentionInbox.vue";
 import NewChatDialog from "@/components/layout/NewChatDialog.vue";
@@ -19,6 +21,7 @@ import { patchDirectories } from "@/lib/directory-cache";
 import { applyRoomMute } from "@/lib/room-mute";
 import { i18n } from "@/plugins/i18n";
 import { useAuthStore } from "@/stores/auth.store";
+import { useCallStore } from "@/stores/call.store";
 import RoomView from "@/views/rooms/RoomView.vue";
 
 const socket = vi.hoisted(() => ({ subscribeRoom: vi.fn(), unsubscribeRoom: vi.fn() }));
@@ -241,6 +244,60 @@ describe("Direct section", () => {
       "Cem",
     ]);
     expect(tree.find(".directory-groups").exists()).toBe(false);
+  });
+
+  it("marks only the active group that has a live call, until the call ends", async () => {
+    const group = (id: string, name: string, leftAt: string | null) => ({
+      id,
+      kind: "GROUP",
+      name,
+      customName: name,
+      slug: id,
+      hiddenAt: null,
+      lastReadAt: null,
+      unreadCount: 0,
+      lastReadSequence: 0,
+      mutedAt: null,
+      leftAt,
+      participants: [ada],
+    });
+    rooms.directory.mockResolvedValue({
+      projects: [],
+      directRooms: [
+        group("room-g", "Sprint", null),
+        group("g-quiet", "Quiet", null),
+        group("g-left", "Former", stamp),
+      ],
+    });
+    const tree = await mountInApp(
+      DirectoryTree,
+      { showArchived: false },
+      { DirectPrivateSearch: true },
+    );
+    const marked = () =>
+      tree
+        .findAll(".directory-private-entry")
+        .filter((row) => row.find(".directory-live-call").exists())
+        .map((row) => row.text());
+
+    expect(marked()).toEqual([]);
+
+    useCallStore().apply(groupCall([["bora", "JOINED"]]));
+    useCallStore().apply({ ...groupCall([["bora", "JOINED"]]), id: "g2", roomId: "g-left" });
+    await settle();
+
+    expect(marked()).toEqual(["Sprint"]);
+    for (const locale of ["en", "tr"] as const) {
+      i18n.global.locale.value = locale;
+      await settle();
+      expect(tree.get(".directory-live-call").attributes("aria-label")).toBe(t("calls.inProgress"));
+    }
+    i18n.global.locale.value = "en";
+
+    useCallStore().apply({ ...endedCall("g", "COMPLETED"), roomId: "room-g", roomKind: "GROUP" });
+    await settle();
+
+    expect(marked()).toEqual([]);
   });
 });
 

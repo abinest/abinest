@@ -78,6 +78,7 @@ vi.mock("livekit-client", () => ({
     ActiveDeviceChanged: "activeDeviceChanged",
     LocalTrackPublished: "localTrackPublished",
     LocalTrackUnpublished: "localTrackUnpublished",
+    TrackPublished: "trackPublished",
   },
   Track: {
     Kind: { Audio: "audio", Video: "video" },
@@ -463,6 +464,31 @@ describe("call media", () => {
 
       emit("unsubscribed", track, screen, remote("bora"));
       expect(lastSignals().remoteScreen).toBeNull();
+    });
+
+    it("keeps the later share shown when an earlier one stops", async () => {
+      await connect();
+      const earlier = remoteScreen();
+      const later = remoteScreen();
+      emit("subscribed", earlier, screen, remote("bora"));
+      emit("subscribed", later, screen, remote("cem"));
+      expect(lastSignals().remoteScreen.userId).toBe("cem");
+
+      emit("unsubscribed", earlier, screen, remote("bora"));
+
+      expect(lastSignals().remoteScreen.userId).toBe("cem");
+    });
+
+    it("returns to an earlier share when the later one stops", async () => {
+      await connect();
+      const later = remoteScreen();
+      emit("subscribed", remoteScreen(), screen, remote("bora"));
+      const { stream } = lastSignals().remoteScreen;
+      emit("subscribed", later, screen, remote("cem"));
+
+      emit("participantDisconnected", remote("cem"));
+
+      expect(lastSignals().remoteScreen).toEqual({ userId: "bora", stream });
     });
 
     it("clears the screen of a participant who leaves", async () => {
@@ -1015,6 +1041,163 @@ describe("call media", () => {
       await session.startScreenShare();
 
       expect(capture).not.toHaveBeenCalled();
+    });
+
+    describe("with one share at a time", () => {
+      const published = { source: "screen_share" };
+
+      function liveTrack(source: string) {
+        const mediaStreamTrack = { readyState: "live" };
+        const stop = vi.fn(() => {
+          mediaStreamTrack.readyState = "ended";
+        });
+        return { source, mediaStreamTrack, stop };
+      }
+
+      let shared: ReturnType<typeof liveTrack>[];
+
+      beforeEach(() => {
+        shared = [liveTrack("screen_share"), liveTrack("screen_share_audio")];
+        capture.mockResolvedValue(shared);
+        vi.stubGlobal(
+          "MediaStream",
+          class {
+            constructor(readonly tracks: unknown[]) {}
+          },
+        );
+      });
+
+      async function connectExclusive(exclusiveShare = true) {
+        const session = await connectCallMedia(
+          connection,
+          microphone,
+          onDropped,
+          onSignals,
+          undefined,
+          undefined,
+          { exclusiveShare },
+        );
+        publishTrack.mockClear();
+        return session;
+      }
+
+      const takeOver = (source = "screen_share") =>
+        emit("trackPublished", { source }, remote("cem"));
+      const replacedBy = () => lastSignals().shareReplacedBy;
+
+      it("stops this tab's share when another participant starts one", async () => {
+        const session = await connectExclusive();
+        await session.startScreenShare();
+
+        takeOver();
+        await vi.waitFor(() => expect(shared[1]!.stop).toHaveBeenCalled());
+
+        expect(unpublishTrack.mock.calls).toEqual([[shared[0]], [shared[1]]]);
+        expect(shared[0]!.stop).toHaveBeenCalled();
+        expect(replacedBy()).toBe("cem");
+      });
+
+      it("lets both share in a private call", async () => {
+        const session = await connectExclusive(false);
+        await session.startScreenShare();
+
+        takeOver();
+
+        expect(unpublishTrack).not.toHaveBeenCalled();
+        expect(shared[0]!.stop).not.toHaveBeenCalled();
+        expect(replacedBy()).toBeNull();
+      });
+
+      it.each(["camera", "microphone", "screen_share_audio"])(
+        "ignores a new %s publication",
+        async (source) => {
+          const session = await connectExclusive();
+          await session.startScreenShare();
+
+          takeOver(source);
+
+          expect(unpublishTrack).not.toHaveBeenCalled();
+        },
+      );
+
+      it("says nothing when this tab is not sharing", async () => {
+        await connectExclusive();
+
+        takeOver();
+
+        expect(onSignals.mock.calls.every(([next]) => next.shareReplacedBy === null)).toBe(true);
+      });
+
+      it("says nothing after the user stopped the share", async () => {
+        const session = await connectExclusive();
+        await session.startScreenShare();
+        for (const track of shared) {
+          track.stop();
+        }
+
+        takeOver();
+
+        expect(replacedBy()).toBeNull();
+        expect(unpublishTrack).not.toHaveBeenCalled();
+      });
+
+      it("takes back a share that is still being published", async () => {
+        const session = await connectExclusive();
+        let accept: () => void = () => undefined;
+        publishTrack.mockReturnValue(
+          new Promise<void>((resolve) => {
+            accept = resolve;
+          }),
+        );
+        const starting = session.startScreenShare();
+        await vi.waitFor(() => expect(publishTrack).toHaveBeenCalledTimes(2));
+        takeOver();
+        unpublishTrack.mockClear();
+
+        accept();
+        await starting;
+
+        expect(unpublishTrack.mock.calls).toEqual([[shared[0]], [shared[1]]]);
+        expect(replacedBy()).toBe("cem");
+      });
+
+      it("stays quiet when a publish fails because the share was taken over", async () => {
+        const session = await connectExclusive();
+        let refuse: (error: Error) => void = () => undefined;
+        publishTrack.mockReturnValue(
+          new Promise((_resolve, reject) => {
+            refuse = reject;
+          }),
+        );
+        const starting = session.startScreenShare();
+        await vi.waitFor(() => expect(publishTrack).toHaveBeenCalledTimes(2));
+        takeOver();
+
+        refuse(new Error("track ended"));
+
+        await expect(starting).resolves.toBeUndefined();
+      });
+
+      it.each([
+        ["the replacing share stops", async () => emit("participantDisconnected", remote("cem"))],
+        [
+          "this tab shares again",
+          async (session: CallMediaSession) => {
+            capture.mockResolvedValue([liveTrack("screen_share")]);
+            await session.startScreenShare();
+          },
+        ],
+      ])("drops the notice once %s", async (_case, next) => {
+        const session = await connectExclusive();
+        await session.startScreenShare();
+        takeOver();
+        emit("subscribed", remoteScreen(), published, remote("cem"));
+        expect(replacedBy()).toBe("cem");
+
+        await next(session);
+
+        expect(replacedBy()).toBeNull();
+      });
     });
 
     it.each([

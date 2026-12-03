@@ -59,7 +59,9 @@ Ending reuses `endCall()`: `JOINED -> LEFT` and `RINGING -> MISSED`.
 The status-conditional `updateMany` is enough for private calls, because every change there moves
 `Call.status`. In a group call, most changes touch only participants. Two of them can each see the
 other still `JOINED`, and the call then stays live with nobody in it. The row lock makes them run one
-at a time. The same update moves `updatedAt`, which the call view uses as its version (D6). An
+at a time. The same update moves `updatedAt`, which the call view uses as its version (D6). Once the
+lock is held, the transition writes `updatedAt` a second time: an update that waited for the lock
+carries a time from before the wait, which can be older than the version already published. An
 `UPDATE` takes the lock, so this needs no raw `SELECT ... FOR UPDATE`. Private transitions also move
 `updatedAt` through Prisma's `@updatedAt`, because they update the call row.
 
@@ -201,7 +203,8 @@ index serves both queries.
 - **Directory:** the group row in `DirectoryTree.vue` shows a phone mark when `callInRoom(room.id)` is
   set.
 - **Tile layout:** `.call-view-tiles` becomes a CSS grid with
-  `repeat(auto-fill, minmax(12rem, 1fr))`, which keeps two tiles side by side for a 1:1 call.
+  `repeat(auto-fit, minmax(12rem, 1fr))`. Empty tracks collapse, so the two tiles of a 1:1 call stay
+  side by side and fill the stage; `auto-fill` would keep them narrow.
 
 ### D8. One screen share in group calls, enforced by the panel
 

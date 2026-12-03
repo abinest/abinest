@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
-import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtures";
+import {
+  activeCall,
+  endedCall,
+  groupCall,
+  groupDirectory,
+  outgoingCall,
+  ringingForMe,
+} from "./call-fixtures";
+import { queryPlugin } from "./helpers";
 
 import DirectoryCallBanner from "@/components/call/DirectoryCallBanner.vue";
 import { type CallMediaSignals, IDLE_CALL_SIGNALS } from "@/lib/call-media";
@@ -15,8 +23,10 @@ import { useCallStore } from "@/stores/call.store";
 const api = vi.hoisted(() => ({ live: vi.fn(), start: vi.fn(), accept: vi.fn(), hangUp: vi.fn() }));
 const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const rooms = vi.hoisted(() => ({ directory: vi.fn() }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/api/rooms.api", () => ({ roomsApi: rooms }));
 vi.mock("@/lib/call-media", async (original) => ({
   ...(await original<object>()),
   ...media,
@@ -42,6 +52,7 @@ describe("DirectoryCallBanner", () => {
     useAuthStore().setUser({ id: "me" } as never);
     i18n.global.locale.value = "en";
     api.live.mockResolvedValue({ calls: [] });
+    rooms.directory.mockResolvedValue(groupDirectory("Project Team"));
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
     media.connectCallMedia.mockResolvedValue(session);
     session.setMuted.mockResolvedValue(undefined);
@@ -57,7 +68,7 @@ describe("DirectoryCallBanner", () => {
       ],
     });
     await router.push("/");
-    wrapper = mount(DirectoryCallBanner, { global: { plugins: [i18n, router] } });
+    mountWithDirectory();
   });
 
   afterEach(() => {
@@ -65,6 +76,16 @@ describe("DirectoryCallBanner", () => {
     wrapper.unmount();
     vi.useRealTimers();
   });
+
+  function mountWithDirectory(): void {
+    wrapper = mount(DirectoryCallBanner, { global: { plugins: [i18n, router, queryPlugin()] } });
+  }
+
+  /** The directory is read on mount, so a test that changes it needs a fresh one. */
+  function remount(): void {
+    wrapper.unmount();
+    mountWithDirectory();
+  }
 
   const banner = () => wrapper.find("section");
   const control = (action: string) => wrapper.get(`[data-action='${action}']`);
@@ -104,6 +125,28 @@ describe("DirectoryCallBanner", () => {
     expect(wrapper.find("[data-action='devices']").exists()).toBe(false);
     expect(wrapper.find("[data-action='audio-settings']").exists()).toBe(false);
     expect(wrapper.find("[role='status']").exists()).toBe(false);
+  });
+
+  it.each(["Project Team", "Bora, Cem"])("names the group call %s", async (name) => {
+    rooms.directory.mockResolvedValue(groupDirectory(name));
+    remount();
+    api.accept.mockResolvedValue({
+      call: groupCall([
+        ["bora", "JOINED"],
+        ["me", "JOINED"],
+      ]),
+      connection,
+    });
+
+    await useCallStore().accept("g");
+    await flushPromises();
+
+    expect(wrapper.get(".call-identity-name").text()).toBe(name);
+    expect(wrapper.get(".directory-call-open").attributes("aria-label")).toBe(
+      t("calls.openCall", { name }),
+    );
+    expect(banner().find(".call-group-face").exists()).toBe(true);
+    expect(banner().find(".person-avatar").exists()).toBe(false);
   });
 
   it("shows Calling while the outgoing call rings", async () => {

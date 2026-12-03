@@ -574,8 +574,10 @@ export class CallsService {
     if (locked.count === 0) {
       return null;
     }
-    const { status } = await tx.call.findUniqueOrThrow({
+    // A waiting update carries a time from before the wait, which would take the version backwards.
+    const { status } = await tx.call.update({
       where: { id: callId },
+      data: { updatedAt: new Date() },
       select: { status: true },
     });
     return status === "ENDED" ? null : status;

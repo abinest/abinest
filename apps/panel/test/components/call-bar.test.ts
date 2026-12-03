@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
-import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtures";
+import {
+  activeCall,
+  endedCall,
+  groupCall,
+  groupDirectory,
+  outgoingCall,
+  ringingForMe,
+} from "./call-fixtures";
+import { queryPlugin } from "./helpers";
 
 import CallBar from "@/components/call/CallBar.vue";
 import { formatCallDuration } from "@/lib/call-duration";
@@ -26,8 +34,10 @@ const api = vi.hoisted(() => ({
 }));
 const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const rooms = vi.hoisted(() => ({ directory: vi.fn() }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/api/rooms.api", () => ({ roomsApi: rooms }));
 vi.mock("@/lib/call-media", async (original) => ({
   ...(await original<object>()),
   ...media,
@@ -53,6 +63,7 @@ describe("CallBar", () => {
     useAuthStore().setUser({ id: "me" } as never);
     i18n.global.locale.value = "en";
     api.live.mockResolvedValue({ calls: [] });
+    rooms.directory.mockResolvedValue(groupDirectory("Project Team"));
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
     media.connectCallMedia.mockResolvedValue(session);
     session.setMuted.mockResolvedValue(undefined);
@@ -67,13 +78,23 @@ describe("CallBar", () => {
       ],
     });
     await router.push("/");
-    wrapper = mount(CallBar, { global: { plugins: [i18n, router] } });
+    mountWithDirectory();
   });
 
   afterEach(() => {
     wrapper.unmount();
     vi.useRealTimers();
   });
+
+  function mountWithDirectory(): void {
+    wrapper = mount(CallBar, { global: { plugins: [i18n, router, queryPlugin()] } });
+  }
+
+  /** The directory is read on mount, so a test that changes it needs a fresh one. */
+  function remount(): void {
+    wrapper.unmount();
+    mountWithDirectory();
+  }
 
   const bar = () => wrapper.find("section");
   const control = (action: string) => wrapper.find(`[data-action='${action}']`);
@@ -342,6 +363,92 @@ describe("CallBar", () => {
     expect(wrapper.get(".call-identity-muted").text()).toBe(t("calls.mutedBadge"));
   });
 
+  describe("group calls", () => {
+    const team = (rest: Parameters<typeof groupCall>[1] = {}) =>
+      groupCall(
+        [
+          ["me", "JOINED"],
+          ["bora", "JOINED"],
+          ["cem", "RINGING"],
+        ],
+        rest,
+      );
+
+    async function holdGroup(call = team()): Promise<void> {
+      api.accept.mockResolvedValueOnce({ call, connection });
+      await useCallStore().accept("g");
+      await flushPromises();
+    }
+
+    it.each(["Project Team", "Bora, Cem"])("heads the bar with %s", async (name) => {
+      rooms.directory.mockResolvedValue(groupDirectory(name));
+      remount();
+
+      await holdGroup();
+
+      expect(wrapper.get(".call-identity-name").text()).toBe(name);
+      expect(wrapper.get(".call-bar-open").attributes("aria-label")).toBe(
+        t("calls.openCall", { name }),
+      );
+      expect(bar().find(".call-group-face").exists()).toBe(true);
+      expect(bar().find(".person-avatar").exists()).toBe(false);
+    });
+
+    it("names it Group until the directory answers", async () => {
+      rooms.directory.mockReturnValue(new Promise(() => undefined));
+      remount();
+
+      await holdGroup();
+
+      expect(wrapper.get(".call-identity-name").text()).toBe(t("calls.group"));
+    });
+
+    it("names a waiting group call by the group", async () => {
+      await holdActive();
+
+      useCallStore().apply(
+        groupCall([
+          ["cem", "JOINED"],
+          ["me", "RINGING"],
+        ]),
+      );
+      await flushPromises();
+
+      expect(waitingRows()[0]!.text()).toContain(t("calls.waiting", { name: "Project Team" }));
+      expect(waitingRows()[0]!.find(".call-group-face").exists()).toBe(true);
+    });
+
+    it.each([
+      ["MISSED", "calls.nobodyAnswered"],
+      ["DECLINED", "calls.everyoneDeclined"],
+      ["CANCELLED", "calls.ended"],
+    ] as const)(
+      "tells the caller about a %s end without naming one person",
+      async (outcome, key) => {
+        await holdGroup(team({ status: "RINGING" }));
+
+        useCallStore().apply(team({ status: "ENDED", outcome }));
+        await flushPromises();
+
+        expect(bar().get(".call-bar-ended-name").text()).toBe("Project Team");
+        expect(bar().get("[role='status']").text()).toBe(t(key));
+      },
+    );
+
+    it("tells anyone but the caller only that the call ended", async () => {
+      const states: [string, "JOINED" | "RINGING"][] = [
+        ["bora", "JOINED"],
+        ["me", "JOINED"],
+      ];
+      await holdGroup(groupCall(states));
+
+      useCallStore().apply(groupCall(states, { status: "ENDED", outcome: "MISSED" }));
+      await flushPromises();
+
+      expect(bar().get("[role='status']").text()).toBe(t("calls.ended"));
+    });
+  });
+
   describe("call waiting", () => {
     async function ringDuringCall(): Promise<void> {
       await holdActive();
@@ -504,6 +611,25 @@ describe("CallBar", () => {
         );
       },
     );
+
+    it("names the sharer of a group call, not the group", async () => {
+      api.accept.mockResolvedValueOnce({
+        call: groupCall([
+          ["me", "JOINED"],
+          ["bora", "JOINED"],
+          ["cem", "JOINED"],
+        ]),
+        connection,
+      });
+      await useCallStore().accept("g");
+      await flushPromises();
+
+      await signal({ remoteScreen: { userId: "cem", stream: {} as MediaStream } });
+
+      expect(indicator().attributes("aria-label")).toBe(
+        t("calls.screen.peerSharing", { name: "Cem" }),
+      );
+    });
 
     it("goes away when the peer stops", async () => {
       await holdActive();
