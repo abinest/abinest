@@ -73,4 +73,4 @@
 
 ## 16. Pull request
 
-- [ ] 16.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #48, with the title and description in English
+- [x] 16.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #48, with the title and description in English
