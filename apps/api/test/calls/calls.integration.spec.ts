@@ -119,6 +119,25 @@ describeDb("calls PostgreSQL flows", () => {
     return room.id;
   }
 
+  async function groupRoom(activeIds: string[], formerIds: string[]): Promise<string> {
+    const departure = { leftAt: new Date(), leftSequence: 0, nameAtLeave: "group" };
+    const room = await prisma.room.create({
+      data: {
+        slug: `calls-it-${roomIds.length}-${suffix}`,
+        kind: "GROUP",
+        participants: {
+          create: [
+            ...activeIds.map((userId) => ({ userId })),
+            ...formerIds.map((userId) => ({ userId, ...departure })),
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    roomIds.push(room.id);
+    return room.id;
+  }
+
   async function storedCall(
     roomId: string,
     status: CallStatus,
@@ -226,7 +245,7 @@ describeDb("calls PostgreSQL flows", () => {
           })),
         });
         expect(shape(call)).toEqual(shape({ ...baseline, status: "RINGING" }));
-        expect(emitted).toEqual([["call.updated", [call]]]);
+        expect(emitted).toEqual([["call.updated", [call, [ada, shy]]]]);
       },
     );
 
@@ -670,7 +689,9 @@ describeDb("calls PostgreSQL flows", () => {
 
       const order = emitted.map(([name]) => name);
       expect(order).toEqual(["call.updated", "directory.changed", "message.created", "user"]);
-      expect(emitted[1]![1]).toEqual([[ada, bora], room]);
+      const [directoryUserIds, directoryRoomId] = emitted[1]![1] as [string[], string];
+      expect([...directoryUserIds].sort()).toEqual([ada, bora].sort());
+      expect(directoryRoomId).toBe(room);
       const [event] = emitted[2]![1] as [{ message: unknown }];
       expect(messageSchema.parse(event.message)).toMatchObject({
         systemEvent: "CALL",
@@ -832,6 +853,72 @@ describeDb("calls PostgreSQL flows", () => {
       const { ada, bora } = await ringing("events-only");
 
       expect(updates()[0]!.participants.map((item) => item.user.id)).toEqual([ada, bora]);
+      expect((emitted[0]![1] as [CallView, string[]])[1]).toEqual([ada, bora]);
+    });
+  });
+
+  describe("group rooms", () => {
+    async function groupCall(prefix: string) {
+      const [ada, bora, deniz, eve] = await Promise.all(
+        ["ada", "bora", "deniz", "eve"].map((name) => user(`${prefix}-${name}`)),
+      );
+      const room = await groupRoom([ada!, bora!, deniz!], [eve!]);
+      const callId = await storedCall(
+        room,
+        "RINGING",
+        { userId: ada!, state: "JOINED" },
+        { userId: bora!, state: "RINGING" },
+      );
+      return { ada: ada!, bora: bora!, deniz: deniz!, eve: eve!, room, callId };
+    }
+
+    function recipients(name: "call.updated" | "directory.changed"): string[][] {
+      const index = name === "call.updated" ? 1 : 0;
+      return emitted
+        .filter(([emittedName]) => emittedName === name)
+        .map(([, args]) => [...((args as unknown[])[index] as string[])].sort());
+    }
+
+    it("tells every active participant about a change, and no former one", async () => {
+      const { ada, bora, deniz, callId } = await groupCall("group-update");
+
+      const { call } = await calls.accept(bora, callId, {});
+
+      expect(call.roomKind).toBe("GROUP");
+      expect(recipients("call.updated")).toEqual([[ada, bora, deniz].sort()]);
+    });
+
+    it("unhides the room and announces the end for active participants only", async () => {
+      const { ada, bora, deniz, eve, room, callId } = await groupCall("group-end");
+      const hiddenAt = new Date("2026-05-01T00:00:00.000Z");
+      await prisma.roomParticipant.updateMany({
+        where: { roomId: room, userId: { in: [deniz, eve] } },
+        data: { hiddenAt },
+      });
+
+      await calls.hangUp(ada, callId);
+
+      const active = [ada, bora, deniz].sort();
+      expect(recipients("call.updated")).toEqual([active]);
+      expect(recipients("directory.changed")).toEqual([active]);
+      const rows = await prisma.roomParticipant.findMany({
+        where: { roomId: room, userId: { in: [deniz, eve] } },
+      });
+      expect(Object.fromEntries(rows.map((row) => [row.userId, row.hiddenAt]))).toEqual({
+        [deniz]: null,
+        [eve]: hiddenAt,
+      });
+      expect(await prisma.message.count({ where: { roomId: room, callId } })).toBe(1);
+    });
+
+    it("lists the live call for every active participant and no former one", async () => {
+      const { bora, deniz, eve, callId } = await groupCall("group-live");
+      const liveIds = async (userId: string) =>
+        (await calls.listLive(userId)).calls.map((call) => call.id);
+
+      expect(await liveIds(bora)).toEqual([callId]);
+      expect(await liveIds(deniz)).toEqual([callId]);
+      expect(await liveIds(eve)).toEqual([]);
     });
   });
 

@@ -1,9 +1,10 @@
-import { type CallView } from "@abinest/contracts";
+import { callRoomKindSchema, type CallView } from "@abinest/contracts";
 
 import { type Prisma } from "../generated/prisma/client";
 import { messageAuthorSelect } from "../rooms/rooms.mapper";
 
 export const callViewInclude = {
+  room: { select: { kind: true } },
   participants: { include: { user: { select: messageAuthorSelect } } },
 } satisfies Prisma.CallInclude;
 
@@ -23,6 +24,7 @@ export function toCallView(row: CallViewRow): CallView {
   return {
     id: row.id,
     roomId: row.roomId,
+    roomKind: callRoomKindSchema.parse(row.room.kind),
     status: row.status,
     outcome: row.outcome,
     callerId: row.callerId,
@@ -30,6 +32,7 @@ export function toCallView(row: CallViewRow): CallView {
     answeredAt: iso(row.answeredAt),
     endedAt: iso(row.endedAt),
     createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
     // Fields are listed one by one so a wider user query can never leak presence into a view.
     participants: participants.map(({ user, state, joinedAt, leftAt }) => ({
       user: {

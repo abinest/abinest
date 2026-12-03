@@ -33,11 +33,14 @@ import {
 
 export const CALL_RING_TIMEOUT_MS = 30_000;
 
-interface CallRef {
-  id: string;
-  roomId: string;
-  callerId: string;
-}
+const callRefSelect = {
+  id: true,
+  roomId: true,
+  callerId: true,
+  room: { select: { kind: true } },
+} satisfies Prisma.CallSelect;
+
+type CallRef = Prisma.CallGetPayload<{ select: typeof callRefSelect }>;
 
 interface EndedCall {
   row: CallViewRow;
@@ -45,6 +48,13 @@ interface EndedCall {
 }
 
 type RingStartedListener = (callId: string, ringExpiresAt: Date) => void;
+
+function callRecipients(view: CallView, activeUserIds: string[], removedUserId?: string): string[] {
+  if (view.roomKind === "PRIVATE") {
+    return view.participants.map((item) => item.user.id);
+  }
+  return removedUserId ? [...activeUserIds, removedUserId] : activeUserIds;
+}
 
 @Injectable()
 export class CallsService {
@@ -74,7 +84,10 @@ export class CallsService {
     const rows = await this.prisma.call.findMany({
       where: {
         status: { in: ["RINGING", "ACTIVE"] },
-        participants: { some: { userId, state: { in: ["RINGING", "JOINED"] } } },
+        OR: [
+          { participants: { some: { userId, state: { in: ["RINGING", "JOINED"] } } } },
+          { room: { kind: "GROUP", participants: { some: { userId, leftAt: null } } } },
+        ],
       },
       include: callViewInclude,
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -105,7 +118,7 @@ export class CallsService {
       listener(row.id, row.ringExpiresAt);
     }
     const view = toCallView(row);
-    this.realtime.emitCallUpdated(view);
+    await this.publishUpdated(view);
     return {
       call: view,
       connection: await this.liveKit.createConnection(row.id, userId),
@@ -136,7 +149,7 @@ export class CallsService {
 
       const current = await tx.callParticipant.findUnique({
         where: { liveUserId: userId },
-        select: { call: { select: { id: true, roomId: true, callerId: true } } },
+        select: { call: { select: callRefSelect } },
       });
       if (current && !input.endActive) {
         throw this.busy();
@@ -156,7 +169,7 @@ export class CallsService {
 
     await this.publishEnded(ended);
     const view = toCallView(row);
-    this.realtime.emitCallUpdated(view);
+    await this.publishUpdated(view);
     return {
       call: view,
       connection: await this.liveKit.createConnection(row.id, userId),
@@ -199,7 +212,7 @@ export class CallsService {
   async timeout(callId: string): Promise<void> {
     const call = await this.prisma.call.findUnique({
       where: { id: callId },
-      select: { id: true, roomId: true, callerId: true, ringExpiresAt: true },
+      select: { ...callRefSelect, ringExpiresAt: true },
     });
     if (!call || call.ringExpiresAt.getTime() > Date.now()) {
       return;
@@ -214,7 +227,7 @@ export class CallsService {
   async mediaRoomGone(callId: string): Promise<void> {
     const call = await this.prisma.call.findUnique({
       where: { id: callId },
-      select: { id: true, roomId: true, callerId: true },
+      select: callRefSelect,
     });
     if (!call) {
       return;
@@ -240,7 +253,7 @@ export class CallsService {
   private async mediaLeft(callId: string, userId: string): Promise<void> {
     const participant = await this.prisma.callParticipant.findUnique({
       where: { callId_userId: { callId, userId } },
-      select: { state: true, call: { select: { id: true, roomId: true, callerId: true } } },
+      select: { state: true, call: { select: callRefSelect } },
     });
     if (participant?.state === "JOINED") {
       await this.hangUpCall(participant.call);
@@ -250,7 +263,7 @@ export class CallsService {
   private async mediaRoomFinished(callId: string): Promise<void> {
     const call = await this.prisma.call.findUnique({
       where: { id: callId },
-      select: { id: true, roomId: true, callerId: true },
+      select: callRefSelect,
     });
     if (call) {
       await this.hangUpCall(call);
@@ -311,7 +324,7 @@ export class CallsService {
       where: { callId_userId: { callId, userId } },
       select: {
         state: true,
-        call: { select: { id: true, roomId: true, callerId: true, status: true } },
+        call: { select: { ...callRefSelect, status: true } },
       },
     });
     if (!participant) {
@@ -369,13 +382,13 @@ export class CallsService {
     // The call row is already ENDED here, so the message carries its final summary.
     const message = await writeSystemMessage(tx, {
       roomId: call.roomId,
-      roomKind: "PRIVATE",
+      roomKind: call.room.kind,
       authorId: call.callerId,
       event: "CALL",
       callId: call.id,
     });
     await tx.roomParticipant.updateMany({
-      where: { roomId: call.roomId, hiddenAt: { not: null } },
+      where: { roomId: call.roomId, leftAt: null, hiddenAt: { not: null } },
       data: { hiddenAt: null },
     });
     return { row: await this.readCall(tx, call.id), message };
@@ -389,16 +402,33 @@ export class CallsService {
     }
     const { row, message } = ended;
     try {
-      this.realtime.emitCallUpdated(toCallView(row));
-      this.realtime.emitDirectoryChanged(
-        row.participants.map((item) => item.userId),
-        row.roomId,
-      );
+      const view = toCallView(row);
+      const activeUserIds = await this.activeRoomUserIds(row.roomId);
+      this.realtime.emitCallUpdated(view, callRecipients(view, activeUserIds));
+      this.realtime.emitDirectoryChanged(activeUserIds, row.roomId);
       await publishSystemMessage(this.prisma, this.realtime, message);
     } catch (error) {
       this.logger.error({ error, callId: row.id }, "Publishing an ended call failed");
     }
     await this.notifyMissed(row);
+  }
+
+  private async publishUpdated(view: CallView): Promise<void> {
+    try {
+      const activeUserIds =
+        view.roomKind === "GROUP" ? await this.activeRoomUserIds(view.roomId) : [];
+      this.realtime.emitCallUpdated(view, callRecipients(view, activeUserIds));
+    } catch (error) {
+      this.logger.error({ error, callId: view.id }, "Publishing a call update failed");
+    }
+  }
+
+  private async activeRoomUserIds(roomId: string): Promise<string[]> {
+    const rows = await this.prisma.roomParticipant.findMany({
+      where: { roomId, leftAt: null },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
   }
 
   private async notifyMissed(row: CallViewRow): Promise<void> {

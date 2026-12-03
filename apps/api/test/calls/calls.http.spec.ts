@@ -97,7 +97,7 @@ describe("calls HTTP", () => {
     expect(prisma.call.findMany).toHaveBeenCalledTimes(1);
   });
 
-  it("asks only for the caller's own live participations", async () => {
+  it("asks for the caller's live participations and their groups' live calls", async () => {
     const response = await get("calls/live").expect(200);
 
     expect(response.body).toEqual({ calls: [] });
@@ -105,7 +105,10 @@ describe("calls HTTP", () => {
       expect.objectContaining({
         where: {
           status: { in: ["RINGING", "ACTIVE"] },
-          participants: { some: { userId: "u1", state: { in: ["RINGING", "JOINED"] } } },
+          OR: [
+            { participants: { some: { userId: "u1", state: { in: ["RINGING", "JOINED"] } } } },
+            { room: { kind: "GROUP", participants: { some: { userId: "u1", leftAt: null } } } },
+          ],
         },
       }),
     );

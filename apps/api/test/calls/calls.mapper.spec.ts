@@ -37,7 +37,8 @@ const row: CallViewRow = {
   answeredAt: null,
   endedAt: null,
   createdAt: at,
-  updatedAt: at,
+  updatedAt: new Date("2026-05-01T00:00:05.000Z"),
+  room: { kind: "PRIVATE" },
   participants: [participant("ada", "RINGING"), participant("zed", "JOINED")],
 };
 
@@ -49,13 +50,19 @@ describe("toCallView", () => {
     expect(view).toMatchObject({
       id: "c1",
       roomId: "r1",
+      roomKind: "PRIVATE",
       status: "RINGING",
       outcome: null,
       callerId: "zed",
       ringExpiresAt: "2026-05-01T00:00:30.000Z",
       answeredAt: null,
       createdAt: at.toISOString(),
+      updatedAt: "2026-05-01T00:00:05.000Z",
     });
+  });
+
+  it("reports a group room's kind", () => {
+    expect(toCallView({ ...row, room: { kind: "GROUP" } }).roomKind).toBe("GROUP");
   });
 
   it("lists the caller first", () => {
