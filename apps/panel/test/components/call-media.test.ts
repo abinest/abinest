@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { type CallAudioSettings } from "@/lib/call-devices";
 import {
   AudioDeviceError,
   CameraError,
@@ -87,6 +88,46 @@ vi.mock("livekit-client", () => ({
       ScreenShareAudio: "screen_share_audio",
     },
   },
+}));
+
+const noise = vi.hoisted(() => {
+  interface Gate {
+    on: boolean;
+    level: number;
+  }
+  const processors: {
+    gate: Gate;
+    onFailure: () => void;
+    configure: ReturnType<typeof vi.fn>;
+    readLevel: ReturnType<typeof vi.fn>;
+    destroy: ReturnType<typeof vi.fn>;
+  }[] = [];
+  const createNoiseProcessor = vi.fn(async (gate: Gate, onFailure: () => void) => {
+    const processor = {
+      gate,
+      onFailure,
+      configure: vi.fn(),
+      readLevel: vi.fn(() => 42),
+      destroy: vi.fn(async () => undefined),
+    };
+    processors.push(processor);
+    return processor;
+  });
+  return {
+    processors,
+    createNoiseProcessor,
+    loadNoiseAssets: vi.fn(async () => new ArrayBuffer(8)),
+    gateConfigOf: (settings: { noiseGate: boolean; gateMode: string; gateLevel?: number }) => ({
+      on: settings.noiseGate,
+      level: settings.gateMode === "manual" ? (settings.gateLevel ?? 50) : 50,
+    }),
+  };
+});
+
+vi.mock("@/lib/call-noise", () => ({
+  createNoiseProcessor: noise.createNoiseProcessor,
+  loadNoiseAssets: noise.loadNoiseAssets,
+  gateConfigOf: noise.gateConfigOf,
 }));
 
 const connection = { token: "jwt" };
@@ -1137,8 +1178,237 @@ describe("call media", () => {
     });
   });
 
+  describe("noise processing", () => {
+    const suppressed = { noiseSuppression: true, noiseGate: false, gateMode: "auto" } as const;
+    const steps: string[] = [];
+    const track = {
+      restartTrack: vi.fn(),
+      setProcessor: vi.fn(),
+      stopProcessor: vi.fn(),
+      getDeviceId: vi.fn(),
+    };
+    const processedMicrophone = { track: track as unknown as CallMicrophone["track"], release };
+    const busy = new DOMException("busy", "NotReadableError");
+
+    function connect(settings: Partial<CallAudioSettings> = {}) {
+      return connectCallMedia(connection, processedMicrophone, onDropped, onSignals, undefined, {
+        ...suppressed,
+        ...settings,
+      });
+    }
+
+    function filtersOf(options: { noiseSuppression: boolean }) {
+      return options.noiseSuppression ? "browser" : "panel";
+    }
+
+    function processor() {
+      return noise.processors.at(-1)!;
+    }
+
+    beforeEach(() => {
+      steps.length = 0;
+      noise.processors.length = 0;
+      noise.loadNoiseAssets.mockReset().mockResolvedValue(new ArrayBuffer(8));
+      track.restartTrack.mockReset().mockImplementation(async (options) => {
+        steps.push(`capture:${filtersOf(options)}`);
+      });
+      track.setProcessor.mockReset().mockImplementation(async () => {
+        steps.push("attach");
+      });
+      track.stopProcessor.mockReset().mockImplementation(async () => {
+        steps.push("detach");
+      });
+      track.getDeviceId.mockReset().mockResolvedValue("built-in");
+      livekit.publication.mute.mockResolvedValue(undefined);
+    });
+
+    it("attaches the processor after publishing, with the stored gate", async () => {
+      await connect({ noiseGate: true, gateMode: "manual", gateLevel: 70 });
+
+      expect(track.setProcessor).toHaveBeenCalledWith(processor());
+      expect(livekit.room.localParticipant.publishTrack.mock.invocationCallOrder[0]).toBeLessThan(
+        track.setProcessor.mock.invocationCallOrder[0]!,
+      );
+      expect(processor().gate).toEqual({ on: true, level: 70 });
+      expect(lastSignals().processing).toBe("active");
+    });
+
+    it("loads the model while connecting", async () => {
+      await connect();
+
+      expect(noise.loadNoiseAssets.mock.invocationCallOrder[0]).toBeLessThan(
+        livekit.room.connect.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it("loads nothing while noise suppression is off", async () => {
+      await connect({ noiseSuppression: false });
+
+      expect(noise.loadNoiseAssets).not.toHaveBeenCalled();
+      expect(track.setProcessor).not.toHaveBeenCalled();
+      expect(lastSignals().processing).toBe("off");
+    });
+
+    it("falls back to the browser filters when the processor does not start", async () => {
+      track.setProcessor.mockRejectedValueOnce(new Error("no worklet"));
+
+      await connect();
+
+      expect(steps).toEqual(["capture:browser"]);
+      expect(processor().destroy).toHaveBeenCalled();
+      expect(lastSignals().processing).toBe("unavailable");
+    });
+
+    it("falls back when the model does not load", async () => {
+      noise.loadNoiseAssets.mockRejectedValue(new Error("offline"));
+
+      await connect();
+
+      expect(noise.createNoiseProcessor).not.toHaveBeenCalled();
+      expect(steps).toEqual(["capture:browser"]);
+      expect(lastSignals().processing).toBe("unavailable");
+    });
+
+    it("turns noise suppression off on the device in use", async () => {
+      const session = await connect();
+      livekit.room.getActiveDevice.mockReturnValue("headset");
+
+      await session.setAudioProcessing({ ...suppressed, noiseSuppression: false });
+
+      expect(steps).toEqual(["attach", "detach", "capture:browser"]);
+      expect(track.restartTrack).toHaveBeenCalledWith(
+        expect.objectContaining({ deviceId: "headset" }),
+      );
+      expect(lastSignals().processing).toBe("off");
+    });
+
+    it("turns noise suppression on, keeping the device of the system default", async () => {
+      const session = await connect({ noiseSuppression: false });
+
+      await session.setAudioProcessing(suppressed);
+
+      expect(steps).toEqual(["capture:panel", "attach"]);
+      expect(track.restartTrack).toHaveBeenCalledWith(
+        expect.objectContaining({ deviceId: "built-in" }),
+      );
+      expect(lastSignals().processing).toBe("active");
+    });
+
+    it("changes the gate without capturing again", async () => {
+      const session = await connect();
+
+      await session.setAudioProcessing({
+        ...suppressed,
+        noiseGate: true,
+        gateMode: "manual",
+        gateLevel: 30,
+      });
+
+      expect(processor().configure).toHaveBeenCalledWith({ on: true, level: 30 });
+      expect(track.restartTrack).not.toHaveBeenCalled();
+    });
+
+    it("keeps suppression on when the microphone does not reopen without it", async () => {
+      const session = await connect();
+      track.restartTrack.mockImplementationOnce(async () => {
+        steps.push("capture:fails");
+        throw busy;
+      });
+
+      await expect(
+        session.setAudioProcessing({ ...suppressed, noiseSuppression: false }),
+      ).rejects.toMatchObject({ name: "AudioDeviceError", kind: "audioinput" });
+
+      expect(steps).toEqual(["attach", "detach", "capture:fails", "capture:panel", "attach"]);
+      expect(lastSignals().processing).toBe("active");
+    });
+
+    it("mutes when no capture opens", async () => {
+      const session = await connect({ noiseSuppression: false });
+      track.restartTrack.mockRejectedValue(busy);
+
+      await expect(session.setAudioProcessing(suppressed)).rejects.toBeInstanceOf(AudioDeviceError);
+
+      expect(livekit.publication.mute).toHaveBeenCalled();
+      expect(track.setProcessor).not.toHaveBeenCalled();
+    });
+
+    it("falls back when the processing stops working during the call", async () => {
+      await connect();
+
+      processor().onFailure();
+
+      await vi.waitFor(() => expect(lastSignals().processing).toBe("unavailable"));
+      expect(steps).toEqual(["attach", "detach", "capture:browser"]);
+    });
+
+    it("ignores changes once the processing is unavailable", async () => {
+      track.setProcessor.mockRejectedValueOnce(new Error("no worklet"));
+      const session = await connect();
+      track.restartTrack.mockClear();
+
+      await session.setAudioProcessing({ ...suppressed, noiseSuppression: false });
+      await session.setAudioProcessing({ ...suppressed, noiseGate: true });
+
+      expect(track.restartTrack).not.toHaveBeenCalled();
+      expect(lastSignals().processing).toBe("unavailable");
+    });
+
+    it("reads the input level only while processing", async () => {
+      const session = await connect();
+
+      expect(session.readInputLevel()).toBe(42);
+
+      await session.setAudioProcessing({ ...suppressed, noiseSuppression: false });
+
+      expect(session.readInputLevel()).toBeNull();
+    });
+
+    it("switches the microphone only after a processing change settles", async () => {
+      const session = await connect({ noiseSuppression: false });
+      let captured: () => void = () => undefined;
+      track.restartTrack.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          captured = resolve;
+        }),
+      );
+
+      const changing = session.setAudioProcessing(suppressed);
+      const switching = session.switchDevice("audioinput", "headset");
+      await vi.waitFor(() => expect(track.restartTrack).toHaveBeenCalled());
+      expect(livekit.room.switchActiveDevice).not.toHaveBeenCalled();
+
+      captured();
+      await Promise.all([changing, switching]);
+
+      expect(track.setProcessor.mock.invocationCallOrder[0]).toBeLessThan(
+        livekit.room.switchActiveDevice.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it("releases a microphone reopened by a change that outlives the call", async () => {
+      const session = await connect({ noiseSuppression: false });
+      let captured: () => void = () => undefined;
+      track.restartTrack.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          captured = resolve;
+        }),
+      );
+      const changing = session.setAudioProcessing(suppressed);
+      await vi.waitFor(() => expect(track.restartTrack).toHaveBeenCalled());
+      await session.disconnect();
+      release.mockClear();
+
+      captured();
+      await changing;
+
+      expect(release).toHaveBeenCalled();
+      expect(track.setProcessor).not.toHaveBeenCalled();
+    });
+  });
+
   describe("microphone capture", () => {
-    const processing = {
+    const browserFilters = {
       echoCancellation: true,
       noiseSuppression: true,
       voiceIsolation: true,
@@ -1151,23 +1421,35 @@ describe("call media", () => {
     });
 
     it("captures a LiveKit-managed track without a device id", async () => {
-      const captured = await requestMicrophone();
+      const captured = await requestMicrophone(undefined, false);
 
-      expect(livekit.createLocalAudioTrack).toHaveBeenCalledWith(processing);
+      expect(livekit.createLocalAudioTrack).toHaveBeenCalledWith(browserFilters);
       expect(captured.track).toBe(track);
     });
 
     it("captures from the stored device", async () => {
-      await requestMicrophone("headset");
+      await requestMicrophone("headset", false);
 
       expect(livekit.createLocalAudioTrack).toHaveBeenCalledWith({
-        ...processing,
+        ...browserFilters,
+        deviceId: "headset",
+      });
+    });
+
+    it("leaves denoising to the panel while noise suppression is on", async () => {
+      await requestMicrophone("headset", true);
+
+      expect(livekit.createLocalAudioTrack).toHaveBeenCalledWith({
+        echoCancellation: true,
+        autoGainControl: true,
+        noiseSuppression: false,
+        voiceIsolation: false,
         deviceId: "headset",
       });
     });
 
     it("stops the track on release", async () => {
-      const captured = await requestMicrophone();
+      const captured = await requestMicrophone(undefined, false);
 
       captured.release();
 
@@ -1179,7 +1461,9 @@ describe("call media", () => {
         new DOMException("denied", "NotAllowedError"),
       );
 
-      await expect(requestMicrophone()).rejects.toBeInstanceOf(MicrophoneUnavailableError);
+      await expect(requestMicrophone(undefined, false)).rejects.toBeInstanceOf(
+        MicrophoneUnavailableError,
+      );
     });
   });
 });

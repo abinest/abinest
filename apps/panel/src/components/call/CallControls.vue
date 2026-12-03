@@ -12,6 +12,7 @@ import { NButton, NFlex, NIcon, useMessage } from "naive-ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import CallAudioSettings from "@/components/call/CallAudioSettings.vue";
 import CallDeviceMenu from "@/components/call/CallDeviceMenu.vue";
 import { useCallError } from "@/composables/useCallError";
 import { supportsScreenShare } from "@/lib/call-media";
@@ -105,6 +106,7 @@ async function toggleShare(): Promise<void> {
       </template>
     </NButton>
     <CallDeviceMenu v-if="dock" />
+    <CallAudioSettings v-if="dock" />
     <NButton
       v-if="dock ? calls.phase === 'in-call' : calls.cameraOn"
       data-action="camera"
@@ -174,7 +176,13 @@ async function toggleShare(): Promise<void> {
   flex: 1 1 0;
 }
 
-.call-controls--dock .call-control {
+/* The audio settings panel is positioned against the whole bar. */
+.call-controls--dock {
+  position: relative;
+}
+
+/* Deep: the audio settings trigger sits inside its component's wrapper. */
+.call-controls--dock :deep(.call-control) {
   width: 52px;
   height: 52px;
 }

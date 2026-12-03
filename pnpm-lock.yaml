@@ -288,6 +288,9 @@ importers:
       '@lucide/vue':
         specifier: ^1.27.0
         version: 1.52.0(vue@3.5.43(typescript@5.9.3))
+      '@sapphi-red/web-noise-suppressor':
+        specifier: ^0.4.2
+        version: 0.4.2
       '@tanstack/vue-query':
         specifier: ^5.106.1
         version: 5.106.1(vue@3.5.43(typescript@5.9.3))
@@ -2356,6 +2359,9 @@ packages:
 
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
+
+  '@sapphi-red/web-noise-suppressor@0.4.2':
+    resolution: {integrity: sha512-1JXsxjW3nJpLo4Kndk2IupmSlEFNOC2qvUPKt/U4F65UFoERoBAMJF3RKinmTC2jyCfeHQWkVBO3VZDTfPWDPg==}
 
   '@sinclair/typebox@0.34.52':
     resolution: {integrity: sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw==}
@@ -9614,6 +9620,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.0.1': {}
+
+  '@sapphi-red/web-noise-suppressor@0.4.2': {}
 
   '@sinclair/typebox@0.34.52': {}
 

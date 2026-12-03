@@ -71,6 +71,8 @@ describe("call store", () => {
     | "startScreenShare"
     | "stopScreenShare"
     | "setCamera"
+    | "setAudioProcessing"
+    | "readInputLevel"
     | "disconnect",
     ReturnType<typeof vi.fn>
   >;
@@ -87,6 +89,8 @@ describe("call store", () => {
       startScreenShare: vi.fn().mockResolvedValue(undefined),
       stopScreenShare: vi.fn().mockResolvedValue(undefined),
       setCamera: vi.fn().mockResolvedValue(undefined),
+      setAudioProcessing: vi.fn().mockResolvedValue(undefined),
+      readInputLevel: vi.fn().mockReturnValue(null),
       disconnect: vi.fn().mockResolvedValue(undefined),
     };
     media.requestMicrophone.mockResolvedValue(microphone);
@@ -402,8 +406,9 @@ describe("call store", () => {
         expect.any(Function),
         expect.any(Function),
         undefined,
+        { noiseSuppression: true, noiseGate: false, gateMode: "auto" },
       );
-      expect(media.requestMicrophone).toHaveBeenCalledWith(undefined);
+      expect(media.requestMicrophone).toHaveBeenCalledWith(undefined, true);
       expect(store.localCallId).toBe("c1");
     });
 
@@ -604,7 +609,7 @@ describe("call store", () => {
 
       await holding(active("c1"));
 
-      expect(media.requestMicrophone).toHaveBeenCalledWith("headset");
+      expect(media.requestMicrophone).toHaveBeenCalledWith("headset", true);
       expect(media.connectCallMedia.mock.lastCall![4]).toBe("speakers");
     });
 
@@ -735,6 +740,133 @@ describe("call store", () => {
       expect(store.liveCalls).toEqual([]);
       expect(store.phase).toBe("idle");
       expect(session.disconnect).toHaveBeenCalled();
+    });
+  });
+
+  describe("audio settings", () => {
+    const KEY = "abinest.call.audioProcessing";
+    const defaults = { noiseSuppression: true, noiseGate: false, gateMode: "auto" } as const;
+
+    function stored() {
+      const value = localStorage.getItem(KEY);
+      return value === null ? null : (JSON.parse(value) as unknown);
+    }
+
+    it("starts the call with the stored settings", async () => {
+      const settings = {
+        noiseSuppression: false,
+        noiseGate: true,
+        gateMode: "manual",
+        gateLevel: 64,
+      } as const;
+      localStorage.setItem(KEY, JSON.stringify(settings));
+
+      await holding(active("c1"));
+
+      expect(media.requestMicrophone).toHaveBeenCalledWith(undefined, false);
+      expect(media.connectCallMedia.mock.lastCall![5]).toEqual(settings);
+    });
+
+    it("applies a change to the held call and stores it", async () => {
+      const store = await holding(active("c1"));
+
+      await store.updateAudioSettings({ noiseGate: true });
+
+      expect(session.setAudioProcessing).toHaveBeenCalledWith({ ...defaults, noiseGate: true });
+      expect(store.audioSettings).toEqual({ ...defaults, noiseGate: true });
+      expect(stored()).toEqual({ ...defaults, noiseGate: true });
+    });
+
+    it("uses a stored change for the next call", async () => {
+      const store = await holding(active("c1"));
+      await store.updateAudioSettings({ gateMode: "manual", gateLevel: 20 });
+      store.apply(endedCall("c1"));
+
+      await holding(active("c2"));
+
+      expect(media.connectCallMedia.mock.lastCall![5]).toEqual({
+        ...defaults,
+        gateMode: "manual",
+        gateLevel: 20,
+      });
+    });
+
+    it("restores the setting and stores nothing when the change fails", async () => {
+      const store = await holding(active("c1"));
+      session.setAudioProcessing.mockRejectedValue(new Error("busy"));
+
+      await expect(store.updateAudioSettings({ noiseSuppression: false })).rejects.toThrow("busy");
+
+      expect(store.audioSettings).toEqual(defaults);
+      expect(stored()).toBeNull();
+    });
+
+    it("leaves mute as it was", async () => {
+      const store = await holding(active("c1"));
+      await store.toggleMute();
+
+      await store.updateAudioSettings({ noiseSuppression: false });
+
+      expect(store.muted).toBe(true);
+      expect(session.setMuted).toHaveBeenCalledTimes(1);
+    });
+
+    it("is busy until the change settles", async () => {
+      const store = await holding(active("c1"));
+      let applied: () => void = () => undefined;
+      session.setAudioProcessing.mockReturnValue(
+        new Promise<void>((resolve) => {
+          applied = resolve;
+        }),
+      );
+
+      const changing = store.updateAudioSettings({ noiseGate: true });
+      expect(store.audioSettingsChanging).toBe(true);
+
+      applied();
+      await changing;
+      expect(store.audioSettingsChanging).toBe(false);
+    });
+
+    it("ignores a change once processing is unavailable in the call", async () => {
+      const store = await holding(active("c1"));
+      signalsListener(0)({ ...IDLE_CALL_SIGNALS, processing: "unavailable" });
+
+      await store.updateAudioSettings({ noiseSuppression: false });
+
+      expect(store.processing).toBe("unavailable");
+      expect(session.setAudioProcessing).not.toHaveBeenCalled();
+      expect(store.audioSettings).toEqual(defaults);
+      expect(stored()).toBeNull();
+    });
+
+    it("applies a change made while the call was connecting", async () => {
+      const store = useCallStore();
+      let connected: (value: typeof session) => void = () => undefined;
+      media.connectCallMedia.mockReturnValue(
+        new Promise((resolve) => {
+          connected = resolve;
+        }),
+      );
+      api.accept.mockResolvedValueOnce({ call: active("c1"), connection });
+      const accepting = store.accept("c1");
+      await vi.waitFor(() => expect(media.connectCallMedia).toHaveBeenCalled());
+
+      await store.updateAudioSettings({ noiseGate: true });
+      connected(session);
+      await accepting;
+
+      expect(session.setAudioProcessing).toHaveBeenCalledWith({ ...defaults, noiseGate: true });
+    });
+
+    it("reads the input level of the held call only", async () => {
+      const store = useCallStore();
+      expect(store.readInputLevel()).toBeNull();
+
+      await holding(active("c1"));
+      session.readInputLevel.mockReturnValue(30);
+
+      expect(store.readInputLevel()).toBe(30);
     });
   });
 

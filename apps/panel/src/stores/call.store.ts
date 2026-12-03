@@ -9,7 +9,14 @@ import { defineStore } from "pinia";
 import { computed, ref, shallowReactive, shallowRef, watch } from "vue";
 
 import { callsApi } from "@/api/calls.api";
-import { clearCallDevice, readCallDevice, writeCallDevice } from "@/lib/call-devices";
+import {
+  type CallAudioSettings,
+  clearCallDevice,
+  readCallAudioSettings,
+  readCallDevice,
+  writeCallAudioSettings,
+  writeCallDevice,
+} from "@/lib/call-devices";
 import {
   type CallDeviceKind,
   type CallMediaSession,
@@ -50,6 +57,9 @@ export const useCallStore = defineStore("call", () => {
   const remoteScreen = computed(() => signals.value.remoteScreen);
   const cameraOn = computed(() => signals.value.localCamera);
   const cameras = computed(() => signals.value.cameras);
+  const processing = computed(() => signals.value.processing);
+  const audioSettings = shallowRef<CallAudioSettings>(readCallAudioSettings());
+  const audioSettingsChanging = ref(false);
   /** True from the microphone request until the audio is connected, or the attempt fails. */
   const joining = ref(false);
   const endingCallId = ref<string | null>(null);
@@ -237,7 +247,11 @@ export const useCallStore = defineStore("call", () => {
 
   async function connectTo(request: () => Promise<StartCallResponse>): Promise<void> {
     // Asked first: a denied microphone must leave the call untouched on the server.
-    const microphone = await requestMicrophone(readCallDevice("audioinput"));
+    const startedWith = audioSettings.value;
+    const microphone = await requestMicrophone(
+      readCallDevice("audioinput"),
+      startedWith.noiseSuppression,
+    );
     let response: StartCallResponse;
     try {
       response = await request();
@@ -279,6 +293,7 @@ export const useCallStore = defineStore("call", () => {
           signals.value = next;
         },
         readCallDevice("audiooutput"),
+        startedWith,
       );
     } catch (error) {
       // Without audio the call is useless to both sides, so it is ended rather than left open.
@@ -292,6 +307,10 @@ export const useCallStore = defineStore("call", () => {
     session = connected;
     if (muted.value) {
       await connected.setMuted(true);
+    }
+    // A choice made while connecting was only stored, so the media still runs the old one.
+    if (audioSettings.value !== startedWith) {
+      await connected.setAudioProcessing(audioSettings.value).catch(() => undefined);
     }
   }
 
@@ -325,6 +344,33 @@ export const useCallStore = defineStore("call", () => {
     } else {
       writeCallDevice(kind, deviceId);
     }
+  }
+
+  /** Applies to the held call, if any, and stores the choice once it took effect. */
+  async function updateAudioSettings(patch: Partial<CallAudioSettings>): Promise<void> {
+    const held = session;
+    if (held && processing.value === "unavailable") {
+      return;
+    }
+    const previous = audioSettings.value;
+    const next = { ...previous, ...patch };
+    audioSettings.value = next;
+    audioSettingsChanging.value = true;
+    try {
+      await held?.setAudioProcessing(next);
+      writeCallAudioSettings(next);
+    } catch (error) {
+      if (audioSettings.value === next) {
+        audioSettings.value = previous;
+      }
+      throw error;
+    } finally {
+      audioSettingsChanging.value = false;
+    }
+  }
+
+  function readInputLevel(): number | null {
+    return session?.readInputLevel() ?? null;
   }
 
   /** Nothing may be awaited before the session call: Safari requires it within the user action. */
@@ -393,6 +439,9 @@ export const useCallStore = defineStore("call", () => {
     cameraOn,
     cameras,
     cameraChanging,
+    processing,
+    audioSettings,
+    audioSettingsChanging,
     joining,
     lastEnded,
     endedCalls,
@@ -415,6 +464,8 @@ export const useCallStore = defineStore("call", () => {
     hangUp,
     toggleMute,
     selectDevice,
+    updateAudioSettings,
+    readInputLevel,
     startScreenShare,
     stopScreenShare,
     setCamera,
