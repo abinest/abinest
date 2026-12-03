@@ -7,6 +7,7 @@ import { useRouter } from "vue-router";
 import CallControls from "@/components/call/CallControls.vue";
 import CallIdentity from "@/components/call/CallIdentity.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
+import { useCallShareMarks } from "@/composables/useCallShareMarks";
 import { useCallViewRoute } from "@/composables/useCallViewRoute";
 import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
@@ -26,6 +27,8 @@ const visible = computed(() => calls.current !== null && calls.current.id !== sh
 const status = computed(() =>
   calls.phase === "outgoing" ? t("calls.calling") : (elapsed.value ?? ""),
 );
+
+const { peerSharing, peerSharingId, ownSharingId, describedBy } = useCallShareMarks();
 
 function openCall(): void {
   const callId = calls.current?.id;
@@ -47,6 +50,7 @@ function openCall(): void {
         text
         :aria-label="t('calls.openCall', { name: personLabel(peer) })"
         :title="t('calls.openCall', { name: personLabel(peer) })"
+        :aria-describedby="describedBy"
         @click="openCall"
       >
         <CallIdentity
@@ -56,6 +60,10 @@ function openCall(): void {
           :ringing="calls.phase === 'outgoing'"
           :live="calls.phase === 'in-call'"
           :muted="calls.muted"
+          :sharing="peerSharing"
+          :sharing-id="peerSharingId"
+          :own-sharing="calls.sharing"
+          :own-sharing-id="ownSharingId"
         />
       </NButton>
       <CallControls class="directory-call-controls" block />

@@ -7,6 +7,7 @@ import { useRouter } from "vue-router";
 
 import CallControls from "@/components/call/CallControls.vue";
 import CallQuality from "@/components/call/CallQuality.vue";
+import CallScreenStage from "@/components/call/CallScreenStage.vue";
 import CallTile from "@/components/call/CallTile.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
@@ -43,6 +44,8 @@ const peer = computed(() => (call.value ? calls.otherParticipantOf(call.value)?.
 const held = computed(() => state.value?.kind === "outgoing" || state.value?.kind === "live");
 const ended = computed(() => state.value?.kind === "ended");
 const reconnecting = computed(() => held.value && calls.signals.reconnecting);
+const screen = computed(() => (held.value ? calls.remoteScreen : null));
+const sharing = computed(() => held.value && calls.sharing);
 
 const tiles = computed(() => {
   const view = call.value;
@@ -91,6 +94,9 @@ const announcement = computed(() => {
     case "live":
       if (reconnecting.value) {
         return t("calls.reconnecting");
+      }
+      if (sharing.value) {
+        return t("calls.screen.sharing");
       }
       return state.value.kind === "live" ? t("calls.live") : t("calls.calling");
     case "ended":
@@ -180,9 +186,25 @@ function openChat(): void {
             <NText v-if="duration" class="call-view-duration" depth="3">{{ duration }}</NText>
           </span>
         </div>
-        <div v-else class="call-view-tiles">
-          <CallTile v-for="tile in tiles" :key="tile.participant.user.id" v-bind="tile" />
-        </div>
+        <template v-else>
+          <template v-if="screen">
+            <CallScreenStage :stream="screen.stream" :sharer="personLabel(peer)" />
+            <div class="call-view-strip">
+              <CallTile
+                v-for="tile in tiles"
+                :key="tile.participant.user.id"
+                v-bind="tile"
+                compact
+              />
+            </div>
+          </template>
+          <div v-else class="call-view-tiles">
+            <CallTile v-for="tile in tiles" :key="tile.participant.user.id" v-bind="tile" />
+          </div>
+          <NText v-if="sharing" class="call-view-sharing" depth="2">
+            {{ t("calls.screen.sharing") }}
+          </NText>
+        </template>
       </div>
 
       <footer class="call-view-bar">
@@ -263,6 +285,8 @@ function openChat(): void {
 .call-view-stage {
   display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
   min-height: 0;
   padding-block: 16px;
   overflow-y: auto;
@@ -281,6 +305,19 @@ function openChat(): void {
     flex-direction: column;
     gap: 8px;
   }
+}
+
+.call-view-strip {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.call-view-sharing {
+  flex: 0 0 auto;
+  text-align: center;
 }
 
 /* Auto margins centre without clipping the top when the stage is too short and scrolls. */

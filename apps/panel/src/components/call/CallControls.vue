@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { MicIcon, MicOffIcon, PhoneOffIcon } from "@lucide/vue";
+import {
+  MicIcon,
+  MicOffIcon,
+  PhoneOffIcon,
+  ScreenShareIcon,
+  ScreenShareOffIcon,
+} from "@lucide/vue";
 import { NButton, NFlex, NIcon, useMessage } from "naive-ui";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import CallDeviceMenu from "@/components/call/CallDeviceMenu.vue";
 import { useCallError } from "@/composables/useCallError";
+import { supportsScreenShare } from "@/lib/call-media";
 import { useCallStore } from "@/stores/call.store";
 
 withDefaults(defineProps<{ block?: boolean; dock?: boolean; hangUpLabel?: string }>(), {
@@ -19,6 +26,10 @@ const message = useMessage();
 const calls = useCallStore();
 const { callErrorMessage } = useCallError();
 const hangingUp = ref(false);
+const canShare = supportsScreenShare();
+const shareLabel = computed(() =>
+  calls.sharing ? t("calls.screen.stop") : t("calls.screen.share"),
+);
 
 async function hangUp(): Promise<void> {
   const callId = calls.current?.id;
@@ -39,6 +50,15 @@ async function hangUp(): Promise<void> {
 async function toggleMute(): Promise<void> {
   try {
     await calls.toggleMute();
+  } catch (error) {
+    message.error(callErrorMessage(error));
+  }
+}
+
+async function toggleShare(): Promise<void> {
+  try {
+    // Nothing may be awaited first: Safari requires the capture within the click.
+    await (calls.sharing ? calls.stopScreenShare() : calls.startScreenShare());
   } catch (error) {
     message.error(callErrorMessage(error));
   }
@@ -72,6 +92,27 @@ async function toggleMute(): Promise<void> {
       </template>
     </NButton>
     <CallDeviceMenu v-if="dock" />
+    <!-- Disabled while joining: there is no media session to share through yet. -->
+    <NButton
+      v-if="dock && canShare && calls.phase === 'in-call'"
+      data-action="share"
+      class="call-control"
+      circle
+      size="large"
+      :secondary="!calls.sharing"
+      :type="calls.sharing ? 'warning' : 'default'"
+      :disabled="calls.joining"
+      :aria-label="shareLabel"
+      :title="shareLabel"
+      @click="toggleShare"
+    >
+      <template #icon>
+        <NIcon :size="22">
+          <ScreenShareOffIcon v-if="calls.sharing" />
+          <ScreenShareIcon v-else />
+        </NIcon>
+      </template>
+    </NButton>
     <NButton
       data-action="hang-up"
       class="call-control"

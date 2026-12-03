@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { type MessageAuthor } from "@abinest/contracts";
-import { NTag, NText } from "naive-ui";
+import { ScreenShareIcon } from "@lucide/vue";
+import { NIcon, NTag, NText } from "naive-ui";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { personLabel } from "@/lib/person-label";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     person: Pick<MessageAuthor, "id" | "name" | "email" | "avatarUpdatedAt">;
     status?: string;
@@ -14,11 +16,28 @@ withDefaults(
     ringing?: boolean;
     live?: boolean;
     muted?: boolean;
+    sharing?: boolean;
+    sharingId?: string;
+    ownSharing?: boolean;
+    ownSharingId?: string;
   }>(),
-  { status: "", size: 36, ringing: false, live: false, muted: false },
+  {
+    status: "",
+    size: 36,
+    ringing: false,
+    live: false,
+    muted: false,
+    sharing: false,
+    sharingId: undefined,
+    ownSharing: false,
+    ownSharingId: undefined,
+  },
 );
 
 const { t } = useI18n();
+const sharingLabel = computed(() =>
+  t("calls.screen.peerSharing", { name: personLabel(props.person) }),
+);
 </script>
 
 <template>
@@ -34,6 +53,28 @@ const { t } = useI18n();
         <NTag v-if="muted" class="call-identity-muted" type="warning" size="tiny" round>
           {{ t("calls.mutedBadge") }}
         </NTag>
+        <span
+          v-if="ownSharing"
+          :id="ownSharingId"
+          class="call-identity-own-share"
+          role="img"
+          :aria-label="t('calls.screen.sharing')"
+          :title="t('calls.screen.sharing')"
+        >
+          <NTag type="warning" size="tiny" round>{{ t("calls.screen.sharingBadge") }}</NTag>
+        </span>
+        <span
+          v-if="sharing"
+          :id="sharingId"
+          class="call-identity-sharing"
+          role="img"
+          :aria-label="sharingLabel"
+          :title="sharingLabel"
+        >
+          <NText type="primary">
+            <NIcon :size="14"><ScreenShareIcon /></NIcon>
+          </NText>
+        </span>
       </span>
     </span>
   </span>
@@ -81,8 +122,9 @@ const { t } = useI18n();
 
 .call-identity-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   min-width: 0;
 }
 
@@ -104,6 +146,12 @@ const { t } = useI18n();
 }
 
 .call-identity-muted {
+  flex-shrink: 0;
+}
+
+.call-identity-own-share,
+.call-identity-sharing {
+  display: flex;
   flex-shrink: 0;
 }
 

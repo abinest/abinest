@@ -6,7 +6,7 @@
 
 1:1 voice calls in private rooms, with LiveKit as a self-hosted media server. Calls are off by default.
 
-- Call from the header of a private room. Calls are audio only; there are no group calls, video or recording.
+- Call from the header of a private room. There are no group calls, camera video or recording.
 - Every tab and device of the person called rings, and the first to answer takes the call. The caller sees "Calling…" until the call is answered or declined, or for 30 seconds, whatever the other person's availability. Do not disturb rings without sound, and room mute has no effect.
 - The incoming call appears as a card that does not block the page. During a call the panel shows it above the account menu, or in a call bar on narrow screens, with mute and hang up. A second caller can be declined, or answered by ending the current call.
 - Reloading or closing the tab that holds a call ends it, after the browser asks for confirmation where it supports that.

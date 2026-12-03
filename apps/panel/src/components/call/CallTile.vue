@@ -15,8 +15,9 @@ const props = withDefaults(
     ringing?: boolean;
     speaking?: boolean;
     muted?: boolean;
+    compact?: boolean;
   }>(),
-  { self: false, ringing: false, speaking: false, muted: false },
+  { self: false, ringing: false, speaking: false, muted: false, compact: false },
 );
 
 const { t } = useI18n();
@@ -28,7 +29,13 @@ const mutedLabel = computed(() =>
 </script>
 
 <template>
-  <NCard class="call-tile" content-class="call-tile-content" embedded :bordered="false">
+  <NCard
+    class="call-tile"
+    :class="{ 'call-tile--compact': compact }"
+    content-class="call-tile-content"
+    embedded
+    :bordered="false"
+  >
     <span
       class="call-tile-face"
       :class="{
@@ -36,10 +43,10 @@ const mutedLabel = computed(() =>
         'call-tile-face--speaking': speaking,
       }"
     >
-      <PersonAvatar :person="participant.user" :size="112" />
+      <PersonAvatar :person="participant.user" :size="compact ? 40 : 112" />
       <span v-if="muted" class="call-tile-muted" role="img" :aria-label="mutedLabel">
         <NText type="warning">
-          <NIcon :size="18"><MicOffIcon /></NIcon>
+          <NIcon :size="compact ? 12 : 18"><MicOffIcon /></NIcon>
         </NText>
       </span>
     </span>
@@ -50,7 +57,9 @@ const mutedLabel = computed(() =>
           {{ t("calls.you") }}
         </NTag>
       </span>
-      <NText class="call-tile-status" depth="3">{{ ringing ? t("calls.ringing") : "" }}</NText>
+      <NText v-if="!compact || ringing" class="call-tile-status" depth="3">{{
+        ringing ? t("calls.ringing") : ""
+      }}</NText>
     </span>
   </NCard>
 </template>
@@ -138,6 +147,34 @@ const mutedLabel = computed(() =>
   min-height: 1.3em;
   font-size: 12px;
   line-height: 1.3;
+}
+
+.call-tile--compact {
+  flex: 0 1 auto;
+  max-width: 16rem;
+  min-height: 0;
+}
+
+.call-tile--compact :deep(.call-tile-content) {
+  flex-direction: row;
+  gap: 12px;
+  padding: 8px 12px;
+}
+
+.call-tile--compact .call-tile-identity {
+  min-width: 0;
+  align-items: flex-start;
+}
+
+.call-tile--compact .call-tile-face--speaking {
+  outline-offset: 2px;
+}
+
+.call-tile--compact .call-tile-muted {
+  right: -4px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
 }
 
 @keyframes call-tile-ring {

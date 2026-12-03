@@ -13,8 +13,9 @@ import {
 
 import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtures";
 
+import CallScreenStage from "@/components/call/CallScreenStage.vue";
 import CallTile from "@/components/call/CallTile.vue";
-import { type CallMediaSignals, IDLE_CALL_SIGNALS } from "@/lib/call-media";
+import { type CallMediaSignals, IDLE_CALL_SIGNALS, ScreenShareError } from "@/lib/call-media";
 import { i18n } from "@/plugins/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCallStore } from "@/stores/call.store";
@@ -27,7 +28,11 @@ const api = vi.hoisted(() => ({
   decline: vi.fn(),
   hangUp: vi.fn(),
 }));
-const media = vi.hoisted(() => ({ requestMicrophone: vi.fn(), connectCallMedia: vi.fn() }));
+const media = vi.hoisted(() => ({
+  requestMicrophone: vi.fn(),
+  connectCallMedia: vi.fn(),
+  supportsScreenShare: vi.fn(),
+}));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
@@ -58,7 +63,12 @@ function testRouter(history: RouterHistory): Router {
 }
 
 describe("CallView", () => {
-  const session = { setMuted: vi.fn(), disconnect: vi.fn() };
+  const session = {
+    setMuted: vi.fn(),
+    startScreenShare: vi.fn(),
+    stopScreenShare: vi.fn(),
+    disconnect: vi.fn(),
+  };
   let router: Router;
   let wrapper: VueWrapper | undefined;
 
@@ -71,6 +81,9 @@ describe("CallView", () => {
     api.live.mockResolvedValue({ calls: [] });
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
     media.connectCallMedia.mockResolvedValue(session);
+    media.supportsScreenShare.mockReturnValue(true);
+    session.startScreenShare.mockResolvedValue(undefined);
+    session.stopScreenShare.mockResolvedValue(undefined);
     session.setMuted.mockResolvedValue(undefined);
     session.disconnect.mockResolvedValue(undefined);
     router = testRouter(createMemoryHistory());
@@ -267,6 +280,134 @@ describe("CallView", () => {
       await flushPromises();
 
       expect(wrapper!.get("h1").text()).toBe("Cem");
+    });
+  });
+
+  describe("screen share", () => {
+    const peerScreen = () => ({ userId: "bora", stream: new MediaStream() });
+    const stage = () => wrapper!.findComponent(CallScreenStage);
+    const shareLabel = () => control("share").attributes("aria-label");
+
+    async function live(): Promise<void> {
+      await holdActive();
+      await open();
+    }
+
+    it("offers Share only once the call is answered", async () => {
+      await startOutgoing();
+      await open();
+      expect(control("share").exists()).toBe(false);
+
+      useCallStore().apply(activeCall("c1", "bora", startedAt.toISOString()));
+      await flushPromises();
+
+      expect(shareLabel()).toBe(t("calls.screen.share"));
+    });
+
+    it("offers no Share where the browser cannot capture, but still shows the peer's", async () => {
+      media.supportsScreenShare.mockReturnValue(false);
+      await live();
+
+      await signal({ remoteScreen: peerScreen() });
+
+      expect(control("share").exists()).toBe(false);
+      expect(stage().exists()).toBe(true);
+    });
+
+    it("offers no Share for a call held elsewhere", async () => {
+      api.live.mockResolvedValue({ calls: [activeCall("c1")] });
+      await synced();
+
+      await open();
+
+      expect(control("share").exists()).toBe(false);
+      expect(stage().exists()).toBe(false);
+    });
+
+    it("starts the share within the click", async () => {
+      await live();
+
+      control("share").element.dispatchEvent(new MouseEvent("click"));
+
+      expect(session.startScreenShare).toHaveBeenCalledTimes(1);
+    });
+
+    it("says when the share could not start and keeps the call", async () => {
+      await live();
+      session.startScreenShare.mockRejectedValue(new ScreenShareError());
+
+      await control("share").trigger("click");
+      await flushPromises();
+
+      expect(toast.error).toHaveBeenCalledWith(t("calls.screen.failed"));
+      expect(tiles()).toHaveLength(2);
+    });
+
+    it("shows my status and Stop, with no preview of my screen", async () => {
+      await live();
+
+      await signal({ localSharing: true });
+
+      expect(wrapper!.get(".call-view-sharing").text()).toBe(t("calls.screen.sharing"));
+      expect(wrapper!.get("[role='status']").text()).toBe(t("calls.screen.sharing"));
+      expect(shareLabel()).toBe(t("calls.screen.stop"));
+      expect(stage().exists()).toBe(false);
+      expect(wrapper!.find("video").exists()).toBe(false);
+      expect(tiles().map((tile) => tile.props("compact"))).toEqual([false, false]);
+
+      await control("share").trigger("click");
+      expect(session.stopScreenShare).toHaveBeenCalledTimes(1);
+      expect(session.startScreenShare).not.toHaveBeenCalled();
+    });
+
+    it("shows the peer's screen with compact tiles below it, and keeps Share enabled", async () => {
+      await live();
+      const screen = peerScreen();
+
+      await signal({ remoteScreen: screen, speaking: new Set(["bora"]) });
+
+      expect(stage().props()).toMatchObject({ stream: screen.stream, sharer: "Bora" });
+      expect(stage().element.nextElementSibling?.className).toBe("call-view-strip");
+      expect(tiles().map((tile) => tile.props("compact"))).toEqual([true, true]);
+      expect(tileOf("bora").props("speaking")).toBe(true);
+      expect(shareLabel()).toBe(t("calls.screen.share"));
+      expect(control("share").attributes("disabled")).toBeUndefined();
+    });
+
+    it("returns to the voice layout when the share stops", async () => {
+      await live();
+      await signal({ remoteScreen: peerScreen() });
+
+      await signal({});
+
+      expect(stage().exists()).toBe(false);
+      expect(wrapper!.find(".call-view-tiles").exists()).toBe(true);
+      expect(tiles().map((tile) => tile.props("compact"))).toEqual([false, false]);
+    });
+
+    it("keeps the peer's screen when I stop while both share", async () => {
+      await live();
+      const screen = peerScreen();
+      await signal({ remoteScreen: screen, localSharing: true });
+      expect(stage().exists()).toBe(true);
+      expect(wrapper!.find(".call-view-sharing").exists()).toBe(true);
+
+      await signal({ remoteScreen: screen });
+
+      expect(stage().exists()).toBe(true);
+      expect(wrapper!.find(".call-view-sharing").exists()).toBe(false);
+      expect(shareLabel()).toBe(t("calls.screen.share"));
+    });
+
+    it("drops the stage when the call ends", async () => {
+      await live();
+      await signal({ remoteScreen: peerScreen(), localSharing: true });
+
+      useCallStore().apply(endedCall("c1", "COMPLETED"));
+      await flushPromises();
+
+      expect(stage().exists()).toBe(false);
+      expect(wrapper!.find(".call-view-sharing").exists()).toBe(false);
     });
   });
 
