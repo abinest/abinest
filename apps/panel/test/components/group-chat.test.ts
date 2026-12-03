@@ -608,6 +608,38 @@ describe("system messages", () => {
       expect(stream.get(".call-record-duration").text()).toBe("4:12");
     },
   );
+
+  it("words a group call someone else made without a side", async () => {
+    messages.list.mockResolvedValue({
+      data: [
+        message(1, {
+          body: "",
+          kind: "SYSTEM",
+          systemEvent: "CALL",
+          author: bora,
+          call: {
+            id: "c1",
+            outcome: "MISSED",
+            callerId: "bora",
+            answeredAt: null,
+            endedAt: "2026-05-01T10:00:30.000Z",
+          },
+        }),
+      ],
+      nextCursor: null,
+      hasMore: false,
+    });
+
+    const stream = await mountInApp(
+      MessageStream,
+      { roomId: "group-1", roomKind: "GROUP" },
+      { MessageComposer: true, MessageBody: true, MessageAttachments: true },
+    );
+
+    expect(stream.get(".system-message-row .system-message-text").text()).toBe(
+      "Bora's call wasn't answered",
+    );
+  });
 });
 
 describe("open room after a refetch", () => {

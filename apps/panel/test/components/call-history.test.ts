@@ -1,4 +1,9 @@
-import { type CallOutcome, type MessageCall, type Notification } from "@abinest/contracts";
+import {
+  type CallOutcome,
+  type MessageCall,
+  type Notification,
+  type RoomKind,
+} from "@abinest/contracts";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { NText } from "naive-ui";
@@ -28,7 +33,7 @@ function call(outcome: CallOutcome, overrides: Partial<MessageCall> = {}): Messa
   };
 }
 
-function row(summary: MessageCall | null, viewerId: string) {
+function row(summary: MessageCall | null, viewerId: string, roomKind: RoomKind = "PRIVATE") {
   return mount(SystemMessageRow, {
     props: {
       event: "CALL",
@@ -38,6 +43,7 @@ function row(summary: MessageCall | null, viewerId: string) {
       time: "10:04",
       call: summary,
       viewerId,
+      roomKind,
     },
     global: { plugins: [i18n] },
   });
@@ -133,6 +139,71 @@ describe("CALL system message row", () => {
   });
 });
 
+describe("group CALL system message row", () => {
+  const toneOf = (wrapper: ReturnType<typeof row>) =>
+    wrapper
+      .findAllComponents(NText)
+      .find((item) => item.classes().includes("call-record-icon"))
+      ?.props("type");
+
+  const others: [CallOutcome, string, "success" | "default", Record<Locale, string>][] = [
+    [
+      "COMPLETED",
+      "lucide-phone-incoming",
+      "success",
+      { en: "Ada started a voice call", tr: "Ada sesli arama başlattı" },
+    ],
+    [
+      "MISSED",
+      "lucide-phone",
+      "default",
+      { en: "Ada's call wasn't answered", tr: "Ada kişisinin araması yanıtsız kaldı" },
+    ],
+    [
+      "DECLINED",
+      "lucide-phone-off",
+      "default",
+      { en: "Ada's call was declined", tr: "Ada kişisinin araması reddedildi" },
+    ],
+    [
+      "CANCELLED",
+      "lucide-phone",
+      "default",
+      { en: "Ada cancelled a call", tr: "Ada aramasını iptal etti" },
+    ],
+  ];
+
+  it.each(others)(
+    "words a %s call alike for everyone but the caller, with no missed marking",
+    (outcome, icon, tone, expected) => {
+      for (const locale of ["en", "tr"] as const) {
+        i18n.global.locale.value = locale;
+        for (const viewer of ["bora", "deniz"]) {
+          const wrapper = row(call(outcome), viewer, "GROUP");
+
+          expect(wrapper.get(".system-message-text").text()).toBe(expected[locale]);
+          expect(wrapper.find(`.call-record-icon svg.${icon}`).exists()).toBe(true);
+          expect(toneOf(wrapper)).toBe(tone);
+          expect(wrapper.find(".call-record-duration").exists()).toBe(outcome === "COMPLETED");
+        }
+      }
+    },
+  );
+
+  it.each<[CallOutcome, string]>([
+    ["COMPLETED", "Outgoing voice call"],
+    ["MISSED", "Your call wasn't answered"],
+    ["DECLINED", "Your call was declined"],
+    ["CANCELLED", "You cancelled your call"],
+  ])("words the caller's own %s call from their side", (outcome, expected) => {
+    i18n.global.locale.value = "en";
+
+    const wrapper = row(call(outcome), "ada", "GROUP");
+
+    expect(wrapper.get(".system-message-text").text()).toBe(expected);
+  });
+});
+
 describe("call.missed bell row", () => {
   let wrapper: VueWrapper | undefined;
 
@@ -204,6 +275,25 @@ describe("call.missed bell row", () => {
     i18n.global.locale.value = locale;
 
     expect(await rowText({ ...data, callerName })).toBe(expected);
+  });
+
+  it.each([
+    ["en", "Missed call from Ada in Project Team"],
+    ["tr", "Project Team grubunda cevapsız arama: Ada"],
+  ] as const)("names the group in %s", async (locale, expected) => {
+    i18n.global.locale.value = locale;
+
+    expect(await rowText({ ...data, roomKind: "GROUP", roomName: "Project Team" })).toBe(expected);
+  });
+
+  it.each([
+    ["no room kind", { roomName: "Project Team" }],
+    ["a private room kind", { roomKind: "PRIVATE", roomName: null }],
+    ["no group name", { roomKind: "GROUP", roomName: null }],
+  ])("names only the caller with %s", async (_label, extra) => {
+    i18n.global.locale.value = "en";
+
+    expect(await rowText({ ...data, ...extra })).toBe("Missed call from Ada");
   });
 
   it.each([undefined, ""])("shows the stored title when the email is %j", async (callerEmail) => {

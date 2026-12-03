@@ -324,6 +324,7 @@ const tr: MessageSchema = {
   },
   notifications: {
     callMissed: "Cevapsız arama: {name}",
+    callMissedGroup: "{group} grubunda cevapsız arama: {name}",
     open: "Bildirimler",
     unread: "Okunmamış",
     read: "Okunmuş",
@@ -457,6 +458,10 @@ const tr: MessageSchema = {
         declinedOutgoing: "Aramanız reddedildi",
         declinedIncoming: "Gelen aramayı reddettiniz: {actor}",
         cancelledOutgoing: "Aramanızı iptal ettiniz",
+        completedGroup: "{actor} sesli arama başlattı",
+        missedGroup: "{actor} kişisinin araması yanıtsız kaldı",
+        declinedGroup: "{actor} kişisinin araması reddedildi",
+        cancelledGroup: "{actor} aramasını iptal etti",
       },
       GROUP_CREATED: "{actor} grubu oluşturdu",
       PARTICIPANT_ADDED: "{actor}, {subject} kişisini ekledi",

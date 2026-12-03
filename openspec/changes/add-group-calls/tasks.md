@@ -60,7 +60,7 @@
 
 ## 13. Panel: call record and notification text
 
-- [ ] 13.1 In `SystemMessageRow.vue`, render a group `CALL` record from the caller's side only for the caller, and otherwise as the same sentence for every viewer, with no missed marking. In `NotificationBell.vue`, name the group for a `call.missed` row with `roomKind` `GROUP` and a `roomName`. Add the `en` and `tr` keys. Extend `call-history.test.ts` and the notification bell tests with completed, missed and cancelled group records, the caller's own record, a group missed-call row, and a row without `roomKind`; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
+- [x] 13.1 In `SystemMessageRow.vue`, render a group `CALL` record from the caller's side only for the caller, and otherwise as the same sentence for every viewer, with no missed marking. In `NotificationBell.vue`, name the group for a `call.missed` row with `roomKind` `GROUP` and a `roomName`. Add the `en` and `tr` keys. Extend `call-history.test.ts` and the notification bell tests with completed, missed and cancelled group records, the caller's own record, a group missed-call row, and a row without `roomKind`; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
 
 ## 14. Release notes and docs
 

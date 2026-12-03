@@ -319,6 +319,7 @@ export default {
   },
   notifications: {
     callMissed: "Missed call from {name}",
+    callMissedGroup: "Missed call from {name} in {group}",
     open: "Notifications",
     unread: "Unread",
     read: "Read",
@@ -452,6 +453,10 @@ export default {
         declinedOutgoing: "Your call was declined",
         declinedIncoming: "You declined a call from {actor}",
         cancelledOutgoing: "You cancelled your call",
+        completedGroup: "{actor} started a voice call",
+        missedGroup: "{actor}'s call wasn't answered",
+        declinedGroup: "{actor}'s call was declined",
+        cancelledGroup: "{actor} cancelled a call",
       },
       GROUP_CREATED: "{actor} created the group",
       PARTICIPANT_ADDED: "{actor} added {subject}",

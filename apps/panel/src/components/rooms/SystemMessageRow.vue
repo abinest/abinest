@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { type MessageAuthor, type MessageCall, type MessageSystemEvent } from "@abinest/contracts";
+import {
+  type MessageAuthor,
+  type MessageCall,
+  type MessageSystemEvent,
+  type RoomKind,
+} from "@abinest/contracts";
 import {
   PhoneIcon,
   PhoneIncomingIcon,
@@ -24,8 +29,9 @@ const props = withDefaults(
     focused?: boolean;
     call?: MessageCall | null;
     viewerId?: string | null;
+    roomKind?: RoomKind | null;
   }>(),
-  { focused: false, call: null, viewerId: null },
+  { focused: false, call: null, viewerId: null, roomKind: null },
 );
 
 const { t } = useI18n();
@@ -48,6 +54,8 @@ function toCallRecord(call: MessageCall | null): CallRecord {
     return generic;
   }
   const outgoing = call.callerId === props.viewerId;
+  // A group rings everyone, so only its caller has a side: nobody else is shown as having missed it.
+  const observed = props.roomKind === "GROUP" && !outgoing;
   const side = outgoing ? "Outgoing" : "Incoming";
   const actor = personLabel(props.actor);
   const titled = (key: string) => t(`rooms.system.call.${key}`, { actor });
@@ -57,10 +65,17 @@ function toCallRecord(call: MessageCall | null): CallRecord {
       return generic;
     }
     return {
-      title: titled(`completed${side}`),
+      title: titled(observed ? "completedGroup" : `completed${side}`),
       icon: outgoing ? PhoneOutgoingIcon : PhoneIncomingIcon,
       tone: "success",
       duration: formatCallDuration(Date.parse(call.endedAt) - Date.parse(call.answeredAt)),
+    };
+  }
+  if (observed) {
+    return {
+      ...generic,
+      title: titled(`${call.outcome.toLowerCase()}Group`),
+      icon: call.outcome === "DECLINED" ? PhoneOffIcon : PhoneIcon,
     };
   }
   if (call.outcome === "DECLINED") {
