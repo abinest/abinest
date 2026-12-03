@@ -38,4 +38,4 @@
 
 ## 7. Pull request
 
-- [ ] 7.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #22
+- [x] 7.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #22
