@@ -34,7 +34,7 @@
 - [x] 6.1 Add a changeset in `.changeset/` for `@abinest/api` and `@abinest/panel` describing screen sharing during a call and the audio rules; verify the file is listed by `pnpm changeset status`
 - [x] 6.2 Check the self-hosting calls page in `abinest/docs` for screen share bandwidth through the media server, the media ports and browser support (no capture on phone browsers, no system audio). Update it, or list the needed edits in the PR description when the docs repo is not available; verify the page or the PR description names them
 - [x] 6.3 Run `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm exec turbo run lint`; verify all pass
-- [ ] 6.4 Manual check (not by an agent) with two browsers: share a tab with sound, a window and the whole screen in Chrome; stop from the browser bar; hang up while sharing; start a share in Safari; watch from a phone. Verify each matches the `call-screen-share` scenarios, and record the result in the PR description
+- [x] 6.4 Manual check (not by an agent) with two browsers: share a tab with sound, a window and the whole screen in Chrome; stop from the browser bar; hang up while sharing; start a share in Safari; watch from a phone. Verify each matches the `call-screen-share` scenarios, and record the result in the PR description
 
 ## 7. Pull request
 
