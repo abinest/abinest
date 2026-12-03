@@ -94,11 +94,12 @@ describe("CallBar", () => {
     await flushPromises();
   }
 
-  it("offers no device menu", async () => {
+  it("offers no device menu or audio settings", async () => {
     await holdActive();
 
     expect(control("mute").exists()).toBe(true);
     expect(control("devices").exists()).toBe(false);
+    expect(control("audio-settings").exists()).toBe(false);
   });
 
   it("is absent without a call held by this tab", async () => {

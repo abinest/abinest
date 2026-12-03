@@ -556,6 +556,17 @@ const tr: MessageSchema = {
         "Bu mikrofon açılamadı. Onu kullanan diğer uygulamaları kapatın veya başka bir cihaz seçin.",
       speakerFailed: "Ses bu hoparlöre aktarılamadı. Başka bir cihaz seçin.",
     },
+    audio: {
+      label: "Ses ayarları",
+      noiseSuppression: "Gürültü engelleme",
+      noiseGate: "Gürültü kapısı",
+      sensitivity: "Kapı hassasiyeti",
+      threshold: "Kapı eşiği",
+      auto: "Otomatik",
+      manual: "Manuel",
+      manualHint: "Sessizken tutamacı seviye çubuğunun biraz sağına getirin.",
+      unsupported: "Gürültü engelleme bu tarayıcıda desteklenmiyor.",
+    },
     camera: {
       turnOn: "Kamerayı aç",
       turnOff: "Kamerayı kapat",

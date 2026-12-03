@@ -1,8 +1,10 @@
 // The only module that imports livekit-client, loaded on first use to keep it out of the main bundle.
 import { type CallConnection } from "@abinest/contracts";
 
-// Not inline: verbatimModuleSyntax would keep a bare import and load livekit-client eagerly.
+// Not inline: verbatimModuleSyntax would keep bare imports and load these modules eagerly.
+import type * as CallNoise from "@/lib/call-noise";
 import type {
+  AudioCaptureOptions,
   LocalAudioTrack,
   LocalTrack,
   LocalVideoTrack,
@@ -11,6 +13,8 @@ import type {
   ScreenShareCaptureOptions,
   TrackPublication,
 } from "livekit-client";
+
+import { type CallAudioSettings, DEFAULT_CALL_AUDIO_SETTINGS } from "@/lib/call-devices";
 
 export class MicrophoneUnavailableError extends Error {
   constructor(cause?: unknown) {
@@ -64,6 +68,20 @@ export interface CallMicrophone {
 
 export type CallConnectionQuality = "excellent" | "good" | "poor" | "lost" | "unknown";
 
+export type CallNoiseProcessing = "off" | "active" | "unavailable";
+
+type NoiseModule = typeof CallNoise;
+
+// The panel's processing replaces the browser's own denoising, so both never run at once.
+function microphoneFilters(noiseSuppression: boolean): AudioCaptureOptions {
+  return {
+    echoCancellation: true,
+    autoGainControl: true,
+    noiseSuppression: !noiseSuppression,
+    voiceIsolation: !noiseSuppression,
+  };
+}
+
 export interface CallMediaSignals {
   // Both sets hold user ids: the API issues each token with the user id as the LiveKit identity.
   speaking: ReadonlySet<string>;
@@ -78,6 +96,7 @@ export interface CallMediaSignals {
   devices: Readonly<Record<CallDeviceKind, readonly MediaDeviceInfo[]>>;
   activeDevices: Readonly<Partial<Record<CallDeviceKind, string>>>;
   canSelectSpeaker: boolean;
+  processing: CallNoiseProcessing;
 }
 
 export const IDLE_CALL_SIGNALS: CallMediaSignals = Object.freeze({
@@ -93,12 +112,17 @@ export const IDLE_CALL_SIGNALS: CallMediaSignals = Object.freeze({
   devices: { audioinput: [], audiooutput: [] },
   activeDevices: {},
   canSelectSpeaker: false,
+  processing: "off",
 });
 
 export interface CallMediaSession {
   setMuted(muted: boolean): Promise<void>;
   /** `default` selects the system default. */
   switchDevice(kind: CallDeviceKind, deviceId: string): Promise<void>;
+  /** Ignored once processing is unavailable for this call. */
+  setAudioProcessing(settings: CallAudioSettings): Promise<void>;
+  /** 0 to 100 on the gate's scale, or null while no processing runs. */
+  readInputLevel(): number | null;
   /** Call straight from a user action: Safari refuses a capture requested after an await. */
   startScreenShare(): Promise<void>;
   stopScreenShare(): Promise<void>;
@@ -113,16 +137,16 @@ export function supportsScreenShare(): boolean {
   );
 }
 
-export async function requestMicrophone(deviceId?: string): Promise<CallMicrophone> {
+export async function requestMicrophone(
+  deviceId: string | undefined,
+  noiseSuppression: boolean,
+): Promise<CallMicrophone> {
   const { createLocalAudioTrack } = await import("livekit-client");
   let track: LocalAudioTrack;
   try {
     // Throws too on an insecure origin, where mediaDevices does not exist.
     track = await createLocalAudioTrack({
-      echoCancellation: true,
-      noiseSuppression: true,
-      voiceIsolation: true,
-      autoGainControl: true,
+      ...microphoneFilters(noiseSuppression),
       // LiveKit tries a string id exactly first, then falls back to another device.
       ...(deviceId ? { deviceId } : {}),
     });
@@ -138,14 +162,30 @@ function signalingUrl(): string {
   return `${scheme}//${window.location.host}/livekit`;
 }
 
-/** `onDropped` runs only when the connection ends without `disconnect` being called. */
+function loadNoiseModule(): Promise<NoiseModule | undefined> {
+  // Rejects too where AudioWorklet is missing: the module subclasses AudioWorkletNode on load.
+  return import("@/lib/call-noise")
+    .then(async (noise) => {
+      await noise.loadNoiseAssets();
+      return noise;
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * `onDropped` runs only when the connection ends without `disconnect` being called.
+ * Without `audioSettings` the microphone is not processed.
+ */
 export async function connectCallMedia(
   connection: CallConnection,
   microphone: CallMicrophone,
   onDropped: () => void,
   onSignals: (signals: CallMediaSignals) => void = () => undefined,
   outputDeviceId?: string,
+  audioSettings?: CallAudioSettings,
 ): Promise<CallMediaSession> {
+  // Started before connecting so the model is ready once the microphone is published.
+  let noiseModule = audioSettings?.noiseSuppression ? loadNoiseModule() : undefined;
   const {
     createLocalScreenTracks,
     createLocalVideoTrack,
@@ -476,6 +516,134 @@ export async function connectCallMedia(
       }
     }
 
+    const track = microphone.track;
+    let settings = audioSettings ?? { ...DEFAULT_CALL_AUDIO_SETTINGS, noiseSuppression: false };
+    let processor: CallNoise.NoiseProcessor | undefined;
+    let processing: CallNoiseProcessing = "off";
+    // Each microphone change takes several awaited steps; one must not land between another's.
+    let microphoneChanges: Promise<unknown> = Promise.resolve();
+
+    function inTurn<T>(change: () => Promise<T>): Promise<T> {
+      const run = microphoneChanges.then(change, change);
+      microphoneChanges = run.catch(() => undefined);
+      return run;
+    }
+
+    function setProcessing(next: CallNoiseProcessing): void {
+      processing = next;
+      report({ processing: next });
+    }
+
+    // Without a device id LiveKit drops every constraint and captures with the browser's defaults.
+    async function recapture(noiseSuppression: boolean): Promise<void> {
+      const deviceId = room.getActiveDevice("audioinput") ?? (await track.getDeviceId(false));
+      await track.restartTrack({
+        ...microphoneFilters(noiseSuppression),
+        ...(deviceId ? { deviceId } : {}),
+      });
+    }
+
+    async function recaptureOrMute(noiseSuppression: boolean): Promise<boolean> {
+      try {
+        await recapture(noiseSuppression);
+        return true;
+      } catch {
+        await publication.mute().catch(() => undefined);
+        return false;
+      }
+    }
+
+    async function stopProcessing(): Promise<void> {
+      const running = processor;
+      processor = undefined;
+      if (running) {
+        await track.stopProcessor().catch(() => undefined);
+      }
+    }
+
+    async function fallBack(): Promise<void> {
+      await stopProcessing();
+      setProcessing("unavailable");
+      if (!closed) {
+        await recaptureOrMute(false);
+      }
+    }
+
+    function onProcessorFailure(): void {
+      void whileOpen(() =>
+        inTurn(async () => {
+          if (processing === "active") {
+            await fallBack();
+          }
+        }),
+      ).catch(() => undefined);
+    }
+
+    /** False only when the call is still open and has to fall back to the browser filters. */
+    async function attachProcessor(wanted: CallAudioSettings): Promise<boolean> {
+      const noise = await (noiseModule ??= loadNoiseModule());
+      if (!noise || closed) {
+        return closed;
+      }
+      let next: CallNoise.NoiseProcessor | undefined;
+      try {
+        next = await noise.createNoiseProcessor(noise.gateConfigOf(wanted), onProcessorFailure);
+        await track.setProcessor(next);
+      } catch {
+        await next?.destroy();
+        return closed;
+      }
+      processor = next;
+      setProcessing("active");
+      return true;
+    }
+
+    async function startProcessing(wanted: CallAudioSettings): Promise<void> {
+      if (!(await attachProcessor(wanted))) {
+        await fallBack();
+      }
+    }
+
+    async function changeNoiseSuppression(
+      previous: CallAudioSettings,
+      next: CallAudioSettings,
+    ): Promise<void> {
+      if (!next.noiseSuppression) {
+        await stopProcessing();
+        setProcessing("off");
+      }
+      try {
+        await recapture(next.noiseSuppression);
+      } catch (error) {
+        if (!closed && (await recaptureOrMute(previous.noiseSuppression))) {
+          if (previous.noiseSuppression) {
+            await startProcessing(previous);
+          }
+        }
+        throw new AudioDeviceError("audioinput", error);
+      }
+      settings = next;
+      if (next.noiseSuppression && !closed) {
+        await startProcessing(next);
+      }
+    }
+
+    async function setAudioProcessing(next: CallAudioSettings): Promise<void> {
+      const previous = settings;
+      if (processing === "unavailable") {
+        return;
+      }
+      if (next.noiseSuppression !== previous.noiseSuppression) {
+        await changeNoiseSuppression(previous, next);
+        return;
+      }
+      settings = next;
+      const noise = processor && (await noiseModule);
+      if (processor && noise) {
+        processor.configure(noise.gateConfigOf(next));
+      }
+    }
+
     async function publishScreen(tracks: LocalTrack[]): Promise<void> {
       // All settle first: a publish still in flight has no publication to take back yet.
       const results = await Promise.allSettled(
@@ -553,6 +721,10 @@ export async function connectCallMedia(
       await cameraTrack?.mute().catch(() => undefined);
     }
 
+    if (settings.noiseSuppression) {
+      await startProcessing(settings);
+    }
+
     return {
       setCamera: (on) => whileOpen(on ? turnCameraOn : turnCameraOff),
       startScreenShare: () => whileOpen(startScreenShare),
@@ -560,8 +732,12 @@ export async function connectCallMedia(
       setMuted: (muted) => whileOpen(() => (muted ? publication.mute() : unmute())),
       switchDevice: (kind, deviceId) =>
         whileOpen(() =>
-          kind === "audioinput" ? switchMicrophone(deviceId) : switchSpeaker(deviceId),
+          kind === "audioinput"
+            ? inTurn(() => switchMicrophone(deviceId))
+            : switchSpeaker(deviceId),
         ),
+      setAudioProcessing: (next) => whileOpen(() => inTurn(() => setAudioProcessing(next))),
+      readInputLevel: () => (processor ? processor.readLevel() : null),
       disconnect,
     };
   } catch (error) {

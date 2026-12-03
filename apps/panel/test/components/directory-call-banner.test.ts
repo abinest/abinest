@@ -102,6 +102,7 @@ describe("DirectoryCallBanner", () => {
     expect(control("mute").attributes("aria-label")).toBe(t("calls.mute"));
     expect(control("hang-up").attributes("aria-label")).toBe(t("calls.hangUp"));
     expect(wrapper.find("[data-action='devices']").exists()).toBe(false);
+    expect(wrapper.find("[data-action='audio-settings']").exists()).toBe(false);
     expect(wrapper.find("[role='status']").exists()).toBe(false);
   });
 

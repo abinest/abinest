@@ -21,6 +21,7 @@
     "@abinest/contracts": "workspace:*",
     "@abinest/plugin-sdk-panel": "workspace:*",
     "@lucide/vue": "^1.27.0",
+    "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "@tanstack/vue-query": "^5.106.1",
     "@tanstack/vue-query-devtools": "^6.3.11",
     "@tiptap/extension-code-block-lowlight": "^3.32.0",
