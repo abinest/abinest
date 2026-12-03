@@ -64,12 +64,12 @@
 
 ## 14. Release notes and docs
 
-- [ ] 14.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` that describes group calls, joining, one screen share at a time, and no migration or environment change; verify the file is listed by `pnpm changeset status`
-- [ ] 14.2 Update the calls pages in `abinest/docs` to describe group calls: ringing, Join, leaving, removal from the group, missed notifications, and one screen share at a time. When the docs repo or a calls page is not available in the session, list the needed pages in the PR description or open an issue in `abinest/docs`; verify the page, the PR description or the issue names them
+- [x] 14.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` that describes group calls, joining, one screen share at a time, and no migration or environment change; verify the file is listed by `pnpm changeset status`
+- [x] 14.2 Update the calls pages in `abinest/docs` to describe group calls: ringing, Join, leaving, removal from the group, missed notifications, and one screen share at a time. When the docs repo or a calls page is not available in the session, list the needed pages in the PR description or open an issue in `abinest/docs`; verify the page, the PR description or the issue names them
 
 ## 15. Integration
 
-- [ ] 15.1 Run `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm exec turbo run lint`; verify all pass
+- [x] 15.1 Run `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm exec turbo run lint`; verify all pass
 
 ## 16. Pull request
 
