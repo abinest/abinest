@@ -42,6 +42,7 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.CALL_BUSY), 409);
     assert.equal(defaultStatusForCode(ErrorCode.CALL_NOT_RINGING), 409);
     assert.equal(defaultStatusForCode(ErrorCode.CALL_NOT_JOINED), 409);
+    assert.equal(defaultStatusForCode(ErrorCode.CALL_ENDED), 409);
   });
 
   it("maps access rule codes to their statuses", () => {

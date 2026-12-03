@@ -8,6 +8,7 @@ import {
   callLiveListSchema,
   callMissedNotificationDataSchema,
   callViewSchema,
+  joinCallSchema,
   messageCallSchema,
   startCallResponseSchema,
 } from "../../src/calls/calls.schema";
@@ -18,6 +19,7 @@ const bora = { id: "u2", email: "bora@example.com", name: null, avatarUpdatedAt:
 const call = {
   id: "c1",
   roomId: "r1",
+  roomKind: "PRIVATE",
   status: "RINGING",
   outcome: null,
   callerId: "u1",
@@ -25,6 +27,7 @@ const call = {
   answeredAt: null,
   endedAt: null,
   createdAt: "2026-01-02T00:00:00.000Z",
+  updatedAt: "2026-01-02T00:00:00.000Z",
   participants: [
     { user: ada, state: "JOINED", joinedAt: "2026-01-02T00:00:00.000Z", leftAt: null },
     { user: bora, state: "RINGING", joinedAt: null, leftAt: null },
@@ -36,6 +39,17 @@ const connection = { token: "jwt" };
 describe("callViewSchema", () => {
   it("accepts a ringing call", () => {
     assert.equal(callViewSchema.safeParse(call).success, true);
+  });
+
+  it("accepts only a private or group room kind", () => {
+    assert.equal(callViewSchema.safeParse({ ...call, roomKind: "GROUP" }).success, true);
+    assert.equal(callViewSchema.safeParse({ ...call, roomKind: "CHAT" }).success, false);
+    assert.equal(callViewSchema.safeParse({ ...call, roomKind: undefined }).success, false);
+  });
+
+  it("requires an update time", () => {
+    assert.equal(callViewSchema.safeParse({ ...call, updatedAt: undefined }).success, false);
+    assert.equal(callViewSchema.safeParse({ ...call, updatedAt: null }).success, false);
   });
 
   it("rejects an unknown status, outcome or participant state", () => {
@@ -97,6 +111,12 @@ describe("acceptCallSchema", () => {
   });
 });
 
+describe("joinCallSchema", () => {
+  it("takes the same body as accept", () => {
+    assert.equal(joinCallSchema, acceptCallSchema);
+  });
+});
+
 describe("messageCallSchema", () => {
   const summary = {
     id: "c1",
@@ -127,6 +147,21 @@ describe("missed call notification", () => {
 
   it("uses the call.missed type", () => {
     assert.equal(CALL_MISSED_NOTIFICATION_TYPE, "call.missed");
+  });
+
+  it("accepts a payload with or without the room fields", () => {
+    assert.deepEqual(callMissedNotificationDataSchema.parse(data), data);
+    for (const room of [
+      { roomKind: "GROUP", roomName: "Project Team" },
+      { roomKind: "PRIVATE", roomName: null },
+    ]) {
+      const payload = { ...data, ...room };
+      assert.deepEqual(callMissedNotificationDataSchema.parse(payload), payload);
+    }
+    assert.equal(
+      callMissedNotificationDataSchema.safeParse({ ...data, roomKind: "CHAT" }).success,
+      false,
+    );
   });
 
   it("accepts a nameless caller and requires the email", () => {

@@ -75,6 +75,7 @@ export const errorCodeSchema = z.enum([
   "CALL_BUSY",
   "CALL_NOT_RINGING",
   "CALL_NOT_JOINED",
+  "CALL_ENDED",
 
   // File domain
   "FILE_NOT_FOUND",
@@ -191,6 +192,7 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   CALL_BUSY: 409,
   CALL_NOT_RINGING: 409,
   CALL_NOT_JOINED: 409,
+  CALL_ENDED: 409,
 
   FILE_NOT_FOUND: 404,
   FILE_IN_USE: 409,
