@@ -41,7 +41,11 @@ export class LiveKitServerClient implements LiveKitClient {
       room: mediaRoomName(callId),
       canSubscribe: true,
       canPublish: true,
-      canPublishSources: [TrackSource.MICROPHONE],
+      canPublishSources: [
+        TrackSource.MICROPHONE,
+        TrackSource.SCREEN_SHARE,
+        TrackSource.SCREEN_SHARE_AUDIO,
+      ],
       canPublishData: false,
       canUpdateOwnMetadata: false,
     });
