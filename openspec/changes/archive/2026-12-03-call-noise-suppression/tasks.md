@@ -36,4 +36,4 @@
 
 ## 8. Pull request
 
-- [ ] 8.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #63
+- [x] 8.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #63
