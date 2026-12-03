@@ -17,11 +17,10 @@ import { useCallError } from "@/composables/useCallError";
 import { supportsScreenShare } from "@/lib/call-media";
 import { useCallStore } from "@/stores/call.store";
 
-withDefaults(defineProps<{ block?: boolean; dock?: boolean; hangUpLabel?: string }>(), {
-  block: false,
-  dock: false,
-  hangUpLabel: undefined,
-});
+const props = withDefaults(
+  defineProps<{ block?: boolean; dock?: boolean; hangUpLabel?: string }>(),
+  { block: false, dock: false, hangUpLabel: undefined },
+);
 
 const { t } = useI18n();
 const message = useMessage();
@@ -62,7 +61,8 @@ async function toggleMute(): Promise<void> {
 
 async function toggleCamera(): Promise<void> {
   try {
-    await calls.setCamera(!calls.cameraOn);
+    // Away from the call view the control only ever turns the camera off.
+    await calls.setCamera(props.dock && !calls.cameraOn);
   } catch (error) {
     message.error(callErrorMessage(error));
   }
@@ -106,11 +106,11 @@ async function toggleShare(): Promise<void> {
     </NButton>
     <CallDeviceMenu v-if="dock" />
     <NButton
-      v-if="dock && calls.phase === 'in-call'"
+      v-if="dock ? calls.phase === 'in-call' : calls.cameraOn"
       data-action="camera"
       class="call-control"
-      circle
-      size="large"
+      :circle="!block"
+      :size="dock ? 'large' : 'medium'"
       :secondary="!calls.cameraOn"
       :type="calls.cameraOn ? 'primary' : 'default'"
       :disabled="calls.joining || calls.cameraChanging"
@@ -119,7 +119,7 @@ async function toggleShare(): Promise<void> {
       @click="toggleCamera"
     >
       <template #icon>
-        <NIcon :size="22">
+        <NIcon :size="dock ? 22 : undefined">
           <VideoIcon v-if="calls.cameraOn" />
           <VideoOffIcon v-else />
         </NIcon>

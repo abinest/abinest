@@ -121,6 +121,7 @@ export async function requestMicrophone(deviceId?: string): Promise<CallMicropho
     track = await createLocalAudioTrack({
       echoCancellation: true,
       noiseSuppression: true,
+      voiceIsolation: true,
       autoGainControl: true,
       // LiveKit tries a string id exactly first, then falls back to another device.
       ...(deviceId ? { deviceId } : {}),

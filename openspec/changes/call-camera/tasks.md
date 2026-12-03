@@ -25,7 +25,7 @@
 
 ## 5. Camera control away from the call view
 
-- [ ] 5.1 In `CallControls.vue` without `dock`, show the camera-off control only while `calls.cameraOn`, calling only `setCamera(false)` (D8). Extend `test/components/call-bar.test.ts` and `test/components/directory-call-banner.test.ts` with the control while the camera is on, none while it is off, turning it off hiding it, no control and no navigation when the peer turns the camera on, and nothing for a call held elsewhere; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
+- [x] 5.1 In `CallControls.vue` without `dock`, show the camera-off control only while `calls.cameraOn`, calling only `setCamera(false)` (D8). Extend `test/components/call-bar.test.ts` and `test/components/directory-call-banner.test.ts` with the control while the camera is on, none while it is off, turning it off hiding it, no control and no navigation when the peer turns the camera on, and nothing for a call held elsewhere; verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/panel`
 
 ## 6. Release notes, docs and integration
 

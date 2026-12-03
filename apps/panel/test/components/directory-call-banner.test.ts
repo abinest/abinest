@@ -31,7 +31,7 @@ const connection = { token: "t" };
 const startedAt = new Date("2026-05-01T10:00:00.000Z");
 
 describe("DirectoryCallBanner", () => {
-  const session = { setMuted: vi.fn(), disconnect: vi.fn() };
+  const session = { setMuted: vi.fn(), setCamera: vi.fn(), disconnect: vi.fn() };
   let router: Router;
   let wrapper: VueWrapper;
 
@@ -45,6 +45,7 @@ describe("DirectoryCallBanner", () => {
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
     media.connectCallMedia.mockResolvedValue(session);
     session.setMuted.mockResolvedValue(undefined);
+    session.setCamera.mockResolvedValue(undefined);
     session.disconnect.mockResolvedValue(undefined);
     const empty = defineComponent({ render: () => null });
     router = createRouter({
@@ -205,6 +206,69 @@ describe("DirectoryCallBanner", () => {
     await flushPromises();
 
     expect(banner().exists()).toBe(false);
+  });
+
+  describe("camera control", () => {
+    const camera = () => wrapper.find("[data-action='camera']");
+    // happy-dom only accepts its own MediaStream as a source.
+    const cameraOf = (id: string) => new Map([[id, new MediaStream()]]);
+
+    async function signal(change: Partial<CallMediaSignals>): Promise<void> {
+      const report = media.connectCallMedia.mock.lastCall![3] as (next: CallMediaSignals) => void;
+      report({ ...IDLE_CALL_SIGNALS, ...change });
+      await flushPromises();
+    }
+
+    const ownCamera = () => signal({ localCamera: true, cameras: cameraOf("me") });
+
+    it.each(["en", "tr"] as const)(
+      "offers to turn my camera off while it is on, in %s",
+      async (locale) => {
+        i18n.global.locale.value = locale;
+        await holdActive();
+
+        await ownCamera();
+
+        expect(camera().attributes("aria-label")).toBe(t("calls.camera.turnOff"));
+        expect(wrapper.find("video").exists()).toBe(false);
+      },
+    );
+
+    it("is absent while my camera is off", async () => {
+      await holdActive();
+
+      expect(camera().exists()).toBe(false);
+    });
+
+    it("turns the camera off and goes away", async () => {
+      await holdActive();
+      await ownCamera();
+
+      await camera().trigger("click");
+      await flushPromises();
+      expect(session.setCamera).toHaveBeenCalledExactlyOnceWith(false);
+
+      await signal({});
+      expect(camera().exists()).toBe(false);
+    });
+
+    it("shows nothing and stays on the page when the peer turns a camera on", async () => {
+      await holdActive();
+      const before = wrapper.html();
+
+      await signal({ cameras: cameraOf("bora") });
+
+      expect(wrapper.html()).toBe(before);
+      expect(wrapper.find(".directory-call-open").exists()).toBe(true);
+      expect(router.currentRoute.value.fullPath).toBe("/");
+    });
+
+    it("shows nothing for a call held elsewhere", async () => {
+      useCallStore().apply(activeCall("elsewhere"));
+      await flushPromises();
+
+      expect(camera().exists()).toBe(false);
+    });
   });
 
   describe("screen share indicator", () => {
