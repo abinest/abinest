@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: An activity rail switches the side bar view
-The left column MUST show a fixed-width activity rail at its leading edge with three items in this order: Directory, Mentions, Notifications. Each item MUST show an icon, an accessible name and a tooltip in the active locale. Exactly one item MUST be active and MUST show a selected state. The side bar MUST show only the active item's view. Activating an item MUST NOT change the route and MUST NOT send a write request.
+The left column MUST show a fixed-width activity rail at its leading edge with three items in this order: Directory, Mentions, Notifications. Each item MUST show an icon, an accessible name and a tooltip in the active locale. Exactly one item MUST be active and MUST show a selected state. The side bar MUST show only the active item's view. Activating an item MUST NOT change the route and MUST NOT send a write request. The rail MUST show the application logo above those items; the logo is decorative and MUST NOT be a rail item or take focus.
 
 #### Scenario: Choosing Mentions shows the mention list
 - **WHEN** a signed-in user activates the Mentions item while Directory is active

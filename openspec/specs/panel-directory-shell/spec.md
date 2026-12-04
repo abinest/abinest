@@ -66,12 +66,22 @@ Selecting a project row MUST expand or collapse that project's workspaces and MU
 
 ### Requirement: Narrow viewport keeps the directory in a drawer
 
-When the viewport is narrower than 1024px, the directory column MUST be hidden and MUST open from a single control at the leading edge of the content frame as a left drawer. That control MUST be the only shell control in the content frame and MUST NOT be a bar of search, mention, notification, theme, or locale controls. The mention control MUST sit in the directory toolbar inside that drawer. Selecting a room that opens a route, activating a mention row that opens a route, or selecting a destination from the account menu, MUST close that drawer. Selecting a workspace room while its project's edit mode is active MUST leave the drawer open. When the viewport is at least 1024px, the directory MUST stay visible, the drawer MUST be closed, and the content-frame control MUST be absent. The directory footer MUST be inside the drawer on a narrow viewport and inside the visible column on a wide viewport. Command or Control together with K MUST still open the search dialog while that drawer is closed.
+When the viewport is narrower than 1024px, the directory column MUST be hidden and MUST open from a single control at the leading edge of the content frame as a left drawer. That control MUST be the only shell control in the content frame and MUST NOT be a bar of search, mention, notification, theme, or locale controls. The drawer MUST show the activity rail and the side bar with the active view, in the same arrangement as the wide column. Switching views inside the drawer MUST keep the drawer open. Selecting a room that opens a route, activating a mention row that opens a route, or selecting a destination from the account menu, MUST close that drawer. Selecting a workspace room while its project's edit mode is active MUST leave the drawer open. When the viewport is at least 1024px, the directory MUST stay visible, the drawer MUST be closed, and the content-frame control MUST be absent. The directory footer MUST be inside the drawer on a narrow viewport and inside the visible column on a wide viewport. Command or Control together with K MUST still open the search dialog while that drawer is closed.
 
 #### Scenario: Narrow screen opens the directory from the top bar
 
 - **WHEN** a signed-in user on a viewport narrower than 1024px uses the directory control at the leading edge of the content frame
 - **THEN** the directory opens as a left drawer and the content frame shows no top bar
+
+#### Scenario: The drawer shows the rail
+
+- **WHEN** a signed-in user on a viewport narrower than 1024px opens the drawer
+- **THEN** the drawer shows the activity rail beside the side bar with the active view
+
+#### Scenario: Switching views keeps the drawer open
+
+- **WHEN** a signed-in user activates the Mentions item in the open drawer
+- **THEN** the drawer stays open, shows the mention list, and the route stays unchanged
 
 #### Scenario: Choosing a room closes the drawer
 
@@ -260,7 +270,7 @@ Each workspace room row MUST show a kind icon before the room name. An `ANNOUNCE
 
 ### Requirement: Everyone can reveal archived rooms
 
-The directory column MUST show one archive control above the scrolling tree and below the application name. The control MUST stay visible while the tree scrolls. Every signed-in user MUST see it, including a user who is a `MEMBER` on every project and a user with no projects. Activating it MUST reveal archived workspace rooms already present in the directory response and MUST NOT change the route, MUST NOT send a request, and MUST NOT change private or group rooms. Activating it again MUST hide those archived rooms. The control MUST show a pressed state while archived rooms are revealed.
+The Directory view header MUST show one archive control at its trailing side. The control MUST stay visible while the tree scrolls. Every signed-in user MUST see it, including a user who is a `MEMBER` on every project and a user with no projects. Activating it MUST reveal archived workspace rooms already present in the directory response and MUST NOT change the route, MUST NOT send a request, and MUST NOT change private or group rooms. Activating it again MUST hide those archived rooms. The control MUST show a pressed state while archived rooms are revealed.
 
 #### Scenario: Member reveals an archived room
 
@@ -271,6 +281,11 @@ The directory column MUST show one archive control above the scrolling tree and 
 
 - **WHEN** a signed-in user activates the archive control while it is pressed
 - **THEN** archived workspace rooms disappear from the tree and active rooms remain
+
+#### Scenario: The archive control sits in the Directory header
+
+- **WHEN** a signed-in user views the Directory view
+- **THEN** the archive control is at the trailing side of the Directory header and not in the masthead
 
 ### Requirement: Each project has its own edit mode
 
@@ -326,7 +341,7 @@ When the signed-in user receives `directory.changed` for a project in the direct
 
 ### Requirement: Directory footer pins a categorized account menu
 
-The directory column MUST pin a footer below the scrolling tree. The footer MUST stay visible while the tree scrolls. The footer MUST show one account trigger that fills the footer beside a trailing notification bell. The trigger MUST show an avatar, the shared presence indicator for the caller's raw availability, and the signed-in user's name when that name is non-blank, and the email otherwise. A label that does not fit MUST be truncated. When `avatarUpdatedAt` is set, the avatar MUST be a same-origin image from `GET /auth/me/avatar` whose address includes a cache-busting query derived from `avatarUpdatedAt`. When `avatarUpdatedAt` is null, the avatar MUST show initials taken from the name when the name is non-blank, and from the email otherwise. The trigger MUST NOT fetch avatar bytes into a blob URL and MUST NOT attach an `Authorization` header. The accessible name MUST include the label the trigger shows and the localized availability name.
+The directory column MUST pin a footer below the scrolling view body. The footer MUST stay visible while the view body scrolls and while the user switches views. The footer MUST show one account trigger that fills the footer, with no notification control beside it. The trigger MUST show an avatar, the shared presence indicator for the caller's raw availability, and the signed-in user's name when that name is non-blank, and the email otherwise. A label that does not fit MUST be truncated. When `avatarUpdatedAt` is set, the avatar MUST be a same-origin image from `GET /auth/me/avatar` whose address includes a cache-busting query derived from `avatarUpdatedAt`. When `avatarUpdatedAt` is null, the avatar MUST show initials taken from the name when the name is non-blank, and from the email otherwise. The trigger MUST NOT fetch avatar bytes into a blob URL and MUST NOT attach an `Authorization` header. The accessible name MUST include the label the trigger shows and the localized availability name.
 
 Activating the trigger MUST open one menu upward. The menu MUST show the same avatar as the trigger beside the signed-in email, the active-locale platform role label, and the caller's current raw availability, and then these groups with labels in the active locale: a status group containing `AVAILABLE`, `AWAY`, `BUSY`, `DO_NOT_DISTURB`, and `INVISIBLE`; an account group containing Profile, a work group containing Projects and Time, and a preferences group containing the theme control and the locale control. When the platform role is `ADMIN`, the menu MUST also show an admin group containing Users between the work group and the preferences group. A signed-in `USER` MUST NOT see the admin group or Users. Sign out MUST appear below the groups, MUST NOT sit inside a group, and MUST span the full width of the menu along its bottom edge. Selecting an availability MUST call `PATCH /auth/me/status`, MUST keep the menu open, MUST keep the selected control busy until the write settles, MUST show in-flow error text on failure, and MUST show a short-lived success acknowledgement on success. Changing availability MUST NOT change the route.
 
@@ -389,10 +404,15 @@ Changing the theme control or the locale control MUST NOT close the menu and MUS
 - **WHEN** a signed-in user scrolls the directory tree
 - **THEN** the footer remains visible
 
+#### Scenario: Footer stays put across views
+
+- **WHEN** a signed-in user switches from Directory to Notifications
+- **THEN** the footer with the account trigger remains in the same place
+
 #### Scenario: Footer has no separate icon menus
 
 - **WHEN** a signed-in user views the directory footer
-- **THEN** the footer shows the account trigger and does not show a pages icon or an admin icon
+- **THEN** the footer shows the account trigger and does not show a pages icon, an admin icon, or a notification control
 
 ### Requirement: Panel route opens the first active workspace room
 
@@ -826,26 +846,30 @@ The panel's mention list MUST load room labels from a directory that includes hi
 - **THEN** that mention row shows the group's retained name
 
 ### Requirement: Shell shows a directory, a content frame, and no top bar
-A signed-in user in the application shell MUST see a left directory and a content frame on the right with no top bar. The directory toolbar MUST show an archive control at the leading side and, at the trailing side, an icon mention control immediately before a search control. The notification control MUST sit in the directory footer, trailing the account trigger. Theme and locale controls MUST sit in the account menu. Sign-in, registration, and join screens MUST stay outside this shell.
+A signed-in user in the application shell MUST see a left column and a content frame on the right with no top bar. The left column MUST show the activity rail at its leading edge and the side bar beside it. The side bar MUST show, from top to bottom, a masthead with the application name and the search trigger, the active view's header and body, the call banner when a call is active, and the footer with the account trigger. Mentions and notifications MUST be reached through the rail and MUST NOT have a control in the masthead or the footer. Theme and locale controls MUST sit in the account menu. Sign-in, registration, and join screens MUST stay outside this shell.
 
 #### Scenario: The mention control sits before search
 - **WHEN** a signed-in user views the application shell
-- **THEN** the archive control is at the leading side of the directory toolbar and the mention control is immediately before the search icon
+- **THEN** the masthead shows the application name and the search trigger, and shows no archive, mention, or notification control
 
 #### Scenario: Auth screens stay outside the shell
 - **WHEN** a visitor opens sign-in, registration, or a join link
-- **THEN** those screens do not show the directory, the content frame, the mention control, or the search dialog
+- **THEN** those screens do not show the directory, the activity rail, the content frame, or the search dialog
 
 #### Scenario: Account menu leaves the top bar
 - **WHEN** a signed-in user views the application shell
-- **THEN** the shell shows no top bar, the mention icon and the search icon are in the directory toolbar, and the account trigger and the notification control are in the directory footer
+- **THEN** the shell shows no top bar, mentions and notifications are items on the activity rail, and the account trigger is the only control in the directory footer
 
 ### Requirement: Shell search opens one centered dialog
-Activating the search icon, or pressing Command or Control with K while focus is not in an editable field, MUST open one centered dialog with one text field. Escape, activating the search control again, Command or Control with K (even from the dialog's field), or dismissing the dialog MUST close it.
+Activating the search trigger in the side bar masthead, or pressing Command or Control with K while focus is not in an editable field, MUST open one centered dialog with one text field. Escape, activating the search trigger again, Command or Control with K (even from the dialog's field), or dismissing the dialog MUST close it. The search trigger MUST stay in the masthead whichever view is active.
 
 #### Scenario: Search opens from the directory toolbar
-- **WHEN** a signed-in user activates the search icon in the directory toolbar
+- **WHEN** a signed-in user activates the search trigger in the side bar masthead
 - **THEN** a centered dialog with one text field opens and the shell shows no top bar
+
+#### Scenario: Search is available from every view
+- **WHEN** a signed-in user has Notifications active and activates the search trigger
+- **THEN** the search dialog opens and Notifications stays active
 
 #### Scenario: Shortcut opens the dialog outside an editable field
 - **WHEN** a signed-in user presses Command or Control together with K while focus is not in an editable field
@@ -931,3 +955,73 @@ A file result row MUST use `originalName` as its title and show the room name on
 #### Scenario: File row with an empty preview shows the room name
 - **WHEN** Spotlight lists a file whose `preview` is empty
 - **THEN** that row's title is `originalName` and its second line shows the room name
+
+### Requirement: An activity rail switches the side bar view
+The left column MUST show a fixed-width activity rail at its leading edge with three items in this order: Directory, Mentions, Notifications. Each item MUST show an icon, an accessible name and a tooltip in the active locale. Exactly one item MUST be active and MUST show a selected state. The side bar MUST show only the active item's view. Activating an item MUST NOT change the route and MUST NOT send a write request. The rail MUST show the application logo above those items; the logo is decorative and MUST NOT be a rail item or take focus.
+
+#### Scenario: Choosing Mentions shows the mention list
+- **WHEN** a signed-in user activates the Mentions item while Directory is active
+- **THEN** the Mentions item shows the selected state, the side bar shows the mention list instead of the tree, and the route does not change
+
+#### Scenario: Rail items are named
+- **WHEN** a signed-in user hovers the Notifications item with the active locale set to Turkish
+- **THEN** the item shows a Turkish tooltip, and its accessible name is the same Turkish label
+
+### Requirement: The side bar does not collapse
+Activating the item that is already active MUST leave it active and MUST leave its view in the side bar. The rail MUST NOT offer a control that hides the side bar.
+
+#### Scenario: Activating the active item keeps the view
+- **WHEN** a signed-in user activates the Directory item while Directory is active
+- **THEN** Directory stays active and the side bar still shows the tree
+
+### Requirement: The rail works from the keyboard
+The rail MUST expose its items as a tab list whose items report their selected state. Up Arrow and Down Arrow MUST move focus to the previous and next item and MUST wrap at the ends. Moving focus MUST NOT switch views. Enter or Space MUST activate the focused item. Only the active item MUST be in the page tab order.
+
+#### Scenario: Arrow keys move focus without switching
+- **WHEN** focus is on the Directory item and the user presses Down Arrow
+- **THEN** focus moves to the Mentions item and Directory stays active
+
+#### Scenario: Enter switches the view
+- **WHEN** focus is on the Notifications item and the user presses Enter
+- **THEN** Notifications becomes active and the side bar shows the notification view
+
+#### Scenario: Focus wraps at the end
+- **WHEN** focus is on the Notifications item and the user presses Down Arrow
+- **THEN** focus moves to the Directory item
+
+### Requirement: The side bar remembers the chosen view on the device
+The panel MUST store the active view in browser storage whenever the user switches views, and MUST restore it when the shell next opens on that device. When no stored view exists, or the stored value names no current view, Directory MUST be active. The choice MUST NOT be sent to the server.
+
+#### Scenario: Reload restores Mentions
+- **WHEN** a signed-in user switches to Mentions and reloads the page
+- **THEN** the shell opens with Mentions active
+
+#### Scenario: First visit opens Directory
+- **WHEN** a signed-in user opens the shell on a device with no stored view
+- **THEN** Directory is active
+
+#### Scenario: An unknown stored view falls back
+- **WHEN** browser storage names a view that the rail does not offer
+- **THEN** Directory is active
+
+### Requirement: Each view has a pinned header
+Each view MUST show a header with its title in the active locale above a scrolling body. The header MUST stay visible while the body scrolls. A view's actions MUST sit at the trailing side of its own header. The Mentions and Notifications headers MUST NOT show the archive control.
+
+#### Scenario: The Directory header stays while the tree scrolls
+- **WHEN** a signed-in user scrolls the directory tree
+- **THEN** the Directory header with its title and archive control remains visible
+
+#### Scenario: Mentions has its own header
+- **WHEN** a signed-in user activates the Mentions item
+- **THEN** the side bar shows a Mentions title in the active locale and no archive control
+
+### Requirement: Switching views keeps the directory state
+Switching away from Directory and back MUST keep the expanded projects and workspaces, the archive control's pressed state, and any project's active edit mode as they were. Switching views MUST NOT reload the directory.
+
+#### Scenario: Expanded branches survive a switch
+- **WHEN** a signed-in user expands a workspace, switches to Mentions, and switches back to Directory
+- **THEN** that workspace is still expanded
+
+#### Scenario: Revealed archived rooms survive a switch
+- **WHEN** a signed-in user presses the archive control, switches to Notifications, and switches back to Directory
+- **THEN** the archive control is still pressed and archived rooms are still shown
