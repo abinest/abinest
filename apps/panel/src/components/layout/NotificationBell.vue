@@ -6,7 +6,6 @@ import {
 } from "@abinest/contracts";
 import { BellIcon, EyeIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
-import { AxiosError } from "axios";
 import {
   NBadge,
   NButton,
@@ -26,8 +25,8 @@ import { useI18n } from "vue-i18n";
 import { notificationsApi } from "@/api/notifications.api";
 import { queryKeys } from "@/api/query-keys";
 import { useErrorMessage } from "@/composables/useErrorMessage";
-
-const PAGE_SIZE = 10;
+import { useNotificationUnread } from "@/composables/useNotificationUnread";
+import { listNotificationPage } from "@/lib/notification-list";
 
 const { t, locale } = useI18n();
 const queryClient = useQueryClient();
@@ -40,38 +39,16 @@ const choiceSettled = ref(false);
 const markingId = ref<string | null>(null);
 const markError = ref<string | null>(null);
 
-/** A missing list route still answers 404. The global filter sends `NOT_FOUND`. */
-function isUnavailableList(error: unknown): boolean {
-  return error instanceof AxiosError && error.response?.status === 404;
-}
-
-async function listPage(unread: boolean, cursor: string | undefined) {
-  try {
-    return await notificationsApi.list({
-      limit: PAGE_SIZE,
-      cursor,
-      unread,
-      excludeType: MESSAGE_MENTIONED_NOTIFICATION_TYPE,
-    });
-  } catch (error) {
-    if (isUnavailableList(error)) {
-      return { data: [], nextCursor: null, hasMore: false };
-    }
-    throw error;
-  }
-}
-
-const unreadQuery = useInfiniteQuery({
-  queryKey: queryKeys.notifications.bell.unread,
-  queryFn: ({ pageParam }) => listPage(true, pageParam),
-  initialPageParam: undefined as string | undefined,
-  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  refetchInterval: 60_000,
-});
+const { query: unreadQuery, badge } = useNotificationUnread();
 
 const readQuery = useInfiniteQuery({
   queryKey: queryKeys.notifications.bell.read,
-  queryFn: ({ pageParam }) => listPage(false, pageParam),
+  queryFn: ({ pageParam }) =>
+    listNotificationPage({
+      cursor: pageParam,
+      unread: false,
+      excludeType: MESSAGE_MENTIONED_NOTIFICATION_TYPE,
+    }),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 });
@@ -97,14 +74,6 @@ const showPending = computed(() => choosing.value && items.value.length === 0 &&
 const emptyText = computed(() =>
   tab.value === "read" ? t("notifications.emptyRead") : t("notifications.emptyUnread"),
 );
-
-const badge = computed(() => {
-  const first = unreadQuery.data.value?.pages[0];
-  if (!first || first.data.length === 0) {
-    return null;
-  }
-  return first.hasMore ? "10+" : String(first.data.length);
-});
 
 function chooseTab(): void {
   if (!open.value || choiceSettled.value) {

@@ -379,6 +379,14 @@ const tr: MessageSchema = {
     toggleHint: "Ekle veya çıkar",
     groupKeyHint: "Gruba ekle",
   },
+  sidebar: {
+    rail: "Kenar çubuğu görünümleri",
+    views: {
+      directory: "Dizin",
+      mentions: "Bahsetmeler",
+      notifications: "Bildirimler",
+    },
+  },
   directory: {
     empty: "Henüz oda yok.",
     direct: "Direkt",

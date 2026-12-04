@@ -374,6 +374,14 @@ export default {
     toggleHint: "Add or remove",
     groupKeyHint: "Add to group",
   },
+  sidebar: {
+    rail: "Side bar views",
+    views: {
+      directory: "Directory",
+      mentions: "Mentions",
+      notifications: "Notifications",
+    },
+  },
   directory: {
     empty: "No rooms yet.",
     direct: "Direct",

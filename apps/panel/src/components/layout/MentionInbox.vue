@@ -2,7 +2,6 @@
 import { MESSAGE_MENTIONED_NOTIFICATION_TYPE, type Notification } from "@abinest/contracts";
 import { AtSignIcon, EyeIcon } from "@lucide/vue";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
-import { AxiosError } from "axios";
 import { NButton, NFlex, NIcon, NPopover, NText } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -13,12 +12,12 @@ import { queryKeys } from "@/api/query-keys";
 import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { useMentionUnread } from "@/composables/useMentionUnread";
 import { useNotificationNavError } from "@/composables/useNotificationNavError";
 import { mentionRoomLabel } from "@/lib/mention-room-label";
+import { listNotificationPage } from "@/lib/notification-list";
 
 const emit = defineEmits<{ navigate: [] }>();
-
-const PAGE_SIZE = 10;
 
 const { t, locale } = useI18n();
 const router = useRouter();
@@ -32,42 +31,16 @@ const open = ref(false);
 const markingId = ref<string | null>(null);
 const markError = ref<string | null>(null);
 
-/** A missing list route still answers 404. The global filter sends `NOT_FOUND`. */
-function isUnavailableList(error: unknown): boolean {
-  return error instanceof AxiosError && error.response?.status === 404;
-}
-
-async function listPage(unread: boolean | undefined, cursor: string | undefined) {
-  try {
-    return await notificationsApi.list({
-      limit: PAGE_SIZE,
-      cursor,
-      unread,
-      type: MESSAGE_MENTIONED_NOTIFICATION_TYPE,
-    });
-  } catch (error) {
-    if (isUnavailableList(error)) {
-      return { data: [], nextCursor: null, hasMore: false };
-    }
-    throw error;
-  }
-}
-
 const listQuery = useInfiniteQuery({
   queryKey: queryKeys.notifications.mentions.list,
-  queryFn: ({ pageParam }) => listPage(undefined, pageParam),
+  queryFn: ({ pageParam }) =>
+    listNotificationPage({ cursor: pageParam, type: MESSAGE_MENTIONED_NOTIFICATION_TYPE }),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   refetchInterval: 60_000,
 });
 
-const unreadQuery = useInfiniteQuery({
-  queryKey: queryKeys.notifications.mentions.unread,
-  queryFn: ({ pageParam }) => listPage(true, pageParam),
-  initialPageParam: undefined as string | undefined,
-  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  refetchInterval: 60_000,
-});
+const { query: unreadQuery, badge } = useMentionUnread();
 
 const items = computed(() => listQuery.data.value?.pages.flatMap((page) => page.data) ?? []);
 
@@ -82,14 +55,6 @@ const listError = computed(() => (listFailed.value ? messageFor(listQuery.error.
 const showPending = computed(
   () => listQuery.isPending.value && items.value.length === 0 && !listFailed.value,
 );
-
-const badge = computed(() => {
-  const first = unreadQuery.data.value?.pages[0];
-  if (!first || first.data.length === 0) {
-    return null;
-  }
-  return first.hasMore ? "10+" : String(first.data.length);
-});
 
 watch(open, (isOpen, wasOpen) => {
   if (!isOpen) {
