@@ -6,13 +6,14 @@ import {
   callLiveListSchema,
   type CallView,
   callViewSchema,
+  type JoinCallInput,
   type StartCallResponse,
   startCallResponseSchema,
 } from "@abinest/contracts";
 
 import { http } from "./http";
 
-function callPath(callId: string, action: "accept" | "decline" | "hangup"): string {
+function callPath(callId: string, action: "accept" | "join" | "decline" | "hangup"): string {
   return `/calls/${encodeURIComponent(callId)}/${action}`;
 }
 
@@ -29,6 +30,11 @@ export const callsApi = {
 
   async accept(callId: string, input: AcceptCallInput = {}): Promise<AcceptCallResponse> {
     const { data } = await http.post<unknown>(callPath(callId, "accept"), input);
+    return acceptCallResponseSchema.parse(data);
+  },
+
+  async join(callId: string, input: JoinCallInput = {}): Promise<AcceptCallResponse> {
+    const { data } = await http.post<unknown>(callPath(callId, "join"), input);
     return acceptCallResponseSchema.parse(data);
   },
 

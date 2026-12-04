@@ -16,6 +16,7 @@ function call(id: string, states: [string, CallParticipantState][], rest: Partia
   return {
     id,
     roomId: `room-${id}`,
+    roomKind: "PRIVATE",
     status: "RINGING",
     outcome: null,
     callerId: states[0]![0],
@@ -23,6 +24,7 @@ function call(id: string, states: [string, CallParticipantState][], rest: Partia
     answeredAt: null,
     endedAt: null,
     createdAt: stamp,
+    updatedAt: stamp,
     participants: states.map(([userId, state]) => participant(userId, state)),
     ...rest,
   } satisfies CallView;
@@ -60,6 +62,18 @@ export function activeCall(id: string, other = "bora", answeredAt = stamp): Call
     ],
     { status: "ACTIVE", answeredAt },
   );
+}
+
+/** A call in `room-g`. The first participant is the caller. */
+export function groupCall(
+  states: [string, CallParticipantState][],
+  rest: Partial<CallView> = {},
+): CallView {
+  return call("g", states, { roomKind: "GROUP", status: "ACTIVE", ...rest });
+}
+
+export function groupDirectory(name: string) {
+  return { projects: [], directRooms: [{ id: "room-g", kind: "GROUP", name }] };
 }
 
 export function endedCall(id: string, outcome: CallOutcome, other = "bora"): CallView {

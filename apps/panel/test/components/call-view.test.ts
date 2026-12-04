@@ -1,4 +1,6 @@
+import { type CallParticipantState } from "@abinest/contracts";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { AxiosError, type AxiosResponse } from "axios";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
@@ -11,7 +13,15 @@ import {
   RouterView,
 } from "vue-router";
 
-import { activeCall, endedCall, outgoingCall, ringingForMe } from "./call-fixtures";
+import {
+  activeCall,
+  endedCall,
+  groupCall,
+  groupDirectory,
+  outgoingCall,
+  ringingForMe,
+} from "./call-fixtures";
+import { queryPlugin } from "./helpers";
 
 import CallScreenStage from "@/components/call/CallScreenStage.vue";
 import CallTile from "@/components/call/CallTile.vue";
@@ -19,6 +29,7 @@ import {
   CameraError,
   type CallMediaSignals,
   IDLE_CALL_SIGNALS,
+  MicrophoneUnavailableError,
   ScreenShareError,
 } from "@/lib/call-media";
 import { i18n } from "@/plugins/i18n";
@@ -32,6 +43,7 @@ const api = vi.hoisted(() => ({
   accept: vi.fn(),
   decline: vi.fn(),
   hangUp: vi.fn(),
+  join: vi.fn(),
 }));
 const media = vi.hoisted(() => ({
   requestMicrophone: vi.fn(),
@@ -39,8 +51,10 @@ const media = vi.hoisted(() => ({
   supportsScreenShare: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const rooms = vi.hoisted(() => ({ directory: vi.fn() }));
 
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
+vi.mock("@/api/rooms.api", () => ({ roomsApi: rooms }));
 vi.mock("@/lib/call-media", async (original) => ({
   ...(await original<object>()),
   ...media,
@@ -53,6 +67,13 @@ vi.mock("naive-ui", async (original) => ({
 const t = (key: string, params: Record<string, unknown> = {}) => i18n.global.t(key, params);
 const connection = { token: "t" };
 const startedAt = new Date("2026-05-01T10:00:00.000Z");
+
+function apiError(code: string): AxiosError {
+  return new AxiosError("failed", undefined, undefined, undefined, {
+    status: 409,
+    data: { type: "t", title: "t", status: 409, code, traceId: "x" },
+  } as AxiosResponse);
+}
 
 function testRouter(history: RouterHistory): Router {
   const page = { render: () => h("div") };
@@ -85,6 +106,7 @@ describe("CallView", () => {
     useAuthStore().setUser({ id: "me" } as never);
     i18n.global.locale.value = "en";
     api.live.mockResolvedValue({ calls: [] });
+    rooms.directory.mockResolvedValue(groupDirectory("Project Team"));
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
     media.connectCallMedia.mockResolvedValue(session);
     media.supportsScreenShare.mockReturnValue(true);
@@ -106,7 +128,7 @@ describe("CallView", () => {
   async function open(callId = "c1"): Promise<VueWrapper> {
     await router.push(`/calls/${callId}`);
     wrapper = mount(defineComponent({ render: () => h(RouterView) }), {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [i18n, router, queryPlugin()] },
     });
     await flushPromises();
     return wrapper;
@@ -287,6 +309,341 @@ describe("CallView", () => {
       await flushPromises();
 
       expect(wrapper!.get("h1").text()).toBe("Cem");
+    });
+  });
+
+  describe("group calls", () => {
+    const states: [string, "JOINED" | "RINGING"][] = [
+      ["me", "JOINED"],
+      ["bora", "JOINED"],
+      ["cem", "RINGING"],
+    ];
+
+    async function openGroup(): Promise<void> {
+      api.accept.mockResolvedValueOnce({
+        call: groupCall(states, { answeredAt: startedAt.toISOString() }),
+        connection,
+      });
+      await useCallStore().accept("g");
+      await open("g");
+    }
+
+    it.each(["Project Team", "Bora, Cem"])("is headed %s", async (name) => {
+      rooms.directory.mockResolvedValue(groupDirectory(name));
+
+      await openGroup();
+
+      expect(wrapper!.get("h1").text()).toBe(name);
+      expect(tiles().map((tile) => tile.props("participant").user.id)).toEqual([
+        "me",
+        "bora",
+        "cem",
+      ]);
+    });
+
+    it("sums up an ended call under the group's name and icon", async () => {
+      await openGroup();
+
+      useCallStore().apply(groupCall(states, { status: "ENDED", outcome: "MISSED" }));
+      await flushPromises();
+
+      expect(wrapper!.get("h1").text()).toBe("Project Team");
+      expect(status()).toBe(t("calls.nobodyAnswered"));
+      expect(wrapper!.find(".call-view-summary .call-group-face").exists()).toBe(true);
+    });
+  });
+
+  describe("one screen share in a group call", () => {
+    const states: [string, CallParticipantState][] = [
+      ["me", "JOINED"],
+      ["bora", "JOINED"],
+      ["cem", "JOINED"],
+    ];
+    const cemScreen = () => ({ userId: "cem", stream: new MediaStream() });
+    const confirmation = () => document.body.querySelector(".n-popconfirm");
+    const answers = () => [
+      ...document.body.querySelectorAll<HTMLButtonElement>(".n-popconfirm__action button"),
+    ];
+
+    // A closed popover stays in the page, hidden.
+    const asking = () =>
+      [...document.body.querySelectorAll<HTMLElement>(".n-popconfirm")].some(
+        (popover) => popover.style.display !== "none",
+      );
+
+    async function openSharing(change: Partial<CallMediaSignals>): Promise<void> {
+      api.accept.mockResolvedValueOnce({
+        call: groupCall(states, { answeredAt: startedAt.toISOString() }),
+        connection,
+      });
+      await useCallStore().accept("g");
+      await open("g");
+      await signal(change);
+    }
+
+    async function pressShare(): Promise<void> {
+      await control("share").trigger("click");
+      await flushPromises();
+    }
+
+    it.each(["en", "tr"] as const)("asks first, naming the sharer, in %s", async (locale) => {
+      i18n.global.locale.value = locale;
+      await openSharing({ remoteScreen: cemScreen() });
+
+      await pressShare();
+
+      expect(confirmation()!.textContent).toContain(
+        t("calls.screen.replaceConfirm", { name: "Cem" }),
+      );
+      expect(session.startScreenShare).not.toHaveBeenCalled();
+    });
+
+    it("starts the share within the confirming click", async () => {
+      await openSharing({ remoteScreen: cemScreen() });
+      await pressShare();
+      const confirm = answers()[1]!;
+      expect(confirm.textContent).toContain(t("calls.screen.share"));
+
+      confirm.dispatchEvent(new MouseEvent("click"));
+
+      expect(session.startScreenShare).toHaveBeenCalledTimes(1);
+    });
+
+    it("changes nothing when cancelled", async () => {
+      await openSharing({ remoteScreen: cemScreen() });
+      await pressShare();
+
+      answers()[0]!.click();
+      await flushPromises();
+
+      expect(session.startScreenShare).not.toHaveBeenCalled();
+      expect(wrapper!.findComponent(CallScreenStage).exists()).toBe(true);
+    });
+
+    it("shares at once while nobody else does", async () => {
+      await openSharing({});
+
+      await pressShare();
+
+      expect(session.startScreenShare).toHaveBeenCalledTimes(1);
+      expect(confirmation()).toBeNull();
+    });
+
+    it("does not bring the question back with a later share", async () => {
+      await openSharing({ remoteScreen: cemScreen() });
+      await pressShare();
+      expect(asking()).toBe(true);
+      await signal({});
+      await vi.advanceTimersByTimeAsync(1000);
+
+      await signal({ remoteScreen: cemScreen() });
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(asking()).toBe(false);
+    });
+
+    it("lets both share in a private call without asking", async () => {
+      await holdActive();
+      await open();
+      await signal({ remoteScreen: { userId: "bora", stream: new MediaStream() } });
+
+      await pressShare();
+
+      expect(session.startScreenShare).toHaveBeenCalledTimes(1);
+      expect(confirmation()).toBeNull();
+    });
+
+    it("names the sharer on the stage, not the group", async () => {
+      await openSharing({ remoteScreen: cemScreen() });
+
+      expect(wrapper!.findComponent(CallScreenStage).props("sharer")).toBe("Cem");
+    });
+
+    it.each(["en", "tr"] as const)("says who replaced my share in %s", async (locale) => {
+      i18n.global.locale.value = locale;
+      await openSharing({ localSharing: true });
+
+      await signal({ shareReplacedBy: "cem", remoteScreen: cemScreen() });
+
+      const notice = t("calls.screen.replaced", { name: "Cem" });
+      expect(wrapper!.get(".call-view-replaced").text()).toBe(notice);
+      expect(wrapper!.get("[role='status']").text()).toBe(notice);
+    });
+
+    it("shows no notice for a share I stopped", async () => {
+      await openSharing({ localSharing: true });
+
+      await signal({});
+
+      expect(wrapper!.find(".call-view-replaced").exists()).toBe(false);
+    });
+  });
+
+  describe("a group call the user is not in", () => {
+    const others: [string, CallParticipantState][] = [
+      ["bora", "JOINED"],
+      ["cem", "JOINED"],
+      ["ada", "RINGING"],
+    ];
+    const withMe = (state: CallParticipantState, updatedAt: string) =>
+      groupCall([...others, ["me", state]], { updatedAt });
+    const shownIds = () => tiles().map((tile) => tile.props("participant").user.id);
+    const answeredAt = startedAt.toISOString();
+
+    async function openAs(state?: CallParticipantState): Promise<void> {
+      const call = state ? withMe(state, answeredAt) : groupCall(others);
+      api.live.mockResolvedValue({ calls: [call] });
+      await synced();
+      await open("g");
+    }
+
+    async function hangUpHere(): Promise<void> {
+      api.accept.mockResolvedValueOnce({ call: withMe("JOINED", answeredAt), connection });
+      await useCallStore().accept("g");
+      await open("g");
+      api.hangUp.mockResolvedValue(withMe("LEFT", "2026-05-01T10:01:00.000Z"));
+      await control("hang-up").trigger("click");
+      await flushPromises();
+    }
+
+    it("shows the left state with Rejoin, Open chat and Close after hanging up", async () => {
+      await hangUpHere();
+
+      expect(status()).toBe(t("calls.youLeft"));
+      expect(shownIds()).toEqual(["bora", "cem"]);
+      expect(control("join").text()).toBe(t("calls.rejoin"));
+      expect(control("open-chat").exists()).toBe(true);
+      expect(control("close").exists()).toBe(true);
+      expect(control("hang-up").exists()).toBe(false);
+      expect(wrapper!.get("[role='status']").text()).toBe(t("calls.youLeft"));
+      expect(shownRoute()).toBe("call");
+    });
+
+    it("rejoins after the microphone and shows the live state in place", async () => {
+      await hangUpHere();
+      const order: string[] = [];
+      media.requestMicrophone.mockImplementation(() => {
+        order.push("microphone");
+        return Promise.resolve({ release: vi.fn() });
+      });
+      api.join.mockImplementation(() => {
+        order.push("join");
+        return Promise.resolve({
+          call: withMe("JOINED", "2026-05-01T10:02:00.000Z"),
+          connection,
+        });
+      });
+      const push = vi.spyOn(router, "push");
+
+      await control("join").trigger("click");
+      await flushPromises();
+
+      expect(order).toEqual(["microphone", "join"]);
+      expect(api.join).toHaveBeenCalledWith("g", {});
+      expect(control("hang-up").exists()).toBe(true);
+      expect(control("join").exists()).toBe(false);
+      expect(control("close").exists()).toBe(false);
+      expect(shownIds()[0]).toBe("me");
+      expect(push).not.toHaveBeenCalled();
+      expect(shownRoute()).toBe("call");
+    });
+
+    it("shows the ended state when the call ends while left", async () => {
+      await hangUpHere();
+
+      useCallStore().apply(
+        groupCall(
+          [
+            ["bora", "LEFT"],
+            ["me", "LEFT"],
+          ],
+          { status: "ENDED", outcome: "COMPLETED", updatedAt: "2026-05-01T10:03:00.000Z" },
+        ),
+      );
+      await flushPromises();
+
+      expect(status()).toBe(t("calls.ended"));
+      expect(control("join").exists()).toBe(false);
+      expect(control("close").exists()).toBe(true);
+      expect(shownRoute()).toBe("call");
+    });
+
+    it.each<[string, CallParticipantState | undefined]>([
+      ["declined", "DECLINED"],
+      ["missed", "MISSED"],
+      ["was never rung for", undefined],
+    ])("says a call is in progress for one the user %s", async (_label, state) => {
+      await openAs(state);
+
+      expect(wrapper!.get("h1").text()).toBe("Project Team");
+      expect(status()).toBe(t("calls.inProgress"));
+      expect(shownIds()).toEqual(["bora", "cem"]);
+      for (const tile of tiles()) {
+        expect(tile.props()).toMatchObject({ speaking: false, muted: false, stream: null });
+      }
+      expect(control("join").text()).toBe(t("calls.join"));
+      expect(shownRoute()).toBe("call");
+    });
+
+    it.each(["en", "tr"] as const)("speaks %s", async (locale) => {
+      i18n.global.locale.value = locale;
+
+      await openAs("LEFT");
+
+      expect(status()).toBe(t("calls.youLeft"));
+      expect(control("join").text()).toBe(t("calls.rejoin"));
+    });
+
+    it("redirects a former participant, who receives no such call", async () => {
+      await synced();
+
+      await open("g");
+
+      expect(shownRoute()).toBe("dashboard");
+    });
+
+    it("closes to the group's room and leaves the call running", async () => {
+      await openAs("LEFT");
+
+      await control("close").trigger("click");
+      await flushPromises();
+
+      expect(router.currentRoute.value.fullPath).toBe("/rooms/room-g");
+      expect(useCallStore().callInRoom("room-g")).not.toBeNull();
+      expect(api.hangUp).not.toHaveBeenCalled();
+    });
+
+    it("disables Join while the user is on another call", async () => {
+      await holdActive();
+      useCallStore().apply(groupCall(others));
+
+      await open("g");
+
+      expect(control("join").attributes("disabled")).toBeDefined();
+    });
+
+    it("says why a join failed, in the page", async () => {
+      media.requestMicrophone.mockRejectedValue(new MicrophoneUnavailableError());
+      await openAs("LEFT");
+
+      await control("join").trigger("click");
+      await flushPromises();
+
+      expect(wrapper!.get(".call-view-error").text()).toBe(t("calls.micUnavailable"));
+      expect(api.join).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("waits for the end instead of redirecting when the call already ended", async () => {
+      api.join.mockRejectedValue(apiError("CALL_ENDED"));
+      await openAs("LEFT");
+      api.live.mockResolvedValue({ calls: [] });
+
+      await control("join").trigger("click");
+      await flushPromises();
+
+      expect(wrapper!.get(".call-view-error").text()).toBe(t("errors.CALL_ENDED"));
+      expect(shownRoute()).toBe("call");
     });
   });
 

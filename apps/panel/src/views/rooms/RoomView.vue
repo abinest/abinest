@@ -199,7 +199,11 @@ function personLabel(person: MessageAuthor | null): string {
             name="room.header.actions"
             :props="{ roomId: room.id, roomKind: room.kind, archived: room.archivedAt != null }"
           />
-          <RoomCallButton v-if="room.kind === 'PRIVATE'" :room-id="room.id" />
+          <RoomCallButton
+            v-if="room.kind === 'PRIVATE' || room.kind === 'GROUP'"
+            :room-id="room.id"
+            :room-kind="room.kind"
+          />
           <NPopconfirm
             :positive-text="room.mutedAt ? t('rooms.unmute') : t('rooms.mute')"
             :negative-text="t('common.cancel')"

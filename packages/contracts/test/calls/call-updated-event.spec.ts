@@ -6,6 +6,7 @@ import { realtimeEventSchema } from "../../src/realtime/realtime.schema";
 const call = {
   id: "c1",
   roomId: "r1",
+  roomKind: "PRIVATE",
   status: "ENDED",
   outcome: "DECLINED",
   callerId: "u1",
@@ -13,6 +14,7 @@ const call = {
   answeredAt: null,
   endedAt: "2026-01-02T00:00:10.000Z",
   createdAt: "2026-01-02T00:00:00.000Z",
+  updatedAt: "2026-01-02T00:00:10.000Z",
   participants: [],
 };
 

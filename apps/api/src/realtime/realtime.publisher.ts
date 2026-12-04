@@ -58,10 +58,10 @@ export class RealtimePublisher {
     }
   }
 
-  emitCallUpdated(call: CallView): void {
+  emitCallUpdated(call: CallView, userIds: string[]): void {
     const event: CallUpdatedEvent = { type: "call.updated", call };
-    for (const { user } of call.participants) {
-      this.emitToUser(user.id, event);
+    for (const userId of userIds) {
+      this.emitToUser(userId, event);
     }
   }
 

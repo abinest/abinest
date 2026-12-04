@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { messageAuthorSchema } from "../rooms/room.schema";
+import { messageAuthorSchema, roomKindSchema } from "../rooms/room.schema";
 
 export const callStatusSchema = z.enum(["RINGING", "ACTIVE", "ENDED"]);
 
@@ -20,6 +20,10 @@ export const callParticipantStateSchema = z.enum([
 
 export type CallParticipantState = z.infer<typeof callParticipantStateSchema>;
 
+export const callRoomKindSchema = roomKindSchema.extract(["PRIVATE", "GROUP"]);
+
+export type CallRoomKind = z.infer<typeof callRoomKindSchema>;
+
 export const callParticipantSchema = z
   .object({
     user: messageAuthorSchema,
@@ -35,6 +39,7 @@ export const callViewSchema = z
   .object({
     id: z.string().min(1),
     roomId: z.string().min(1),
+    roomKind: callRoomKindSchema,
     status: callStatusSchema,
     outcome: callOutcomeSchema.nullable(),
     callerId: z.string().min(1),
@@ -42,6 +47,7 @@ export const callViewSchema = z
     answeredAt: z.string().datetime().nullable(),
     endedAt: z.string().datetime().nullable(),
     createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
     participants: z.array(callParticipantSchema),
   })
   .strict();
@@ -87,6 +93,10 @@ export const acceptCallSchema = z
 
 export type AcceptCallInput = z.infer<typeof acceptCallSchema>;
 
+export const joinCallSchema = acceptCallSchema;
+
+export type JoinCallInput = AcceptCallInput;
+
 export const callLiveListSchema = z
   .object({
     calls: z.array(callViewSchema),
@@ -103,6 +113,9 @@ export const callMissedNotificationDataSchema = z.object({
   callerId: z.string().min(1),
   callerName: z.string().nullable(),
   callerEmail: z.string().min(1),
+  // Optional because rows stored before group calls lack them.
+  roomKind: callRoomKindSchema.optional(),
+  roomName: z.string().nullable().optional(),
 });
 
 export type CallMissedNotificationData = z.infer<typeof callMissedNotificationDataSchema>;

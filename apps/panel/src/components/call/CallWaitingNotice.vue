@@ -5,9 +5,10 @@ import { NButton, NFlex, NIcon, NText, useMessage } from "naive-ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import CallGroupFace from "@/components/call/CallGroupFace.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useCallError } from "@/composables/useCallError";
-import { personLabel } from "@/lib/person-label";
+import { useCallLabel } from "@/composables/useCallLabel";
 import { useCallStore } from "@/stores/call.store";
 
 const props = defineProps<{
@@ -18,11 +19,11 @@ const { t } = useI18n();
 const message = useMessage();
 const calls = useCallStore();
 const { callErrorMessage } = useCallError();
+const { callPeer, callLabel } = useCallLabel();
 const pending = ref<"accept" | "decline" | null>(null);
 
-const caller = computed(
-  () => props.call.participants.find((item) => item.user.id === props.call.callerId)?.user,
-);
+const peer = computed(() => callPeer(props.call));
+const label = computed(() => callLabel(props.call));
 
 async function run(action: "accept" | "decline"): Promise<void> {
   pending.value = action;
@@ -40,13 +41,14 @@ async function run(action: "accept" | "decline"): Promise<void> {
 </script>
 
 <template>
-  <div v-if="caller" class="call-waiting">
+  <div v-if="label" class="call-waiting">
     <span class="call-waiting-who">
       <span class="call-waiting-face">
-        <PersonAvatar :person="caller" :size="28" />
+        <PersonAvatar v-if="peer" :person="peer" :size="28" />
+        <CallGroupFace v-else :size="28" />
       </span>
       <NText class="call-waiting-text" role="status">
-        {{ t("calls.waiting", { name: personLabel(caller) }) }}
+        {{ t("calls.waiting", { name: label }) }}
       </NText>
     </span>
     <NFlex class="call-waiting-actions" :size="8" :wrap="false">

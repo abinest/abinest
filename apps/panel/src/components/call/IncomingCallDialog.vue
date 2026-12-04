@@ -7,6 +7,7 @@ import { useI18n } from "vue-i18n";
 
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useCallError } from "@/composables/useCallError";
+import { useCallLabel } from "@/composables/useCallLabel";
 import { MicrophoneUnavailableError } from "@/lib/call-media";
 import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
@@ -15,6 +16,7 @@ const { t } = useI18n();
 const message = useMessage();
 const calls = useCallStore();
 const { callErrorMessage } = useCallError();
+const { callLabel } = useCallLabel();
 // Held so the content does not blank out while the closing transition runs.
 const shown = shallowRef<CallView | null>(null);
 const pending = ref<"accept" | "decline" | null>(null);
@@ -38,10 +40,18 @@ watch(
 const caller = computed(
   () => shown.value?.participants.find((item) => item.user.id === shown.value?.callerId)?.user,
 );
+const isGroup = computed(() => shown.value?.roomKind === "GROUP");
+const title = computed(() => (shown.value ? callLabel(shown.value) : null));
 const callerEmail = computed(() => {
   const person = caller.value;
-  return person && personLabel(person) !== person.email ? person.email : null;
+  return !isGroup.value && person && personLabel(person) !== person.email ? person.email : null;
 });
+// A group card is headed by the group, so this line is where the caller is named.
+const kind = computed(() =>
+  isGroup.value && caller.value
+    ? t("calls.incomingFrom", { name: personLabel(caller.value) })
+    : t("calls.incoming"),
+);
 // This card shows only while the tab holds no call, so being busy means another tab or device.
 const busyElsewhere = computed(() => calls.isBusy);
 const acceptLabel = computed(() =>
@@ -92,7 +102,7 @@ async function decline(): Promise<void> {
     <!-- The card never takes focus, so assistive technology is told about the call instead. -->
     <span class="incoming-call-announcer" role="alert">
       <template v-if="calls.incoming && caller">
-        {{ t("calls.incoming") }}: {{ personLabel(caller) }}
+        {{ t("calls.incoming") }}: {{ title }}{{ isGroup ? `, ${kind}` : "" }}
       </template>
     </span>
     <Transition name="incoming-call">
@@ -108,13 +118,13 @@ async function decline(): Promise<void> {
               <PersonAvatar :person="caller" :size="80" />
             </span>
             <NText id="incoming-call-name" class="incoming-call-name" tag="h2">
-              {{ personLabel(caller) }}
+              {{ title }}
             </NText>
             <NText v-if="callerEmail" class="incoming-call-email" depth="3">
               {{ callerEmail }}
             </NText>
             <NText id="incoming-call-kind" class="incoming-call-kind" depth="2">
-              {{ t("calls.incoming") }}
+              {{ kind }}
             </NText>
             <NText v-if="busyElsewhere" class="incoming-call-note" type="warning">
               {{ t("calls.busyElsewhere") }}

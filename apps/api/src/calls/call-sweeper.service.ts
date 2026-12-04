@@ -71,11 +71,21 @@ export class CallSweeperService implements OnApplicationBootstrap, OnModuleDestr
     }
     this.sweepingRings = true;
     try {
-      const expired = await this.prisma.call.findMany({
-        where: { status: "RINGING", ringExpiresAt: { lte: new Date() } },
+      const ringExpiresAt = { lte: new Date() };
+      const unanswered = await this.prisma.call.findMany({
+        where: { status: "RINGING", ringExpiresAt },
         select: { id: true },
       });
-      for (const { id } of expired) {
+      const answeredGroups = await this.prisma.call.findMany({
+        where: {
+          status: "ACTIVE",
+          ringExpiresAt,
+          room: { kind: "GROUP" },
+          participants: { some: { state: "RINGING" } },
+        },
+        select: { id: true },
+      });
+      for (const { id } of [...unanswered, ...answeredGroups]) {
         await this.timeout(id);
       }
     } catch (error) {

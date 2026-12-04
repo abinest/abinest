@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { type Directory, type DirectoryPrivateRoom } from "@abinest/contracts";
 import { config as loadEnv } from "dotenv";
 
+import { type CallsService } from "../../src/calls/calls.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
@@ -62,6 +63,7 @@ describeDb("private chat PostgreSQL flows", () => {
       prisma,
       realtime as unknown as RealtimePublisher,
       new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings()),
+      {} as CallsService,
     );
     messages = new MessagesService(
       prisma,

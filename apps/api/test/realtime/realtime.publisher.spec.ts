@@ -59,6 +59,7 @@ describe("RealtimePublisher.emitCallUpdated", () => {
   const call: CallView = {
     id: "c1",
     roomId: "r1",
+    roomKind: "GROUP",
     status: "RINGING",
     outcome: null,
     callerId: "ada",
@@ -66,18 +67,19 @@ describe("RealtimePublisher.emitCallUpdated", () => {
     answeredAt: null,
     endedAt: null,
     createdAt: "2026-01-02T00:00:00.000Z",
+    updatedAt: "2026-01-02T00:00:00.000Z",
     participants: [participant("ada", "JOINED"), participant("bora", "RINGING")],
   };
 
-  it("emits one event to each participant's personal channel and nowhere else", () => {
+  it("emits one event to each recipient's personal channel and nowhere else", () => {
     const emit = jest.fn();
     const to = jest.fn().mockReturnValue({ emit });
     const publisher = new RealtimePublisher();
     publisher.bind({ to } as unknown as Server);
 
-    publisher.emitCallUpdated(call);
+    publisher.emitCallUpdated(call, ["ada", "deniz"]);
 
-    expect(to.mock.calls).toEqual([["user:ada"], ["user:bora"]]);
+    expect(to.mock.calls).toEqual([["user:ada"], ["user:deniz"]]);
     expect(emit).toHaveBeenCalledTimes(2);
     expect(emit).toHaveBeenCalledWith("event", { type: "call.updated", call });
   });

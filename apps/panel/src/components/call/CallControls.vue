@@ -8,13 +8,14 @@ import {
   VideoIcon,
   VideoOffIcon,
 } from "@lucide/vue";
-import { NButton, NFlex, NIcon, useMessage } from "naive-ui";
+import { NButton, NFlex, NIcon, NPopconfirm, useMessage } from "naive-ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import CallAudioSettings from "@/components/call/CallAudioSettings.vue";
 import CallDeviceMenu from "@/components/call/CallDeviceMenu.vue";
 import { useCallError } from "@/composables/useCallError";
+import { participantLabel } from "@/composables/useCallLabel";
 import { supportsScreenShare } from "@/lib/call-media";
 import { useCallStore } from "@/stores/call.store";
 
@@ -35,6 +36,14 @@ const shareLabel = computed(() =>
 const cameraLabel = computed(() =>
   calls.cameraOn ? t("calls.camera.turnOff") : t("calls.camera.turnOn"),
 );
+// Set only where starting a share would end someone else's.
+const replacedSharer = computed(() => {
+  const call = calls.current;
+  const screen = calls.remoteScreen;
+  return call?.roomKind === "GROUP" && screen && !calls.sharing
+    ? participantLabel(call, screen.userId)
+    : null;
+});
 
 async function hangUp(): Promise<void> {
   const callId = calls.current?.id;
@@ -67,6 +76,16 @@ async function toggleCamera(): Promise<void> {
   } catch (error) {
     message.error(callErrorMessage(error));
   }
+}
+
+function onShareClick(): void {
+  if (replacedSharer.value === null) {
+    void toggleShare();
+  }
+}
+
+function confirmShare(): void {
+  void toggleShare();
 }
 
 async function toggleShare(): Promise<void> {
@@ -128,26 +147,36 @@ async function toggleShare(): Promise<void> {
       </template>
     </NButton>
     <!-- Disabled while joining: there is no media session to share through yet. -->
-    <NButton
+    <NPopconfirm
       v-if="dock && canShare && calls.phase === 'in-call'"
-      data-action="share"
-      class="call-control"
-      circle
-      size="large"
-      :secondary="!calls.sharing"
-      :type="calls.sharing ? 'primary' : 'default'"
-      :disabled="calls.joining"
-      :aria-label="shareLabel"
-      :title="shareLabel"
-      @click="toggleShare"
+      :disabled="replacedSharer === null"
+      :positive-text="t('calls.screen.share')"
+      :negative-text="t('common.cancel')"
+      @positive-click="confirmShare"
     >
-      <template #icon>
-        <NIcon :size="22">
-          <ScreenShareOffIcon v-if="calls.sharing" />
-          <ScreenShareIcon v-else />
-        </NIcon>
+      <template #trigger>
+        <NButton
+          data-action="share"
+          class="call-control"
+          circle
+          size="large"
+          :secondary="!calls.sharing"
+          :type="calls.sharing ? 'primary' : 'default'"
+          :disabled="calls.joining"
+          :aria-label="shareLabel"
+          :title="shareLabel"
+          @click="onShareClick"
+        >
+          <template #icon>
+            <NIcon :size="22">
+              <ScreenShareOffIcon v-if="calls.sharing" />
+              <ScreenShareIcon v-else />
+            </NIcon>
+          </template>
+        </NButton>
       </template>
-    </NButton>
+      {{ t("calls.screen.replaceConfirm", { name: replacedSharer ?? "" }) }}
+    </NPopconfirm>
     <NButton
       data-action="hang-up"
       class="call-control"

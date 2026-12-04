@@ -703,6 +703,7 @@ function openQuotePermalink(parentId: string): void {
                 :subject="row.system.subject"
                 :call="row.system.call"
                 :viewer-id="callerId"
+                :room-kind="roomKind"
                 :body="row.body"
                 :time="row.time"
                 :focused="row.focused"
@@ -839,6 +840,7 @@ function openQuotePermalink(parentId: string): void {
                 :subject="row.system.subject"
                 :call="row.system.call"
                 :viewer-id="callerId"
+                :room-kind="roomKind"
                 :body="row.body"
                 :time="row.time"
               />

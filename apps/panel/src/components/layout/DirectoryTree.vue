@@ -14,6 +14,7 @@ import {
   FolderPlusIcon,
   GripVerticalIcon,
   PencilIcon,
+  PhoneIcon,
   UserPlusIcon,
   UsersIcon,
 } from "@lucide/vue";
@@ -41,6 +42,7 @@ import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
 import { useDirectoryQuery } from "@/composables/useDirectoryQuery";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { isRoomRouteName } from "@/router";
+import { useCallStore } from "@/stores/call.store";
 
 const props = defineProps<{
   showArchived: boolean;
@@ -54,6 +56,7 @@ const router = useRouter();
 const message = useMessage();
 const queryClient = useQueryClient();
 const { messageFor } = useErrorMessage();
+const calls = useCallStore();
 const directoryQuery = useDirectoryQuery(() => props.showArchived);
 
 const expanded = ref(new Set<string>());
@@ -191,6 +194,10 @@ function directLabel(room: DirectoryDirectRoom): string {
   }
   const name = room.otherUser.name?.trim() ?? "";
   return name.length > 0 ? name : room.otherUser.email;
+}
+
+function hasLiveCall(room: DirectoryDirectRoom): boolean {
+  return room.kind === "GROUP" && room.leftAt === null && calls.callInRoom(room.id) !== null;
 }
 
 function openRoom(roomId: string): void {
@@ -667,6 +674,15 @@ function projectUnread(project: DirectoryProject): number {
               <span class="directory-label" :title="directLabel(room)">{{
                 directLabel(room)
               }}</span>
+              <span
+                v-if="hasLiveCall(room)"
+                class="directory-state-glyph directory-live-call"
+                role="img"
+                :aria-label="t('calls.inProgress')"
+                :title="t('calls.inProgress')"
+              >
+                <PhoneIcon :size="13" aria-hidden="true" />
+              </span>
               <DirectoryUnreadCount :count="room.unreadCount" />
             </button>
             <span v-if="room.leftAt !== null" class="directory-row-actions">
@@ -834,6 +850,10 @@ function projectUnread(project: DirectoryProject): number {
 .directory-face :deep(.person-avatar) {
   font-size: 9px;
   font-weight: 600;
+}
+
+.directory-live-call {
+  display: inline-flex;
 }
 
 .directory-group-face {

@@ -194,6 +194,10 @@ function rowTitle(row: Notification): string {
   ) {
     const callerName = row.data?.callerName;
     const name = typeof callerName === "string" && callerName.length > 0 ? callerName : callerEmail;
+    const group = row.data?.roomName;
+    if (row.data?.roomKind === "GROUP" && typeof group === "string" && group.length > 0) {
+      return t("notifications.callMissedGroup", { name, group });
+    }
     return t("notifications.callMissed", { name });
   }
   return row.title;

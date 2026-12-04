@@ -11,9 +11,9 @@ import CallIdentity from "@/components/call/CallIdentity.vue";
 import CallWaitingNotice from "@/components/call/CallWaitingNotice.vue";
 import { useCallElapsed } from "@/composables/useCallElapsed";
 import { useCallEndStatus } from "@/composables/useCallEndStatus";
+import { useCallLabel } from "@/composables/useCallLabel";
 import { useCallShareMarks } from "@/composables/useCallShareMarks";
 import { useCallViewRoute } from "@/composables/useCallViewRoute";
-import { personLabel } from "@/lib/person-label";
 import { useCallStore } from "@/stores/call.store";
 
 const props = withDefaults(
@@ -31,6 +31,7 @@ const router = useRouter();
 const calls = useCallStore();
 const { elapsed } = useCallElapsed();
 const { endStatus } = useCallEndStatus();
+const { callPeer, callLabel } = useCallLabel();
 const { shownCallId } = useCallViewRoute();
 
 const onView = computed(() => calls.current !== null && calls.current.id === shownCallId.value);
@@ -41,7 +42,8 @@ const endedCall = computed(() => {
   return ended?.id === shownCallId.value ? null : ended;
 });
 const call = computed(() => calls.current ?? endedCall.value);
-const peer = computed(() => (call.value ? calls.otherParticipantOf(call.value)?.user : undefined));
+const peer = computed(() => (call.value ? callPeer(call.value) : undefined));
+const label = computed(() => (call.value ? callLabel(call.value) : null));
 
 const status = computed(() => {
   if (endedCall.value) {
@@ -56,11 +58,11 @@ const showsHeld = computed(
 );
 const visible = computed(
   () =>
-    peer.value !== undefined &&
+    label.value !== null &&
     (showsHeld.value || endedCall.value !== null || calls.waiting.length > 0),
 );
 const outgoing = computed(() => calls.phase === "outgoing");
-const { peerSharing, peerSharingId, ownSharingId, describedBy } = useCallShareMarks();
+const { peerSharer, peerSharingId, ownSharingId, describedBy } = useCallShareMarks();
 
 function openCall(): void {
   const callId = calls.current?.id;
@@ -89,25 +91,26 @@ watch(
   <span v-if="outgoing && !onView" class="call-bar-announcer" role="status">
     {{ t("calls.calling") }}
   </span>
-  <div v-if="visible && peer" class="call-bar-anchor" :class="{ floating: directoryVisible }">
+  <div v-if="visible && label" class="call-bar-anchor" :class="{ floating: directoryVisible }">
     <section class="call-bar" :aria-label="t('calls.bar')">
       <NCard class="call-bar-card" size="small">
         <div v-if="showsHeld" class="call-bar-row">
           <NButton
             class="call-bar-open"
             text
-            :aria-label="t('calls.openCall', { name: personLabel(peer) })"
-            :title="t('calls.openCall', { name: personLabel(peer) })"
+            :aria-label="t('calls.openCall', { name: label })"
+            :title="t('calls.openCall', { name: label })"
             :aria-describedby="describedBy"
             @click="openCall"
           >
             <CallIdentity
+              :label="label"
               :person="peer"
               :status="status ?? elapsed ?? ''"
               :ringing="outgoing"
               :live="!outgoing"
               :muted="calls.muted"
-              :sharing="peerSharing"
+              :sharer="peerSharer"
               :sharing-id="peerSharingId"
               :own-sharing="calls.sharing"
               :own-sharing-id="ownSharingId"
@@ -121,7 +124,7 @@ watch(
               <NIcon :size="18"><PhoneOffIcon /></NIcon>
             </NText>
             <span class="call-bar-ended-copy">
-              <NText class="call-bar-ended-name" strong>{{ personLabel(peer) }}</NText>
+              <NText class="call-bar-ended-name" strong>{{ label }}</NText>
               <NText class="call-bar-ended-status" depth="3" role="status">{{ status }}</NText>
             </span>
           </span>

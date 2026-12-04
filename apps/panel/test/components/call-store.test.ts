@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   live: vi.fn(),
   start: vi.fn(),
   accept: vi.fn(),
+  join: vi.fn(),
   decline: vi.fn(),
   hangUp: vi.fn(),
 }));
@@ -44,6 +45,7 @@ function view(
   return {
     id,
     roomId: `room-${id}`,
+    roomKind: "PRIVATE",
     status,
     outcome: status === "ENDED" ? "COMPLETED" : null,
     callerId: Object.keys(states)[0]!,
@@ -51,6 +53,7 @@ function view(
     answeredAt: null,
     endedAt: null,
     createdAt: stamp,
+    updatedAt: stamp,
     participants: Object.entries(states).map(([userId, state]) => participant(userId, state)),
     ...overrides,
   };
@@ -62,6 +65,14 @@ const ringingMe = (id = "in", from = "bora") =>
 const active = (id: string, other = "bora") =>
   view(id, "ACTIVE", { [other]: "JOINED", me: "JOINED" });
 const endedCall = (id: string) => view(id, "ENDED", { bora: "LEFT", me: "LEFT" });
+const later = "2026-05-01T10:00:05.000Z";
+const group = (
+  states: Record<string, CallParticipantState>,
+  updatedAt = stamp,
+  status: CallStatus = "ACTIVE",
+) => view("g", status, states, { roomKind: "GROUP", updatedAt });
+const groupJoined = (updatedAt = stamp) => group({ bora: "JOINED", me: "JOINED" }, updatedAt);
+const groupLeft = (updatedAt = later) => group({ bora: "JOINED", me: "LEFT" }, updatedAt);
 
 describe("call store", () => {
   let microphone: { track: object; release: ReturnType<typeof vi.fn> };
@@ -244,6 +255,103 @@ describe("call store", () => {
     });
   });
 
+  describe("group calls", () => {
+    it("drops an update older than the one it knows", () => {
+      const store = useCallStore();
+      store.apply(groupLeft());
+
+      store.apply(groupJoined());
+
+      expect(store.calls.g).toEqual(groupLeft());
+
+      const sameTime = group({ bora: "LEFT", me: "LEFT", cem: "JOINED" }, later);
+      store.apply(sameTime);
+      expect(store.calls.g).toEqual(sameTime);
+    });
+
+    it("releases the media without hanging up once the user is out of the held call", async () => {
+      const store = await holding(groupJoined());
+
+      store.apply(groupLeft());
+
+      expect(session.disconnect).toHaveBeenCalled();
+      expect(store.localCallId).toBeNull();
+      expect(store.lastEnded).toBeNull();
+      expect(api.hangUp).not.toHaveBeenCalled();
+      expect(store.viewOf("g")).toEqual({ kind: "joinable", call: groupLeft(), left: true });
+    });
+
+    it("keeps the media when the update saying the user left is out of date", async () => {
+      const store = await holding(groupJoined(later));
+
+      store.apply(groupLeft(stamp));
+
+      expect(session.disconnect).not.toHaveBeenCalled();
+      expect(store.localCallId).toBe("g");
+    });
+
+    it("keeps the media while others come and go", async () => {
+      const store = await holding(groupJoined());
+
+      store.apply(group({ bora: "LEFT", me: "JOINED", cem: "JOINED" }, later));
+
+      expect(session.disconnect).not.toHaveBeenCalled();
+      expect(store.localCallId).toBe("g");
+    });
+
+    it("offers to rejoin after hanging up a call that goes on", async () => {
+      const store = await holding(groupJoined());
+      api.hangUp.mockResolvedValue(groupLeft());
+
+      await store.hangUp("g");
+
+      expect(store.viewOf("g")).toEqual({ kind: "joinable", call: groupLeft(), left: true });
+    });
+
+    it.each<[string, Record<string, CallParticipantState>, boolean]>([
+      ["left", { bora: "JOINED", me: "LEFT" }, true],
+      ["declined", { bora: "JOINED", me: "DECLINED" }, false],
+      ["missed", { bora: "JOINED", me: "MISSED" }, false],
+      ["was never rung", { bora: "JOINED" }, false],
+    ])("is joinable for a user who %s", (_case, states, left) => {
+      const store = useCallStore();
+
+      store.apply(group(states));
+
+      expect(store.viewOf("g")).toEqual({ kind: "joinable", call: group(states), left });
+      expect(store.incoming).toBeNull();
+      expect(store.isBusy).toBe(false);
+    });
+
+    it("joins after the microphone and holds the call", async () => {
+      const store = useCallStore();
+      store.apply(groupLeft(stamp));
+      api.join.mockResolvedValue({ call: groupJoined(later), connection });
+
+      await store.join("g", { endActive: true });
+
+      expect(api.join).toHaveBeenCalledWith("g", { endActive: true });
+      expect(media.requestMicrophone.mock.invocationCallOrder[0]).toBeLessThan(
+        api.join.mock.invocationCallOrder[0]!,
+      );
+      expect(media.connectCallMedia).toHaveBeenCalledTimes(1);
+      expect(store.localCallId).toBe("g");
+      expect(store.viewOf("g")).toMatchObject({ kind: "live" });
+    });
+
+    it("does not connect when a newer update already has the user out", async () => {
+      const store = useCallStore();
+      store.apply(groupLeft());
+      api.join.mockResolvedValue({ call: groupJoined(), connection });
+
+      await store.join("g");
+
+      expect(microphone.release).toHaveBeenCalled();
+      expect(media.connectCallMedia).not.toHaveBeenCalled();
+      expect(store.localCallId).toBeNull();
+    });
+  });
+
   describe("loading and ended calls", () => {
     it("is synced only after the live calls load successfully", async () => {
       const store = useCallStore();
@@ -407,9 +515,16 @@ describe("call store", () => {
         expect.any(Function),
         undefined,
         { noiseSuppression: true, noiseGate: false, gateMode: "auto" },
+        { exclusiveShare: false },
       );
       expect(media.requestMicrophone).toHaveBeenCalledWith(undefined, true);
       expect(store.localCallId).toBe("c1");
+    });
+
+    it("allows one share at a time in a group call", async () => {
+      await holding({ ...active("c1"), roomKind: "GROUP" });
+
+      expect(media.connectCallMedia.mock.lastCall![6]).toEqual({ exclusiveShare: true });
     });
 
     it("does not connect a call that ended before the response arrived", async () => {

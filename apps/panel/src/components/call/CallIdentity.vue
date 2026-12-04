@@ -5,29 +5,32 @@ import { NIcon, NTag, NText } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import CallGroupFace from "@/components/call/CallGroupFace.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
-import { personLabel } from "@/lib/person-label";
 
 const props = withDefaults(
   defineProps<{
-    person: Pick<MessageAuthor, "id" | "name" | "email" | "avatarUpdatedAt">;
+    label: string;
+    /** Absent for a group call, which shows the group icon. */
+    person?: Pick<MessageAuthor, "id" | "name" | "email" | "avatarUpdatedAt">;
     status?: string;
     size?: number;
     ringing?: boolean;
     live?: boolean;
     muted?: boolean;
-    sharing?: boolean;
+    sharer?: string | null;
     sharingId?: string;
     ownSharing?: boolean;
     ownSharingId?: string;
   }>(),
   {
+    person: undefined,
     status: "",
     size: 36,
     ringing: false,
     live: false,
     muted: false,
-    sharing: false,
+    sharer: null,
     sharingId: undefined,
     ownSharing: false,
     ownSharingId: undefined,
@@ -35,18 +38,17 @@ const props = withDefaults(
 );
 
 const { t } = useI18n();
-const sharingLabel = computed(() =>
-  t("calls.screen.peerSharing", { name: personLabel(props.person) }),
-);
+const sharingLabel = computed(() => t("calls.screen.peerSharing", { name: props.sharer ?? "" }));
 </script>
 
 <template>
   <span class="call-identity">
     <span class="call-identity-face" :class="{ 'call-identity-face--ringing': ringing }">
-      <PersonAvatar :person="person" :size="size" />
+      <PersonAvatar v-if="person" :person="person" :size="size" />
+      <CallGroupFace v-else :size="size" />
     </span>
     <span class="call-identity-copy">
-      <NText class="call-identity-name" strong>{{ personLabel(person) }}</NText>
+      <NText class="call-identity-name" strong>{{ label }}</NText>
       <span class="call-identity-meta">
         <NText v-if="live" class="call-identity-live" type="success" aria-hidden="true" />
         <NText class="call-identity-status" depth="3">{{ status }}</NText>
@@ -64,7 +66,7 @@ const sharingLabel = computed(() =>
           <NTag type="warning" size="tiny" round>{{ t("calls.screen.sharingBadge") }}</NTag>
         </span>
         <span
-          v-if="sharing"
+          v-if="sharer !== null"
           :id="sharingId"
           class="call-identity-sharing"
           role="img"

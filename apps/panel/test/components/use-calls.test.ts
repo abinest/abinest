@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   accept: vi.fn(),
   decline: vi.fn(),
   hangUp: vi.fn(),
+  join: vi.fn(),
 }));
 const sounds = vi.hoisted(() => ({
   startRingtone: vi.fn(),
@@ -54,6 +55,7 @@ function view(
   return {
     id,
     roomId: `room-${id}`,
+    roomKind: "PRIVATE",
     status,
     outcome: status === "ENDED" ? "COMPLETED" : null,
     callerId: Object.keys(states)[0]!,
@@ -61,6 +63,7 @@ function view(
     answeredAt: null,
     endedAt: null,
     createdAt: stamp,
+    updatedAt: stamp,
     participants: Object.entries(states).map(([userId, state]) => ({
       user: { id: userId, email: `${userId}@example.com`, name: userId, avatarUpdatedAt: null },
       state,
@@ -253,6 +256,22 @@ describe("useCalls", () => {
       await holdCall();
       await flushPromises();
 
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("adds no history entry for a join made from the call's own view", async () => {
+      await loadPage();
+      await router.push("/calls/c1");
+      const push = vi.spyOn(router, "push");
+      api.join.mockResolvedValue({
+        call: { ...joined, roomKind: "GROUP" },
+        connection: { token: "t" },
+      });
+
+      await useCallStore().join("c1");
+      await flushPromises();
+
+      expect(useCallStore().localCallId).toBe("c1");
       expect(push).not.toHaveBeenCalled();
     });
 

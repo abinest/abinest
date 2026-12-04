@@ -91,6 +91,8 @@ export interface CallMediaSignals {
   localMuted: boolean;
   remoteScreen: Readonly<{ userId: string; stream: MediaStream }> | null;
   localSharing: boolean;
+  /** Set while this tab's share is off because that user started one. */
+  shareReplacedBy: string | null;
   cameras: ReadonlyMap<string, MediaStream>;
   localCamera: boolean;
   devices: Readonly<Record<CallDeviceKind, readonly MediaDeviceInfo[]>>;
@@ -107,6 +109,7 @@ export const IDLE_CALL_SIGNALS: CallMediaSignals = Object.freeze({
   localMuted: false,
   remoteScreen: null,
   localSharing: false,
+  shareReplacedBy: null,
   cameras: new Map<string, MediaStream>(),
   localCamera: false,
   devices: { audioinput: [], audiooutput: [] },
@@ -175,6 +178,7 @@ function loadNoiseModule(): Promise<NoiseModule | undefined> {
 /**
  * `onDropped` runs only when the connection ends without `disconnect` being called.
  * Without `audioSettings` the microphone is not processed.
+ * With `exclusiveShare`, another participant's new screen share stops this tab's.
  */
 export async function connectCallMedia(
   connection: CallConnection,
@@ -183,6 +187,7 @@ export async function connectCallMedia(
   onSignals: (signals: CallMediaSignals) => void = () => undefined,
   outputDeviceId?: string,
   audioSettings?: CallAudioSettings,
+  { exclusiveShare = false }: { exclusiveShare?: boolean } = {},
 ): Promise<CallMediaSession> {
   // Started before connecting so the model is ready once the microphone is published.
   let noiseModule = audioSettings?.noiseSuppression ? loadNoiseModule() : undefined;
@@ -219,7 +224,11 @@ export async function connectCallMedia(
     ...(output ? { audioOutput: { deviceId: output } } : {}),
   });
   const players = new Set<HTMLMediaElement>();
-  let screenTrack: RemoteTrack | undefined;
+  // In the order they started: the last one is shown.
+  let remoteScreens: {
+    track: RemoteTrack;
+    screen: NonNullable<CallMediaSignals["remoteScreen"]>;
+  }[] = [];
   const localScreenTracks = new Set<LocalTrack>();
   let cameraTrack: LocalVideoTrack | undefined;
   let closed = false;
@@ -299,6 +308,45 @@ export async function connectCallMedia(
     }
   }
 
+  function dropRemoteScreens(gone: (entry: (typeof remoteScreens)[number]) => boolean): void {
+    const dropped = remoteScreens.filter(gone);
+    if (dropped.length === 0) {
+      return;
+    }
+    remoteScreens = remoteScreens.filter((entry) => !gone(entry));
+    const replacementOver = dropped.some(
+      (entry) => entry.screen.userId === signals.shareReplacedBy,
+    );
+    report({
+      remoteScreen: remoteScreens.at(-1)?.screen ?? null,
+      ...(replacementOver ? { shareReplacedBy: null } : {}),
+    });
+  }
+
+  async function withdraw(tracks: LocalTrack[]): Promise<void> {
+    await Promise.all(
+      tracks.map(async (track) => {
+        await room.localParticipant.unpublishTrack(track).catch(() => undefined);
+        track.stop();
+      }),
+    );
+  }
+
+  // Picked tracks count before they are published, or two shares started at once could both stay.
+  function yieldScreenShare(userId: string): void {
+    const own = [...localScreenTracks].filter(
+      (track) => track.mediaStreamTrack.readyState !== "ended",
+    );
+    if (own.length === 0) {
+      return;
+    }
+    for (const track of own) {
+      localScreenTracks.delete(track);
+    }
+    report({ shareReplacedBy: userId });
+    void withdraw(own);
+  }
+
   function stopScreenCapture(): void {
     for (const track of localScreenTracks) {
       track.stop();
@@ -324,9 +372,10 @@ export async function connectCallMedia(
 
   room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
     if (publication.source === Track.Source.ScreenShare) {
-      screenTrack = track;
       const stream = new MediaStream([track.mediaStreamTrack]);
-      report({ remoteScreen: { userId: participant.identity, stream } });
+      const screen = { userId: participant.identity, stream };
+      remoteScreens = [...remoteScreens, { track, screen }];
+      report({ remoteScreen: screen });
       return;
     }
     if (publication.source === Track.Source.Camera) {
@@ -342,9 +391,7 @@ export async function connectCallMedia(
     document.body.append(player);
   });
   room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
-    if (track === screenTrack) {
-      report({ remoteScreen: null });
-    }
+    dropRemoteScreens((entry) => entry.track === track);
     if (publication.source === Track.Source.Camera) {
       showCamera(participant.identity, undefined);
     }
@@ -361,8 +408,12 @@ export async function connectCallMedia(
     remoteMuted.delete(participant.identity);
     report({ speaking, remoteMuted });
     showCamera(participant.identity, undefined);
-    if (signals.remoteScreen?.userId === participant.identity) {
-      report({ remoteScreen: null });
+    dropRemoteScreens((entry) => entry.screen.userId === participant.identity);
+  });
+  // Not TrackSubscribed, which also fires for a share that was there before this tab joined.
+  room.on(RoomEvent.TrackPublished, (publication, participant) => {
+    if (exclusiveShare && publication.source === Track.Source.ScreenShare) {
+      yieldScreenShare(participant.identity);
     }
   });
   room.on(RoomEvent.TrackMuted, (publication, participant) => {
@@ -651,21 +702,18 @@ export async function connectCallMedia(
       );
       const failed = results.find((result) => result.status === "rejected");
       if (failed) {
-        await Promise.all(
-          tracks.map(async (track) => {
-            await room.localParticipant.unpublishTrack(track).catch(() => undefined);
-            track.stop();
-          }),
-        );
+        await withdraw(tracks);
         throw failed.reason;
       }
     }
 
     async function startScreenShare(): Promise<void> {
+      let tracks: LocalTrack[] = [];
+      const yielded = () => tracks.some((track) => !localScreenTracks.has(track));
       try {
         // Not setScreenShareEnabled: it hands over the tracks too late to stop a pick made after the call.
         // Copied because LiveKit writes its default resolution into the options.
-        const tracks = await createLocalScreenTracks({ ...SCREEN_SHARE_OPTIONS });
+        tracks = await createLocalScreenTracks({ ...SCREEN_SHARE_OPTIONS });
         for (const track of tracks) {
           localScreenTracks.add(track);
         }
@@ -673,11 +721,16 @@ export async function connectCallMedia(
           stopScreenCapture();
           return;
         }
+        report({ shareReplacedBy: null });
         await publishScreen(tracks);
+        // LiveKit cannot take back a publish it has not registered yet, so it is done again.
+        if (yielded()) {
+          await withdraw(tracks);
+        }
       } catch (error) {
         // A dismissed picker, which browsers report the same way as a denied permission.
         const dismissed = error instanceof DOMException && error.name === "NotAllowedError";
-        if (closed || dismissed) {
+        if (closed || dismissed || yielded()) {
           return;
         }
         throw new ScreenShareError(error);

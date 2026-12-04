@@ -3,6 +3,7 @@ import {
   type CallParticipant,
   type CallStatus,
   type CallView,
+  type JoinCallInput,
   type StartCallResponse,
 } from "@abinest/contracts";
 import { defineStore } from "pinia";
@@ -33,9 +34,14 @@ export type CallViewState =
   | { kind: "loading" }
   | { kind: "missing" }
   | { kind: "outgoing" | "live" | "ended"; call: CallView }
+  | { kind: "joinable"; call: CallView; left: boolean }
   | { kind: "elsewhere"; call: CallView; reason: "ringing" | "other-device" };
 
 const STATUS_RANK: Record<CallStatus, number> = { RINGING: 0, ACTIVE: 1, ENDED: 2 };
+
+function isOutdated(view: CallView, known: CallView): boolean {
+  return view.updatedAt < known.updatedAt || STATUS_RANK[view.status] < STATUS_RANK[known.status];
+}
 
 function confirmLeave(event: BeforeUnloadEvent): void {
   event.preventDefault();
@@ -55,6 +61,7 @@ export const useCallStore = defineStore("call", () => {
   const canSelectSpeaker = computed(() => signals.value.canSelectSpeaker);
   const sharing = computed(() => signals.value.localSharing);
   const remoteScreen = computed(() => signals.value.remoteScreen);
+  const shareReplacedBy = computed(() => signals.value.shareReplacedBy);
   const cameraOn = computed(() => signals.value.localCamera);
   const cameras = computed(() => signals.value.cameras);
   const processing = computed(() => signals.value.processing);
@@ -150,6 +157,9 @@ export const useCallStore = defineStore("call", () => {
     if (call && (state === "RINGING" || state === "JOINED")) {
       return { kind: "elsewhere", call, reason: state === "RINGING" ? "ringing" : "other-device" };
     }
+    if (call?.roomKind === "GROUP") {
+      return { kind: "joinable", call, left: state === "LEFT" };
+    }
     return synced.value ? { kind: "missing" } : { kind: "loading" };
   }
 
@@ -182,10 +192,14 @@ export const useCallStore = defineStore("call", () => {
       return;
     }
     const known = calls.value[view.id];
-    if (ended.has(view.id) || (known && STATUS_RANK[view.status] < STATUS_RANK[known.status])) {
+    if (ended.has(view.id) || (known && isOutdated(view, known))) {
       return;
     }
     calls.value = { ...calls.value, [view.id]: view };
+    // A group call goes on without a user who hung up elsewhere or was removed from the group.
+    if (localCallId.value === view.id && participationOf(view)?.state !== "JOINED") {
+      releaseMedia();
+    }
   }
 
   /** Replaces the live calls with the server's list, keeping anything that changed meanwhile. */
@@ -230,7 +244,7 @@ export const useCallStore = defineStore("call", () => {
     apply(await callsApi.decline(callId));
   }
 
-  async function join(request: () => Promise<StartCallResponse>): Promise<void> {
+  async function hold(request: () => Promise<StartCallResponse>): Promise<void> {
     // A second click must not open a second microphone and connection.
     if (joining.value) {
       return;
@@ -270,6 +284,12 @@ export const useCallStore = defineStore("call", () => {
       microphone.release();
       return;
     }
+    // A newer update than the response can already have the user out of the call.
+    const latest = calls.value[callId];
+    if (latest && participationOf(latest)?.state !== "JOINED") {
+      microphone.release();
+      return;
+    }
     localCallId.value = callId;
 
     let connected: CallMediaSession;
@@ -294,6 +314,7 @@ export const useCallStore = defineStore("call", () => {
         },
         readCallDevice("audiooutput"),
         startedWith,
+        { exclusiveShare: response.call.roomKind === "GROUP" },
       );
     } catch (error) {
       // Without audio the call is useless to both sides, so it is ended rather than left open.
@@ -315,11 +336,15 @@ export const useCallStore = defineStore("call", () => {
   }
 
   function start(roomId: string): Promise<void> {
-    return join(() => callsApi.start(roomId));
+    return hold(() => callsApi.start(roomId));
   }
 
   function accept(callId: string, input: AcceptCallInput = {}): Promise<void> {
-    return join(() => callsApi.accept(callId, input));
+    return hold(() => callsApi.accept(callId, input));
+  }
+
+  function join(callId: string, input: JoinCallInput = {}): Promise<void> {
+    return hold(() => callsApi.join(callId, input));
   }
 
   async function toggleMute(): Promise<void> {
@@ -436,6 +461,7 @@ export const useCallStore = defineStore("call", () => {
     canSelectSpeaker,
     sharing,
     remoteScreen,
+    shareReplacedBy,
     cameraOn,
     cameras,
     cameraChanging,
@@ -460,6 +486,7 @@ export const useCallStore = defineStore("call", () => {
     sync,
     start,
     accept,
+    join,
     decline,
     hangUp,
     toggleMute,
