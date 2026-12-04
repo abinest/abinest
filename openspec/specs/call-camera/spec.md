@@ -68,11 +68,11 @@ When the camera device stops during a call and cannot be reopened, for example b
 - **THEN** Ada's camera control offers to turn it on, Bora's view shows Ada's avatar, and the call continues
 
 ### Requirement: Tiles show camera video in place of the avatar
-While a participant's camera is on, their tile on the call view MUST show their video where the avatar is, with an active-locale accessible label naming the participant. The video MUST show the whole frame without cropping, in landscape and portrait. The tile's label, the current-user mark, the speaking indicator and the muted state MUST stay visible. A tile without video MUST show the avatar.
+While a participant's camera is on, their tile on the call view MUST show their video in place of the avatar, filling the tile, with an active-locale accessible label naming the participant. The video MUST show the whole frame without cropping, in landscape and portrait. The tile's label, the current-user mark, the speaking indicator and the muted state MUST stay visible. A tile without video MUST show the avatar.
 
 #### Scenario: Peer turns the camera on
 - **WHEN** Bora turns his camera on
-- **THEN** Ada's view shows Bora's video on his tile, with his label below it
+- **THEN** Ada's view shows Bora's video on his tile, with his label over its lower edge
 
 #### Scenario: Portrait phone video
 - **WHEN** Bora sends portrait video from a phone
@@ -93,16 +93,16 @@ While this tab's camera is on, the user's own tile MUST show their own video mir
 - **WHEN** Ada turns her camera on
 - **THEN** Ada's own tile shows her video mirrored, and Bora sees it unmirrored
 
-### Requirement: Small tiles beside a shared screen show the avatar
-While a shared screen is shown on the call view, the small participant tiles below it MUST show the avatar, even when that participant's camera is on. When the shared screen goes away, tiles with video MUST show the video again.
+### Requirement: Small tiles beside a shared screen keep camera video
+While a shared screen is shown on the call view, the small participant tiles below it MUST be 16:9 and MUST show a participant's camera video while their camera is on, and their avatar otherwise.
 
 #### Scenario: Share during video
 - **WHEN** Bora's camera is on and he starts sharing his screen
-- **THEN** Ada sees Bora's screen with small tiles below it that show avatars
+- **THEN** Ada sees Bora's screen with small tiles below it, and Bora's tile still shows his video
 
 #### Scenario: Share stops
 - **WHEN** Bora stops sharing while his camera is on
-- **THEN** Ada's view shows Bora's video on his tile again
+- **THEN** Ada's view shows Bora's video on his full-size tile
 
 ### Requirement: Leaving the call view keeps the camera on
 Navigating from the call view to another panel route MUST NOT turn the camera off. Returning to the call view MUST show the current video.
@@ -153,3 +153,18 @@ The camera control names, the video labels and the camera error MUST be availabl
 #### Scenario: Turkish locale
 - **WHEN** the panel locale is Turkish and Ada is on the call view of an answered call
 - **THEN** the camera control's name is shown in Turkish
+
+### Requirement: Only cameras on screen are received
+This tab MUST receive another participant's camera video only while their tile is on the shown page of the call view. Away from the call view it MUST receive none. Pausing reception MUST NOT change whether their camera counts as on, their place in the order, or any audio, and MUST NOT affect what others receive.
+
+#### Scenario: Camera on a later page
+- **WHEN** Cem's camera is on and Cem's tile is on the second page while Ada views the first
+- **THEN** Ada's tab does not download Cem's video
+
+#### Scenario: Turning to that page
+- **WHEN** Ada goes to the second page
+- **THEN** Cem's video plays on Cem's tile
+
+#### Scenario: Leaving the call view
+- **WHEN** Ada opens a room page during the call and later returns
+- **THEN** no camera was downloaded while she was away, and the shown cameras play again

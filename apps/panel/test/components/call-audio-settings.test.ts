@@ -38,6 +38,7 @@ describe("call audio settings", () => {
     switchDevice: vi.fn(),
     setAudioProcessing: vi.fn(),
     readInputLevel: vi.fn(),
+    setVisibleCameras: vi.fn(),
     disconnect: vi.fn(),
   };
   let wrapper: VueWrapper;

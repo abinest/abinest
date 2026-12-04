@@ -21,7 +21,7 @@ OWN-WORLD: Naive Workbench. Borderless embedded Naive cards with 10px corners, s
 
 STORY: The user reads name, time and quality in one line, sees both people at equal size, and finds the controls in the same bottom bar in every state.
 
-FIRST VIEWPORT: A full-height column. Header strip: peer name in room-title weight, status or timer beside it, connection quality at the trailing edge, one bottom hairline. Stage: equal tiles filling the remaining height side by side, a 112px face centred with the name under it; they stack on a narrow stage. Bottom bar: one top hairline, centred controls, a 52px round mute and a wide red hang-up pill. Ended keeps the three bands: outcome and duration in the stage, Open chat and Close in the bar.
+FIRST VIEWPORT: A full-height column. Header strip: peer name in room-title weight, status or timer beside it, connection quality at the trailing edge, one bottom hairline. Stage: equal 16:9 tiles in a centred grid of at most four by four, a face or the camera video in each with a name plate over the lower left; more page below the grid, a crowd still ringing becomes a count there, and a shared screen turns the tiles into one paged row. Bottom bar: one top hairline, centred controls, a 52px round mute and a wide red hang-up pill. Ended keeps the three bands: outcome and duration in the stage, Open chat and Close in the bar.
 
 FORM: Header and toolbar, rank 2 of 7 on the ordered list, chosen by the user on the decision page over the dealt lead. seed:4a94f7065e2f7eb8
 
@@ -33,4 +33,4 @@ A ring around a face follows whoever is speaking.
 
 ## Unresolved
 
-Rendered verification is manual in this project, so the screenshot rounds and finish review are not run by the agent. A video tile treatment waits for the video change.
+Rendered verification is manual in this project, so the screenshot rounds and finish review are not run by the agent.

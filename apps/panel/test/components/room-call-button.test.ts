@@ -49,7 +49,11 @@ describe("RoomCallButton", () => {
     publicApi.read.mockResolvedValue(publicSettings(true));
     api.live.mockResolvedValue({ calls: [] });
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
-    media.connectCallMedia.mockResolvedValue({ setMuted: vi.fn(), disconnect: vi.fn() });
+    media.connectCallMedia.mockResolvedValue({
+      setMuted: vi.fn(),
+      setVisibleCameras: vi.fn(),
+      disconnect: vi.fn(),
+    });
   });
 
   async function render(roomId = "room-c1", roomKind: CallRoomKind = "PRIVATE") {

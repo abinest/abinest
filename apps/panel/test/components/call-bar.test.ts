@@ -52,7 +52,12 @@ const connection = { token: "t" };
 const startedAt = new Date("2026-05-01T10:00:00.000Z");
 
 describe("CallBar", () => {
-  const session = { setMuted: vi.fn(), setCamera: vi.fn(), disconnect: vi.fn() };
+  const session = {
+    setMuted: vi.fn(),
+    setCamera: vi.fn(),
+    setVisibleCameras: vi.fn(),
+    disconnect: vi.fn(),
+  };
   let wrapper: VueWrapper;
   let router: Router;
 

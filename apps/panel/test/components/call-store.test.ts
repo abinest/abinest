@@ -82,6 +82,7 @@ describe("call store", () => {
     | "startScreenShare"
     | "stopScreenShare"
     | "setCamera"
+    | "setVisibleCameras"
     | "setAudioProcessing"
     | "readInputLevel"
     | "disconnect",
@@ -100,6 +101,7 @@ describe("call store", () => {
       startScreenShare: vi.fn().mockResolvedValue(undefined),
       stopScreenShare: vi.fn().mockResolvedValue(undefined),
       setCamera: vi.fn().mockResolvedValue(undefined),
+      setVisibleCameras: vi.fn(),
       setAudioProcessing: vi.fn().mockResolvedValue(undefined),
       readInputLevel: vi.fn().mockReturnValue(null),
       disconnect: vi.fn().mockResolvedValue(undefined),
@@ -1115,6 +1117,22 @@ describe("call store", () => {
       change.resolve();
       await first;
       expect(store.cameraChanging).toBe(false);
+    });
+
+    it("passes the cameras on screen to the media", async () => {
+      const store = await holding(active("c1"));
+
+      store.setVisibleCameras(new Set(["bora"]));
+
+      expect(session.setVisibleCameras).toHaveBeenLastCalledWith(new Set(["bora"]));
+    });
+
+    it("applies cameras reported before the media connected", async () => {
+      useCallStore().setVisibleCameras(new Set(["bora"]));
+
+      await holding(active("c1"));
+
+      expect(session.setVisibleCameras).toHaveBeenCalledWith(new Set(["bora"]));
     });
 
     it("lets a failed change be tried again", async () => {

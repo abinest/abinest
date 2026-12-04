@@ -73,7 +73,8 @@ function toggleFullscreen(): void {
   min-height: 12rem;
   overflow: hidden;
   border-radius: 10px;
-  background: var(--action-color);
+  /* The action colour is translucent in dark, which would let the view's pattern through. */
+  background: linear-gradient(var(--action-color), var(--action-color)), var(--body-color);
 }
 
 .call-screen-stage:fullscreen {

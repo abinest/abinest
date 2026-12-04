@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { type CallView } from "@abinest/contracts";
-import { NButton, NFlex, NSpin, NText } from "naive-ui";
-import { computed, ref, watch } from "vue";
+import { ChevronLeftIcon, ChevronRightIcon } from "@lucide/vue";
+import { NButton, NFlex, NIcon, NSpin, NText } from "naive-ui";
+import { computed, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
@@ -15,6 +16,7 @@ import { useCallElapsed } from "@/composables/useCallElapsed";
 import { useCallEndStatus } from "@/composables/useCallEndStatus";
 import { useCallError } from "@/composables/useCallError";
 import { participantLabel, useCallLabel } from "@/composables/useCallLabel";
+import { useCallTilePages } from "@/composables/useCallTilePages";
 import { useCallViewRoute } from "@/composables/useCallViewRoute";
 import { formatCallDuration } from "@/lib/call-duration";
 import { normalizeError } from "@/lib/problem-detail";
@@ -82,12 +84,31 @@ const tiles = computed(() => {
         ringing: participant.state === "RINGING",
         speaking: held.value && calls.signals.speaking.has(id),
         muted: held.value && (self ? calls.muted : calls.signals.remoteMuted.has(id)),
-        stream: held.value && !screen.value ? (calls.cameras.get(id) ?? null) : null,
+        stream: held.value ? (calls.cameras.get(id) ?? null) : null,
         mirrored: self,
       };
-    })
-    .sort((left, right) => Number(right.self) - Number(left.self));
+    });
 });
+
+const tileBox = useTemplateRef<HTMLDivElement>("tileBox");
+const {
+  layout,
+  shown,
+  page,
+  pageCount,
+  summarised: ringingSummary,
+} = useCallTilePages(tileBox, tiles, {
+  callId: computed(() => call.value?.id ?? null),
+  shared: computed(() => screen.value !== null),
+});
+
+// Only the held call's media may be asked for, and nothing once its tiles are off screen.
+watch(
+  () => (held.value ? shown.value.map((tile) => tile.participant.user.id) : []),
+  (userIds) => calls.setVisibleCameras(new Set(userIds)),
+  { immediate: true },
+);
+onUnmounted(() => calls.setVisibleCameras(new Set()));
 
 const status = computed(() => {
   const view = state.value;
@@ -238,19 +259,82 @@ function openChat(): void {
           </span>
         </div>
         <template v-else>
-          <template v-if="screen">
-            <CallScreenStage :stream="screen.stream" :sharer="screenSharer" />
-            <div class="call-view-strip">
+          <CallScreenStage v-if="screen" :stream="screen.stream" :sharer="screenSharer" />
+          <!-- Keyed so a layout switch is measured afresh, not from the other layout's size. -->
+          <div
+            :key="screen ? 'strip' : 'grid'"
+            ref="tileBox"
+            class="call-view-pages"
+            :class="{ 'call-view-pages--strip': screen }"
+          >
+            <div v-if="screen" class="call-view-strip">
               <CallTile
-                v-for="tile in tiles"
+                v-for="tile in shown"
                 :key="tile.participant.user.id"
                 v-bind="tile"
                 compact
               />
             </div>
-          </template>
-          <div v-else class="call-view-tiles">
-            <CallTile v-for="tile in tiles" :key="tile.participant.user.id" v-bind="tile" />
+            <div v-else class="call-view-tiles" :data-cols="layout.cols" :data-rows="layout.rows">
+              <div class="call-view-grid">
+                <CallTile
+                  v-for="tile in shown"
+                  :key="tile.participant.user.id"
+                  v-bind="tile"
+                  :avatar-size="layout.avatarSize"
+                />
+              </div>
+            </div>
+            <div v-if="pageCount > 1 || ringingSummary.length > 0" class="call-view-pagebar">
+              <div v-if="ringingSummary.length > 0" class="call-view-ringing">
+                <span class="call-view-ringing-faces" aria-hidden="true">
+                  <PersonAvatar
+                    v-for="tile in ringingSummary.slice(0, 3)"
+                    :key="tile.participant.user.id"
+                    :person="tile.participant.user"
+                    :size="22"
+                  />
+                </span>
+                <NText class="call-view-ringing-count" depth="3">
+                  {{ t("calls.ringingCount", ringingSummary.length) }}
+                </NText>
+              </div>
+              <nav
+                v-if="pageCount > 1"
+                class="call-view-pager"
+                :aria-label="t('calls.pages.label')"
+              >
+                <NButton
+                  data-action="previous-page"
+                  size="small"
+                  circle
+                  quaternary
+                  :disabled="page === 0"
+                  :aria-label="t('calls.pages.previous')"
+                  :title="t('calls.pages.previous')"
+                  @click="page -= 1"
+                >
+                  <template #icon>
+                    <NIcon><ChevronLeftIcon /></NIcon>
+                  </template>
+                </NButton>
+                <NText class="call-view-page">{{ page + 1 }} / {{ pageCount }}</NText>
+                <NButton
+                  data-action="next-page"
+                  size="small"
+                  circle
+                  quaternary
+                  :disabled="page >= pageCount - 1"
+                  :aria-label="t('calls.pages.next')"
+                  :title="t('calls.pages.next')"
+                  @click="page += 1"
+                >
+                  <template #icon>
+                    <NIcon><ChevronRightIcon /></NIcon>
+                  </template>
+                </NButton>
+              </nav>
+            </div>
           </div>
           <NText v-if="sharing" class="call-view-sharing" depth="2">
             {{ t("calls.screen.sharing") }}
@@ -316,10 +400,32 @@ function openChat(): void {
 
 .call-view {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  --call-pattern-strength: 4%;
+}
+
+/* Dark lines on a light surface read fainter than light lines on a dark one at the same alpha. */
+:root[data-theme="dark"] .call-view {
+  --call-pattern-strength: 2%;
+}
+
+.call-view::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--text-color-base) var(--call-pattern-strength), transparent);
+  mask: url("@/assets/honeycomb-pattern.svg") 0 0 / 69.28px 120px repeat;
+}
+
+.call-view-header,
+.call-view-bar {
+  background: var(--body-color);
 }
 
 /* Shares the room header's measure, so moving between a chat and its call stays level. */
@@ -367,27 +473,153 @@ function openChat(): void {
   container-type: inline-size;
 }
 
-/* auto-fit, not auto-fill: empty tracks would keep a two-person call from filling the stage. */
-.call-view-tiles {
-  display: grid;
-  flex: 1 1 auto;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: 16px;
+.call-view-pages {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
+  min-height: 8rem;
 }
 
-@container (max-width: 560px) {
-  .call-view-tiles {
-    gap: 8px;
-  }
+.call-view-pages--strip {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.call-view-tiles {
+  --tile-gap: 16px;
+
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.call-view-tiles[data-cols="1"] {
+  --cols: 1;
+}
+
+.call-view-tiles[data-cols="2"] {
+  --cols: 2;
+}
+
+.call-view-tiles[data-cols="3"] {
+  --cols: 3;
+}
+
+.call-view-tiles[data-cols="4"] {
+  --cols: 4;
+}
+
+.call-view-tiles[data-rows="1"] {
+  --rows: 1;
+}
+
+.call-view-tiles[data-rows="2"] {
+  --rows: 2;
+}
+
+.call-view-tiles[data-rows="3"] {
+  --rows: 3;
+}
+
+.call-view-tiles[data-rows="4"] {
+  --rows: 4;
+}
+
+/* The spare pixels keep rounding from wrapping a row early. */
+.call-view-grid {
+  --tile-width: calc(
+    min(
+        (100cqw - (var(--cols) - 1) * var(--tile-gap)) / var(--cols),
+        (100cqh - (var(--rows) - 1) * var(--tile-gap)) / var(--rows) * 16 / 9
+      ) -
+      1px
+  );
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--tile-gap);
+  width: calc(var(--cols) * var(--tile-width) + (var(--cols) - 1) * var(--tile-gap) + 1px);
+}
+
+.call-view-grid > .call-tile {
+  flex: none;
+  width: var(--tile-width);
 }
 
 .call-view-strip {
   display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
+}
+
+/* Its height is fixed because the tile layout subtracts it before choosing a page size. */
+.call-view-pagebar {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  height: 28px;
+}
+
+.call-view-ringing {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.call-view-ringing-faces {
+  display: flex;
+  flex: none;
+}
+
+.call-view-ringing-faces > * + * {
+  margin-left: -6px;
+}
+
+.call-view-ringing-count {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-view-pager {
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  gap: 8px;
+}
+
+.call-view-page {
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 560px) {
+  .call-view-tiles {
+    --tile-gap: 8px;
+  }
+
+  .call-view-pagebar {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    row-gap: 2px;
+    height: 58px;
+  }
+
+  .call-view-pager {
+    grid-column: 1;
+  }
 }
 
 .call-view-sharing,

@@ -599,6 +599,12 @@ export default {
     },
     you: "You",
     ringing: "Ringing",
+    ringingCount: "{count} person ringing | {count} people ringing",
+    pages: {
+      label: "Participant pages",
+      previous: "Previous page",
+      next: "Next page",
+    },
     peerMuted: "{name} is muted",
     quality: {
       excellent: "Excellent connection",

@@ -52,7 +52,16 @@ const media = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
 const rooms = vi.hoisted(() => ({ directory: vi.fn() }));
+// happy-dom lays nothing out, so each test says how large the tiles' box is; zero is unmeasured.
+const box = vi.hoisted(() => ({ width: 0, height: 0 }));
 
+vi.mock("@vueuse/core", async (original) => {
+  const { ref } = await import("vue");
+  return {
+    ...(await original<object>()),
+    useElementSize: () => ({ width: ref(box.width), height: ref(box.height) }),
+  };
+});
 vi.mock("@/api/calls.api", () => ({ callsApi: api }));
 vi.mock("@/api/rooms.api", () => ({ roomsApi: rooms }));
 vi.mock("@/lib/call-media", async (original) => ({
@@ -94,6 +103,7 @@ describe("CallView", () => {
     startScreenShare: vi.fn(),
     stopScreenShare: vi.fn(),
     setCamera: vi.fn(),
+    setVisibleCameras: vi.fn(),
     disconnect: vi.fn(),
   };
   let router: Router;
@@ -102,6 +112,8 @@ describe("CallView", () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     vi.useFakeTimers({ now: startedAt });
+    box.width = 0;
+    box.height = 0;
     setActivePinia(createPinia());
     useAuthStore().setUser({ id: "me" } as never);
     i18n.global.locale.value = "en";
@@ -731,7 +743,7 @@ describe("CallView", () => {
       await signal({ remoteScreen: screen, speaking: new Set(["bora"]) });
 
       expect(stage().props()).toMatchObject({ stream: screen.stream, sharer: "Bora" });
-      expect(stage().element.nextElementSibling?.className).toBe("call-view-strip");
+      expect(stage().element.nextElementSibling?.querySelector(".call-view-strip")).not.toBeNull();
       expect(tiles().map((tile) => tile.props("compact"))).toEqual([true, true]);
       expect(tileOf("bora").props("speaking")).toBe(true);
       expect(shareLabel()).toBe(t("calls.screen.share"));
@@ -852,16 +864,230 @@ describe("CallView", () => {
       });
     });
 
-    it("shows avatars under a shared screen and the video again afterwards", async () => {
+    it("keeps the video on the tiles under a shared screen", async () => {
       await holdActive();
       await open();
       const cameras = bothCameras();
 
       await signal({ cameras, remoteScreen: { userId: "bora", stream: new MediaStream() } });
-      expect(tiles().map((tile) => tile.props("stream"))).toEqual([null, null]);
+      expect(tiles().map((tile) => tile.props("compact"))).toEqual([true, true]);
+      expect(tiles().map((tile) => tile.props("stream"))).toEqual([
+        cameras.get("me"),
+        cameras.get("bora"),
+      ]);
 
       await signal({ cameras });
       expect(tileOf("bora").props("stream")).toBe(cameras.get("bora"));
+    });
+  });
+
+  describe("paging", () => {
+    const others = (count: number, state: CallParticipantState = "JOINED") =>
+      Array.from({ length: count }, (_, index): [string, CallParticipantState] => [
+        `p${String(index + 1).padStart(2, "0")}`,
+        state,
+      ]);
+    const people = (count: number): [string, CallParticipantState][] => [
+      ["me", "JOINED"],
+      ...others(count - 1),
+    ];
+    const answered = (states: [string, CallParticipantState][], updatedAt?: string) =>
+      groupCall(states, {
+        answeredAt: startedAt.toISOString(),
+        ...(updatedAt ? { updatedAt } : {}),
+      });
+    const shownIds = () => tiles().map((tile) => tile.props("participant").user.id);
+    const pageLabel = () => wrapper!.find(".call-view-page");
+    const ringingCount = () => wrapper!.find(".call-view-ringing-count");
+    const visible = () => [...(session.setVisibleCameras.mock.lastCall![0] as Set<string>)];
+    const peerScreen = () => ({ userId: "p01", stream: new MediaStream() });
+
+    function measured(width: number, height: number): void {
+      box.width = width;
+      box.height = height;
+    }
+
+    async function join(states: [string, CallParticipantState][]): Promise<void> {
+      api.accept.mockResolvedValueOnce({ call: answered(states), connection });
+      await useCallStore().accept("g");
+      await open("g");
+    }
+
+    async function ring(count: number): Promise<void> {
+      const call = groupCall([["me", "JOINED"], ...others(count - 1, "RINGING")], {
+        status: "RINGING",
+      });
+      api.start.mockResolvedValue({ call, connection });
+      await useCallStore().start("room-g");
+      await open("g");
+    }
+
+    async function turn(direction: "previous" | "next"): Promise<void> {
+      await control(`${direction}-page`).trigger("click");
+      await flushPromises();
+    }
+
+    it("pages twenty participants sixteen at a time", async () => {
+      measured(1076, 534);
+      await join(people(20));
+
+      expect(shownIds()).toHaveLength(16);
+      expect(shownIds()[0]).toBe("me");
+      expect(pageLabel().text()).toBe("1 / 2");
+      expect(control("previous-page").attributes()).toHaveProperty("disabled");
+
+      await turn("next");
+
+      expect(shownIds()).toEqual(["p16", "p17", "p18", "p19"]);
+      expect(pageLabel().text()).toBe("2 / 2");
+      expect(control("next-page").attributes()).toHaveProperty("disabled");
+
+      await turn("previous");
+      expect(shownIds()).toHaveLength(16);
+    });
+
+    it("holds eight to a page on a phone", async () => {
+      measured(351, 534);
+      await join(people(20));
+
+      expect(shownIds()).toHaveLength(8);
+      expect(pageLabel().text()).toBe("1 / 3");
+    });
+
+    it("shows no controls when everyone fits", async () => {
+      measured(1076, 534);
+      await join(people(4));
+
+      expect(shownIds()).toHaveLength(4);
+      expect(control("next-page").exists()).toBe(false);
+      expect(wrapper!.find(".call-view-pagebar").exists()).toBe(false);
+    });
+
+    it.each(["en", "tr"] as const)("names the page controls in %s", async (locale) => {
+      i18n.global.locale.value = locale;
+      await join(people(20));
+
+      expect(control("previous-page").attributes("aria-label")).toBe(t("calls.pages.previous"));
+      expect(control("next-page").attributes("aria-label")).toBe(t("calls.pages.next"));
+    });
+
+    it("moves back when the last page empties", async () => {
+      await join(people(17));
+      await turn("next");
+      expect(shownIds()).toEqual(["p16"]);
+
+      useCallStore().apply(answered([...people(16), ["p16", "LEFT"]], "2026-05-01T10:01:00.000Z"));
+      await flushPromises();
+
+      expect(shownIds()).toHaveLength(16);
+      expect(control("next-page").exists()).toBe(false);
+    });
+
+    it("moves a camera from a later page ahead of the tiles without one", async () => {
+      await join(people(20));
+
+      await signal({ cameras: new Map([["p19", new MediaStream()]]) });
+
+      expect(shownIds().slice(0, 3)).toEqual(["me", "p19", "p01"]);
+    });
+
+    it("brings a speaker on a later page forward and leaves them there", async () => {
+      await join(people(20));
+
+      await signal({ speaking: new Set(["p18"]) });
+      expect(shownIds()[15]).toBe("p18");
+
+      await signal({});
+      expect(shownIds()[15]).toBe("p18");
+
+      await turn("next");
+      expect(shownIds()).toContain("p15");
+    });
+
+    it("stays on the later page when its speaker moves to the first", async () => {
+      await join(people(20));
+      await turn("next");
+
+      await signal({ speaking: new Set(["p18"]) });
+
+      expect(pageLabel().text()).toBe("2 / 2");
+      expect(shownIds()).not.toContain("p18");
+    });
+
+    it.each(["en", "tr"] as const)("summarises a large group ringing in %s", async (locale) => {
+      i18n.global.locale.value = locale;
+      measured(1076, 534);
+
+      await ring(50);
+
+      expect(shownIds()).toEqual(["me"]);
+      expect(ringingCount().text()).toBe(i18n.global.t("calls.ringingCount", 49));
+      expect(control("next-page").exists()).toBe(false);
+    });
+
+    it("keeps ringing tiles for a small group", async () => {
+      measured(1076, 534);
+
+      await ring(4);
+
+      expect(shownIds()).toHaveLength(4);
+      expect(ringingCount().exists()).toBe(false);
+    });
+
+    it("drops the count once nobody is ringing", async () => {
+      await ring(20);
+      expect(ringingCount().exists()).toBe(true);
+
+      useCallStore().apply(
+        answered([["me", "JOINED"], ...others(19, "DECLINED")], "2026-05-01T10:01:00.000Z"),
+      );
+      await flushPromises();
+
+      expect(ringingCount().exists()).toBe(false);
+    });
+
+    it("pages one row under a shared screen", async () => {
+      measured(1076, 534);
+      await join(people(20));
+
+      await signal({ remoteScreen: peerScreen() });
+
+      expect(shownIds()).toHaveLength(5);
+      expect(tiles().every((tile) => tile.props("compact"))).toBe(true);
+      expect(pageLabel().text()).toBe("1 / 4");
+    });
+
+    it("returns to the first page when the layout switches", async () => {
+      await join(people(20));
+      await turn("next");
+
+      await signal({ remoteScreen: peerScreen() });
+      expect(shownIds()[0]).toBe("me");
+
+      await turn("next");
+      await signal({});
+      expect(shownIds()[0]).toBe("me");
+    });
+
+    it("asks for the cameras on the shown page only", async () => {
+      await join(people(20));
+      expect(visible()).toEqual(shownIds());
+
+      await turn("next");
+
+      expect(visible()).toEqual(["p16", "p17", "p18", "p19"]);
+    });
+
+    it("asks for no camera away from the view, and again on return", async () => {
+      await join(people(4));
+
+      await router.push("/");
+      await flushPromises();
+      expect(visible()).toEqual([]);
+
+      await router.push("/calls/g");
+      await flushPromises();
+      expect(visible()).toEqual(["me", "p01", "p02", "p03"]);
     });
   });
 

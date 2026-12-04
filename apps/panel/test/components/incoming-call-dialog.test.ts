@@ -45,7 +45,11 @@ describe("IncomingCallDialog", () => {
     api.live.mockResolvedValue({ calls: [] });
     rooms.directory.mockResolvedValue(groupDirectory("Project Team"));
     media.requestMicrophone.mockResolvedValue({ release: vi.fn() });
-    media.connectCallMedia.mockResolvedValue({ setMuted: vi.fn(), disconnect: vi.fn() });
+    media.connectCallMedia.mockResolvedValue({
+      setMuted: vi.fn(),
+      setVisibleCameras: vi.fn(),
+      disconnect: vi.fn(),
+    });
     api.accept.mockResolvedValue({
       call: activeCall("in"),
       connection: { token: "t" },

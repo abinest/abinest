@@ -16,6 +16,7 @@ const props = withDefaults(
     speaking?: boolean;
     muted?: boolean;
     compact?: boolean;
+    avatarSize?: number;
     stream?: MediaStream | null;
     mirrored?: boolean;
   }>(),
@@ -25,13 +26,13 @@ const props = withDefaults(
     speaking: false,
     muted: false,
     compact: false,
+    avatarSize: 80,
     stream: null,
     mirrored: false,
   },
 );
 
 const { t } = useI18n();
-// The tile is tinted, so the badge takes the plain surface colour to stand off it.
 const label = computed(() => personLabel(props.participant.user));
 const mutedLabel = computed(() =>
   props.self ? t("calls.mutedBadge") : t("calls.peerMuted", { name: label.value }),
@@ -72,12 +73,7 @@ watchPostEffect(() => {
         playsinline
         :aria-label="t('calls.camera.video', { name: label })"
       />
-      <PersonAvatar v-else :person="participant.user" :size="compact ? 40 : 112" />
-      <span v-if="muted" class="call-tile-muted" role="img" :aria-label="mutedLabel">
-        <NText type="warning">
-          <NIcon :size="compact ? 12 : 18"><MicOffIcon /></NIcon>
-        </NText>
-      </span>
+      <PersonAvatar v-else :person="participant.user" :size="compact ? 32 : avatarSize" />
     </span>
     <span class="call-tile-identity">
       <span class="call-tile-caption">
@@ -85,30 +81,30 @@ watchPostEffect(() => {
         <NTag v-if="self" class="call-tile-you" size="small" round :bordered="false">
           {{ t("calls.you") }}
         </NTag>
+        <span v-if="muted" class="call-tile-muted" role="img" :aria-label="mutedLabel">
+          <NText type="warning">
+            <NIcon :size="14"><MicOffIcon /></NIcon>
+          </NText>
+        </span>
       </span>
-      <NText v-if="!compact || ringing" class="call-tile-status" depth="3">{{
-        ringing ? t("calls.ringing") : ""
-      }}</NText>
+      <NText v-if="ringing" class="call-tile-status" depth="3">{{ t("calls.ringing") }}</NText>
     </span>
   </NCard>
 </template>
 
 <style scoped>
 .call-tile {
-  flex: 1 1 0;
   min-width: 0;
-  min-height: 15rem;
   border-radius: 10px;
+  aspect-ratio: 16 / 9;
 }
 
 .call-tile :deep(.call-tile-content) {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
   min-width: 0;
-  padding: 16px;
+  padding: 0;
 }
 
 .call-tile-face {
@@ -118,9 +114,8 @@ watchPostEffect(() => {
 }
 
 .call-tile-face--video {
-  flex: 1 1 0;
-  align-self: stretch;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   border-radius: 10px;
   background: var(--action-color);
 }
@@ -144,6 +139,20 @@ watchPostEffect(() => {
   outline-offset: 4px;
 }
 
+/* The grid clips an outline outside the tile, and the video covers one inside. */
+.call-tile-face--video.call-tile-face--speaking {
+  outline: none;
+}
+
+.call-tile-face--video.call-tile-face--speaking::after {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--primary-color);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+
 .call-tile-face--ringing::after {
   position: absolute;
   inset: -6px;
@@ -154,36 +163,25 @@ watchPostEffect(() => {
   animation: call-tile-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-.call-tile-muted {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--card-color);
-}
-
-.call-tile-face--video .call-tile-muted {
-  right: 8px;
-  bottom: 8px;
-}
-
+/* Opaque, so the name stays legible over any video. */
 .call-tile-identity {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
   display: flex;
-  max-width: 100%;
-  flex-direction: column;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
   align-items: center;
-  gap: 2px;
+  gap: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--card-color);
 }
 
 .call-tile-caption {
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 100%;
   min-width: 0;
 }
 
@@ -194,43 +192,45 @@ watchPostEffect(() => {
   white-space: nowrap;
 }
 
-.call-tile-you {
+.call-tile-you,
+.call-tile-muted,
+.call-tile-status {
   flex-shrink: 0;
 }
 
-/* Keeps both faces level whether or not one of them is ringing. */
+.call-tile-muted {
+  display: flex;
+}
+
 .call-tile-status {
-  min-height: 1.3em;
   font-size: 12px;
-  line-height: 1.3;
 }
 
 .call-tile--compact {
-  flex: 0 1 auto;
-  max-width: 16rem;
-  min-height: 0;
-}
-
-.call-tile--compact :deep(.call-tile-content) {
-  flex-direction: row;
-  gap: 12px;
-  padding: 8px 12px;
+  flex: none;
+  width: 12rem;
 }
 
 .call-tile--compact .call-tile-identity {
-  min-width: 0;
-  align-items: flex-start;
+  bottom: 4px;
+  left: 4px;
+  max-width: calc(100% - 8px);
+  padding: 1px 6px;
+}
+
+.call-tile--compact .call-tile-name {
+  font-size: 12px;
 }
 
 .call-tile--compact .call-tile-face--speaking {
   outline-offset: 2px;
 }
 
-.call-tile--compact .call-tile-muted {
-  right: -4px;
-  bottom: -4px;
-  width: 20px;
-  height: 20px;
+/* Two to a row on a phone. */
+@container (max-width: 560px) {
+  .call-tile--compact {
+    width: 10rem;
+  }
 }
 
 @keyframes call-tile-ring {
