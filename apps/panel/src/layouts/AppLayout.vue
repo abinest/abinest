@@ -30,6 +30,7 @@ import {
   DIRECTORY_SIDEBAR_MIN_WIDTH,
   useDirectorySidebarWidth,
 } from "@/composables/useDirectorySidebarWidth";
+import { useNotificationLive } from "@/composables/useNotificationLive";
 import { useNotificationSound } from "@/composables/useNotificationSound";
 import { useRealtimeRooms } from "@/composables/useRealtimeRooms";
 import { useShellSearch } from "@/composables/useShellSearch";
@@ -45,6 +46,7 @@ const { width: sidebarWidth, startResize, resetWidth } = useDirectorySidebarWidt
 const { open: searchOpen } = useShellSearch();
 useNotificationSound();
 useRealtimeRooms();
+useNotificationLive();
 useCalls();
 void loadPanelPluginsOnce();
 

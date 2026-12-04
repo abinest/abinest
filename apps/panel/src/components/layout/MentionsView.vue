@@ -45,7 +45,6 @@ const listQuery = useInfiniteQuery({
     listNotificationPage({ cursor: pageParam, type: MESSAGE_MENTIONED_NOTIFICATION_TYPE }),
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  refetchInterval: 60_000,
   refetchOnMount: "always",
 });
 

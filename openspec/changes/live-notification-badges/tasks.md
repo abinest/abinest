@@ -16,8 +16,8 @@
 
 ## 4. Panel
 
-- [ ] 4.1 Add `apps/panel/src/composables/useNotificationLive.ts`: on `notification.created` or `notification.read` from `onRealtimeEvent`, and on every `onRealtimeConnect`, invalidate `queryKeys.notifications.all`; remove both listeners on unmount. Call it once in `AppLayout.vue` next to `useRealtimeRooms()`. Add `apps/panel/test/components/use-notification-live.test.ts` covering: each event invalidates `notifications.all`, a connect invalidates it, an unrelated event does not, and unmount stops further invalidation. Verify the test passes.
-- [ ] 4.2 Remove `refetchInterval: 60_000` from `useNotificationUnread`, `useMentionUnread` and the `MentionsView` list query; keep `refetchOnMount: "always"` on the list. Verify the existing `use-unread-notifications.test.ts`, `notifications-view.test.ts` and Mentions view tests still pass, then run `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel`.
+- [x] 4.1 Add `apps/panel/src/composables/useNotificationLive.ts`: on `notification.created` or `notification.read` from `onRealtimeEvent`, and on every `onRealtimeConnect`, invalidate `queryKeys.notifications.all`; remove both listeners on unmount. Call it once in `AppLayout.vue` next to `useRealtimeRooms()`. Add `apps/panel/test/components/use-notification-live.test.ts` covering: each event invalidates `notifications.all`, a connect invalidates it, an unrelated event does not, and unmount stops further invalidation. Verify the test passes.
+- [x] 4.2 Remove `refetchInterval: 60_000` from `useNotificationUnread`, `useMentionUnread` and the `MentionsView` list query; keep `refetchOnMount: "always"` on the list. Verify the existing `use-unread-notifications.test.ts`, `notifications-view.test.ts` and Mentions view tests still pass, then run `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel`.
 
 ## 5. Integration checks and changeset
 
