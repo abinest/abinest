@@ -1,55 +1,67 @@
 <script setup lang="ts">
-import { ArchiveIcon } from "@lucide/vue";
-import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useId } from "vue";
 
 import DirectoryCallBanner from "@/components/call/DirectoryCallBanner.vue";
 import AppName from "@/components/layout/AppName.vue";
-import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
+import ActivityRail from "@/components/layout/directory/ActivityRail.vue";
 import DirectoryFooter from "@/components/layout/DirectoryFooter.vue";
 import DirectorySearch from "@/components/layout/DirectorySearch.vue";
-import DirectoryTree from "@/components/layout/DirectoryTree.vue";
-import MentionInbox from "@/components/layout/MentionInbox.vue";
+import DirectoryView from "@/components/layout/DirectoryView.vue";
+import MentionsView from "@/components/layout/MentionsView.vue";
+import NotificationsView from "@/components/layout/NotificationsView.vue";
+import { sidebarPanelId, sidebarTabId, useSidebarView } from "@/composables/useSidebarView";
 
 const emit = defineEmits<{ navigate: [] }>();
 
-const { t } = useI18n();
-const showArchived = ref(false);
+const idBase = useId();
+const { view } = useSidebarView();
 
 function onNavigate(): void {
   emit("navigate");
-}
-
-function toggleArchived(): void {
-  showArchived.value = !showArchived.value;
 }
 </script>
 
 <template>
   <div class="app-directory">
-    <div class="app-directory-masthead">
-      <div class="app-directory-brand">
-        <span class="app-directory-name"><AppName /></span>
-        <DirectoryAction
-          class="app-directory-archive"
-          :icon="ArchiveIcon"
-          :label="showArchived ? t('directory.hideArchived') : t('directory.showArchived')"
-          :aria-pressed="showArchived"
-          @click="toggleArchived"
-        />
-        <MentionInbox @navigate="onNavigate" />
+    <ActivityRail :id-base="idBase" />
+    <div class="app-directory-sidebar">
+      <div class="app-directory-masthead">
+        <div class="app-directory-brand">
+          <span class="app-directory-name"><AppName /></span>
+        </div>
+        <DirectorySearch />
       </div>
-      <DirectorySearch />
+      <!-- Stays mounted so expansion, edit mode and the archive toggle survive a view switch. -->
+      <DirectoryView
+        v-show="view === 'directory'"
+        :id="sidebarPanelId(idBase, 'directory')"
+        role="tabpanel"
+        :aria-labelledby="sidebarTabId(idBase, 'directory')"
+        @navigate="onNavigate"
+      />
+      <MentionsView
+        v-if="view === 'mentions'"
+        :id="sidebarPanelId(idBase, 'mentions')"
+        role="tabpanel"
+        :aria-labelledby="sidebarTabId(idBase, 'mentions')"
+      />
+      <NotificationsView
+        v-if="view === 'notifications'"
+        :id="sidebarPanelId(idBase, 'notifications')"
+        role="tabpanel"
+        :aria-labelledby="sidebarTabId(idBase, 'notifications')"
+      />
+      <DirectoryCallBanner @navigate="onNavigate" />
+      <DirectoryFooter @navigate="onNavigate" />
     </div>
-    <div class="app-directory-tree">
-      <DirectoryTree :show-archived="showArchived" @navigate="onNavigate" />
-    </div>
-    <DirectoryCallBanner @navigate="onNavigate" />
-    <DirectoryFooter @navigate="onNavigate" />
   </div>
 </template>
 
 <style>
+:root {
+  --dir-rail-width: 44px;
+}
+
 .app-directory,
 .directory-tree {
   --dir-row-height: 30px;
@@ -58,6 +70,10 @@ function toggleArchived(): void {
 }
 
 @media (pointer: coarse) {
+  :root {
+    --dir-rail-width: 52px;
+  }
+
   .app-directory,
   .directory-tree {
     --dir-row-height: 40px;
@@ -69,7 +85,6 @@ function toggleArchived(): void {
 <style scoped>
 .app-directory {
   display: flex;
-  flex-direction: column;
   height: 100%;
   background: var(--card-color);
 }
@@ -80,6 +95,13 @@ function toggleArchived(): void {
 
 .app-directory ::selection {
   background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+}
+
+.app-directory-sidebar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .app-directory-masthead {
@@ -94,7 +116,6 @@ function toggleArchived(): void {
 .app-directory-brand {
   display: flex;
   align-items: center;
-  gap: 6px;
   min-height: 28px;
   padding-inline: 8px 3px;
 }
@@ -107,13 +128,5 @@ function toggleArchived(): void {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-
-.app-directory-tree {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--text-color-2) 24%, transparent) transparent;
 }
 </style>

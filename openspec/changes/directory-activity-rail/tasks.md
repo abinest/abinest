@@ -12,10 +12,10 @@
 
 ## 3. Shell restructure and Directory view
 
-- [ ] 3.1 Add `DirectoryView.vue` with a pinned header (localized title, archive toggle at the trailing side, `aria-pressed`) and a scrolling body wrapping `DirectoryTree`. Move `showArchived` from `AppDirectory` into it. Verify with a component test that the archive toggle reveals archived rooms and that the header renders the title.
-- [ ] 3.2 Restructure `AppDirectory.vue` as rail plus side bar: the masthead keeps only `AppName` and `DirectorySearch`, the active view sits between the masthead and `DirectoryCallBanner`, `DirectoryView` uses `v-show`, the other views use `v-if`, and each view is a `tabpanel` labelled by its tab. Verify with a component test that the masthead has no archive, mention or notification control, and that switching to Mentions and back keeps an expanded workspace and the pressed archive toggle without a second directory request.
-- [ ] 3.3 Remove `NotificationBell` from `DirectoryFooter.vue` so `UserMenu` fills the footer. Verify with a component test that the footer renders the account trigger and no notification control.
-- [ ] 3.4 Add the rail width CSS variable (with a `pointer: coarse` value) and set the `NLayoutSider` and `NDrawer` widths in `AppLayout.vue` to the rail width plus the stored side bar width. Verify `useDirectorySidebarWidth` behaviour is unchanged with the existing tests and `pnpm --filter @abinest/panel typecheck`.
+- [x] 3.1 Add `DirectoryView.vue` with a pinned header (localized title, archive toggle at the trailing side, `aria-pressed`) and a scrolling body wrapping `DirectoryTree`. Move `showArchived` from `AppDirectory` into it. Verify with a component test that the archive toggle reveals archived rooms and that the header renders the title.
+- [x] 3.2 Restructure `AppDirectory.vue` as rail plus side bar: the masthead keeps only `AppName` and `DirectorySearch`, the active view sits between the masthead and `DirectoryCallBanner`, `DirectoryView` uses `v-show`, the other views use `v-if`, and each view is a `tabpanel` labelled by its tab. Verify with a component test that the masthead has no archive, mention or notification control, and that switching to Mentions and back keeps an expanded workspace and the pressed archive toggle without a second directory request.
+- [x] 3.3 Remove `NotificationBell` from `DirectoryFooter.vue` so `UserMenu` fills the footer. Verify with a component test that the footer renders the account trigger and no notification control.
+- [x] 3.4 Add the rail width CSS variable (with a `pointer: coarse` value) and set the `NLayoutSider` and `NDrawer` widths in `AppLayout.vue` to the rail width plus the stored side bar width. Verify `useDirectorySidebarWidth` behaviour is unchanged with the existing tests and `pnpm --filter @abinest/panel typecheck`.
 
 ## 4. Mentions view
 

@@ -3,6 +3,7 @@ import { AtSignIcon, BellIcon, ListTreeIcon } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import EntryLogo from "@/components/layout/entry/EntryLogo.vue";
 import { useMentionUnread } from "@/composables/useMentionUnread";
 import { useNotificationUnread } from "@/composables/useNotificationUnread";
 import {
@@ -37,35 +38,38 @@ function focusTab(index: number): void {
 </script>
 
 <template>
-  <div
-    class="activity-rail"
-    role="tablist"
-    aria-orientation="vertical"
-    :aria-label="t('sidebar.rail')"
-  >
-    <button
-      v-for="(view, index) in SIDEBAR_VIEWS"
-      :id="sidebarTabId(props.idBase, view)"
-      :key="view"
-      ref="tabs"
-      type="button"
-      role="tab"
-      class="activity-rail-item"
-      :data-view="view"
-      :aria-selected="view === activeView"
-      :aria-controls="view === activeView ? sidebarPanelId(props.idBase, view) : undefined"
-      :aria-label="t(`sidebar.views.${view}`)"
-      :title="t(`sidebar.views.${view}`)"
-      :tabindex="view === activeView ? 0 : -1"
-      @click="select(view)"
-      @keydown.up.prevent="focusTab(index - 1)"
-      @keydown.down.prevent="focusTab(index + 1)"
+  <div class="activity-rail">
+    <EntryLogo class="activity-rail-logo" />
+    <div
+      class="activity-rail-tabs"
+      role="tablist"
+      aria-orientation="vertical"
+      :aria-label="t('sidebar.rail')"
     >
-      <component :is="ICONS[view]" :size="18" aria-hidden="true" />
-      <span v-if="badges[view] !== null" class="activity-rail-count" aria-hidden="true">
-        {{ badges[view] }}
-      </span>
-    </button>
+      <button
+        v-for="(view, index) in SIDEBAR_VIEWS"
+        :id="sidebarTabId(props.idBase, view)"
+        :key="view"
+        ref="tabs"
+        type="button"
+        role="tab"
+        class="activity-rail-item"
+        :data-view="view"
+        :aria-selected="view === activeView"
+        :aria-controls="view === activeView ? sidebarPanelId(props.idBase, view) : undefined"
+        :aria-label="t(`sidebar.views.${view}`)"
+        :title="t(`sidebar.views.${view}`)"
+        :tabindex="view === activeView ? 0 : -1"
+        @click="select(view)"
+        @keydown.up.prevent="focusTab(index - 1)"
+        @keydown.down.prevent="focusTab(index + 1)"
+      >
+        <component :is="ICONS[view]" :size="18" aria-hidden="true" />
+        <span v-if="badges[view] !== null" class="activity-rail-count" aria-hidden="true">
+          {{ badges[view] }}
+        </span>
+      </button>
+    </div>
   </div>
 </template>
 
@@ -75,11 +79,22 @@ function focusTab(index: number): void {
   flex-shrink: 0;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
   box-sizing: border-box;
-  width: 44px;
+  width: var(--dir-rail-width);
   padding: 10px 0;
   border-inline-end: 1px solid var(--divider-color);
+}
+
+.activity-rail-logo {
+  --logo-size: 28px;
+}
+
+.activity-rail-tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
 .activity-rail-item {
@@ -87,8 +102,8 @@ function focusTab(index: number): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: calc(var(--dir-rail-width) - 8px);
+  height: calc(var(--dir-rail-width) - 8px);
   margin: 0;
   padding: 0;
   border: 0;
