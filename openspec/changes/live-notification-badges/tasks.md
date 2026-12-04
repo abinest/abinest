@@ -26,4 +26,4 @@
 
 ## 6. Pull request
 
-- [ ] 6.1 Commit the remaining work, push the branch, and open a pull request against `main`
+- [x] 6.1 Commit the remaining work, push the branch, and open a pull request against `main`
