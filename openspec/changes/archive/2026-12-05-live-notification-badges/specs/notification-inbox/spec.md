@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The Notifications view catches up without a reload
-While the authenticated shell stays open, whichever view is active, the Notifications rail badge and the Unread tab MUST show a newly stored unread notification whose type is not `message.mentioned` without a full page reload and without waiting for a timed refresh, as soon as the realtime connection delivers the change. When the realtime connection is re-established, they MUST show the notifications stored while it was down. A newly stored `message.mentioned` notification MUST NOT appear in the Notifications view and MUST NOT increase its badge. Switching to the Notifications view MUST request the lists again.
+While the authenticated shell stays open, whichever view is active, the Notifications rail badge and the Unread tab MUST show a newly stored unread non-`message.mentioned` notification without a full page reload or a timed refresh, as soon as the realtime connection delivers it. After a reconnect they MUST show those stored while it was down. A newly stored `message.mentioned` notification MUST NOT appear in the view or increase its badge. Switching to the view MUST request the lists again.
 
 #### Scenario: A join appears while the shell stays open
 - **WHEN** another session joins a project and the admin's shell stays open and connected
