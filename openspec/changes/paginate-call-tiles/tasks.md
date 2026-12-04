@@ -24,7 +24,7 @@
 
 - [x] 4.1 Update the Call Screen entry in `apps/panel/.impeccable/design-full.md` and the stage description in `apps/panel/.impeccable/surfaces/src-views-calls-callview-vue.md`; verify both describe paging, the strip and the ringing count
 - [x] 4.2 Add `.changeset/paginate-call-tiles.md` (`@abinest/panel` minor), and correct the line in `.changeset/call-camera.md` that says the small tiles keep the avatars; verify with `pnpm exec changeset status`
-- [ ] 4.3 In `abinest/docs`, update `self-hosting/features/calls.md`: paged tiles, and a viewer downloads only the cameras on screen. When the page is not available in the session, list the edits in the PR description; verify the page or the PR description names them
+- [x] 4.3 In `abinest/docs`, update `self-hosting/features/calls.md`: paged tiles, and a viewer downloads only the cameras on screen. When the page is not available in the session, list the edits in the PR description; verify the page or the PR description names them
 
 ## 5. Verification
 
@@ -32,4 +32,4 @@
 
 ## 6. Pull request
 
-- [ ] 6.1 Commit the remaining work, push the branch, and open a pull request against `main`
+- [x] 6.1 Commit the remaining work, push the branch, and open a pull request against `main`
