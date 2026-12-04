@@ -21,8 +21,8 @@
 
 ## 5. Integration checks and changeset
 
-- [ ] 5.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/api --filter=@abinest/panel` and verify it passes.
-- [ ] 5.2 Add `.changeset/live-notification-badges.md` with a `minor` bump for `@abinest/contracts`, `@abinest/api` and `@abinest/panel`, describing that new notifications and read marks show on the rail badges and views right away in every open tab, and that the 60-second refresh is gone. Verify `pnpm changeset status` lists it.
+- [x] 5.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/api --filter=@abinest/panel` and verify it passes.
+- [x] 5.2 Add `.changeset/live-notification-badges.md` with a `minor` bump for `@abinest/contracts`, `@abinest/api` and `@abinest/panel`, describing that new notifications and read marks show on the rail badges and views right away in every open tab, and that the 60-second refresh is gone. Verify `pnpm changeset status` lists it.
 
 ## 6. Pull request
 
