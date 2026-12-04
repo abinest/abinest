@@ -56,6 +56,8 @@ const isRoomView = computed(() => isRoomRouteName(route.name));
 
 const isFillView = computed(() => isRoomView.value || route.name === "call");
 
+const columnWidth = computed(() => `calc(var(--dir-rail-width) + ${sidebarWidth.value}px)`);
+
 const layoutContentClass = computed(() =>
   isFillView.value ? "app-layout-content app-layout-content--fill" : "app-layout-content",
 );
@@ -114,7 +116,7 @@ onUnmounted(() => {
 
 <template>
   <NLayout position="absolute" :has-sider="isWide">
-    <NLayoutSider v-if="isWide" class="app-directory-layout-sider" bordered :width="sidebarWidth">
+    <NLayoutSider v-if="isWide" class="app-directory-layout-sider" bordered :width="columnWidth">
       <div class="app-directory-sider">
         <AppDirectory />
         <div
@@ -155,7 +157,7 @@ onUnmounted(() => {
   <PersonProfileDialog />
   <IncomingCallDialog />
 
-  <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="sidebarWidth">
+  <NDrawer v-if="!isWide" v-model:show="drawerOpen" placement="left" :width="columnWidth">
     <NDrawerContent body-content-class="app-directory-drawer-content">
       <AppDirectory @navigate="closeDrawer" />
     </NDrawerContent>

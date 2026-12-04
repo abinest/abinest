@@ -10,7 +10,7 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { endedCall, groupCall } from "./call-fixtures";
 
 import DirectoryTree from "@/components/layout/DirectoryTree.vue";
-import MentionInbox from "@/components/layout/MentionInbox.vue";
+import MentionsView from "@/components/layout/MentionsView.vue";
 import NewChatDialog from "@/components/layout/NewChatDialog.vue";
 import ShellSpotlightSearch from "@/components/layout/ShellSpotlightSearch.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
@@ -860,7 +860,7 @@ describe("archiving left groups", () => {
   it("loads mention room labels with hidden groups", async () => {
     inbox.list.mockResolvedValue({ data: [], nextCursor: null, hasMore: false });
 
-    await mountInApp(MentionInbox, {});
+    await mountInApp(MentionsView, {});
 
     expect(rooms.directory).toHaveBeenCalledWith(true);
   });

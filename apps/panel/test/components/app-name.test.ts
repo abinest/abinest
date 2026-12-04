@@ -28,7 +28,7 @@ const stubs = {
   DirectoryFooter: true,
   DirectorySearch: true,
   DirectoryTree: true,
-  MentionInbox: true,
+  ActivityRail: true,
 };
 
 let wrapper: VueWrapper | undefined;

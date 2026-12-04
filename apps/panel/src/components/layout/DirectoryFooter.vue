@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import NotificationBell from "@/components/layout/NotificationBell.vue";
 import UserMenu from "@/components/layout/UserMenu.vue";
 
 const emit = defineEmits<{ navigate: [] }>();
@@ -7,33 +6,15 @@ const emit = defineEmits<{ navigate: [] }>();
 
 <template>
   <div class="directory-footer">
-    <div class="directory-footer-menu">
-      <UserMenu @navigate="emit('navigate')" />
-    </div>
-    <div class="directory-footer-notifications">
-      <NotificationBell />
-    </div>
+    <UserMenu @navigate="emit('navigate')" />
   </div>
 </template>
 
 <style scoped>
 .directory-footer {
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
+  min-width: 0;
   padding: 6px 8px;
   border-top: 1px solid var(--divider-color);
-}
-
-.directory-footer-menu {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.directory-footer-notifications {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
 }
 </style>
