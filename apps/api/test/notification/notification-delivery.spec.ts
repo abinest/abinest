@@ -11,6 +11,7 @@ import { DeliveryRunner } from "../../src/notification/delivery-runner";
 import { NotificationDispatcher } from "../../src/notification/notification.dispatcher";
 import { NotificationService } from "../../src/notification/notification.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
+import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
@@ -113,7 +114,7 @@ function setup(
     runner,
     options.queue as unknown as ConstructorParameters<typeof NotificationDispatcher>[1],
   );
-  const service = new NotificationService(prisma, registry, dispatcher);
+  const service = new NotificationService(prisma, registry, dispatcher, new RealtimePublisher());
   return { service, runner, groups, mail, ...store };
 }
 

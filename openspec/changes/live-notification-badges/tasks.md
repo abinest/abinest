@@ -10,9 +10,9 @@
 
 ## 3. API
 
-- [ ] 3.1 Add `NotificationEvent` to `PersonalRealtimeEvent` in `apps/api/src/realtime/realtime.publisher.ts`. Import `RealtimeModule` in `NotificationModule` and inject `RealtimePublisher` into `NotificationService`. Update `apps/api/test/notification/notification.module.spec.ts` so it still compiles the module with and without `REDIS_URL` (stub or mock the realtime module). Verify that spec passes.
-- [ ] 3.2 In `NotificationService.notify()`, emit `notification.created` with the stored type to the recipient after the row is created and before `dispatch()`. Extend `apps/api/test/notification/notification.service.spec.ts`: the event goes to `userId` with `notificationType` only, it is emitted before `dispatch` runs, and it is still emitted when `dispatch` rejects with `NOTIFICATION_QUEUE_FAILED`. Verify the spec passes.
-- [ ] 3.3 In `markRead()`, emit `notification.read` with that row's type to the owner only after `readAt` is set; emit nothing for an already-read row or a `404`. In `markAllRead()`, emit one `notification.read` without `notificationType` when `count > 0`, nothing otherwise. Extend `notification.service.spec.ts` with a case for each branch. Verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`.
+- [x] 3.1 Add `NotificationEvent` to `PersonalRealtimeEvent` in `apps/api/src/realtime/realtime.publisher.ts`. Import `RealtimeModule` in `NotificationModule` and inject `RealtimePublisher` into `NotificationService`. Update `apps/api/test/notification/notification.module.spec.ts` so it still compiles the module with and without `REDIS_URL` (stub or mock the realtime module). Verify that spec passes.
+- [x] 3.2 In `NotificationService.notify()`, emit `notification.created` with the stored type to the recipient after the row is created and before `dispatch()`. Extend `apps/api/test/notification/notification.service.spec.ts`: the event goes to `userId` with `notificationType` only, it is emitted before `dispatch` runs, and it is still emitted when `dispatch` rejects with `NOTIFICATION_QUEUE_FAILED`. Verify the spec passes.
+- [x] 3.3 In `markRead()`, emit `notification.read` with that row's type to the owner only after `readAt` is set; emit nothing for an already-read row or a `404`. In `markAllRead()`, emit one `notification.read` without `notificationType` when `count > 0`, nothing otherwise. Extend `notification.service.spec.ts` with a case for each branch. Verify with `pnpm exec turbo run lint typecheck test --filter=@abinest/api`.
 
 ## 4. Panel
 

@@ -10,6 +10,7 @@ import { type ChannelRegistry } from "../../src/notification/channels/channel.re
 import { type NotificationDispatcher } from "../../src/notification/notification.dispatcher";
 import { NotificationService } from "../../src/notification/notification.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
+import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -59,14 +60,17 @@ describe("NotificationService", () => {
   const findMany = jest.fn();
   const findFirst = jest.fn();
   const update = jest.fn();
+  const updateMany = jest.fn();
+  const emitToUser = jest.fn();
   const prisma = {
-    notification: { findMany, findFirst, update },
+    notification: { findMany, findFirst, update, updateMany },
   };
   // The inbox methods touch neither the registry nor the dispatcher.
   const service = new NotificationService(
     prisma as unknown as PrismaService,
     {} as unknown as ChannelRegistry,
     {} as unknown as NotificationDispatcher,
+    { emitToUser } as unknown as RealtimePublisher,
   );
 
   beforeEach(() => {
@@ -182,6 +186,9 @@ describe("NotificationService", () => {
       throw new Error("expected readAt to be written");
     }
     expect(result.readAt).toBe(written.at.toISOString());
+    expect(emitToUser.mock.calls).toEqual([
+      ["user-1", { type: "notification.read", notificationType: "project.member_joined" }],
+    ]);
   });
 
   it("keeps the original readAt when the notification is already read", async () => {
@@ -190,6 +197,7 @@ describe("NotificationService", () => {
     const result = await service.markRead("user-1", "n-1");
 
     expect(update).not.toHaveBeenCalled();
+    expect(emitToUser).not.toHaveBeenCalled();
     expect(result.readAt).toBe(existingReadAt.toISOString());
   });
 
@@ -204,5 +212,71 @@ describe("NotificationService", () => {
       where: { id: "n-other", userId: "user-1" },
     });
     expect(update).not.toHaveBeenCalled();
+    expect(emitToUser).not.toHaveBeenCalled();
+  });
+
+  it("signals once without a type when marking all changes rows", async () => {
+    updateMany.mockResolvedValue({ count: 3 });
+
+    await expect(service.markAllRead("user-1")).resolves.toEqual({ updated: 3 });
+
+    expect(emitToUser.mock.calls).toEqual([["user-1", { type: "notification.read" }]]);
+  });
+
+  it("stays silent when marking all changes nothing", async () => {
+    updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.markAllRead("user-1")).resolves.toEqual({ updated: 0 });
+
+    expect(emitToUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("NotificationService.notify realtime signal", () => {
+  const create = jest.fn();
+  const dispatch = jest.fn();
+  const emitToUser = jest.fn();
+  const service = new NotificationService(
+    { notification: { create } } as unknown as PrismaService,
+    { enabledChannels: () => [] } as unknown as ChannelRegistry,
+    { dispatch } as unknown as NotificationDispatcher,
+    { emitToUser } as unknown as RealtimePublisher,
+  );
+  const input = {
+    userId: "user-1",
+    type: "call.missed",
+    title: "Missed call from Ada",
+    body: "You missed a call from Ada.",
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    create.mockResolvedValue({ ...notificationRow(input), deliveries: [] });
+    dispatch.mockResolvedValue(undefined);
+  });
+
+  it("sends the recipient only the stored type", async () => {
+    await service.notify(input);
+
+    expect(emitToUser.mock.calls).toEqual([
+      ["user-1", { type: "notification.created", notificationType: "call.missed" }],
+    ]);
+  });
+
+  it("signals before the deliveries are dispatched", async () => {
+    await service.notify(input);
+
+    expect(emitToUser.mock.invocationCallOrder[0]).toBeLessThan(
+      dispatch.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("still signals when queueing the deliveries fails", async () => {
+    dispatch.mockRejectedValue(new AppException(ErrorCode.NOTIFICATION_QUEUE_FAILED));
+
+    await expect(service.notify(input)).rejects.toMatchObject({
+      code: ErrorCode.NOTIFICATION_QUEUE_FAILED,
+    });
+    expect(emitToUser).toHaveBeenCalledTimes(1);
   });
 });

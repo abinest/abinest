@@ -4,6 +4,7 @@ import {
   type DirectoryChangedEvent,
   type MessageCreatedEvent,
   type MessageUpdatedEvent,
+  type NotificationEvent,
   type PluginEmbedUpdatedEvent,
   type PresenceSelfUpdatedEvent,
   type PresenceUpdatedEvent,
@@ -20,7 +21,8 @@ export type PersonalRealtimeEvent =
   | RoomMuteUpdatedEvent
   | DirectoryChangedEvent
   | PresenceSelfUpdatedEvent
-  | CallUpdatedEvent;
+  | CallUpdatedEvent
+  | NotificationEvent;
 
 /** Fan-out helper used after successful HTTP commits. No-ops until the gateway binds a server. */
 @Injectable()
