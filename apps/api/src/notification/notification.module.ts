@@ -2,6 +2,7 @@ import { BullModule } from "@nestjs/bullmq";
 import { Global, Module, type Provider } from "@nestjs/common";
 
 import { AppConfigService } from "../config/app-config.service";
+import { RealtimeModule } from "../realtime/realtime.module";
 
 import { ChannelRegistry } from "./channels/channel.registry";
 import { EmailChannel } from "./channels/email.channel";
@@ -37,7 +38,7 @@ const queueRuntime =
 /** Notifications are always on; only the delivery backend depends on the environment. */
 @Global()
 @Module({
-  imports: queueRuntime.imports,
+  imports: [RealtimeModule, ...queueRuntime.imports],
   controllers: [NotificationController],
   providers: [
     NotificationService,

@@ -29,7 +29,6 @@ function preferencesOf(value: UserPreferences | undefined): UserPreferences {
 
 /**
  * Plays at most one notification sound per coalesce window from live unread events.
- * Inbox polls and join notifications never reach this listener.
  */
 export function useNotificationSound(): void {
   const auth = useAuthStore();

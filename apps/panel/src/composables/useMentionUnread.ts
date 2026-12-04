@@ -16,7 +16,6 @@ export function useMentionUnread() {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    refetchInterval: 60_000,
   });
 
   const badge = computed(() => unreadPageBadge(query.data.value?.pages[0]));

@@ -1,4 +1,4 @@
-import { Global, Module, type Type } from "@nestjs/common";
+import { Global, Module, type ModuleMetadata, type Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
@@ -8,6 +8,19 @@ jest.mock("../../src/prisma/prisma.service", () => ({
 jest.mock("../../src/generated/prisma/client", () => ({
   NotificationChannel: { IN_APP: "IN_APP", EMAIL: "EMAIL", SMS: "SMS" },
 }));
+
+// The real module pulls in auth and its whole dependency graph.
+jest.mock("../../src/realtime/realtime.module", () => {
+  const { Module } = jest.requireActual<{ Module: (metadata: ModuleMetadata) => ClassDecorator }>(
+    "@nestjs/common",
+  );
+  const { RealtimePublisher } = jest.requireActual<Record<string, Type<unknown>>>(
+    "../../src/realtime/realtime.publisher",
+  );
+  class RealtimeModule {}
+  Module({ providers: [RealtimePublisher], exports: [RealtimePublisher] })(RealtimeModule);
+  return { RealtimeModule };
+});
 
 /** One export of a module loaded inside the isolated registry. */
 function load(path: string, name: string): Type<unknown> {

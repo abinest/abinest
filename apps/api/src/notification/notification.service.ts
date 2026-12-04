@@ -12,6 +12,7 @@ import { Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimePublisher } from "../realtime/realtime.publisher";
 
 import { ChannelRegistry } from "./channels/channel.registry";
 import { NotificationDispatcher } from "./notification.dispatcher";
@@ -23,6 +24,7 @@ export class NotificationService {
     private readonly prisma: PrismaService,
     private readonly registry: ChannelRegistry,
     private readonly dispatcher: NotificationDispatcher,
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   /**
@@ -46,6 +48,12 @@ export class NotificationService {
         },
       },
       include: { deliveries: true },
+    });
+
+    // Before dispatch, which can throw on a queue failure although the row is already listed.
+    this.realtime.emitToUser(notification.userId, {
+      type: "notification.created",
+      notificationType: notification.type,
     });
 
     await this.dispatcher.dispatch(
@@ -118,6 +126,11 @@ export class NotificationService {
       data: { readAt: new Date() },
     });
 
+    this.realtime.emitToUser(userId, {
+      type: "notification.read",
+      notificationType: updated.type,
+    });
+
     return toNotificationDto(updated);
   }
 
@@ -126,6 +139,10 @@ export class NotificationService {
       where: { userId, readAt: null },
       data: { readAt: new Date() },
     });
+
+    if (result.count > 0) {
+      this.realtime.emitToUser(userId, { type: "notification.read" });
+    }
 
     return { updated: result.count };
   }

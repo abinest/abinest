@@ -108,6 +108,13 @@ export const directoryChangedEventSchema = z.object({
 
 export type DirectoryChangedEvent = z.infer<typeof directoryChangedEventSchema>;
 
+export const notificationEventSchema = z.object({
+  type: z.enum(["notification.created", "notification.read"]),
+  notificationType: z.string().optional(),
+});
+
+export type NotificationEvent = z.infer<typeof notificationEventSchema>;
+
 export const callUpdatedEventSchema = z.object({
   type: z.literal("call.updated"),
   call: callViewSchema,
@@ -126,6 +133,7 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   presenceUpdatedEventSchema,
   presenceSelfUpdatedEventSchema,
   callUpdatedEventSchema,
+  notificationEventSchema,
 ]);
 
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;
