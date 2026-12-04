@@ -109,7 +109,7 @@ function testRouter(): Router {
 }
 
 describe("useCalls", () => {
-  const session = { setMuted: vi.fn(), disconnect: vi.fn() };
+  const session = { setMuted: vi.fn(), setVisibleCameras: vi.fn(), disconnect: vi.fn() };
   let wrapper: VueWrapper | undefined;
   let router: Router;
 

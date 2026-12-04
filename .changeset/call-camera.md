@@ -6,7 +6,7 @@
 You can now turn your camera on during a voice call.
 
 - The camera button is on the call screen once the call is answered. The camera is off when every call starts. Your browser asks for access the first time you turn it on, and the call continues with audio if it is denied or no camera is available.
-- Video takes the avatar's place on the call screen and shows the whole picture without cropping. Your own preview is mirrored. While a screen is shared, the small tiles keep the avatars.
+- Video takes the avatar's place on the call screen and shows the whole picture without cropping. Your own preview is mirrored. While a screen is shared, the small tiles show the video too.
 - Leaving the call screen keeps the camera on. The sidebar or call bar then shows a button that turns it off.
 - Turning the camera off or ending the call stops the camera.
 - The call token now allows camera video. A call that is already running during the upgrade cannot turn the camera on.

@@ -98,7 +98,7 @@ The view MUST show one tile per participant whose state is `RINGING` or `JOINED`
 
 #### Scenario: Camera on
 - **WHEN** Bora's camera is on during his live call with Ada
-- **THEN** Ada's view shows Bora's tile with his video in place of his avatar, and his label below it
+- **THEN** Ada's view shows Bora's tile with his video in place of his avatar, and his label over the video's lower edge
 
 ### Requirement: Tiles show who is speaking
 While this tab holds a call's media, a participant's tile MUST show a speaking indicator while the media server reports that participant as an active speaker, and MUST remove it when the report stops. The indicator MUST NOT be announced to assistive technology and MUST NOT animate when reduced motion is requested.

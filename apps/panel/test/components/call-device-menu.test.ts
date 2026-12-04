@@ -45,7 +45,12 @@ const devices: CallMediaSignals["devices"] = {
 };
 
 describe("call device menu", () => {
-  const session = { setMuted: vi.fn(), switchDevice: vi.fn(), disconnect: vi.fn() };
+  const session = {
+    setMuted: vi.fn(),
+    switchDevice: vi.fn(),
+    setVisibleCameras: vi.fn(),
+    disconnect: vi.fn(),
+  };
   let wrapper: VueWrapper;
 
   beforeEach(async () => {

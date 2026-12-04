@@ -10,6 +10,7 @@ import type {
   LocalVideoTrack,
   Participant,
   RemoteTrack,
+  RemoteTrackPublication,
   ScreenShareCaptureOptions,
   TrackPublication,
 } from "livekit-client";
@@ -130,6 +131,8 @@ export interface CallMediaSession {
   startScreenShare(): Promise<void>;
   stopScreenShare(): Promise<void>;
   setCamera(on: boolean): Promise<void>;
+  /** The other participants whose camera is on screen; nobody's is received until it is named. */
+  setVisibleCameras(userIds: ReadonlySet<string>): void;
   disconnect(): Promise<void>;
 }
 
@@ -231,6 +234,7 @@ export async function connectCallMedia(
   }[] = [];
   const localScreenTracks = new Set<LocalTrack>();
   let cameraTrack: LocalVideoTrack | undefined;
+  let visibleCameras: ReadonlySet<string> = new Set<string>();
   let closed = false;
   let signals = IDLE_CALL_SIGNALS;
 
@@ -283,6 +287,17 @@ export async function connectCallMedia(
     if (publication.source === Track.Source.Camera) {
       const track = publication.isMuted ? undefined : publication.track?.mediaStreamTrack;
       showCamera(participant.identity, track);
+    }
+  }
+
+  // Disabling keeps the publication subscribed and unmuted, so the camera still counts as on.
+  function receiveCamera(participant: Participant): void {
+    const publication = participant.getTrackPublication(Track.Source.Camera) as
+      // Safe: only remote participants are passed here, and theirs are remote publications.
+      RemoteTrackPublication | undefined;
+    // LiveKit ignores the setting, with a warning, until the track is subscribed.
+    if (publication?.track) {
+      publication.setEnabled(visibleCameras.has(participant.identity));
     }
   }
 
@@ -379,6 +394,7 @@ export async function connectCallMedia(
       return;
     }
     if (publication.source === Track.Source.Camera) {
+      publication.setEnabled(visibleCameras.has(participant.identity));
       readCamera(participant, publication);
       return;
     }
@@ -780,6 +796,12 @@ export async function connectCallMedia(
 
     return {
       setCamera: (on) => whileOpen(on ? turnCameraOn : turnCameraOff),
+      setVisibleCameras: (userIds) => {
+        visibleCameras = userIds;
+        if (!closed) {
+          room.remoteParticipants.forEach(receiveCamera);
+        }
+      },
       startScreenShare: () => whileOpen(startScreenShare),
       stopScreenShare: () => whileOpen(() => room.localParticipant.setScreenShareEnabled(false)),
       setMuted: (muted) => whileOpen(() => (muted ? publication.mute() : unmute())),

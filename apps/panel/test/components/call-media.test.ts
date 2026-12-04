@@ -551,14 +551,68 @@ describe("call media", () => {
     });
 
     async function connect() {
-      await connectCallMedia(connection, microphone, onDropped, onSignals);
+      const session = await connectCallMedia(connection, microphone, onDropped, onSignals);
       onSignals.mockClear();
+      return session;
     }
 
     function remoteCamera(isMuted = false) {
       const track = { kind: "video", mediaStreamTrack: { kind: "video" }, detach: () => [] };
-      return { track, publication: { source: "camera", isMuted, track } };
+      return { track, publication: { source: "camera", isMuted, track, setEnabled: vi.fn() } };
     }
+
+    function present(identity: string, publication: object) {
+      const participant = { ...remote(identity), getTrackPublication: () => publication };
+      livekit.room.remoteParticipants.set(identity, participant);
+    }
+
+    it("receives no camera until it is on screen", async () => {
+      await connect();
+      const { track, publication } = remoteCamera();
+
+      emit("subscribed", track, publication, remote("bora"));
+
+      expect(publication.setEnabled).toHaveBeenCalledWith(false);
+      expect(lastSignals().cameras.has("bora")).toBe(true);
+    });
+
+    it("receives the cameras on screen and pauses the others without touching signals", async () => {
+      const session = await connect();
+      const bora = remoteCamera();
+      const cem = remoteCamera();
+      present("bora", bora.publication);
+      present("cem", cem.publication);
+      emit("subscribed", bora.track, bora.publication, remote("bora"));
+      onSignals.mockClear();
+
+      session.setVisibleCameras(new Set(["bora"]));
+      expect(bora.publication.setEnabled).toHaveBeenLastCalledWith(true);
+      expect(cem.publication.setEnabled).toHaveBeenLastCalledWith(false);
+
+      session.setVisibleCameras(new Set());
+      expect(bora.publication.setEnabled).toHaveBeenLastCalledWith(false);
+      expect(onSignals).not.toHaveBeenCalled();
+    });
+
+    it("applies the cameras on screen to one subscribed later", async () => {
+      const session = await connect();
+      session.setVisibleCameras(new Set(["bora"]));
+      const { track, publication } = remoteCamera();
+
+      emit("subscribed", track, publication, remote("bora"));
+
+      expect(publication.setEnabled).toHaveBeenCalledWith(true);
+    });
+
+    it("leaves an unsubscribed publication alone", async () => {
+      const session = await connect();
+      const publication = { source: "camera", track: undefined, setEnabled: vi.fn() };
+      present("bora", publication);
+
+      session.setVisibleCameras(new Set(["bora"]));
+
+      expect(publication.setEnabled).not.toHaveBeenCalled();
+    });
 
     it("reports a peer's camera as a stream", async () => {
       await connect();

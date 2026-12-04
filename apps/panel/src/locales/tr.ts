@@ -603,6 +603,12 @@ const tr: MessageSchema = {
     },
     you: "Sen",
     ringing: "Çalıyor",
+    ringingCount: "{count} kişi çalıyor",
+    pages: {
+      label: "Katılımcı sayfaları",
+      previous: "Önceki sayfa",
+      next: "Sonraki sayfa",
+    },
     peerMuted: "{name} mikrofonunu kapattı",
     quality: {
       excellent: "Bağlantı çok iyi",

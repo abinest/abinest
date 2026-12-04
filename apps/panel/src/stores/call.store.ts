@@ -82,6 +82,8 @@ export const useCallStore = defineStore("call", () => {
   let session: CallMediaSession | null = null;
   // Held per session: a start left over from an ended call settles late and must not block the next.
   let screenShareStarting: CallMediaSession | null = null;
+  // Kept because the call view reports what it shows before the media has connected.
+  let visibleCameras: ReadonlySet<string> = new Set<string>();
   const cameraChangingIn = shallowRef<CallMediaSession | null>(null);
   const cameraChanging = computed(() => cameraChangingIn.value !== null);
 
@@ -326,6 +328,7 @@ export const useCallStore = defineStore("call", () => {
       return;
     }
     session = connected;
+    connected.setVisibleCameras(visibleCameras);
     if (muted.value) {
       await connected.setMuted(true);
     }
@@ -433,6 +436,11 @@ export const useCallStore = defineStore("call", () => {
     }
   }
 
+  function setVisibleCameras(userIds: ReadonlySet<string>): void {
+    visibleCameras = userIds;
+    session?.setVisibleCameras(userIds);
+  }
+
   function dismissEnded(): void {
     lastEnded.value = null;
   }
@@ -496,6 +504,7 @@ export const useCallStore = defineStore("call", () => {
     startScreenShare,
     stopScreenShare,
     setCamera,
+    setVisibleCameras,
     dismissEnded,
     leaveForUnload,
     reset,
