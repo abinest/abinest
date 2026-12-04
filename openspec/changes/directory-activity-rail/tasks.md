@@ -19,19 +19,19 @@
 
 ## 4. Mentions view
 
-- [ ] 4.1 Replace `MentionInbox.vue` with `MentionsView.vue`: no popover, same mixed list, more control, eye, room label and error handling. Use `useMentionUnread`, refetch on mount, and keep the 60 s list interval. Remove trigger-only locale keys that nothing else uses. Verify with a component test that mounting requests `filter[type]=message.mentioned` without `filter[unread]`, that more appends a page, and that a 404 shows the empty state.
-- [ ] 4.2 Change row activation so it no longer closes anything: mark read, push the permalink, emit `navigate`, and keep `navError` on a failed mark. Add the selected state (`aria-current="true"`) for the row matching the `room-message` route. Verify with a component test that two activations in a row push both permalinks while the view stays mounted, that the matching row is selected, and that a row without `messageId` does not navigate.
+- [x] 4.1 Replace `MentionInbox.vue` with `MentionsView.vue`: no popover, same mixed list, more control, eye, room label and error handling. Use `useMentionUnread`, refetch on mount, and keep the 60 s list interval. Remove trigger-only locale keys that nothing else uses. Verify with a component test that mounting requests `filter[type]=message.mentioned` without `filter[unread]`, that more appends a page, and that a 404 shows the empty state.
+- [x] 4.2 Change row activation so it no longer closes anything: mark read, push the permalink, emit `navigate`, and keep `navError` on a failed mark. Add the selected state (`aria-current="true"`) for the row matching the `room-message` route. Verify with a component test that two activations in a row push both permalinks while the view stays mounted, that the matching row is selected, and that a row without `messageId` does not navigate.
 
 ## 5. Notifications view
 
-- [ ] 5.1 Replace `NotificationBell.vue` with `NotificationsView.vue`: no popover, Unread and Read tabs, eye, localized row text and more control. Use `useNotificationUnread` for the Unread tab and keep the read query local. Verify with a component test that both tabs request `filter[excludeType]=message.mentioned` and that rows do not navigate.
-- [ ] 5.2 Move the tab choice to mount: refetch the unread list on mount and choose once when it settles (Unread if non-empty, otherwise Read). Never re-choose during the mount. Verify with component tests for unread present, only mentions unread, both empty, last unread marked read staying on Unread, and remounting choosing again.
+- [x] 5.1 Replace `NotificationBell.vue` with `NotificationsView.vue`: no popover, Unread and Read tabs, eye, localized row text and more control. Use `useNotificationUnread` for the Unread tab and keep the read query local. Verify with a component test that both tabs request `filter[excludeType]=message.mentioned` and that rows do not navigate.
+- [x] 5.2 Move the tab choice to mount: refetch the unread list on mount and choose once when it settles (Unread if non-empty, otherwise Read). Never re-choose during the mount. Verify with component tests for unread present, only mentions unread, both empty, last unread marked read staying on Unread, and remounting choosing again.
 
 ## 6. Checks, docs and changeset
 
-- [ ] 6.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel` and verify it passes.
-- [ ] 6.2 Update `guide/concepts.md` in `abinest/docs` (the notifications paragraph that describes the bell and the separate mention control) to describe the Mentions and Notifications views on the sidebar rail. Open a pull request there and verify the docs build passes in that repo.
-- [ ] 6.3 Add `.changeset/directory-activity-rail.md` with a `minor` bump for `@abinest/panel` that describes the rail, the Mentions and Notifications views and the bell leaving the footer. Verify `pnpm changeset status` lists it.
+- [x] 6.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel` and verify it passes.
+- [x] 6.2 Update `guide/concepts.md` in `abinest/docs` (the notifications paragraph that describes the bell and the separate mention control) to describe the Mentions and Notifications views on the sidebar rail. Open a pull request there and verify the docs build passes in that repo.
+- [x] 6.3 Add `.changeset/directory-activity-rail.md` with a `minor` bump for `@abinest/panel` that describes the rail, the Mentions and Notifications views and the bell leaving the footer. Verify `pnpm changeset status` lists it.
 
 ## 7. Pull request
 

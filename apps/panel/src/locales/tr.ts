@@ -317,7 +317,6 @@ const tr: MessageSchema = {
     discard: "Vazgeç",
   },
   mentions: {
-    open: "Bahsetmeler",
     empty: "Bahsetme yok.",
     more: "Daha fazla bahsetme",
     roomMissing: "Oda yok",
@@ -325,7 +324,6 @@ const tr: MessageSchema = {
   notifications: {
     callMissed: "Cevapsız arama: {name}",
     callMissedGroup: "{group} grubunda cevapsız arama: {name}",
-    open: "Bildirimler",
     unread: "Okunmamış",
     read: "Okunmuş",
     emptyUnread: "Okunmamış bildirim yok.",

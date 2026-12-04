@@ -10,7 +10,7 @@ import { NText } from "naive-ui";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import NotificationBell from "@/components/layout/NotificationBell.vue";
+import NotificationsView from "@/components/layout/NotificationsView.vue";
 import SystemMessageRow from "@/components/rooms/SystemMessageRow.vue";
 import { i18n } from "@/plugins/i18n";
 
@@ -236,14 +236,12 @@ describe("call.missed bell row", () => {
         hasMore: false,
       }),
     );
-    wrapper = mount(NotificationBell, {
+    wrapper = mount(NotificationsView, {
       global: {
         plugins: [i18n, [VueQueryPlugin, { queryClient: new QueryClient() }]] as never,
       },
       attachTo: document.body,
     });
-    await flushPromises();
-    await wrapper.get("button.notification-trigger").trigger("click");
     await flushPromises();
     const body = new DOMWrapper(document.body);
     expect(body.text()).not.toContain("Stored body");

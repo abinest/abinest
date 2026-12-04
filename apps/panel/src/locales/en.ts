@@ -312,7 +312,6 @@ export default {
     discard: "Discard",
   },
   mentions: {
-    open: "Mentions",
     empty: "No mentions.",
     more: "More mentions",
     roomMissing: "Room unavailable",
@@ -320,7 +319,6 @@ export default {
   notifications: {
     callMissed: "Missed call from {name}",
     callMissedGroup: "Missed call from {name} in {group}",
-    open: "Notifications",
     unread: "Unread",
     read: "Read",
     emptyUnread: "No unread notifications.",

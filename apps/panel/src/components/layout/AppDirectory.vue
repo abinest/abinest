@@ -44,6 +44,7 @@ function onNavigate(): void {
         :id="sidebarPanelId(idBase, 'mentions')"
         role="tabpanel"
         :aria-labelledby="sidebarTabId(idBase, 'mentions')"
+        @navigate="onNavigate"
       />
       <NotificationsView
         v-if="view === 'notifications'"

@@ -80,11 +80,16 @@ async function render(component: Component): Promise<VueWrapper> {
   setActivePinia(pinia);
   // Test double: the footer reads only these fields.
   useAuthStore().user = { id: "u1", email: "ada@example.com", name: "Ada" } as PublicUser;
+  const empty = { render: () => null };
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ["/", "/profile", "/projects", "/time", "/users", "/plugins", "/settings"].map(
-      (path) => ({ path, component: { render: () => null } }),
-    ),
+    routes: [
+      ...["/", "/profile", "/projects", "/time", "/users", "/plugins", "/settings"].map((path) => ({
+        path,
+        component: empty,
+      })),
+      { path: "/rooms/:roomId/messages/:messageId", name: "room-message", component: empty },
+    ],
   });
   await router.push("/");
   wrapper = mount(component, {
@@ -197,6 +202,33 @@ describe("AppDirectory", () => {
     expect(archive().attributes("aria-pressed")).toBe("true");
     expect(wrapper!.text()).toContain("retired");
     expect(rooms.directory.mock.calls).toHaveLength(requests);
+  });
+
+  it("reports navigation from a mention row, which closes the drawer", async () => {
+    inbox.list.mockResolvedValue({
+      data: [
+        {
+          id: "n1",
+          userId: "u1",
+          type: "message.mentioned",
+          title: "Mention",
+          body: "",
+          data: { roomId: "r1", messageId: "m1" },
+          readAt: stamp,
+          createdAt: stamp,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    });
+    await render(AppDirectory);
+    await tab("mentions").trigger("click");
+    await flushPromises();
+    expect(wrapper!.emitted("navigate")).toBeUndefined();
+
+    await wrapper!.get("button.mention-row-main").trigger("click");
+
+    expect(wrapper!.emitted("navigate")).toHaveLength(1);
   });
 });
 
