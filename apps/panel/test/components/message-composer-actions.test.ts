@@ -23,6 +23,7 @@ function register(
     slots: [],
     actions: [{ id, label: "label.key", icon: Icon, roomKinds, onActivate } as never],
     renderers: [],
+    roomRenderers: [],
     catalogs: null,
   };
   const dict: Record<string, string> = { "label.key": `${pluginId} action` };
@@ -61,7 +62,11 @@ async function activate(wrapper: VueWrapper) {
 
 beforeEach(() => {
   // A fresh registry state per test: the committed plugin entries are replaced by id.
-  panelSlots.commit("poll", { slots: [], actions: [], renderers: [], catalogs: null }, {} as never);
+  panelSlots.commit(
+    "poll",
+    { slots: [], actions: [], renderers: [], roomRenderers: [], catalogs: null },
+    {} as never,
+  );
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 

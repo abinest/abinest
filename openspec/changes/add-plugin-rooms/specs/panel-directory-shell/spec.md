@@ -4,7 +4,7 @@
 
 ### Requirement: Project admins add a workspace or a room from the directory
 
-A project admin MUST be able to create a workspace on that project from a name by choosing Add workspace in the project row's actions menu, which MUST open a dialog with the name form. A workspace row in that project MUST show a separate control that creates a room on that workspace from a name and a kind of `ANNOUNCEMENT`, `CHAT`, or an available plugin room type. The panel MUST label `ANNOUNCEMENT` as a thread. A plugin room type MUST be offered only when it is listed by the room types endpoint and its plugin has a loaded room renderer for that type, and MUST be labeled with that renderer's translated `label`. Those controls MUST NOT toggle the branch. A `MEMBER` MUST NOT see them. The control MUST stay busy until the write settles. On failure, the form MUST show the active-locale message for that error code. On success, the directory MUST include the new row, the workspace dialog MUST close, and the panel MUST show a short-lived acknowledgement that names the create.
+A project admin MUST be able to create a workspace on that project from a name by choosing Add workspace in the project row's actions menu, which MUST open a dialog with the name form. A workspace row in that project MUST show a separate control that creates a room on that workspace from a name and a kind of `ANNOUNCEMENT`, `CHAT`, or an available plugin room type. The panel MUST label `ANNOUNCEMENT` as a thread. A plugin room type MUST be offered only when it is listed by the room types endpoint and its plugin has a loaded room renderer for that type, and MUST be labeled with that renderer's translated `label`. When that label equals another choice's label, the plugin choice MUST also show its plugin id; the `ANNOUNCEMENT` and `CHAT` labels MUST stay unchanged. Those controls MUST NOT toggle the branch. A `MEMBER` MUST NOT see them. The control MUST stay busy until the write settles. On failure, the form MUST show the active-locale message for that error code. On success, the directory MUST include the new row, the workspace dialog MUST close, and the panel MUST show a short-lived acknowledgement that names the create.
 
 #### Scenario: Admin adds a workspace
 
@@ -15,6 +15,11 @@ A project admin MUST be able to create a workspace on that project from a name b
 
 - **WHEN** `board-plugin` is running, its panel entry registered a `board` renderer labeled `Board`, and a project admin picks `Board` and submits name `Roadmap`
 - **THEN** the directory shows `Roadmap` under that workspace
+
+#### Scenario: Plugin room types with the same label
+
+- **WHEN** `board-plugin` and `kanban-plugin` each offer a room type labeled `Board`
+- **THEN** the choices read `Board (board-plugin)` and `Board (kanban-plugin)`
 
 #### Scenario: Type without a renderer is not offered
 

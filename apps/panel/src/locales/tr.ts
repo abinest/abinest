@@ -439,6 +439,8 @@ const tr: MessageSchema = {
     chat: "Sohbet",
     directMessage: "Direkt",
     group: "Grup",
+    pluginRoom: "Eklenti",
+    pluginUnavailable: "Bu eklenti şu anda kullanılamıyor.",
     memberCount: "{count} üye",
     rosterOpen: "{count} üyeyi göster",
     rosterTitle: "Üyeler",

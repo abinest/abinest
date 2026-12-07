@@ -35,6 +35,7 @@ function room(id: string, name: string, archivedAt: string | null = null): Works
     name,
     slug: id,
     kind: "CHAT",
+    plugin: null,
     position: archivedAt ? null : 0,
     archivedAt,
     unreadCount: 0,

@@ -9,6 +9,7 @@ import PersonHotspot from "@/components/person/PersonHotspot.vue";
 import PresenceIndicator from "@/components/presence/PresenceIndicator.vue";
 import PresenceStatusCaption from "@/components/presence/PresenceStatusCaption.vue";
 import PersonAvatar from "@/components/rooms/PersonAvatar.vue";
+import { usePluginRoomType } from "@/composables/usePluginRoomType";
 
 const props = defineProps<{
   room: Room;
@@ -23,6 +24,7 @@ defineSlots<{
 }>();
 
 const { t } = useI18n();
+const pluginType = usePluginRoomType(() => props.room.plugin);
 
 const peer = computed<MessageAuthor | null>(() =>
   props.room.kind === "PRIVATE" ? props.room.otherUser : null,
@@ -61,6 +63,8 @@ const kindLabel = computed(() => {
       return t("rooms.thread");
     case "CHAT":
       return t("rooms.chat");
+    case "PLUGIN":
+      return pluginType.value.label;
   }
 });
 
@@ -82,6 +86,8 @@ const kindIcon = computed<Component | null>(() => {
       return MessagesSquareIcon;
     case "CHAT":
       return HashIcon;
+    case "PLUGIN":
+      return pluginType.value.icon;
     case "GROUP":
       return UsersIcon;
     case "PRIVATE":

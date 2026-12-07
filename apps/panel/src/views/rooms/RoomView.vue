@@ -13,6 +13,7 @@ import { roomsApi } from "@/api/rooms.api";
 import RoomCallButton from "@/components/call/RoomCallButton.vue";
 import PageTitle from "@/components/page-title/PageTitle.vue";
 import MessageStream from "@/components/rooms/MessageStream.vue";
+import PluginRoomBody from "@/components/rooms/PluginRoomBody.vue";
 import RoomHeader from "@/components/rooms/RoomHeader.vue";
 import RoomPendingState from "@/components/rooms/RoomPendingState.vue";
 import RoomRosterDrawer from "@/components/rooms/RoomRosterDrawer.vue";
@@ -267,6 +268,13 @@ function personLabel(person: MessageAuthor | null): string {
       :room-id="roomId"
       :read-only="isArchived"
     />
+    <PluginRoomBody
+      v-else-if="showRoom && room?.kind === 'PLUGIN' && room.plugin"
+      class="room-view-plugin"
+      :room-id="room.id"
+      :plugin="room.plugin"
+      :archived="isArchived"
+    />
     <RoomRosterDrawer v-if="showsRoster && room" v-model:show="rosterOpen" :room="room" />
   </div>
 </template>
@@ -308,7 +316,8 @@ function personLabel(person: MessageAuthor | null): string {
 
 .room-view-pending,
 .room-view-stream,
-.room-view-threads {
+.room-view-threads,
+.room-view-plugin {
   flex: 1;
   min-height: 0;
 }

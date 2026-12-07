@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { createWorkspaceSchema, workspaceRoomKindSchema } from "@abinest/contracts";
+import {
+  createWorkspaceRoomSchema,
+  type CreateWorkspaceRoomInput,
+  createWorkspaceSchema,
+} from "@abinest/contracts";
 import { PlusIcon } from "@lucide/vue";
-import { useMutation, useQueryClient } from "@tanstack/vue-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
   type FormInst,
   NButton,
@@ -13,14 +17,17 @@ import {
   NText,
   useMessage,
 } from "naive-ui";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { pluginsUiApi } from "@/api/plugins-ui.api";
 import { queryKeys } from "@/api/query-keys";
 import { workspacesApi } from "@/api/workspaces.api";
 import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { useZodFieldRule } from "@/composables/useZodForm";
+import { panelSlots } from "@/lib/panel-plugin-registry";
+import { pluginRoomChoices, pluginRoomOptions } from "@/lib/plugin-room-types";
 
 const props = defineProps<{
   projectSlug: string;
@@ -34,7 +41,7 @@ const { messageFor } = useErrorMessage();
 
 const open = ref(false);
 const name = ref("");
-const kind = ref<"ANNOUNCEMENT" | "CHAT">("CHAT");
+const kind = ref("CHAT");
 const writeError = ref<string | null>(null);
 const formRef = ref<FormInst | null>(null);
 
@@ -42,17 +49,55 @@ const rules = {
   name: useZodFieldRule(createWorkspaceSchema.shape.name, "name"),
 };
 
-const kindOptions = computed(() => [
-  { label: t("rooms.thread"), value: "ANNOUNCEMENT" as const },
-  { label: t("rooms.chat"), value: "CHAT" as const },
-]);
+const roomTypes = useQuery({
+  queryKey: queryKeys.plugins.roomTypes,
+  queryFn: () => pluginsUiApi.roomTypes(),
+  enabled: open,
+});
+
+const pluginChoices = computed(() =>
+  pluginRoomChoices(roomTypes.data.value ?? [], (pluginId, type) =>
+    panelSlots.roomRendererFor(pluginId, type),
+  ),
+);
+
+const kindOptions = computed(() => {
+  const hostOptions = [
+    { label: t("rooms.thread"), value: "ANNOUNCEMENT" },
+    { label: t("rooms.chat"), value: "CHAT" },
+  ];
+  return [
+    ...hostOptions,
+    ...pluginRoomOptions(
+      pluginChoices.value,
+      hostOptions.map((option) => option.label),
+    ),
+  ];
+});
+
+watch(kindOptions, (options) => {
+  if (!options.some((option) => option.value === kind.value)) {
+    kind.value = "CHAT";
+  }
+});
+
+function roomInput() {
+  const choice = pluginChoices.value.find((item) => item.entry.id === kind.value);
+  return createWorkspaceRoomSchema.safeParse(
+    choice
+      ? {
+          name: name.value,
+          kind: "PLUGIN",
+          pluginId: choice.pluginId,
+          pluginRoomType: choice.type,
+        }
+      : { name: name.value, kind: kind.value },
+  );
+}
 
 const create = useMutation({
-  mutationFn: () =>
-    workspacesApi.createRoom(props.projectSlug, props.workspaceSlug, {
-      name: name.value,
-      kind: kind.value,
-    }),
+  mutationFn: (input: CreateWorkspaceRoomInput) =>
+    workspacesApi.createRoom(props.projectSlug, props.workspaceSlug, input),
   onSuccess: async () => {
     writeError.value = null;
     name.value = "";
@@ -73,16 +118,13 @@ async function onSubmit(): Promise<void> {
     return;
   }
 
-  const parsedName = createWorkspaceSchema.safeParse({ name: name.value });
-  if (!parsedName.success) {
-    return;
-  }
-  if (!workspaceRoomKindSchema.safeParse(kind.value).success) {
+  const input = roomInput();
+  if (!input.success) {
     return;
   }
 
   writeError.value = null;
-  create.mutate();
+  create.mutate(input.data);
 }
 </script>
 

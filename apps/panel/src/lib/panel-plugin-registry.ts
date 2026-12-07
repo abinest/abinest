@@ -1,9 +1,10 @@
-import { EMBED_KIND_PATTERN } from "@abinest/contracts";
+import { EMBED_KIND_PATTERN, PLUGIN_ROOM_TYPE_PATTERN } from "@abinest/contracts";
 import {
   PANEL_SLOT_IDS,
   type PanelComposerAction,
   type PanelEmbedRenderer,
   type PanelPluginRuntimeCtx,
+  type PanelRoomRenderer,
   type PanelSlotId,
   type PluginCatalog,
   type PluginCatalogs,
@@ -29,6 +30,7 @@ export interface SetupBundle {
   slots: SlotRegistration[];
   actions: PanelComposerAction[];
   renderers: PanelEmbedRenderer[];
+  roomRenderers: PanelRoomRenderer[];
   /** Absent when the plugin registered no catalogs. */
   catalogs: PluginCatalogs | null;
 }
@@ -38,6 +40,7 @@ export interface SetupRegistrations {
   slots: { register(slot: string, component: Component): void };
   composer: { registerAction(action: PanelComposerAction): void };
   embeds: { registerRenderer<C extends Component>(renderer: PanelEmbedRenderer<C>): void };
+  rooms: { registerRenderer<C extends Component>(renderer: PanelRoomRenderer<C>): void };
   i18n: { register(catalogs: PluginCatalogs): void };
   /** Seals the buffers and returns them, or null when any registration was invalid. */
   finish(): SetupBundle | null;
@@ -62,6 +65,14 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function hasCatalogKey(catalog: PluginCatalog, key: string): boolean {
+  let node: unknown = catalog;
+  for (const part of key.split(".")) {
+    node = isRecord(node) && Object.hasOwn(node, part) ? node[part] : undefined;
+  }
+  return typeof node === "string";
+}
+
 /**
  * Registrations made during `setup` are buffered so a plugin that fails midway leaves nothing
  * behind. After `finish()` the buffer is sealed and later `register` calls throw. An invalid
@@ -71,6 +82,7 @@ export function createSetupRegistrations(pluginId: string): SetupRegistrations {
   const slots: SlotRegistration[] = [];
   const actions: PanelComposerAction[] = [];
   const renderers: PanelEmbedRenderer[] = [];
+  const roomRenderers: PanelRoomRenderer[] = [];
   let catalogs: PluginCatalogs | null = null;
   let sealed = false;
   let invalid = false;
@@ -153,6 +165,33 @@ export function createSetupRegistrations(pluginId: string): SetupRegistrations {
         renderers.push(input as unknown as PanelEmbedRenderer);
       },
     },
+    rooms: {
+      registerRenderer(input) {
+        assertOpen("rooms.registerRenderer");
+        const renderer: unknown = input;
+        if (!isRecord(renderer)) {
+          return fail("room renderer must be an object");
+        }
+        const type: unknown = renderer.type;
+        if (typeof type !== "string" || !PLUGIN_ROOM_TYPE_PATTERN.test(type)) {
+          fail(`invalid room type "${String(type)}"`);
+        }
+        if (roomRenderers.some((existing) => existing.type === type)) {
+          fail(`duplicate room renderer "${String(type)}"`);
+        }
+        if (!isNonEmptyString(renderer.label)) {
+          fail(`room renderer "${String(type)}" needs a label`);
+        }
+        if (!renderer.icon) {
+          fail(`room renderer "${String(type)}" needs an icon`);
+        }
+        if (!renderer.component) {
+          fail(`room renderer "${String(type)}" needs a component`);
+        }
+        // Safe: same as for actions.
+        roomRenderers.push(input as unknown as PanelRoomRenderer);
+      },
+    },
     i18n: {
       register(value) {
         assertOpen("i18n.register");
@@ -168,7 +207,17 @@ export function createSetupRegistrations(pluginId: string): SetupRegistrations {
     },
     finish() {
       sealed = true;
-      return invalid ? null : { slots, actions, renderers, catalogs };
+      // Checked here because `setup` may register its catalogs after its renderers.
+      const unlabeled = roomRenderers.find(
+        (renderer) => !catalogs || !hasCatalogKey(catalogs.en, renderer.label),
+      );
+      if (unlabeled) {
+        console.error(
+          `plugin ${pluginId}: room renderer label "${unlabeled.label}" is not in its en catalog`,
+        );
+        return null;
+      }
+      return invalid ? null : { slots, actions, renderers, roomRenderers, catalogs };
     },
   };
 }
@@ -182,6 +231,14 @@ export interface ActionEntry {
 export interface RendererEntry {
   pluginId: string;
   renderer: PanelEmbedRenderer;
+  ctx: PanelPluginRuntimeCtx;
+}
+
+export interface RoomRendererEntry {
+  /** `<pluginId>/<type>`, assigned by the host; neither part can contain "/". */
+  id: string;
+  pluginId: string;
+  renderer: PanelRoomRenderer;
   ctx: PanelPluginRuntimeCtx;
 }
 
@@ -205,6 +262,8 @@ export interface SlotRegistry {
   composerActions(): readonly ActionEntry[];
   /** Reactive read of the renderer one plugin registered for a kind. */
   rendererFor(pluginId: string, kind: string): RendererEntry | undefined;
+  /** Reactive read of the renderer one plugin registered for a room type. */
+  roomRendererFor(pluginId: string, type: string): RoomRendererEntry | undefined;
 }
 
 function byPluginId<T extends { pluginId: string }>(a: T, b: T): number {
@@ -216,6 +275,7 @@ export function createSlotRegistry(initialTarget?: CatalogTarget): SlotRegistry 
   const bySlot = shallowReactive(new Map<PanelSlotId, SlotEntry[]>());
   const actionsByPlugin = shallowReactive(new Map<string, ActionEntry[]>());
   const renderersByPlugin = shallowReactive(new Map<string, Map<string, RendererEntry>>());
+  const roomRenderersByPlugin = shallowReactive(new Map<string, Map<string, RoomRendererEntry>>());
 
   function commitSlots(
     pluginId: string,
@@ -264,6 +324,18 @@ export function createSlotRegistry(initialTarget?: CatalogTarget): SlotRegistry 
           bundle.renderers.map((renderer) => [renderer.kind, { pluginId, renderer, ctx }] as const),
         ),
       );
+      roomRenderersByPlugin.set(
+        pluginId,
+        new Map(
+          bundle.roomRenderers.map(
+            (renderer) =>
+              [
+                renderer.type,
+                { id: `${pluginId}/${renderer.type}`, pluginId, renderer, ctx },
+              ] as const,
+          ),
+        ),
+      );
       mergeCatalogs(pluginId, bundle.catalogs);
     },
     entriesFor(slot) {
@@ -274,6 +346,9 @@ export function createSlotRegistry(initialTarget?: CatalogTarget): SlotRegistry 
     },
     rendererFor(pluginId, kind) {
       return renderersByPlugin.get(pluginId)?.get(kind);
+    },
+    roomRendererFor(pluginId, type) {
+      return roomRenderersByPlugin.get(pluginId)?.get(type);
     },
   };
 }

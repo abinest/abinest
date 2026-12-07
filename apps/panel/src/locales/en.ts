@@ -434,6 +434,8 @@ export default {
     chat: "Chat",
     directMessage: "Direct",
     group: "Group",
+    pluginRoom: "Plugin",
+    pluginUnavailable: "This plugin is currently unavailable.",
     memberCount: "{count} members",
     rosterOpen: "Show {count} members",
     rosterTitle: "Members",
