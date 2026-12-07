@@ -44,11 +44,11 @@
 
 ## 8. Room scope for plugin routes
 
-- [ ] 8.1 Accept `PLUGIN` in route `roomKinds` (`plugin-route-registry.ts`) and add `plugin` to `req.room` in `plugin-route-access.ts` without comparing it to the calling plugin; verify `apps/api/test/plugins/plugin-route-access.spec.ts` covers the own-room, another-plugin's-room and hidden-room scenarios, and `plugin-route-registry.spec.ts` accepts `["PLUGIN"]`
+- [x] 8.1 Accept `PLUGIN` in route `roomKinds` (`plugin-route-registry.ts`) and add `plugin` to `req.room` in `plugin-route-access.ts` without comparing it to the calling plugin; verify `apps/api/test/plugins/plugin-route-access.spec.ts` covers the own-room, another-plugin's-room and hidden-room scenarios, and `plugin-route-registry.spec.ts` accepts `["PLUGIN"]`
 
 ## 9. Search
 
-- [ ] 9.1 Extend both room branches of the existing trigram query in `apps/api/src/search/search.service.ts` with the `PLUGIN` kind under project membership plus `EXISTS` on an enabled `plugin_installs` row, select `pluginId`/`pluginRoomType`, and map `plugin` on each item; verify `apps/api/test/search/search.service.spec.ts` covers a visible plugin room match and a hidden one excluded
+- [x] 9.1 Extend both room branches of the existing trigram query in `apps/api/src/search/search.service.ts` with the `PLUGIN` kind under project membership plus `EXISTS` on an enabled `plugin_installs` row, select `pluginId`/`pluginRoomType`, and map `plugin` on each item; verify `apps/api/test/search/search.service.spec.ts` covers a visible plugin room match and a hidden one excluded
 
 ## 10. Panel SDK
 

@@ -608,7 +608,7 @@ describeDb("group chat PostgreSQL flows", () => {
 
       expect(handle).toHaveBeenCalledWith(
         expect.objectContaining({
-          room: { id: room.id, kind: "GROUP", archived: false },
+          room: { id: room.id, kind: "GROUP", archived: false, plugin: null },
           embed: expect.objectContaining({ id: retained.id }) as unknown,
         }),
       );

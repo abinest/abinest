@@ -165,6 +165,7 @@ describe("SearchService", () => {
         name: "general",
         kind: "CHAT",
         archivedAt: null,
+        plugin: null,
       }).success,
     ).toBe(true);
     const fileHit = {
@@ -422,6 +423,7 @@ describe("SearchService", () => {
         name: "general",
         kind: "CHAT",
         archivedAt: "2026-02-01T00:00:00.000Z",
+        plugin: null,
       },
     ]);
     expect(ok.messages.items[0]?.bodyPreview).toBe("hello world");
@@ -441,6 +443,63 @@ describe("SearchService", () => {
     });
     expect(bad.messages).toEqual({ items: [], nextCursor: null });
     expect($queryRaw).toHaveBeenCalledTimes(2);
+  });
+
+  function roomsOnly(extra: { roomsCursor?: string } = {}) {
+    return globalSearchQuerySchema.parse({
+      q: "road",
+      peopleLimit: 0,
+      messagesLimit: 0,
+      filesLimit: 0,
+      ...extra,
+    });
+  }
+
+  it("returns a matching plugin room with its plugin identity", async () => {
+    $queryRaw.mockResolvedValue([
+      {
+        id: "room-board",
+        name: "Roadmap",
+        kind: "PLUGIN",
+        archivedAt: null,
+        pluginId: "board-plugin",
+        pluginRoomType: "board",
+        score: 0.6,
+      },
+    ]);
+
+    const result = await service.search("caller", roomsOnly());
+
+    expect(result.rooms.items).toEqual([
+      {
+        id: "room-board",
+        name: "Roadmap",
+        kind: "PLUGIN",
+        archivedAt: null,
+        plugin: { id: "board-plugin", type: "board" },
+      },
+    ]);
+  });
+
+  it("excludes rooms of a disabled or uninstalled plugin on every room page", async () => {
+    $queryRaw.mockResolvedValue([]);
+    const roomsCursor = encodeSearchCursor(config.jwtAccessSecret, {
+      kind: "rooms",
+      score: 0.5,
+      id: "room-1",
+      q: "road",
+    });
+
+    await service.search("caller", roomsOnly());
+    await service.search("caller", roomsOnly({ roomsCursor }));
+
+    expect($queryRaw).toHaveBeenCalledTimes(2);
+    for (const [strings] of $queryRaw.mock.calls) {
+      const sql = strings.join("?").replace(/\s+/g, " ");
+      expect(sql).toContain(
+        `r.kind <> 'PLUGIN'::"RoomKind" OR EXISTS ( SELECT 1 FROM "plugin_installs" pi WHERE pi."pluginId" = r."pluginId" AND pi.enabled )`,
+      );
+    }
   });
 
   it("emits people and rooms nextCursor when there is another page", async () => {

@@ -14,10 +14,15 @@ jest.mock("../../src/rooms/room-access", () => ({
 }));
 
 describe("PluginRouteAccess", () => {
-  const prisma = {};
+  const prisma = {
+    room: { findUnique: jest.fn() },
+    roomParticipant: { findUnique: jest.fn() },
+    membership: { findUnique: jest.fn() },
+    pluginInstall: { findUnique: jest.fn() },
+  };
   const embeds = { getForPlugin: jest.fn() };
   const access = new PluginRouteAccess(
-    prisma as PrismaService,
+    prisma as unknown as PrismaService,
     embeds as unknown as PluginEmbedsService,
   );
   const loadRoom = jest.mocked(loadVisibleRoom);
@@ -57,7 +62,7 @@ describe("PluginRouteAccess", () => {
 
     it("returns the room and a null embed for an allowed room", async () => {
       await expect(access.resolve(scoped, user, post({ roomId: "r1" }))).resolves.toEqual({
-        room: { id: "r1", kind: "CHAT", archived: false },
+        room: { id: "r1", kind: "CHAT", archived: false, plugin: null },
         embed: null,
       });
       expect(loadRoom).toHaveBeenCalledWith(prisma, "u1", "r1");
@@ -106,6 +111,51 @@ describe("PluginRouteAccess", () => {
     });
   });
 
+  describe("plugin rooms", () => {
+    const scoped = route({ scope: "room", roomKinds: ["PLUGIN"] });
+    const board = {
+      id: "r5",
+      kind: "PLUGIN",
+      archivedAt: null,
+      pluginId: "board-plugin",
+      pluginRoomType: "board",
+    };
+
+    it.each(["board-plugin", "hello"])(
+      "passes the room's plugin identity to a %s route",
+      async (pluginId) => {
+        loadRoom.mockResolvedValue(board as never);
+
+        await expect(
+          access.resolve({ ...scoped, pluginId }, user, post({ roomId: "r5" })),
+        ).resolves.toEqual({
+          room: {
+            id: "r5",
+            kind: "PLUGIN",
+            archived: false,
+            plugin: { id: "board-plugin", type: "board" },
+          },
+          embed: null,
+        });
+      },
+    );
+
+    it("hides a room of a disabled plugin", async () => {
+      loadRoom.mockImplementation(
+        jest.requireActual<{ loadVisibleRoom: typeof loadVisibleRoom }>(
+          "../../src/rooms/room-access",
+        ).loadVisibleRoom,
+      );
+      prisma.room.findUnique.mockResolvedValue({ ...board, workspace: { projectId: "p1" } });
+      prisma.membership.findUnique.mockResolvedValue({ role: "MEMBER" });
+      prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: false });
+
+      await expect(access.resolve(scoped, user, post({ roomId: "r5" }))).rejects.toMatchObject({
+        code: ErrorCode.ROOM_NOT_FOUND,
+      });
+    });
+  });
+
   describe("embed scope", () => {
     const scoped = route({ scope: "embed" });
     const embed = { id: "e1", kind: "poll", ref: "p1", roomId: "r1" };
@@ -116,7 +166,7 @@ describe("PluginRouteAccess", () => {
 
     it("returns the room and embed of the plugin's own embed", async () => {
       await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).resolves.toEqual({
-        room: { id: "r1", kind: "CHAT", archived: false },
+        room: { id: "r1", kind: "CHAT", archived: false, plugin: null },
         embed: { id: "e1", kind: "poll", ref: "p1" },
       });
       expect(embeds.getForPlugin).toHaveBeenCalledWith("hello", "e1");

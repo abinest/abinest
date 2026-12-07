@@ -11,6 +11,7 @@ import {
   loadVisibleRoom,
   type VisibleRoom,
 } from "../rooms/room-access";
+import { toRoomPlugin } from "../rooms/rooms.mapper";
 
 import { type RegisteredPluginRoute } from "./plugin-route-registry";
 
@@ -96,7 +97,7 @@ export class PluginRouteAccess {
     if (archived && request.method !== "GET") {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, { detail: "The room is archived." });
     }
-    return { id: room.id, kind: room.kind, archived };
+    return { id: room.id, kind: room.kind, archived, plugin: toRoomPlugin(room) };
   }
 }
 
