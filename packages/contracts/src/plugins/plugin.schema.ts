@@ -1,8 +1,12 @@
 import { z } from "zod";
 
-import { PLUGIN_ID_PATTERN, PLUGIN_VERSION_PATTERN } from "./manifest.schema";
+import {
+  PLUGIN_ID_PATTERN,
+  PLUGIN_ROOM_TYPE_PATTERN,
+  PLUGIN_VERSION_PATTERN,
+} from "./manifest.schema";
 
-const pluginIdSchema = z.string().min(1).max(64).regex(PLUGIN_ID_PATTERN);
+export const pluginIdSchema = z.string().min(1).max(64).regex(PLUGIN_ID_PATTERN);
 const pluginVersionSchema = z.string().regex(PLUGIN_VERSION_PATTERN);
 
 /** Where a plugin came from. Only `REGISTRY` plugins can be updated or uninstalled by the host. */
@@ -114,3 +118,22 @@ export const pluginUiListSchema = z
   .strict();
 
 export type PluginUiList = z.infer<typeof pluginUiListSchema>;
+
+export const pluginRoomTypeNameSchema = z.string().regex(PLUGIN_ROOM_TYPE_PATTERN);
+
+export const pluginRoomTypeSchema = z
+  .object({
+    pluginId: z.string().min(1).max(64),
+    type: pluginRoomTypeNameSchema,
+  })
+  .strict();
+
+export type PluginRoomType = z.infer<typeof pluginRoomTypeSchema>;
+
+export const pluginRoomTypeListSchema = z
+  .object({
+    data: z.array(pluginRoomTypeSchema),
+  })
+  .strict();
+
+export type PluginRoomTypeList = z.infer<typeof pluginRoomTypeListSchema>;

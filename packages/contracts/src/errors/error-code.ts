@@ -121,6 +121,7 @@ export const errorCodeSchema = z.enum([
   "PLUGIN_UP_TO_DATE",
   "PLUGIN_UPDATE_FAILED",
   "PLUGIN_REJECTED",
+  "PLUGIN_ROOM_TYPE_UNAVAILABLE",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
@@ -229,6 +230,7 @@ const DEFAULT_STATUS_BY_CODE: Record<ErrorCode, number> = {
   PLUGIN_UP_TO_DATE: 409,
   PLUGIN_UPDATE_FAILED: 500,
   PLUGIN_REJECTED: 400,
+  PLUGIN_ROOM_TYPE_UNAVAILABLE: 409,
 };
 
 /** Resolves the conventional HTTP status for a given error code. */

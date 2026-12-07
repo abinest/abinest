@@ -3,6 +3,7 @@ import { z } from "zod";
 
 export const PLUGIN_ID_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 export const PLUGIN_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+export const PLUGIN_ROOM_TYPE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
 // semver.validRange maps "" to "*", which would turn an empty field into "any version" by accident.
 const semverRangeSchema = z

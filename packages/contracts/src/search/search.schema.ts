@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { messageAuthorSchema, roomKindSchema } from "../rooms/room.schema";
+import { messageAuthorSchema, roomKindSchema, roomPluginSchema } from "../rooms/room.schema";
 
 /** Trimmed query must reach this length before fuzzy search runs. */
 export const SEARCH_MIN_QUERY_LENGTH = 3;
@@ -54,6 +54,7 @@ export const searchRoomItemSchema = z.object({
   name: z.string(),
   kind: roomKindSchema,
   archivedAt: z.string().datetime().nullable(),
+  plugin: roomPluginSchema.nullable(),
 });
 
 export type SearchRoomItem = z.infer<typeof searchRoomItemSchema>;

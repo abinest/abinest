@@ -293,6 +293,7 @@ enum RoomKind {
   CHAT
   PRIVATE
   GROUP
+  PLUGIN
 }
 
 model Workspace {
@@ -320,6 +321,8 @@ model Room {
   name                String?
   slug                String
   kind                RoomKind
+  pluginId            String?   @db.VarChar(64)
+  pluginRoomType      String?   @db.VarChar(32)
   position            Int?
   archivedAt          DateTime?
   lastMessageSequence Int       @default(0)
@@ -335,6 +338,7 @@ model Room {
   @@unique([workspaceId, slug])
   @@index([workspaceId])
   @@index([workspaceId, position])
+  @@index([pluginId])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("rooms")
 }

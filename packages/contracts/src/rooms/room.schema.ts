@@ -1,12 +1,21 @@
 import { z } from "zod";
 
-export const roomKindSchema = z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP"]);
+import { pluginIdSchema, pluginRoomTypeNameSchema } from "../plugins/plugin.schema";
+
+export const roomKindSchema = z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP", "PLUGIN"]);
 
 export type RoomKind = z.infer<typeof roomKindSchema>;
 
-export const workspaceRoomKindSchema = z.enum(["ANNOUNCEMENT", "CHAT"]);
+export const workspaceRoomKindSchema = z.enum(["ANNOUNCEMENT", "CHAT", "PLUGIN"]);
 
 export type WorkspaceRoomKind = z.infer<typeof workspaceRoomKindSchema>;
+
+export const roomPluginSchema = z.object({
+  id: z.string(),
+  type: z.string(),
+});
+
+export type RoomPlugin = z.infer<typeof roomPluginSchema>;
 
 export const messageAuthorSchema = z.object({
   id: z.string(),
@@ -33,6 +42,7 @@ export const workspaceRoomSchema = z.object({
   name: z.string(),
   slug: z.string(),
   kind: workspaceRoomKindSchema,
+  plugin: roomPluginSchema.nullable(),
   position: z.number().int().nonnegative().nullable(),
   archivedAt: z.string().datetime().nullable(),
   unreadCount: z.number().int().nonnegative(),
@@ -44,12 +54,24 @@ export const workspaceRoomSchema = z.object({
 
 export type WorkspaceRoom = z.infer<typeof workspaceRoomSchema>;
 
-export const createWorkspaceRoomSchema = z
-  .object({
-    name: z.string().trim().min(1).max(120),
-    kind: workspaceRoomKindSchema,
-  })
-  .strict();
+const workspaceRoomNameSchema = z.string().trim().min(1).max(120);
+
+export const createWorkspaceRoomSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      name: workspaceRoomNameSchema,
+      kind: workspaceRoomKindSchema.extract(["ANNOUNCEMENT", "CHAT"]),
+    })
+    .strict(),
+  z
+    .object({
+      name: workspaceRoomNameSchema,
+      kind: z.literal("PLUGIN"),
+      pluginId: pluginIdSchema,
+      pluginRoomType: pluginRoomTypeNameSchema,
+    })
+    .strict(),
+]);
 
 export type CreateWorkspaceRoomInput = z.infer<typeof createWorkspaceRoomSchema>;
 
@@ -227,6 +249,7 @@ export const roomSchema = z.object({
   customName: z.string().nullable(),
   slug: z.string(),
   kind: roomKindSchema,
+  plugin: roomPluginSchema.nullable(),
   workspaceId: z.string().nullable(),
   projectSlug: z.string().nullable(),
   archivedAt: z.string().datetime().nullable(),

@@ -1055,6 +1055,7 @@ export default {
     PLUGIN_UP_TO_DATE: "This plugin is already up to date.",
     PLUGIN_UPDATE_FAILED: "The update failed. The previous version was kept.",
     PLUGIN_REJECTED: "The plugin rejected this request.",
+    PLUGIN_ROOM_TYPE_UNAVAILABLE: "This room type is not available right now.",
     MAIL_DISABLED: "Email sending is turned off.",
     SETTINGS_SECRET_KEY_MISSING: "The server has no encryption key, so this value cannot be saved.",
     network: "Cannot reach the server. Check your connection.",

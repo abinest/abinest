@@ -1,9 +1,13 @@
-import { type AuthUser } from "@abinest/contracts";
+import {
+  createWorkspaceRoomSchema,
+  type AuthUser,
+  type CreateWorkspaceRoomInput,
+} from "@abinest/contracts";
 import { Body, Controller, Delete, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
+import { ZodValidationPipe } from "nestjs-zod";
 
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 
-import { CreateWorkspaceRoomDto } from "./dto/create-workspace-room.dto";
 import { CreateWorkspaceDto } from "./dto/create-workspace.dto";
 import { ReorderWorkspaceRoomsDto } from "./dto/reorder-workspace-rooms.dto";
 import { ReorderWorkspacesDto } from "./dto/reorder-workspaces.dto";
@@ -59,9 +63,9 @@ export class WorkspacesController {
     @CurrentUser() user: AuthUser,
     @Param("slug") slug: string,
     @Param("workspaceSlug") workspaceSlug: string,
-    @Body() dto: CreateWorkspaceRoomDto,
+    @Body(new ZodValidationPipe(createWorkspaceRoomSchema)) input: CreateWorkspaceRoomInput,
   ) {
-    return this.workspaces.createRoom(user.userId, slug, workspaceSlug, dto);
+    return this.workspaces.createRoom(user.userId, slug, workspaceSlug, input);
   }
 
   @Put(":workspaceSlug/rooms/order")
