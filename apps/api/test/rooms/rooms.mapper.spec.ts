@@ -1,4 +1,4 @@
-import { groupDisplayName, storedRoomName } from "../../src/rooms/rooms.mapper";
+import { groupDisplayName, storedRoomName, toRoom } from "../../src/rooms/rooms.mapper";
 
 function row(userId: string, name: string | null, email = `${userId}@example.com`) {
   return { userId, user: { id: userId, email, name, avatarUpdatedAt: null } };
@@ -47,5 +47,54 @@ describe("storedRoomName", () => {
 
   it("rejects a missing name outside groups", () => {
     expect(() => storedRoomName({ id: "room-1", name: null })).toThrow();
+  });
+});
+
+describe("toRoom plugin identity", () => {
+  const createdAt = new Date("2026-12-07T10:00:00.000Z");
+  const cursor = {
+    unreadCount: 0,
+    lastReadSequence: 0,
+    lastReadAt: null,
+    hiddenAt: null,
+    mutedAt: null,
+  };
+  const chat = {
+    id: "room-1",
+    name: "Roadmap",
+    slug: "roadmap",
+    kind: "CHAT" as const,
+    pluginId: null,
+    pluginRoomType: null,
+    workspaceId: "ws-1",
+    archivedAt: null,
+    lastMessageSequence: 0,
+    createdAt,
+    updatedAt: createdAt,
+    workspace: { project: { slug: "xxx" } },
+    participants: [row("user-a", "Ada")],
+  };
+
+  it("names the plugin type of a plugin room and lists nobody", () => {
+    const room = { ...chat, kind: "PLUGIN" as const, pluginId: "board-plugin" };
+
+    expect(toRoom({ ...room, pluginRoomType: "board" }, "user-a", cursor)).toMatchObject({
+      kind: "PLUGIN",
+      plugin: { id: "board-plugin", type: "board" },
+      participants: [],
+      customName: null,
+      name: "Roadmap",
+    });
+  });
+
+  it("gives a chat room a null plugin and keeps its participants", () => {
+    const mapped = toRoom(chat, "user-a", cursor);
+
+    expect(mapped.plugin).toBeNull();
+    expect(mapped.participants).toHaveLength(1);
+  });
+
+  it("rejects a plugin room without its identity", () => {
+    expect(() => toRoom({ ...chat, kind: "PLUGIN" }, "user-a", cursor)).toThrow();
   });
 });

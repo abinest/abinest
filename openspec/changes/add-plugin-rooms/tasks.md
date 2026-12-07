@@ -26,9 +26,9 @@
 
 ## 5. Plugin room visibility and room reads
 
-- [ ] 5.1 In `apps/api/src/rooms/room-access.ts` add `PLUGIN` to `WORKSPACE_ROOM_KINDS`, add `isPluginRoomVisible(db, room)` and `enabledPluginIds(db)` using the Prisma Client, and make `loadReadableRoom` and `loadVisibleRoom` return `ROOM_NOT_FOUND` for a plugin room whose install is missing or disabled; verify `apps/api/test/rooms/rooms.service.spec.ts` covers enabled, disabled, uninstalled, and enabled-but-not-running plugin rooms
-- [ ] 5.2 Map `plugin` on the room read (`rooms.mapper.ts`) and return empty `participants` and `customName` null for a `PLUGIN` room; verify `apps/api/test/rooms/rooms.mapper.spec.ts` covers a plugin room and a chat room with `plugin` null
-- [ ] 5.3 Confirm realtime subscribe in `apps/api/src/realtime/rooms.gateway.ts` rejects a hidden plugin room through the shared helper; verify `apps/api/test/realtime/rooms.gateway.spec.ts` covers the rejection
+- [x] 5.1 In `apps/api/src/rooms/room-access.ts` add `PLUGIN` to `WORKSPACE_ROOM_KINDS`, add `isPluginRoomVisible(db, room)` and `enabledPluginIds(db)` using the Prisma Client, and make `loadReadableRoom` and `loadVisibleRoom` return `ROOM_NOT_FOUND` for a plugin room whose install is missing or disabled; verify `apps/api/test/rooms/rooms.service.spec.ts` covers enabled, disabled, uninstalled, and enabled-but-not-running plugin rooms
+- [x] 5.2 Map `plugin` on the room read (`rooms.mapper.ts`) and return empty `participants` and `customName` null for a `PLUGIN` room; verify `apps/api/test/rooms/rooms.mapper.spec.ts` covers a plugin room and a chat room with `plugin` null
+- [x] 5.3 Confirm realtime subscribe in `apps/api/src/realtime/rooms.gateway.ts` rejects a hidden plugin room through the shared helper; verify `apps/api/test/realtime/rooms.gateway.spec.ts` covers the rejection
 
 ## 6. Workspace rooms and directory
 

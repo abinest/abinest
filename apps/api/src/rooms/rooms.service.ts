@@ -651,7 +651,7 @@ export class RoomsService {
         orderBy,
       });
     }
-    if (!room.workspace) {
+    if (!room.workspace || room.kind === "PLUGIN") {
       return [];
     }
     const members = await this.prisma.membership.findMany({
@@ -671,6 +671,8 @@ export class RoomsService {
       name: string | null;
       slug: string;
       kind: Room["kind"];
+      pluginId: string | null;
+      pluginRoomType: string | null;
       workspaceId: string | null;
       archivedAt: Date | null;
       lastMessageSequence: number;
