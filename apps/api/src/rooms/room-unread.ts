@@ -1,5 +1,7 @@
 import { type Prisma } from "../generated/prisma/client";
 
+import { WORKSPACE_ROOM_KINDS } from "./room-access";
+
 /** Counts unread messages per room for one caller from lastReadSequence. */
 export async function countUnreadByRoom(
   db: {
@@ -73,7 +75,7 @@ export async function createWorkspaceParticipantsForMember(
   const rooms = await tx.room.findMany({
     where: {
       workspace: { projectId },
-      kind: { in: ["ANNOUNCEMENT", "CHAT"] },
+      kind: { in: WORKSPACE_ROOM_KINDS },
     },
     select: { id: true, lastMessageSequence: true },
   });

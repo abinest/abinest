@@ -26,6 +26,9 @@ import { RealtimePublisher } from "../realtime/realtime.publisher";
 
 import {
   departureOf,
+  enabledPluginIds,
+  isListedRoom,
+  isWorkspaceRoom,
   loadReadableRoom,
   loadVisibleRoom,
   loadWritableRoom,
@@ -104,13 +107,21 @@ export class RoomsService {
       (row) => !row.hiddenAt || (query.includeHidden && row.room.kind === "GROUP"),
     );
 
-    const workspaceRooms = memberships.flatMap((row) =>
-      row.project.workspaces.flatMap((workspace) =>
-        workspace.rooms.filter(
-          (room): room is typeof room & { kind: "ANNOUNCEMENT" | "CHAT" } =>
-            room.kind === "ANNOUNCEMENT" || room.kind === "CHAT",
-        ),
-      ),
+    const enabledPlugins = await enabledPluginIds(this.prisma);
+    const projects = memberships.map((row) => ({
+      role: row.role,
+      project: {
+        ...row.project,
+        workspaces: row.project.workspaces.map((workspace) => ({
+          ...workspace,
+          rooms: workspace.rooms
+            .filter(isWorkspaceRoom)
+            .filter((room) => isListedRoom(room, enabledPlugins)),
+        })),
+      },
+    }));
+    const workspaceRooms = projects.flatMap((row) =>
+      row.project.workspaces.flatMap((workspace) => workspace.rooms),
     );
 
     const workspaceIds = workspaceRooms.map((room) => room.id);
@@ -121,10 +132,12 @@ export class RoomsService {
     const cursorByRoom = new Map(workspaceCursors.map((row) => [row.roomId, row] as const));
 
     const unreadRooms = [
-      ...workspaceRooms.map((room) => ({
-        roomId: room.id,
-        lastReadSequence: cursorByRoom.get(room.id)?.lastReadSequence ?? 0,
-      })),
+      ...workspaceRooms
+        .filter((room) => room.kind !== "PLUGIN")
+        .map((room) => ({
+          roomId: room.id,
+          lastReadSequence: cursorByRoom.get(room.id)?.lastReadSequence ?? 0,
+        })),
       ...participations
         .filter((row) => !row.leftAt)
         .map((row) => ({
@@ -165,24 +178,19 @@ export class RoomsService {
     });
 
     return toDirectory({
-      projects: memberships.map((row) => ({
+      projects: projects.map((row) => ({
         role: row.role,
         project: {
           ...row.project,
           workspaces: row.project.workspaces.map((workspace) => ({
             ...workspace,
-            rooms: workspace.rooms
-              .filter(
-                (room): room is typeof room & { kind: "ANNOUNCEMENT" | "CHAT" } =>
-                  room.kind === "ANNOUNCEMENT" || room.kind === "CHAT",
-              )
-              .map((room) =>
-                toDirectoryWorkspaceRoom(room, {
-                  unreadCount: unreadByRoom.get(room.id) ?? 0,
-                  lastReadSequence: cursorByRoom.get(room.id)?.lastReadSequence ?? 0,
-                  mutedAt: cursorByRoom.get(room.id)?.mutedAt ?? null,
-                }),
-              ),
+            rooms: workspace.rooms.map((room) =>
+              toDirectoryWorkspaceRoom(room, {
+                unreadCount: unreadByRoom.get(room.id) ?? 0,
+                lastReadSequence: cursorByRoom.get(room.id)?.lastReadSequence ?? 0,
+                mutedAt: cursorByRoom.get(room.id)?.mutedAt ?? null,
+              }),
+            ),
           })),
         },
       })),

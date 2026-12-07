@@ -1,4 +1,4 @@
-import { ErrorCode } from "@abinest/contracts";
+import { ErrorCode, type WorkspaceRoomKind } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma, type RoomKind } from "../generated/prisma/client";
@@ -8,6 +8,12 @@ export const WORKSPACE_ROOM_KINDS: RoomKind[] = ["ANNOUNCEMENT", "CHAT", "PLUGIN
 export const PARTICIPANT_ROOM_KINDS: RoomKind[] = ["PRIVATE", "GROUP"];
 
 export const PRIVATE_ROOM_NAME = "private";
+
+export function isWorkspaceRoom<T extends { kind: RoomKind }>(
+  room: T,
+): room is T & { kind: WorkspaceRoomKind } {
+  return WORKSPACE_ROOM_KINDS.includes(room.kind);
+}
 
 const visibleRoomInclude = {
   workspace: {
@@ -83,6 +89,13 @@ export async function enabledPluginIds(db: Db): Promise<Set<string>> {
     select: { pluginId: true },
   });
   return new Set(installs.map((install) => install.pluginId));
+}
+
+export function isListedRoom(
+  room: { kind: RoomKind; pluginId: string | null },
+  enabledPlugins: Set<string>,
+): boolean {
+  return room.kind !== "PLUGIN" || (room.pluginId !== null && enabledPlugins.has(room.pluginId));
 }
 
 /** Rooms the caller takes part in now. Departed group participants are treated as outsiders. */

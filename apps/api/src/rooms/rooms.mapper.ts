@@ -10,6 +10,7 @@ import {
   type RoomParticipant,
   type RoomPlugin,
   type WorkspaceRoom,
+  type WorkspaceRoomKind,
 } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
@@ -119,7 +120,9 @@ export function toDirectoryWorkspaceRoom(
     id: string;
     name: string | null;
     slug: string;
-    kind: "ANNOUNCEMENT" | "CHAT";
+    kind: WorkspaceRoomKind;
+    pluginId: string | null;
+    pluginRoomType: string | null;
     position: number | null;
     archivedAt: Date | null;
     createdAt: Date;
@@ -132,6 +135,7 @@ export function toDirectoryWorkspaceRoom(
     name: storedRoomName(row),
     slug: row.slug,
     kind: row.kind,
+    plugin: toRoomPlugin(row),
     position: row.position,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     unreadCount: cursor.unreadCount,
