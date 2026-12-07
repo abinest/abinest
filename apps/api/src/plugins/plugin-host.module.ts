@@ -8,9 +8,11 @@ import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PLUGIN_DDL, PluginHost } from "./plugin-host";
 import { PluginMessageCommandListener } from "./plugin-message-command.listener";
 import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRoomTypesModule } from "./plugin-room-types.module";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
 @Module({
+  imports: [PluginRoomTypesModule],
   providers: [
     PluginCommandRegistry,
     PluginHost,
@@ -33,6 +35,7 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
     PluginHost,
     PluginMessageGateway,
     PluginRouteRegistry,
+    PluginRoomTypesModule,
     PLUGIN_HOST_VERSIONS,
   ],
 })

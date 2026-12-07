@@ -24,6 +24,7 @@ import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginInstaller } from "../../src/plugins/plugin-installer";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
+import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteAccess } from "../../src/plugins/plugin-route-access";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginsController } from "../../src/plugins/plugins.controller";
@@ -94,6 +95,7 @@ describe("plugins HTTP", () => {
     host = new PluginHost(
       routes,
       commands,
+      new PluginRoomTypeRegistry(),
       messageGateway,
       embedGateway,
       { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,

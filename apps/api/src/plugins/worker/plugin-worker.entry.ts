@@ -35,6 +35,7 @@ type Handler = (payload: never) => unknown;
 const handlers = new Map<number, Handler>();
 const routes: PluginRegistrations["routes"] = [];
 const commands: PluginRegistrations["commands"] = [];
+const roomTypes: PluginRegistrations["roomTypes"] = [];
 let nextHandlerId = 0;
 let allowRegister = true;
 let definition: PluginDefinition | undefined;
@@ -49,7 +50,7 @@ const host = createBirpc<HostFns, WorkerFns>(
       } finally {
         allowRegister = false;
       }
-      return { routes, commands };
+      return { routes, commands, roomTypes };
     },
     stop: async () => {
       allowRegister = false;
@@ -95,10 +96,14 @@ function log(level: PluginLogLevel, message: string): void {
   void host.log(level, message);
 }
 
-function register(handle: Handler): number {
+function assertCanRegister(): void {
   if (!allowRegister) {
     throw new Error("plugin is stopped");
   }
+}
+
+function register(handle: Handler): number {
+  assertCanRegister();
   const id = nextHandlerId++;
   handlers.set(id, handle);
   return id;
@@ -142,6 +147,12 @@ function createCtx(): PluginAppCtx {
       register: (command: PluginCommand) => {
         const handlerId = register(command.handle);
         commands.push({ name: command.name, description: command.description, handlerId });
+      },
+    },
+    rooms: {
+      registerType: (roomType) => {
+        assertCanRegister();
+        roomTypes.push({ type: roomType.type });
       },
     },
     messages: {

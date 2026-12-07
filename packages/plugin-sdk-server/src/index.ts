@@ -14,6 +14,7 @@ export type {
   PluginReqCtx,
   PluginReqEmbed,
   PluginReqRoom,
+  PluginRoomTypeDefinition,
   PluginRoute,
   PluginRouteAuth,
   PluginRouteScope,

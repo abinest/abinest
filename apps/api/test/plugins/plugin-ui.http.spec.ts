@@ -20,6 +20,7 @@ import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
+import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginUiController } from "../../src/plugins/plugin-ui.controller";
 
@@ -53,6 +54,7 @@ describe("plugin panel entries HTTP", () => {
   let app: INestApplication;
   let dir: string;
   let host: PluginHost;
+  const roomTypes = new PluginRoomTypeRegistry();
   const running = new Set<string>();
   const sessions = { authenticate: jest.fn() };
 
@@ -76,6 +78,7 @@ describe("plugin panel entries HTTP", () => {
     host = new PluginHost(
       new PluginRouteRegistry(),
       new PluginCommandRegistry(),
+      roomTypes,
       new PluginMessageGateway(),
       new PluginEmbedGateway(),
       config,
@@ -96,6 +99,7 @@ describe("plugin panel entries HTTP", () => {
         },
         { provide: SessionService, useValue: sessions },
         { provide: PluginHost, useValue: host },
+        { provide: PluginRoomTypeRegistry, useValue: roomTypes },
       ],
     }).compile();
 
@@ -171,6 +175,37 @@ describe("plugin panel entries HTTP", () => {
   it("rejects an anonymous listing with 401", async () => {
     sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
     const res = await request(app.getHttpServer() as never).get("/api/v1/plugins/ui");
+    expect(res.status).toBe(401);
+  });
+
+  it.each(["USER", "ADMIN"])("lists registered room types for a %s", async (role) => {
+    sessions.authenticate.mockResolvedValue({
+      userId: "u1",
+      email: "ada@example.com",
+      role,
+      sessionId: "s1",
+    });
+    roomTypes.register("hello", "board");
+
+    const res = await get("/api/v1/plugins/room-types");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: [{ pluginId: "hello", type: "board" }] });
+  });
+
+  it("omits the room types of a stopped plugin", async () => {
+    roomTypes.register("hello", "board");
+    roomTypes.register("alpha", "wiki");
+
+    await host.stop("hello");
+    const res = await get("/api/v1/plugins/room-types");
+
+    expect(res.body).toEqual({ data: [{ pluginId: "alpha", type: "wiki" }] });
+  });
+
+  it("rejects an anonymous room type listing with 401", async () => {
+    sessions.authenticate.mockRejectedValue(new AppException(ErrorCode.UNAUTHORIZED));
+    const res = await request(app.getHttpServer() as never).get("/api/v1/plugins/room-types");
     expect(res.status).toBe(401);
   });
 

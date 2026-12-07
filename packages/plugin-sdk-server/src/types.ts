@@ -1,4 +1,4 @@
-import { type AuthUser, type RoomKind } from "@abinest/contracts";
+import { type AuthUser, type RoomKind, type RoomPlugin } from "@abinest/contracts";
 
 export type PluginHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -16,6 +16,8 @@ export interface PluginReqRoom {
   id: string;
   kind: RoomKind;
   archived: boolean;
+  /** Set for a `PLUGIN` room, otherwise null. It may belong to another plugin. */
+  plugin: RoomPlugin | null;
 }
 
 /** The plugin embed a `scope: "embed"` call targets, resolved by the host from `embedId`. */
@@ -66,6 +68,11 @@ export interface PluginCommand {
   handle: (cmd: PluginCommandCtx) => unknown;
 }
 
+export interface PluginRoomTypeDefinition {
+  /** Lowercase letters, digits and `-`, starting with a letter, at most 32 characters. */
+  type: string;
+}
+
 export interface PluginDb {
   readonly url: string;
   readonly schema: string;
@@ -83,6 +90,10 @@ export interface PluginAppCtx {
   };
   readonly commands: {
     register(command: PluginCommand): void;
+  };
+  readonly rooms: {
+    /** Declares a room type whose whole body the plugin's panel entry renders. */
+    registerType(roomType: PluginRoomTypeDefinition): void;
   };
   readonly messages: {
     send(input: { roomId: string; body: string }): unknown;

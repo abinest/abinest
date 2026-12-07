@@ -12,6 +12,7 @@ import { PLUGIN_HOST_VERSIONS } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRoomTypeRegistry } from "./plugin-room-type-registry";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
 import { PluginSupervisor } from "./plugin-supervisor";
@@ -34,6 +35,7 @@ export class PluginHost implements OnModuleDestroy {
   constructor(
     private readonly routes: PluginRouteRegistry,
     private readonly commands: PluginCommandRegistry,
+    private readonly roomTypes: PluginRoomTypeRegistry,
     private readonly messages: PluginMessageGateway,
     private readonly embeds: PluginEmbedGateway,
     private readonly config: AppConfigService,
@@ -151,6 +153,7 @@ export class PluginHost implements OnModuleDestroy {
       config: this.config.pluginWorker,
       routes: this.routes,
       commands: this.commands,
+      roomTypes: this.roomTypes,
       hostFns: this.createHostFns(pluginId),
       onExit: (reason, expected) => {
         if (this.supervisors.get(pluginId) === supervisor) {
@@ -172,6 +175,7 @@ export class PluginHost implements OnModuleDestroy {
     this.supervisors.delete(pluginId);
     this.routes.removeAll(pluginId);
     this.commands.removeAll(pluginId);
+    this.roomTypes.clear(pluginId);
     await supervisor?.stop();
   }
 
