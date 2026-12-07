@@ -40,7 +40,7 @@
 ## 7. No message stream in plugin rooms
 
 - [ ] 7.1 Reject `PLUGIN` rooms with `409` `ROOM_KIND_INVALID` for message list and post, thread replies and mention candidates in `messages.service.ts` and `rooms.service.ts`; verify `apps/api/test/messages/messages.service.spec.ts` and `apps/api/test/rooms/rooms.service.spec.ts` cover list, post and mention search on a plugin room
-- [ ] 7.2 Confirm the call start guard in `calls.service.ts`, `PluginMessageGateway` (`messages.send`) and `plugin-embeds.service.ts` (`embeds.create`) reject a `PLUGIN` room; verify `apps/api/test/calls/calls.http.spec.ts`, `apps/api/test/plugins/plugin-message-gateway.spec.ts` and `apps/api/test/plugin-embeds/plugin-embeds.service.spec.ts` each cover a plugin room
+- [x] 7.2 Confirm the call start guard in `calls.service.ts`, `PluginMessageGateway` (`messages.send`) and `plugin-embeds.service.ts` (`embeds.create`) reject a `PLUGIN` room; verify `apps/api/test/calls/calls.http.spec.ts`, `apps/api/test/plugins/plugin-message-gateway.spec.ts` and `apps/api/test/plugin-embeds/plugin-embeds.service.spec.ts` each cover a plugin room
 
 ## 8. Room scope for plugin routes
 
