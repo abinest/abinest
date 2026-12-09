@@ -12,6 +12,7 @@ import {
   createSetupRegistrations,
   createSlotRegistry,
 } from "../../src/lib/panel-plugin-registry.ts";
+import { createPluginRealtimeHub } from "../../src/lib/plugin-realtime.ts";
 
 import type { PluginUiEntry } from "@abinest/contracts";
 
@@ -73,6 +74,7 @@ function harness(
       return mod;
     },
     createApi: () => ({}) as never,
+    createRealtime: () => ({}) as never,
     createRegistrations: createSetupRegistrations,
     registry,
     i18n: i18n.source,
@@ -225,6 +227,36 @@ describe("plugin runtime context", () => {
     assert.equal(alpha.locale.value, "tr");
     assert.equal(alpha.t("title"), "Alfa anket");
     assert.equal(beta.t("title"), "Beta poll");
+  });
+
+  it("gives each plugin a realtime bound to its own id", async () => {
+    const hub = createPluginRealtimeHub(() => undefined);
+    const seen: string[] = [];
+    const listen = {
+      default: {
+        setup: (ctx: { slots: { register(s: string, c: unknown): void } }) =>
+          ctx.slots.register("room.header.actions", {}),
+      },
+    };
+    const h = harness(
+      [entry("alpha"), entry("beta")],
+      { "/s/alpha.js": listen, "/s/beta.js": listen },
+      { createRealtime: hub.createRealtime },
+    );
+    await loadPanelPlugins(h.deps);
+    for (const { pluginId, ctx } of h.registry.entriesFor("room.header.actions")) {
+      ctx.realtime.on("r5", "card.moved", () => seen.push(pluginId));
+    }
+
+    hub.dispatch({
+      type: "plugin.event",
+      roomId: "r5",
+      pluginId: "beta",
+      event: "card.moved",
+      data: {},
+    });
+
+    assert.deepEqual(seen, ["beta"]);
   });
 
   it("falls back to en, then to the key, and interpolates values", async () => {

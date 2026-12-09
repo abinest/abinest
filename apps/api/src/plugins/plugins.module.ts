@@ -4,6 +4,7 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { MessagesModule } from "../messages/messages.module";
 import { PluginEmbedsModule } from "../plugin-embeds/plugin-embeds.module";
+import { PluginRoomEventsModule } from "../plugin-room-events/plugin-room-events.module";
 
 import { PluginCommandSearchController } from "./plugin-command-search.controller";
 import { PluginCommandGuard } from "./plugin-command.guard";
@@ -25,6 +26,7 @@ import { type FetchFn } from "./plugins.types";
     MessagesModule,
     PluginEmbedsModule,
     PluginHostModule,
+    PluginRoomEventsModule,
     CacheModule.register(),
   ],
   controllers: [

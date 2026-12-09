@@ -143,6 +143,9 @@ function createCtx(): PluginAppCtx {
       create: (input) => host.createEmbed(input),
       publish: (kind, ref, data) => host.publishEmbed(kind, ref, data),
     },
+    realtime: {
+      publish: (input) => host.publishRoomEvent(input),
+    },
     commands: {
       register: (command: PluginCommand) => {
         const handlerId = register(command.handle);

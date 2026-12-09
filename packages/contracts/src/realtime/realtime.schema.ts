@@ -73,6 +73,24 @@ export const pluginEmbedUpdatedEventSchema = z.object({
 
 export type PluginEmbedUpdatedEvent = z.infer<typeof pluginEmbedUpdatedEventSchema>;
 
+export const PLUGIN_EVENT_NAME_MAX_LENGTH = 64;
+export const PLUGIN_EVENT_NAME_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+
+export const pluginEventNameSchema = z
+  .string()
+  .max(PLUGIN_EVENT_NAME_MAX_LENGTH)
+  .regex(PLUGIN_EVENT_NAME_PATTERN);
+
+export const pluginEventSchema = z.object({
+  type: z.literal("plugin.event"),
+  roomId: z.string(),
+  pluginId: z.string(),
+  event: pluginEventNameSchema,
+  data: embedDataSchema,
+});
+
+export type PluginEvent = z.infer<typeof pluginEventSchema>;
+
 export const roomUnreadUpdatedEventSchema = z.object({
   type: z.literal("room.unread.updated"),
   roomId: z.string(),
@@ -126,6 +144,7 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   messageCreatedEventSchema,
   messageUpdatedEventSchema,
   pluginEmbedUpdatedEventSchema,
+  pluginEventSchema,
   roomUnreadUpdatedEventSchema,
   roomReadUpdatedEventSchema,
   roomMuteUpdatedEventSchema,

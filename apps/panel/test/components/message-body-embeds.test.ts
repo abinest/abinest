@@ -51,6 +51,7 @@ function registerRenderers(renderers: { kind: string; component: unknown }[]) {
     pluginId: "poll-plugin",
     version: "1.0.0",
     api: {} as never,
+    realtime: {} as never,
     t: (key: string) => key,
     locale: ref("en"),
   });
@@ -124,6 +125,7 @@ describe("MessageBody plugin cards", () => {
         pluginId: "vote-plugin",
         version: "1.0.0",
         api: {} as never,
+        realtime: {} as never,
         t: (key: string) => key,
         locale: ref("en"),
       },

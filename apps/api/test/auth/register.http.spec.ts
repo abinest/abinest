@@ -420,6 +420,8 @@ describe("registration HTTP", () => {
         { configure: jest.fn() } as never,
         {} as never,
         { configure: jest.fn() } as never,
+        {} as never,
+        { configure: jest.fn() } as never,
         { pluginsDir } as never,
         {} as never,
         {} as never,

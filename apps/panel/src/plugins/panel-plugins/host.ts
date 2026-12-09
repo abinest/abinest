@@ -5,6 +5,7 @@ import { pluginsUiApi } from "@/api/plugins-ui.api";
 import { createPluginApi } from "@/lib/panel-plugin-api";
 import { loadPanelPlugins } from "@/lib/panel-plugin-loader";
 import { createSetupRegistrations, panelSlots } from "@/lib/panel-plugin-registry";
+import { pluginRealtime } from "@/lib/plugin-realtime";
 import { normalizeError } from "@/lib/problem-detail";
 import { i18n, SUPPORTED_LOCALES, type AppLocale } from "@/plugins/i18n";
 
@@ -51,6 +52,7 @@ export function loadPanelPluginsOnce(): Promise<void> {
     importScript: (url) => import(/* @vite-ignore */ url) as Promise<unknown>,
     createApi: (pluginId) =>
       createPluginApi(pluginId, { request: (config) => http.request(config) }, normalizeError),
+    createRealtime: pluginRealtime.createRealtime,
     createRegistrations: createSetupRegistrations,
     registry: panelSlots,
     i18n: {

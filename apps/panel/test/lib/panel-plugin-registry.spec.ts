@@ -15,6 +15,7 @@ const ctx = (pluginId: string) => ({
   pluginId,
   version: "1.0.0",
   api: {} as never,
+  realtime: {} as never,
   t: (key: string) => key,
   locale: ref("en"),
 });

@@ -113,6 +113,7 @@ export interface HostFns {
     ref: string,
     data: Parameters<PluginAppCtx["embeds"]["publish"]>[2],
   ): Promise<void>;
+  publishRoomEvent(input: Parameters<PluginAppCtx["realtime"]["publish"]>[0]): Promise<void>;
 }
 
 /** Result a worker returns instead of rejecting when a handler throws a branded `PluginHttpError`. */

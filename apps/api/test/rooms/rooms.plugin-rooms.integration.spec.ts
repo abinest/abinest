@@ -11,11 +11,13 @@ import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
+import { PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { type PluginHost } from "../../src/plugins/plugin-host";
 import { type PluginInstaller } from "../../src/plugins/plugin-installer";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { type PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
+import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginsService } from "../../src/plugins/plugins.service";
 import { type DiscoveredPlugin, type LaunchOptions } from "../../src/plugins/plugins.types";
@@ -65,6 +67,7 @@ describeDb("plugin rooms PostgreSQL flows", () => {
     } as unknown as RealtimePublisher;
     const messageFiles = new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings());
     const embeds = new PluginEmbedsService(prisma, realtime);
+    const roomEvents = new PluginRoomEventsService(prisma, realtime);
     const roomTypes = new PluginRoomTypeRegistry();
 
     workspaces = new WorkspacesService(prisma, realtime, messageFiles, roomTypes);
@@ -118,6 +121,8 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       new PluginMessageGateway(),
       embeds,
       new PluginEmbedGateway(),
+      roomEvents,
+      new PluginRoomEventGateway(),
       { pluginsDir } as AppConfigService,
       { getIndex: async () => index } as unknown as PluginRegistryClient,
       { install: async () => undefined } as unknown as PluginInstaller,

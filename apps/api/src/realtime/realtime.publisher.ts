@@ -6,6 +6,7 @@ import {
   type MessageUpdatedEvent,
   type NotificationEvent,
   type PluginEmbedUpdatedEvent,
+  type PluginEvent,
   type PresenceSelfUpdatedEvent,
   type PresenceUpdatedEvent,
   type RoomMuteUpdatedEvent,
@@ -42,6 +43,10 @@ export class RealtimePublisher {
   }
 
   emitPluginEmbedUpdated(event: PluginEmbedUpdatedEvent): void {
+    this.server?.to(this.roomChannel(event.roomId)).emit("event", event);
+  }
+
+  emitPluginEvent(event: PluginEvent): void {
     this.server?.to(this.roomChannel(event.roomId)).emit("event", event);
   }
 

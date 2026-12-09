@@ -8,6 +8,7 @@ import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PLUGIN_DDL, PluginHost } from "./plugin-host";
 import { PluginMessageCommandListener } from "./plugin-message-command.listener";
 import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRoomEventGateway } from "./plugin-room-event-gateway";
 import { PluginRoomTypesModule } from "./plugin-room-types.module";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
@@ -27,6 +28,7 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
     PluginEmbedGateway,
     PluginMessageCommandListener,
     PluginMessageGateway,
+    PluginRoomEventGateway,
     PluginRouteRegistry,
   ],
   exports: [
@@ -34,6 +36,7 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
     PluginEmbedGateway,
     PluginHost,
     PluginMessageGateway,
+    PluginRoomEventGateway,
     PluginRouteRegistry,
     PluginRoomTypesModule,
     PLUGIN_HOST_VERSIONS,

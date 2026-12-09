@@ -16,6 +16,7 @@ export type {
   PanelPluginEmbeds,
   PanelPluginI18n,
   PanelPluginDefinition,
+  PanelPluginRealtime,
   PanelPluginRooms,
   PanelPluginRuntimeCtx,
   PanelPluginSlots,

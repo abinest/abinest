@@ -12,6 +12,7 @@ import { PLUGIN_HOST_VERSIONS } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
+import { PluginRoomEventGateway } from "./plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "./plugin-room-type-registry";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
@@ -38,6 +39,7 @@ export class PluginHost implements OnModuleDestroy {
     private readonly roomTypes: PluginRoomTypeRegistry,
     private readonly messages: PluginMessageGateway,
     private readonly embeds: PluginEmbedGateway,
+    private readonly roomEvents: PluginRoomEventGateway,
     private readonly config: AppConfigService,
     @Inject(PLUGIN_DDL) private readonly ddl: PluginDdl,
     @Inject(PLUGIN_HOST_VERSIONS) private readonly versions: PluginHostVersions,
@@ -230,6 +232,7 @@ export class PluginHost implements OnModuleDestroy {
       createEmbed: (input) => plainRejection(() => this.embeds.create(pluginId, input)),
       publishEmbed: (kind, ref, data) =>
         plainRejection(() => this.embeds.publish(pluginId, kind, ref, data)),
+      publishRoomEvent: (input) => plainRejection(() => this.roomEvents.publish(pluginId, input)),
     };
   }
 }
