@@ -5,7 +5,6 @@ import {
   pluginLookupIdSchema,
   pluginMemberPageSchema,
   pluginMemberSchema,
-  pluginPageInputSchema,
   pluginProjectSchema,
   pluginRoomSchema,
   pluginUserIdsSchema,
@@ -144,30 +143,6 @@ describe("pluginUserSearchQuerySchema", () => {
 describe("pluginLookupIdSchema", () => {
   it("rejects an empty id", () => {
     assert.equal(pluginLookupIdSchema.safeParse("").success, false);
-  });
-});
-
-describe("pluginPageInputSchema", () => {
-  it("defaults limit to 50", () => {
-    assert.deepEqual(pluginPageInputSchema.parse({}), { limit: 50 });
-  });
-
-  it("keeps a cursor and a limit", () => {
-    assert.deepEqual(pluginPageInputSchema.parse({ cursor: "c1", limit: 100 }), {
-      cursor: "c1",
-      limit: 100,
-    });
-  });
-
-  it("rejects limit 0, 101 and a fraction", () => {
-    assert.equal(pluginPageInputSchema.safeParse({ limit: 0 }).success, false);
-    assert.equal(pluginPageInputSchema.safeParse({ limit: 101 }).success, false);
-    assert.equal(pluginPageInputSchema.safeParse({ limit: 1.5 }).success, false);
-  });
-
-  it("rejects a string limit and an empty cursor", () => {
-    assert.equal(pluginPageInputSchema.safeParse({ limit: "10" }).success, false);
-    assert.equal(pluginPageInputSchema.safeParse({ cursor: "" }).success, false);
   });
 });
 

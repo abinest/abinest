@@ -13,6 +13,7 @@ import { type PluginRoomEventsService } from "../../src/plugin-room-events/plugi
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
+import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
@@ -47,6 +48,7 @@ interface HostOptions {
   versions?: PluginHostVersions;
   embeds?: Parameters<PluginEmbedGateway["configure"]>[0];
   roomEvents?: Parameters<PluginRoomEventGateway["configure"]>[0];
+  lookups?: Parameters<PluginLookupGateway["configure"]>[0];
 }
 
 function createHost(options: HostOptions = {}) {
@@ -64,6 +66,10 @@ function createHost(options: HostOptions = {}) {
   const roomEvents = new PluginRoomEventGateway();
   if (options.roomEvents) {
     roomEvents.configure(options.roomEvents);
+  }
+  const lookups = new PluginLookupGateway();
+  if (options.lookups) {
+    lookups.configure(options.lookups);
   }
   const config = {
     pluginWorker: { ...BASE_CONFIG, ...options.config },
@@ -84,6 +90,7 @@ function createHost(options: HostOptions = {}) {
     messages,
     embeds,
     roomEvents,
+    lookups,
     config,
     ddl,
     options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
@@ -621,6 +628,128 @@ describe("PluginHost (worker threads)", () => {
       async ({ host, routes, root }) => {
         await launchPlugin(host, "hello", root);
         await assert.rejects(() => call(routes, "/e"), /not configured/);
+      },
+    );
+  });
+
+  it("forwards every lookup with the same arguments and returns the host's results", async () => {
+    const user = {
+      id: "u1",
+      email: "a@example.com",
+      name: "Ada",
+      avatarUpdatedAt: null,
+      bot: false,
+    };
+    const project = { id: "p1", name: "Acme", slug: "acme", description: null };
+    const room = {
+      id: "r1",
+      kind: "CHAT" as const,
+      name: "general",
+      archived: false,
+      projectId: "p1",
+      plugin: null,
+    };
+    const members = {
+      data: [{ ...user, role: "ADMIN" as const }],
+      nextCursor: null,
+      hasMore: false,
+    };
+    const participants = { data: [user], nextCursor: "c1", hasMore: true };
+    const calls: unknown[] = [];
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/lookups", handle: async () => ({
+           users: await app.users.get(["u1", "u2"]),
+           search: await app.users.search("ada"),
+           project: await app.projects.get("p1"),
+           members: await app.projects.members("p1", { limit: 10 }),
+           room: await app.rooms.get("r1"),
+           participants: await app.rooms.participants("r1"),
+         }) });`,
+      ),
+      {
+        lookups: {
+          lookupUsers: async (ids) => {
+            calls.push(["lookupUsers", ids]);
+            return [user];
+          },
+          searchUsers: async (query) => {
+            calls.push(["searchUsers", query]);
+            return [user];
+          },
+          getProject: async (projectId) => {
+            calls.push(["getProject", projectId]);
+            return project;
+          },
+          listProjectMembers: async (projectId, page) => {
+            calls.push(["listProjectMembers", projectId, page]);
+            return members;
+          },
+          getRoom: async (roomId) => {
+            calls.push(["getRoom", roomId]);
+            return room;
+          },
+          listRoomParticipants: async (roomId, page) => {
+            calls.push(["listRoomParticipants", roomId, page]);
+            return participants;
+          },
+        },
+      },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.deepEqual(await call(routes, "/lookups"), {
+          users: [user],
+          search: [user],
+          project,
+          members,
+          room,
+          participants,
+        });
+        assert.deepEqual(calls, [
+          ["lookupUsers", ["u1", "u2"]],
+          ["searchUsers", "ada"],
+          ["getProject", "p1"],
+          ["listProjectMembers", "p1", { limit: 10 }],
+          ["getRoom", "r1"],
+          ["listRoomParticipants", "r1", undefined],
+        ]);
+      },
+    );
+  });
+
+  it("rejects a lookup in the worker with the host's error message", async () => {
+    const reject = () => Promise.reject(new Error("PROJECT_NOT_FOUND"));
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/m", handle: () => app.projects.members("missing") });`,
+      ),
+      {
+        lookups: {
+          lookupUsers: reject,
+          searchUsers: reject,
+          getProject: reject,
+          listProjectMembers: reject,
+          getRoom: reject,
+          listRoomParticipants: reject,
+        },
+      },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/m"), /PROJECT_NOT_FOUND/);
+        assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("rejects a lookup in the worker before the gateway is configured", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/u", handle: () => app.users.get(["u1"]) });`,
+      ),
+      {},
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/u"), /not configured/);
       },
     );
   });

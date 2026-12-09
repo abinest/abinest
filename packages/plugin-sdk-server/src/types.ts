@@ -1,4 +1,14 @@
-import { type AuthUser, type RoomKind, type RoomPlugin } from "@abinest/contracts";
+import {
+  type AuthUser,
+  type CursorQuery,
+  type PluginMemberPage,
+  type PluginProject,
+  type PluginRoom,
+  type PluginUser,
+  type PluginUserPage,
+  type RoomKind,
+  type RoomPlugin,
+} from "@abinest/contracts";
 
 export type PluginHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -79,6 +89,8 @@ export interface PluginDb {
   readonly migrate: boolean;
 }
 
+export type PluginPageInput = Partial<Pick<CursorQuery, "cursor" | "limit">>;
+
 export interface PluginAppCtx {
   readonly pluginId: string;
   readonly version: string;
@@ -91,9 +103,31 @@ export interface PluginAppCtx {
   readonly commands: {
     register(command: PluginCommand): void;
   };
+  /**
+   * Lookups read as the plugin, not as the signed-in user: they see every user and project. Take
+   * ids from `req.room` or your own data; check an id taken from the request body before using it.
+   */
+  readonly users: {
+    /** At most 100 ids. Unknown ids are left out; the rest keep the given order. */
+    get(ids: readonly string[]): Promise<PluginUser[]>;
+    /** Name or email contains the trimmed query (2 to 120 characters), or the query is an id. */
+    search(query: string): Promise<PluginUser[]>;
+  };
+  readonly projects: {
+    get(projectId: string): Promise<PluginProject | null>;
+    /** Rejects with `PROJECT_NOT_FOUND` for an unknown project. */
+    members(projectId: string, page?: PluginPageInput): Promise<PluginMemberPage>;
+  };
   readonly rooms: {
     /** Declares a room type whose whole body the plugin's panel entry renders. */
     registerType(roomType: PluginRoomTypeDefinition): void;
+    /** Null for a `PRIVATE` room or a plugin room whose plugin is not enabled, as for a missing one. */
+    get(roomId: string): Promise<PluginRoom | null>;
+    /**
+     * The people who can see the room now: a group's remaining participants, otherwise the
+     * project's members. Rejects with `ROOM_NOT_FOUND` where `get` returns null.
+     */
+    participants(roomId: string, page?: PluginPageInput): Promise<PluginUserPage>;
   };
   readonly messages: {
     send(input: { roomId: string; body: string }): unknown;

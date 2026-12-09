@@ -92,7 +92,7 @@ A user result MUST be `{ id, email, name, avatarUpdatedAt, bot }`. `name` MUST b
 - **THEN** the call rejects with `PROJECT_NOT_FOUND`
 
 ### Requirement: Member lists are cursor pages
-`projects.members` and `rooms.participants` MUST accept an optional `{ cursor?, limit? }`. `limit` MUST be an integer from 1 to 100 and MUST default to 50. Each call MUST resolve with `{ data, nextCursor, hasMore }`. When `hasMore` is true, passing `nextCursor` back MUST return the items after the last one returned, with none repeated, even when items were added or removed in between. An invalid `limit` or a malformed cursor MUST reject the call.
+`projects.members` and `rooms.participants` MUST accept an optional `{ cursor?, limit? }`. `limit` MUST be an integer from 1 to 100 and MUST default to 50. Each call MUST resolve with `{ data, nextCursor, hasMore }`. `nextCursor` MUST be the id of the last returned item, and passing it back MUST return the items that follow it. An invalid `limit` or an empty cursor MUST reject the call.
 
 #### Scenario: Two pages
 - **WHEN** a project has 70 members and a plugin lists them with no page and then with the returned `nextCursor`

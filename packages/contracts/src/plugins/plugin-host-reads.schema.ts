@@ -1,11 +1,6 @@
 import { z } from "zod";
 
-import {
-  createCursorPageSchema,
-  cursorSchema,
-  MAX_PAGE_LIMIT,
-  MIN_PAGE_LIMIT,
-} from "../pagination/pagination.schema";
+import { createCursorPageSchema } from "../pagination/pagination.schema";
 import { membershipRoleSchema } from "../projects/project.schema";
 import { roomKindSchema, roomPluginSchema } from "../rooms/room.schema";
 
@@ -54,16 +49,6 @@ export const pluginLookupIdSchema = z.string().min(1);
 export const pluginUserIdsSchema = z.array(pluginLookupIdSchema).min(1).max(100);
 
 export const pluginUserSearchQuerySchema = z.string().trim().min(2).max(120);
-
-// Not `createLimitSchema`: that coerces query strings, which would type `limit` as unknown for plugin authors.
-export const pluginPageInputSchema = z
-  .object({
-    cursor: cursorSchema.optional(),
-    limit: z.number().int().min(MIN_PAGE_LIMIT).max(MAX_PAGE_LIMIT).default(50),
-  })
-  .strict();
-
-export type PluginPageInput = z.input<typeof pluginPageInputSchema>;
 
 export const pluginUserPageSchema = createCursorPageSchema(pluginUserSchema);
 
