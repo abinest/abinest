@@ -79,7 +79,7 @@
 
 ## 16. Pull request
 
-- [ ] 16.1 Commit the remaining work, push the branch, and open a pull request against `main`
+- [x] 16.1 Commit the remaining work, push the branch, and open a pull request against `main`
 
 ## Workflow follow-up
 
