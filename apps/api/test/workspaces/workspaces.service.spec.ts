@@ -7,8 +7,11 @@ import {
   updateWorkspaceSchema,
 } from "@abinest/contracts";
 
+import { type Prisma } from "../../src/generated/prisma/client";
 import { MessageFilesService } from "../../src/messages/message-files.service";
+import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { type PrismaService } from "../../src/prisma/prisma.service";
+import { createWorkspaceParticipantsForMember } from "../../src/rooms/room-unread";
 import { type StorageService } from "../../src/storage/storage.types";
 import { WorkspacesService } from "../../src/workspaces/workspaces.service";
 import { fakeFilesSettings } from "../system-settings/files-settings.fake";
@@ -49,12 +52,25 @@ function roomRow(overrides: Record<string, unknown> = {}) {
     name: "Dev Chat",
     slug: "dev-chat",
     kind: "CHAT" as const,
+    pluginId: null as string | null,
+    pluginRoomType: null as string | null,
     position: 0,
     archivedAt: null as Date | null,
     createdAt,
     updatedAt,
     ...overrides,
   };
+}
+
+function pluginRoomRow(overrides: Record<string, unknown> = {}) {
+  return roomRow({
+    name: "Roadmap",
+    slug: "roadmap",
+    kind: "PLUGIN",
+    pluginId: "board-plugin",
+    pluginRoomType: "board",
+    ...overrides,
+  });
 }
 
 describe("defaultStatusForCode workspace codes", () => {
@@ -110,6 +126,7 @@ describe("WorkspacesService", () => {
     membership: { findMany: jest.fn() },
     roomParticipant: { createMany: jest.fn() },
     messageAttachment: { findMany: jest.fn() },
+    pluginInstall: { findUnique: jest.fn(), findMany: jest.fn() },
     file: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
@@ -124,10 +141,12 @@ describe("WorkspacesService", () => {
     storage as unknown as StorageService,
     fakeFilesSettings(),
   );
+  const roomTypes = new PluginRoomTypeRegistry();
   const service = new WorkspacesService(
     prisma as unknown as PrismaService,
     realtime as never,
     messageFiles,
+    roomTypes,
   );
 
   beforeEach(() => {
@@ -141,6 +160,9 @@ describe("WorkspacesService", () => {
     prisma.messageAttachment.findMany.mockResolvedValue([]);
     prisma.file.deleteMany.mockResolvedValue({ count: 0 });
     storage.deleteObjects.mockResolvedValue(undefined);
+    prisma.pluginInstall.findMany.mockResolvedValue([]);
+    roomTypes.clear("board-plugin");
+    roomTypes.clear("kanban-plugin");
   });
 
   it("creates a workspace with a generated slug and no rooms", async () => {
@@ -548,5 +570,206 @@ describe("WorkspacesService", () => {
     await service.updateRoom("user-1", "xxx", "dev", "absences", { name: "Izinler" });
 
     expect(realtime.emitDirectoryChanged).toHaveBeenCalledWith(["user-1"], "room-1");
+  });
+
+  describe("plugin rooms", () => {
+    const board = {
+      name: "Roadmap",
+      kind: "PLUGIN" as const,
+      pluginId: "board-plugin",
+      pluginRoomType: "board",
+    };
+
+    beforeEach(() => {
+      prisma.project.findUnique.mockResolvedValue(project("ADMIN"));
+      prisma.workspace.findUnique.mockResolvedValue(workspaceRow());
+      prisma.room.findMany.mockResolvedValue([]);
+      prisma.room.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        roomRow(args.data),
+      );
+      prisma.room.update.mockImplementation((args: { data: Record<string, unknown> }) =>
+        pluginRoomRow(args.data),
+      );
+    });
+
+    it("gives a new member cursor rows on plugin rooms without asking about installs", async () => {
+      const stored = [
+        { id: "chat", kind: "CHAT", lastMessageSequence: 4 },
+        { id: "disabled-board", kind: "PLUGIN", lastMessageSequence: 0 },
+        { id: "private", kind: "PRIVATE", lastMessageSequence: 2 },
+      ];
+      prisma.room.findMany.mockImplementation((args: { where: { kind: { in: string[] } } }) =>
+        stored.filter((room) => args.where.kind.in.includes(room.kind)),
+      );
+
+      await createWorkspaceParticipantsForMember(
+        prisma as unknown as Prisma.TransactionClient,
+        "user-2",
+        "project-1",
+      );
+
+      expect(prisma.roomParticipant.createMany).toHaveBeenCalledWith({
+        data: [
+          { roomId: "chat", userId: "user-2", lastReadSequence: 4 },
+          { roomId: "disabled-board", userId: "user-2", lastReadSequence: 0 },
+        ],
+        skipDuplicates: true,
+      });
+      expect(prisma.pluginInstall.findMany).not.toHaveBeenCalled();
+    });
+
+    it("creates a room of a registered type with cursor rows", async () => {
+      roomTypes.register("board-plugin", "board");
+      prisma.membership.findMany.mockResolvedValue([{ userId: "user-1" }, { userId: "user-2" }]);
+
+      const room = await service.createRoom("user-1", "xxx", "dev", board);
+
+      expect(room).toMatchObject({
+        kind: "PLUGIN",
+        plugin: { id: "board-plugin", type: "board" },
+        position: 0,
+      });
+      expect(prisma.room.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          pluginId: "board-plugin",
+          pluginRoomType: "board",
+        }) as unknown,
+      });
+      expect(prisma.roomParticipant.createMany).toHaveBeenCalledWith({
+        data: [
+          { roomId: "room-1", userId: "user-1", lastReadSequence: 0 },
+          { roomId: "room-1", userId: "user-2", lastReadSequence: 0 },
+        ],
+        skipDuplicates: true,
+      });
+    });
+
+    it("rejects a type that no running plugin registered", async () => {
+      roomTypes.register("kanban-plugin", "board");
+
+      await expect(service.createRoom("user-1", "xxx", "dev", board)).rejects.toMatchObject({
+        code: ErrorCode.PLUGIN_ROOM_TYPE_UNAVAILABLE,
+      });
+      expect(defaultStatusForCode(ErrorCode.PLUGIN_ROOM_TYPE_UNAVAILABLE)).toBe(409);
+      expect(prisma.room.create).not.toHaveBeenCalled();
+    });
+
+    it("leaves the plugin fields of a chat room empty", async () => {
+      const room = await service.createRoom("user-1", "xxx", "dev", {
+        name: "Dev Chat",
+        kind: "CHAT",
+      });
+
+      expect(room.plugin).toBeNull();
+      expect(prisma.room.create).toHaveBeenCalledWith({
+        data: expect.not.objectContaining({ pluginId: expect.anything() as unknown }) as unknown,
+      });
+    });
+
+    it("appends after a hidden plugin room", async () => {
+      const stored = [
+        { kind: "CHAT", position: 0 },
+        { kind: "PLUGIN", position: 1 },
+      ];
+      prisma.room.aggregate.mockImplementation((args: { where: { kind: { in: string[] } } }) => ({
+        _max: {
+          position: Math.max(
+            ...stored
+              .filter((room) => args.where.kind.in.includes(room.kind))
+              .map((room) => room.position),
+          ),
+        },
+      }));
+
+      const room = await service.createRoom("user-1", "xxx", "dev", {
+        name: "Dev Chat",
+        kind: "CHAT",
+      });
+
+      expect(room.position).toBe(2);
+    });
+
+    describe("reorder", () => {
+      beforeEach(() => {
+        prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "board-plugin" }]);
+        prisma.room.findMany.mockResolvedValue([
+          { id: "a", kind: "CHAT", pluginId: null },
+          { id: "h1", kind: "PLUGIN", pluginId: "gone-plugin" },
+          { id: "b", kind: "PLUGIN", pluginId: "board-plugin" },
+          { id: "h2", kind: "PLUGIN", pluginId: "gone-plugin" },
+        ]);
+      });
+
+      it("moves hidden rooms after the submitted order, keeping their order", async () => {
+        await service.reorderRooms("user-1", "xxx", "dev", { roomIds: ["b", "a"] });
+
+        expect(
+          prisma.room.update.mock.calls.map(
+            ([args]: [{ where: { id: string }; data: { position: number } }]) => [
+              args.where.id,
+              args.data.position,
+            ],
+          ),
+        ).toEqual([
+          ["b", 0],
+          ["a", 1],
+          ["h1", 2],
+          ["h2", 3],
+        ]);
+      });
+
+      it.each([[["b", "a", "h1"]], [["h1", "a"]]])(
+        "rejects a hidden room id in %j",
+        async (roomIds) => {
+          await expect(
+            service.reorderRooms("user-1", "xxx", "dev", { roomIds }),
+          ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+          expect(prisma.room.update).not.toHaveBeenCalled();
+        },
+      );
+    });
+
+    describe("archive and restore", () => {
+      const archived = { archivedAt: new Date("2026-01-04T00:00:00.000Z"), position: null };
+
+      it("archives a plugin room without touching its identity", async () => {
+        prisma.room.findFirst.mockResolvedValue(pluginRoomRow());
+        prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: true });
+
+        const room = await service.archiveRoom("user-1", "xxx", "dev", "roadmap");
+
+        expect(room).toMatchObject({
+          position: null,
+          plugin: { id: "board-plugin", type: "board" },
+        });
+        expect(prisma.room.update).toHaveBeenCalledWith({
+          where: { id: "room-1" },
+          data: { archivedAt: expect.any(Date) as unknown, position: null },
+        });
+      });
+
+      it("restores a plugin room to the end", async () => {
+        prisma.room.findFirst.mockResolvedValue(pluginRoomRow(archived));
+        prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: true });
+        prisma.room.aggregate.mockResolvedValue({ _max: { position: 1 } });
+
+        const room = await service.restoreRoom("user-1", "xxx", "dev", "roadmap");
+
+        expect(room).toMatchObject({ archivedAt: null, position: 2 });
+      });
+
+      it.each([
+        ["archive", {}],
+        ["restore", archived],
+      ] as const)("does not find a hidden plugin room to %s", async (action, state) => {
+        prisma.room.findFirst.mockResolvedValue(pluginRoomRow(state));
+        prisma.pluginInstall.findUnique.mockResolvedValue(null);
+
+        await expect(
+          service[`${action}Room`]("user-1", "xxx", "dev", "roadmap"),
+        ).rejects.toMatchObject({ code: ErrorCode.ROOM_NOT_FOUND });
+        expect(prisma.room.update).not.toHaveBeenCalled();
+      });
+    });
   });
 });

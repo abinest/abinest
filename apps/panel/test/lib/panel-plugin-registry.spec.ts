@@ -23,6 +23,7 @@ const bundle = (slots: SlotRegistration[] = [], extra: Partial<SetupBundle> = {}
   slots,
   actions: [],
   renderers: [],
+  roomRenderers: [],
   catalogs: null,
   ...extra,
 });
@@ -262,5 +263,97 @@ describe("createSlotRegistry catalogs", () => {
     registry.bindCatalogTarget(t);
     registry.commit("poll", bundle([], { catalogs: { en: { a: "A" } } }), ctx("poll"));
     assert.equal(i18n.global.t("plugins.poll.a"), "A");
+  });
+});
+
+const roomRenderer = (over: Record<string, unknown> = {}) =>
+  ({
+    type: "board",
+    label: "room.board",
+    icon: comp("Icon"),
+    component: comp("Board"),
+    ...over,
+  }) as never;
+
+const roomCatalogs = { en: { room: { board: "Board" } } };
+
+describe("room renderers", () => {
+  function setup(pluginId: string) {
+    const reg = createSetupRegistrations(pluginId);
+    reg.slots.register("room.header.actions", comp("Header"));
+    return reg;
+  }
+
+  it("commits a renderer whose catalog is registered after it", () => {
+    const registry = createSlotRegistry();
+    const reg = setup("board-plugin");
+    reg.rooms.registerRenderer(roomRenderer());
+    reg.i18n.register(roomCatalogs);
+    const finished = reg.finish();
+    assert.ok(finished);
+    registry.commit("board-plugin", finished, ctx("board-plugin"));
+    assert.equal(registry.roomRendererFor("board-plugin", "board")?.renderer.label, "room.board");
+    assert.equal(registry.roomRendererFor("board-plugin", "other"), undefined);
+  });
+
+  const invalid: [string, Record<string, unknown>][] = [
+    ["an invalid type", { type: "Board" }],
+    ["an empty label", { label: "" }],
+    ["a missing icon", { icon: undefined }],
+    ["a missing component", { component: undefined }],
+  ];
+  for (const [name, over] of invalid) {
+    it(`discards the header slot too for ${name}`, () => {
+      const reg = setup("board-plugin");
+      reg.i18n.register(roomCatalogs);
+      assert.throws(() => reg.rooms.registerRenderer(roomRenderer(over)));
+      assert.equal(reg.finish(), null);
+    });
+  }
+
+  it("discards everything for a duplicate type", () => {
+    const reg = setup("board-plugin");
+    reg.i18n.register(roomCatalogs);
+    reg.rooms.registerRenderer(roomRenderer());
+    assert.throws(() => reg.rooms.registerRenderer(roomRenderer()));
+    assert.equal(reg.finish(), null);
+  });
+
+  for (const label of ["room.missing", "room", "constructor"]) {
+    it(`discards everything for the label "${label}" that is not a catalog key`, (t) => {
+      t.mock.method(console, "error", () => undefined);
+      const reg = setup("board-plugin");
+      reg.i18n.register(roomCatalogs);
+      reg.rooms.registerRenderer(roomRenderer({ label }));
+      assert.equal(reg.finish(), null);
+    });
+  }
+
+  it("keeps one renderer per plugin for the same type", () => {
+    const registry = createSlotRegistry();
+    for (const pluginId of ["board-plugin", "kanban-plugin"]) {
+      const reg = setup(pluginId);
+      reg.rooms.registerRenderer(roomRenderer({ component: comp(pluginId) }));
+      reg.i18n.register(roomCatalogs);
+      const finished = reg.finish();
+      assert.ok(finished);
+      registry.commit(pluginId, finished, ctx(pluginId));
+    }
+    assert.equal(registry.roomRendererFor("board-plugin", "board")?.id, "board-plugin/board");
+    assert.equal(registry.roomRendererFor("kanban-plugin", "board")?.id, "kanban-plugin/board");
+    assert.deepEqual(
+      registry.roomRendererFor("board-plugin", "board")?.renderer.component,
+      comp("board-plugin"),
+    );
+    assert.deepEqual(
+      registry.roomRendererFor("kanban-plugin", "board")?.renderer.component,
+      comp("kanban-plugin"),
+    );
+  });
+
+  it("throws on late registration", () => {
+    const reg = createSetupRegistrations("board-plugin");
+    reg.finish();
+    assert.throws(() => reg.rooms.registerRenderer(roomRenderer()));
   });
 });

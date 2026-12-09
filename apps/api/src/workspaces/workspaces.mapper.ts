@@ -1,6 +1,6 @@
-import { type Workspace, type WorkspaceRoom } from "@abinest/contracts";
+import { type Workspace, type WorkspaceRoom, type WorkspaceRoomKind } from "@abinest/contracts";
 
-import { storedRoomName } from "../rooms/rooms.mapper";
+import { storedRoomName, toRoomPlugin } from "../rooms/rooms.mapper";
 
 export function toWorkspace(row: {
   id: string;
@@ -27,7 +27,9 @@ export function toWorkspaceRoom(
     id: string;
     name: string | null;
     slug: string;
-    kind: "ANNOUNCEMENT" | "CHAT";
+    kind: WorkspaceRoomKind;
+    pluginId: string | null;
+    pluginRoomType: string | null;
     position: number | null;
     archivedAt: Date | null;
     createdAt: Date;
@@ -44,6 +46,7 @@ export function toWorkspaceRoom(
     name: storedRoomName(row),
     slug: row.slug,
     kind: row.kind,
+    plugin: toRoomPlugin(row),
     position: row.position,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     unreadCount: cursor.unreadCount,

@@ -8,6 +8,7 @@ import { AppException } from "../common/errors/app.exception";
 import { type PluginWorkerConfig } from "../config/app-config.service";
 
 import { type PluginCommandRegistry } from "./plugin-command-registry";
+import { type PluginRoomTypeRegistry } from "./plugin-room-type-registry";
 import { type PluginRouteRegistry } from "./plugin-route-registry";
 import {
   pluginRegistrationsSchema,
@@ -25,6 +26,7 @@ export interface PluginSupervisorOptions {
   config: PluginWorkerConfig;
   routes: PluginRouteRegistry;
   commands: PluginCommandRegistry;
+  roomTypes: PluginRoomTypeRegistry;
   hostFns: HostFns;
   /** Called once when the worker is gone. `expected` is true for host-initiated stops. */
   onExit?: (reason: Error, expected: boolean) => void;
@@ -148,7 +150,7 @@ export class PluginSupervisor {
   }
 
   private commit(registrations: PluginRegistrations): void {
-    const { routes, commands } = this.options;
+    const { routes, commands, roomTypes } = this.options;
     const pluginId = this.pluginId;
     try {
       for (const route of registrations.routes) {
@@ -167,6 +169,9 @@ export class PluginSupervisor {
           description: command.description,
           handle: (cmd) => this.invoke(command.handlerId, cmd),
         });
+      }
+      for (const { type } of registrations.roomTypes) {
+        roomTypes.register(pluginId, type);
       }
     } catch (error) {
       this.clearRegistrations();
@@ -211,6 +216,7 @@ export class PluginSupervisor {
   private clearRegistrations(): void {
     this.options.routes.removeAll(this.pluginId);
     this.options.commands.removeAll(this.pluginId);
+    this.options.roomTypes.clear(this.pluginId);
   }
 
   private die(reason: Error): void {

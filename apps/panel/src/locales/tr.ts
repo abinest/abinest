@@ -439,6 +439,8 @@ const tr: MessageSchema = {
     chat: "Sohbet",
     directMessage: "Direkt",
     group: "Grup",
+    pluginRoom: "Eklenti",
+    pluginUnavailable: "Bu eklenti şu anda kullanılamıyor.",
     memberCount: "{count} üye",
     rosterOpen: "{count} üyeyi göster",
     rosterTitle: "Üyeler",
@@ -1055,6 +1057,7 @@ const tr: MessageSchema = {
     PLUGIN_UP_TO_DATE: "Bu eklenti zaten güncel.",
     PLUGIN_UPDATE_FAILED: "Güncelleme başarısız oldu. Önceki sürüm korundu.",
     PLUGIN_REJECTED: "Eklenti bu isteği reddetti.",
+    PLUGIN_ROOM_TYPE_UNAVAILABLE: "Bu oda türü şu anda kullanılamıyor.",
     MAIL_DISABLED: "E-posta gönderimi kapalı.",
     SETTINGS_SECRET_KEY_MISSING:
       "Sunucuda şifreleme anahtarı olmadığı için bu değer kaydedilemiyor.",

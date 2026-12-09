@@ -25,6 +25,7 @@ function directory(): Directory {
                 name: "Chat",
                 slug: "chat",
                 kind: "CHAT",
+                plugin: null,
                 position: 0,
                 archivedAt: null,
                 unreadCount: 2,

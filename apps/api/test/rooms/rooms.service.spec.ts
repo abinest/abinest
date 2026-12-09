@@ -11,6 +11,7 @@ import {
 import { type CallsService } from "../../src/calls/calls.service";
 import { type MessageFilesService } from "../../src/messages/message-files.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
+import { enabledPluginIds } from "../../src/rooms/room-access";
 import { RoomsController } from "../../src/rooms/rooms.controller";
 import { RoomsService } from "../../src/rooms/rooms.service";
 
@@ -83,6 +84,18 @@ function chatRoom() {
     name: "Genel Chat",
     slug: "genel-chat",
     kind: "CHAT" as const,
+  };
+}
+
+function pluginRoom() {
+  return {
+    ...announcementRoom(),
+    id: "room-board",
+    name: "Roadmap",
+    slug: "roadmap",
+    kind: "PLUGIN" as const,
+    pluginId: "board-plugin",
+    pluginRoomType: "board",
   };
 }
 
@@ -184,6 +197,7 @@ describe("RoomsService", () => {
       count: jest.fn(),
     },
     message: { groupBy: jest.fn() },
+    pluginInstall: { findUnique: jest.fn(), findMany: jest.fn() },
     user: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn() },
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
@@ -208,6 +222,7 @@ describe("RoomsService", () => {
     );
     prisma.$queryRaw.mockResolvedValue([]);
     prisma.message.groupBy.mockResolvedValue([]);
+    prisma.pluginInstall.findMany.mockResolvedValue([]);
   });
 
   function stubWorkspaceVisibility(
@@ -266,6 +281,48 @@ describe("RoomsService", () => {
     expect(prisma.membership.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: "user-a" } }),
     );
+  });
+
+  it("lists an enabled plugin room with no unread and omits disabled ones", async () => {
+    const disabled = { ...pluginRoom(), id: "room-wiki", pluginId: "wiki-plugin" };
+    const disabledArchived = { ...disabled, id: "room-old", archivedAt: createdAt, position: null };
+    const rooms = [chatRoom(), pluginRoom(), disabled, disabledArchived];
+    prisma.membership.findMany.mockResolvedValue([
+      {
+        role: "MEMBER",
+        project: {
+          id: "project-1",
+          name: "XXX",
+          slug: "xxx",
+          workspaces: [{ id: "ws-1", name: "Genel", slug: "genel", position: 0, rooms }],
+        },
+      },
+    ]);
+    prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "board-plugin" }]);
+    prisma.roomParticipant.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ roomId: "room-board", lastReadSequence: 0, mutedAt: updatedAt }]);
+
+    const directory = await service.directory("user-a");
+
+    const listed = directory.projects[0]?.workspaces[0]?.rooms ?? [];
+    expect(listed.map((room) => room.id)).toEqual(["room-chat", "room-board"]);
+    expect(listed[0]?.plugin).toBeNull();
+    expect(listed[1]).toMatchObject({
+      kind: "PLUGIN",
+      plugin: { id: "board-plugin", type: "board" },
+      unreadCount: 0,
+      mutedAt: updatedAt.toISOString(),
+    });
+    expect(listed[1]).not.toHaveProperty("participants");
+    expect(prisma.message.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ roomId: "room-chat", sequence: { gt: 0 } }],
+        }) as unknown,
+      }),
+    );
+    expect(prisma.pluginInstall.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("shows the other user for a private room and omits it once hidden", async () => {
@@ -525,6 +582,67 @@ describe("RoomsService", () => {
 
     await expect(service.get("stranger", "room-announce")).rejects.toMatchObject({
       code: ErrorCode.ROOM_NOT_FOUND,
+    });
+  });
+
+  describe("plugin room visibility", () => {
+    beforeEach(() => {
+      prisma.room.findUnique.mockResolvedValue(pluginRoom());
+      prisma.membership.findUnique.mockResolvedValue({ role: "MEMBER" });
+      prisma.roomParticipant.findUnique.mockResolvedValue(participant("user-a"));
+      prisma.message.groupBy.mockResolvedValue([]);
+    });
+
+    // The service has no plugin host to ask, so a crashed worker cannot hide the room.
+    it("reads a room of an enabled plugin, whether or not its worker runs", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: true });
+
+      await expect(service.get("user-a", "room-board")).resolves.toMatchObject({
+        kind: "PLUGIN",
+        plugin: { id: "board-plugin", type: "board" },
+        participants: [],
+      });
+      expect(prisma.pluginInstall.findUnique).toHaveBeenCalledWith({
+        where: { pluginId: "board-plugin" },
+        select: { enabled: true },
+      });
+      expect(prisma.membership.findMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["disabled", { enabled: false }],
+      ["uninstalled", null],
+    ])("hides a room of a %s plugin", async (_name, install) => {
+      prisma.pluginInstall.findUnique.mockResolvedValue(install);
+
+      await expect(service.get("user-a", "room-board")).rejects.toMatchObject({
+        code: ErrorCode.ROOM_NOT_FOUND,
+      });
+      await expect(service.mute("user-a", "room-board", { muted: true })).rejects.toMatchObject({
+        code: ErrorCode.ROOM_NOT_FOUND,
+      });
+      expect(prisma.roomParticipant.update).not.toHaveBeenCalled();
+    });
+
+    it("hides the room from a former member who still has a cursor row", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: true });
+      prisma.membership.findUnique.mockResolvedValue(null);
+
+      await expect(service.get("user-a", "room-board")).rejects.toMatchObject({
+        code: ErrorCode.ROOM_NOT_FOUND,
+      });
+    });
+
+    it("collects the enabled plugin ids for list paths", async () => {
+      prisma.pluginInstall.findMany.mockResolvedValue([{ pluginId: "board-plugin" }]);
+
+      await expect(enabledPluginIds(prisma as unknown as PrismaService)).resolves.toEqual(
+        new Set(["board-plugin"]),
+      );
+      expect(prisma.pluginInstall.findMany).toHaveBeenCalledWith({
+        where: { enabled: true },
+        select: { pluginId: true },
+      });
     });
   });
 

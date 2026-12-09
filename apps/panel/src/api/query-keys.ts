@@ -44,6 +44,7 @@ export const queryKeys = {
   },
   plugins: {
     list: ["plugins", "list"] as const,
+    roomTypes: ["plugins", "room-types"] as const,
   },
   commands: {
     all: ["commands"] as const,

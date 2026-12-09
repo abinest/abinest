@@ -31,7 +31,13 @@ describe("calls HTTP", () => {
   let app: INestApplication;
 
   const sessions = { authenticate: jest.fn() };
-  const prisma = { call: { findMany: jest.fn() } };
+  const prisma = {
+    call: { findMany: jest.fn() },
+    room: { findUnique: jest.fn() },
+    roomParticipant: { findUnique: jest.fn(), findMany: jest.fn() },
+    membership: { findUnique: jest.fn() },
+    pluginInstall: { findUnique: jest.fn() },
+  };
   const config = {
     callsConfigured: true,
     isProduction: false,
@@ -153,6 +159,22 @@ describe("calls HTTP", () => {
       expect(response.body).toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
+    });
+
+    it("responds 409 ROOM_KIND_INVALID for a plugin room", async () => {
+      prisma.room.findUnique.mockResolvedValue({
+        id: "r1",
+        kind: "PLUGIN",
+        pluginId: "board-plugin",
+        workspace: { projectId: "p1" },
+      });
+      prisma.membership.findUnique.mockResolvedValue({ role: "MEMBER" });
+      prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: true });
+
+      const response = await start({}).expect(409);
+
+      expect(response.body).toMatchObject({ code: ErrorCode.ROOM_KIND_INVALID });
+      expect(prisma.roomParticipant.findMany).not.toHaveBeenCalled();
     });
 
     it("responds 409 CALLS_DISABLED while not configured", async () => {

@@ -34,6 +34,7 @@ describe("spotlight file rows", () => {
           id: "room-1",
           name: "general",
           kind: "CHAT",
+          plugin: null,
           archivedAt: null,
         },
       ],

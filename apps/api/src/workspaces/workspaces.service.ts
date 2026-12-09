@@ -15,8 +15,16 @@ import { AppException } from "../common/errors/app.exception";
 import { allocateSlug, isUniqueViolation, slugifyName } from "../common/slug";
 import { type Prisma } from "../generated/prisma/client";
 import { MessageFilesService } from "../messages/message-files.service";
+import { PluginRoomTypeRegistry } from "../plugins/plugin-room-type-registry";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
+import {
+  enabledPluginIds,
+  isListedRoom,
+  isPluginRoomVisible,
+  isWorkspaceRoom,
+  WORKSPACE_ROOM_KINDS,
+} from "../rooms/room-access";
 import { createWorkspaceRoomParticipants } from "../rooms/room-unread";
 
 import { toWorkspace, toWorkspaceRoom } from "./workspaces.mapper";
@@ -35,6 +43,7 @@ export class WorkspacesService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimePublisher,
     private readonly messageFiles: MessageFilesService,
+    private readonly roomTypes: PluginRoomTypeRegistry,
   ) {}
 
   async create(
@@ -144,6 +153,11 @@ export class WorkspacesService {
   ): Promise<WorkspaceRoom> {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const workspace = await this.requireWorkspace(project.id, workspaceSlug);
+    if (input.kind === "PLUGIN" && !this.roomTypes.has(input.pluginId, input.pluginRoomType)) {
+      throw new AppException(ErrorCode.PLUGIN_ROOM_TYPE_UNAVAILABLE, {
+        detail: "No running plugin offers this room type.",
+      });
+    }
     const reserved = new Set<string>();
 
     for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
@@ -157,6 +171,10 @@ export class WorkspacesService {
               name: input.name,
               slug,
               kind: input.kind,
+              ...(input.kind === "PLUGIN" && {
+                pluginId: input.pluginId,
+                pluginRoomType: input.pluginRoomType,
+              }),
               position,
               archivedAt: null,
             },
@@ -164,11 +182,11 @@ export class WorkspacesService {
           await createWorkspaceRoomParticipants(tx, created.id, project.id, 0);
           return created;
         });
-        if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
+        if (!isWorkspaceRoom(row)) {
           throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
         }
         await this.emitDirectoryChangedForProject(project.id, row.id);
-        return toWorkspaceRoom({ ...row, kind: row.kind });
+        return toWorkspaceRoom(row);
       } catch (error) {
         if (!isUniqueViolation(error)) {
           throw error;
@@ -200,11 +218,11 @@ export class WorkspacesService {
             data: { name: input.name, slug },
           });
         });
-        if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
+        if (!isWorkspaceRoom(row)) {
           throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
         }
         await this.emitDirectoryChangedForProject(project.id, row.id);
-        return toWorkspaceRoom({ ...row, kind: row.kind });
+        return toWorkspaceRoom(row);
       } catch (error) {
         if (!isUniqueViolation(error)) {
           throw error;
@@ -226,19 +244,22 @@ export class WorkspacesService {
     const siblings = await this.prisma.room.findMany({
       where: {
         workspaceId: workspace.id,
-        kind: { in: ["ANNOUNCEMENT", "CHAT"] },
+        kind: { in: WORKSPACE_ROOM_KINDS },
         archivedAt: null,
       },
-      select: { id: true },
+      select: { id: true, kind: true, pluginId: true },
       orderBy: { position: "asc" },
     });
-    this.assertExactIdPermutation(
-      siblings.map((row) => row.id),
-      input.roomIds,
-    );
+    const enabledPlugins = await enabledPluginIds(this.prisma);
+    const visibleIds: string[] = [];
+    const hiddenIds: string[] = [];
+    for (const room of siblings) {
+      (isListedRoom(room, enabledPlugins) ? visibleIds : hiddenIds).push(room.id);
+    }
+    this.assertExactIdPermutation(visibleIds, input.roomIds);
 
     await this.prisma.$transaction(async (tx) => {
-      for (const [position, id] of input.roomIds.entries()) {
+      for (const [position, id] of [...input.roomIds, ...hiddenIds].entries()) {
         await tx.room.update({ where: { id }, data: { position } });
       }
     });
@@ -253,7 +274,7 @@ export class WorkspacesService {
   ): Promise<WorkspaceRoom> {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const workspace = await this.requireWorkspace(project.id, workspaceSlug);
-    const room = await this.requireWorkspaceRoom(workspace.id, roomSlug);
+    const room = await this.requireVisibleWorkspaceRoom(workspace.id, roomSlug);
     if (room.archivedAt) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, { detail: "Room is already archived." });
     }
@@ -266,11 +287,11 @@ export class WorkspacesService {
       await this.renumberActiveRooms(tx, workspace.id);
       return updated;
     });
-    if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
+    if (!isWorkspaceRoom(row)) {
       throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
     }
     await this.emitDirectoryChangedForProject(project.id, row.id);
-    return toWorkspaceRoom({ ...row, kind: row.kind });
+    return toWorkspaceRoom(row);
   }
 
   async restoreRoom(
@@ -281,7 +302,7 @@ export class WorkspacesService {
   ): Promise<WorkspaceRoom> {
     const project = await this.requireProject(userId, projectSlug, { requireAdmin: true });
     const workspace = await this.requireWorkspace(project.id, workspaceSlug);
-    const room = await this.requireWorkspaceRoom(workspace.id, roomSlug);
+    const room = await this.requireVisibleWorkspaceRoom(workspace.id, roomSlug);
     if (!room.archivedAt) {
       throw new AppException(ErrorCode.ROOM_NOT_ARCHIVED, { detail: "Room is not archived." });
     }
@@ -293,11 +314,11 @@ export class WorkspacesService {
         data: { archivedAt: null, position },
       });
     });
-    if (row.kind !== "ANNOUNCEMENT" && row.kind !== "CHAT") {
+    if (!isWorkspaceRoom(row)) {
       throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
     }
     await this.emitDirectoryChangedForProject(project.id, row.id);
-    return toWorkspaceRoom({ ...row, kind: row.kind });
+    return toWorkspaceRoom(row);
   }
 
   async removeRoom(
@@ -348,9 +369,18 @@ export class WorkspacesService {
 
   private async requireWorkspaceRoom(workspaceId: string, slug: string) {
     const room = await this.prisma.room.findFirst({
-      where: { workspaceId, slug, kind: { in: ["ANNOUNCEMENT", "CHAT"] } },
+      where: { workspaceId, slug, kind: { in: WORKSPACE_ROOM_KINDS } },
     });
-    if (!room || (room.kind !== "ANNOUNCEMENT" && room.kind !== "CHAT")) {
+    if (!room || !isWorkspaceRoom(room)) {
+      throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
+    }
+    return room;
+  }
+
+  private async requireVisibleWorkspaceRoom(workspaceId: string, slug: string) {
+    const room = await this.requireWorkspaceRoom(workspaceId, slug);
+    const visible = await isPluginRoomVisible(this.prisma, room);
+    if (!visible) {
       throw new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." });
     }
     return room;
@@ -368,7 +398,7 @@ export class WorkspacesService {
     const aggregate = await tx.room.aggregate({
       where: {
         workspaceId,
-        kind: { in: ["ANNOUNCEMENT", "CHAT"] },
+        kind: { in: WORKSPACE_ROOM_KINDS },
         archivedAt: null,
       },
       _max: { position: true },
@@ -380,7 +410,7 @@ export class WorkspacesService {
     const rooms = await tx.room.findMany({
       where: {
         workspaceId,
-        kind: { in: ["ANNOUNCEMENT", "CHAT"] },
+        kind: { in: WORKSPACE_ROOM_KINDS },
         archivedAt: null,
       },
       select: { id: true },

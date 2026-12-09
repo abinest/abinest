@@ -3,6 +3,7 @@ import {
   type PluginCommand,
   type PluginDb,
   type PluginLogger,
+  type PluginRoomTypeDefinition,
   type PluginRoute,
 } from "@abinest/plugin-sdk-server";
 import { z } from "zod";
@@ -57,7 +58,7 @@ export const pluginRegistrationsSchema = z.object({
       scope: z.enum(["room", "embed"]).optional(),
       // Inlined so the worker bundle does not load contracts at runtime; the Assert below catches drift.
       roomKinds: z
-        .array(z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP"]))
+        .array(z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP", "PLUGIN"]))
         .readonly()
         .optional(),
       handlerId: z.number().int().nonnegative(),
@@ -70,6 +71,12 @@ export const pluginRegistrationsSchema = z.object({
       handlerId: z.number().int().nonnegative(),
     }),
   ),
+  roomTypes: z
+    // Same grammar as `PLUGIN_ROOM_TYPE_PATTERN`, inlined for the same reason as `roomKinds`.
+    .array(z.object({ type: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/) }))
+    .refine((items) => new Set(items.map((item) => item.type)).size === items.length, {
+      message: "Duplicate plugin room type",
+    }),
 });
 
 interface HandlerRef {
@@ -83,11 +90,15 @@ type CommandRegistration = Pick<PluginCommand, "name" | "description"> & Handler
 export interface PluginRegistrations {
   routes: RouteRegistration[];
   commands: CommandRegistration[];
+  roomTypes: PluginRoomTypeDefinition[];
 }
 
 type RegistrationsWire = z.infer<typeof pluginRegistrationsSchema>;
 type _RoutesMatchSdk = Assert<Equal<RegistrationsWire["routes"][number], RouteRegistration>>;
 type _CommandsMatchSdk = Assert<Equal<RegistrationsWire["commands"][number], CommandRegistration>>;
+type _RoomTypesMatchSdk = Assert<
+  Equal<RegistrationsWire["roomTypes"][number], PluginRoomTypeDefinition>
+>;
 
 export type PluginLogLevel = keyof PluginLogger;
 

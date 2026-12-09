@@ -8,11 +8,13 @@ import {
   MessagesSquareIcon,
   PencilIcon,
 } from "@lucide/vue";
-import { computed } from "vue";
+import { NIcon } from "naive-ui";
+import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
 import DirectoryAction from "@/components/layout/directory/DirectoryAction.vue";
 import DirectoryUnreadCount from "@/components/layout/directory/DirectoryUnreadCount.vue";
+import { usePluginRoomType } from "@/composables/usePluginRoomType";
 
 const props = defineProps<{
   room: WorkspaceRoom;
@@ -24,6 +26,19 @@ const props = defineProps<{
 const emit = defineEmits<{ open: []; rename: []; toggleArchive: [] }>();
 
 const { t } = useI18n();
+
+const pluginType = usePluginRoomType(() => props.room.plugin);
+
+const kind = computed<{ icon: Component; label: string }>(() => {
+  switch (props.room.kind) {
+    case "CHAT":
+      return { icon: HashIcon, label: t("rooms.chat") };
+    case "ANNOUNCEMENT":
+      return { icon: MessagesSquareIcon, label: t("rooms.thread") };
+    case "PLUGIN":
+      return pluginType.value;
+  }
+});
 
 const archived = computed(() => props.room.archivedAt !== null);
 const draggable = computed(() => props.editing && !archived.value);
@@ -49,12 +64,11 @@ const draggable = computed(() => props.editing && !archived.value);
       @click="emit('open')"
     >
       <span v-if="!draggable" class="directory-glyph">
-        <HashIcon v-if="room.kind === 'CHAT'" :size="15" aria-hidden="true" />
-        <MessagesSquareIcon v-else :size="15" aria-hidden="true" />
+        <NIcon :size="15" aria-hidden="true">
+          <component :is="kind.icon" />
+        </NIcon>
       </span>
-      <span class="directory-sr-only">
-        {{ room.kind === "CHAT" ? t("rooms.chat") : t("rooms.thread") }}
-      </span>
+      <span class="directory-sr-only">{{ kind.label }}</span>
       <span class="directory-label" :title="room.name">{{ room.name }}</span>
       <ArchiveIcon v-if="archived" class="directory-state-glyph" :size="13" aria-hidden="true" />
       <DirectoryUnreadCount :count="room.unreadCount" />

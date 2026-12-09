@@ -40,6 +40,7 @@ describe("ThreadComposer", () => {
           } as never,
         ],
         renderers: [],
+        roomRenderers: [],
         catalogs: null,
       },
       {

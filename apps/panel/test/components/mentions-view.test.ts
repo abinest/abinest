@@ -35,6 +35,7 @@ const directory: Directory = {
               name: "sketches",
               slug: "sketches",
               kind: "CHAT",
+              plugin: null,
               position: 0,
               archivedAt: null,
               unreadCount: 0,

@@ -84,6 +84,12 @@ describe("PluginRouteRegistry", () => {
       });
     });
 
+    it("accepts plugin rooms in roomKinds", () => {
+      const registry = new PluginRouteRegistry();
+      registry.register("poll", { ...route, scope: "room", roomKinds: ["PLUGIN"] });
+      expect(registry.lookup("poll", "POST", "/votes")).toMatchObject({ roomKinds: ["PLUGIN"] });
+    });
+
     it("leaves an unscoped route without scope", () => {
       const registry = new PluginRouteRegistry();
       registry.register("poll", route);

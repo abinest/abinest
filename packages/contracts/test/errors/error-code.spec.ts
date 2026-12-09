@@ -31,6 +31,11 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_UPDATE_FAILED), 500);
   });
 
+  it("maps an unavailable plugin room type to 409", () => {
+    assert.equal(ErrorCode.PLUGIN_ROOM_TYPE_UNAVAILABLE, "PLUGIN_ROOM_TYPE_UNAVAILABLE");
+    assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_ROOM_TYPE_UNAVAILABLE), 409);
+  });
+
   it("maps a plugin rejection to 400 by default", () => {
     assert.equal(defaultStatusForCode(ErrorCode.PLUGIN_REJECTED), 400);
   });

@@ -37,20 +37,71 @@ describe("pluginRegistrationsSchema", () => {
         { method: "GET", path: "/health", auth: undefined, handlerId: 1 },
       ],
       commands: [{ name: "hello", handlerId: 2 }],
+      roomTypes: [],
     });
     expect(parsed.routes).toHaveLength(2);
     expect(parsed.commands[0]?.name).toBe("hello");
   });
 
   it.each([
-    ["unknown method", { routes: [{ method: "TRACE", path: "/x", handlerId: 0 }], commands: [] }],
+    [
+      "unknown method",
+      { routes: [{ method: "TRACE", path: "/x", handlerId: 0 }], commands: [], roomTypes: [] },
+    ],
     [
       "unknown auth",
-      { routes: [{ method: "GET", path: "/x", auth: "any", handlerId: 0 }], commands: [] },
+      {
+        routes: [{ method: "GET", path: "/x", auth: "any", handlerId: 0 }],
+        commands: [],
+        roomTypes: [],
+      },
     ],
-    ["negative handler id", { routes: [], commands: [{ name: "a", handlerId: -1 }] }],
-    ["missing commands", { routes: [] }],
+    [
+      "negative handler id",
+      { routes: [], commands: [{ name: "a", handlerId: -1 }], roomTypes: [] },
+    ],
+    ["missing commands", { routes: [], roomTypes: [] }],
+    ["missing room types", { routes: [], commands: [] }],
   ])("rejects %s", (_name, value) => {
     expect(pluginRegistrationsSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("pluginRegistrationsSchema room types", () => {
+  const withTypes = (...types: string[]) => ({
+    routes: [],
+    commands: [],
+    roomTypes: types.map((type) => ({ type })),
+  });
+
+  it("accepts valid distinct types", () => {
+    const value = withTypes("board", "kanban-2", "a".repeat(32));
+    expect(pluginRegistrationsSchema.parse(value)).toEqual(value);
+  });
+
+  it.each(["Board", "board_1", "1board", "", "a".repeat(33)])("rejects the type %j", (type) => {
+    expect(pluginRegistrationsSchema.safeParse(withTypes(type)).success).toBe(false);
+  });
+
+  it("rejects the same type twice", () => {
+    expect(pluginRegistrationsSchema.safeParse(withTypes("board", "board")).success).toBe(false);
+  });
+});
+
+describe("pluginRegistrationsSchema room kinds", () => {
+  it("accepts a route scoped to plugin rooms", () => {
+    const route = {
+      method: "GET",
+      path: "/board",
+      scope: "room",
+      roomKinds: ["PLUGIN"],
+      handlerId: 0,
+    };
+    const parsed = pluginRegistrationsSchema.parse({
+      routes: [route],
+      commands: [],
+      roomTypes: [],
+    });
+    expect(parsed.routes[0]?.roomKinds).toEqual(["PLUGIN"]);
   });
 });

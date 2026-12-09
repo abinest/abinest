@@ -3,10 +3,12 @@ import { describe, it } from "node:test";
 
 import {
   createGroupRoomSchema,
+  createWorkspaceRoomSchema,
   directoryQuerySchema,
   directorySchema,
   renameGroupRoomSchema,
   roomParticipantSchema,
+  workspaceRoomSchema,
 } from "../../src/rooms/room.schema";
 
 const person = { id: "u2", email: "bora@example.com", name: "Bora", avatarUpdatedAt: null };
@@ -159,5 +161,82 @@ describe("roomParticipantSchema", () => {
       role: "OWNER",
     });
     assert.equal("role" in parsed, false);
+  });
+});
+
+const workspaceRoom = {
+  id: "r5",
+  name: "Roadmap",
+  slug: "roadmap",
+  position: 0,
+  archivedAt: null,
+  unreadCount: 0,
+  lastReadSequence: 0,
+  mutedAt: null,
+  createdAt: "2026-12-07T10:00:00.000Z",
+  updatedAt: "2026-12-07T10:00:00.000Z",
+};
+
+describe("workspaceRoomSchema plugin", () => {
+  it("parses a PLUGIN item with its plugin identity", () => {
+    const plugin = { id: "board-plugin", type: "board" };
+    const parsed = workspaceRoomSchema.parse({ ...workspaceRoom, kind: "PLUGIN", plugin });
+    assert.deepEqual(parsed.plugin, plugin);
+  });
+
+  it("parses a CHAT item with a null plugin", () => {
+    const parsed = workspaceRoomSchema.parse({ ...workspaceRoom, kind: "CHAT", plugin: null });
+    assert.equal(parsed.plugin, null);
+  });
+
+  it("requires the plugin key", () => {
+    assert.equal(workspaceRoomSchema.safeParse({ ...workspaceRoom, kind: "CHAT" }).success, false);
+  });
+});
+
+describe("createWorkspaceRoomSchema", () => {
+  const board = {
+    name: "Roadmap",
+    kind: "PLUGIN",
+    pluginId: "board-plugin",
+    pluginRoomType: "board",
+  };
+
+  it("accepts chat, announcement and plugin bodies", () => {
+    for (const kind of ["CHAT", "ANNOUNCEMENT"]) {
+      assert.equal(createWorkspaceRoomSchema.safeParse({ name: "Dev", kind }).success, true);
+    }
+    assert.deepEqual(createWorkspaceRoomSchema.parse(board), board);
+  });
+
+  it("rejects plugin fields on a chat room", () => {
+    const result = createWorkspaceRoomSchema.safeParse({
+      name: "Dev",
+      kind: "CHAT",
+      pluginId: "board-plugin",
+    });
+    assert.equal(result.success, false);
+  });
+
+  it("rejects a plugin room without both plugin fields", () => {
+    const { pluginRoomType: _type, ...withoutType } = board;
+    const { pluginId: _id, ...withoutId } = board;
+    assert.equal(createWorkspaceRoomSchema.safeParse(withoutType).success, false);
+    assert.equal(createWorkspaceRoomSchema.safeParse(withoutId).success, false);
+  });
+
+  it("rejects a room type outside the grammar", () => {
+    for (const pluginRoomType of ["Board", "board_1", "1board", "a".repeat(33)]) {
+      assert.equal(
+        createWorkspaceRoomSchema.safeParse({ ...board, pluginRoomType }).success,
+        false,
+      );
+    }
+  });
+
+  it("rejects direct room kinds", () => {
+    for (const kind of ["PRIVATE", "GROUP"]) {
+      assert.equal(createWorkspaceRoomSchema.safeParse({ name: "Secret", kind }).success, false);
+    }
   });
 });

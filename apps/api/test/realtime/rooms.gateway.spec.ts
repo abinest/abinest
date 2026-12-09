@@ -56,6 +56,57 @@ describe("RoomsGateway room.subscribe", () => {
   });
 });
 
+describe("RoomsGateway plugin rooms", () => {
+  const prisma = {
+    room: { findUnique: jest.fn() },
+    membership: { findUnique: jest.fn() },
+    roomParticipant: { findUnique: jest.fn() },
+    pluginInstall: { findUnique: jest.fn() },
+  };
+  const gateway = new RoomsGateway(
+    {} as never,
+    prisma as never,
+    new RealtimePublisher(),
+    {} as never,
+    {} as never,
+  );
+  const client = { data: { userId: "u1" }, join: jest.fn(), leave: jest.fn() };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    const actual = jest.requireActual<{ loadVisibleRoom: typeof loadVisibleRoom }>(
+      "../../src/rooms/room-access",
+    );
+    visibility.mockImplementation(actual.loadVisibleRoom);
+    prisma.room.findUnique.mockResolvedValue({
+      id: "r1",
+      kind: "PLUGIN",
+      pluginId: "board-plugin",
+      workspace: { projectId: "p1" },
+    });
+    prisma.membership.findUnique.mockResolvedValue({ role: "MEMBER" });
+  });
+
+  it("joins a room of an enabled plugin", async () => {
+    prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: true });
+
+    await expect(gateway.subscribe(client as never, { roomId: "r1" })).resolves.toEqual({
+      roomId: "r1",
+      ok: true,
+    });
+  });
+
+  it("rejects a room of a disabled plugin without joining", async () => {
+    prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: false });
+
+    await expect(gateway.subscribe(client as never, { roomId: "r1" })).resolves.toEqual({
+      roomId: "r1",
+      code: "ROOM_NOT_FOUND",
+    });
+    expect(client.join).not.toHaveBeenCalled();
+  });
+});
+
 describe("RoomsGateway expired password", () => {
   const session = (passwordExpired: boolean) => ({
     sessionId: "s1",

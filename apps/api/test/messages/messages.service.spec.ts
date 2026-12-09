@@ -1081,6 +1081,33 @@ describe("MessagesService", () => {
     });
   });
 
+  it("keeps a plugin room free of messages", async () => {
+    prisma.room.findUnique.mockResolvedValue(
+      chatRoom({
+        id: "room-board",
+        kind: "PLUGIN",
+        pluginId: "board-plugin",
+        pluginRoomType: "board",
+      }),
+    );
+    prisma.membership.findUnique.mockResolvedValue({ role: "MEMBER" });
+    prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: true });
+    prisma.message.findUnique.mockResolvedValue(messageRow({ roomId: "room-board" }));
+    const rejected = { code: ErrorCode.ROOM_KIND_INVALID };
+
+    await expect(service.list("user-a", "room-board", listQuery())).rejects.toMatchObject(rejected);
+    await expect(
+      service.create(asUser("user-a"), "room-board", { body: "merhaba" }),
+    ).rejects.toMatchObject(rejected);
+    await expect(service.listReplies("user-a", "msg-1", listQuery())).rejects.toMatchObject(
+      rejected,
+    );
+
+    expect(prisma.message.findMany).not.toHaveBeenCalled();
+    expect(prisma.message.create).not.toHaveBeenCalled();
+    expect(guard.assertCanCreate).not.toHaveBeenCalled();
+  });
+
   it("reads a chat message by id", async () => {
     stubWorkspaceRoom();
     prisma.message.findUnique.mockResolvedValue(messageRow());

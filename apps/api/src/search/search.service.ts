@@ -15,7 +15,7 @@ import { type RoomKind } from "../generated/prisma/client";
 import { mentionLabel } from "../messages/messages.mapper";
 import { embedKindMap, PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { activeParticipantsInclude, groupDisplayName } from "../rooms/rooms.mapper";
+import { activeParticipantsInclude, groupDisplayName, toRoomPlugin } from "../rooms/rooms.mapper";
 
 import {
   decodeSearchCursor,
@@ -42,6 +42,8 @@ interface RoomRow {
   name: string;
   kind: RoomKind;
   archivedAt: Date | null;
+  pluginId: string | null;
+  pluginRoomType: string | null;
   score: number;
 }
 
@@ -244,24 +246,35 @@ export class SearchService {
             COALESCE(me."nameAtLeave", r.name) AS name,
             r.kind,
             r."archivedAt",
+            r."pluginId",
+            r."pluginRoomType",
             similarity(COALESCE(me."nameAtLeave", r.name), ${q}) AS score
           FROM "rooms" r
           LEFT JOIN "room_participants" me ON me."roomId" = r.id AND me."userId" = ${callerId}
           WHERE r.kind IN (
               'ANNOUNCEMENT'::"RoomKind",
               'CHAT'::"RoomKind",
-              'GROUP'::"RoomKind"
+              'GROUP'::"RoomKind",
+              'PLUGIN'::"RoomKind"
             )
             AND similarity(COALESCE(me."nameAtLeave", r.name), ${q}) > ${MIN_SIMILARITY}
             AND (
               (
-                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind", 'PLUGIN'::"RoomKind")
                 AND EXISTS (
                   SELECT 1
                   FROM "workspaces" w
                   INNER JOIN "memberships" mem
                     ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
                   WHERE w.id = r."workspaceId"
+                )
+                AND (
+                  r.kind <> 'PLUGIN'::"RoomKind"
+                  OR EXISTS (
+                    SELECT 1
+                    FROM "plugin_installs" pi
+                    WHERE pi."pluginId" = r."pluginId" AND pi.enabled
+                  )
                 )
               )
               OR (
@@ -289,24 +302,35 @@ export class SearchService {
             COALESCE(me."nameAtLeave", r.name) AS name,
             r.kind,
             r."archivedAt",
+            r."pluginId",
+            r."pluginRoomType",
             similarity(COALESCE(me."nameAtLeave", r.name), ${q}) AS score
           FROM "rooms" r
           LEFT JOIN "room_participants" me ON me."roomId" = r.id AND me."userId" = ${callerId}
           WHERE r.kind IN (
               'ANNOUNCEMENT'::"RoomKind",
               'CHAT'::"RoomKind",
-              'GROUP'::"RoomKind"
+              'GROUP'::"RoomKind",
+              'PLUGIN'::"RoomKind"
             )
             AND similarity(COALESCE(me."nameAtLeave", r.name), ${q}) > ${MIN_SIMILARITY}
             AND (
               (
-                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind")
+                r.kind IN ('ANNOUNCEMENT'::"RoomKind", 'CHAT'::"RoomKind", 'PLUGIN'::"RoomKind")
                 AND EXISTS (
                   SELECT 1
                   FROM "workspaces" w
                   INNER JOIN "memberships" mem
                     ON mem."projectId" = w."projectId" AND mem."userId" = ${callerId}
                   WHERE w.id = r."workspaceId"
+                )
+                AND (
+                  r.kind <> 'PLUGIN'::"RoomKind"
+                  OR EXISTS (
+                    SELECT 1
+                    FROM "plugin_installs" pi
+                    WHERE pi."pluginId" = r."pluginId" AND pi.enabled
+                  )
                 )
               )
               OR (
@@ -340,6 +364,7 @@ export class SearchService {
       name: row.name,
       kind: row.kind,
       archivedAt: row.archivedAt?.toISOString() ?? null,
+      plugin: toRoomPlugin(row),
     }));
 
     return { items, nextCursor };

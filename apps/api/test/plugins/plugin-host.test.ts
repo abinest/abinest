@@ -12,6 +12,7 @@ import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
+import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { type PluginHostVersions } from "../../src/plugins/plugins.types";
 
@@ -46,6 +47,7 @@ interface HostOptions {
 function createHost(options: HostOptions = {}) {
   const routes = new PluginRouteRegistry();
   const commands = new PluginCommandRegistry();
+  const roomTypes = new PluginRoomTypeRegistry();
   const messages = new PluginMessageGateway();
   if (options.send) {
     messages.configure(options.send);
@@ -69,13 +71,14 @@ function createHost(options: HostOptions = {}) {
   const host = new PluginHost(
     routes,
     commands,
+    roomTypes,
     messages,
     embeds,
     config,
     ddl,
     options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
   );
-  return { host, routes, commands, sql };
+  return { host, routes, commands, roomTypes, sql };
 }
 
 function launchPlugin(
@@ -687,6 +690,84 @@ describe("PluginHost (worker threads)", () => {
         await launchPlugin(host, "hello", root);
         assert.equal(host.isRunning("hello"), true);
         assert.deepEqual(await call(routes, "/ping"), { ok: true });
+      },
+    );
+  });
+});
+
+describe("PluginHost room types", () => {
+  const BOARD_TYPE = `app.rooms.registerType({ type: "board" });`;
+
+  it("registers a room type and drops it on stop", async () => {
+    await withPlugin(plugin(BOARD_TYPE), {}, async ({ host, roomTypes, root }) => {
+      await launchPlugin(host, "hello", root);
+      assert.deepEqual(roomTypes.list(), [{ pluginId: "hello", type: "board" }]);
+      await host.stop("hello");
+      assert.deepEqual(roomTypes.list(), []);
+    });
+  });
+
+  for (const [name, startBody] of [
+    ["an invalid type", `app.rooms.registerType({ type: "Board" });`],
+    ["a duplicate type", `${BOARD_TYPE} ${BOARD_TYPE}`],
+  ]) {
+    it(`registers nothing when start declares ${name}`, async () => {
+      await withPlugin(
+        plugin(`${PING_ROUTE} ${startBody}`),
+        {},
+        async ({ host, routes, roomTypes, root }) => {
+          assert.equal(await launchPlugin(host, "hello", root), false);
+          assert.equal(host.isRunning("hello"), false);
+          assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
+          assert.deepEqual(roomTypes.list(), []);
+        },
+      );
+    });
+  }
+
+  it("lets two plugins register the same type", async () => {
+    const other = await writePlugin(plugin(BOARD_TYPE));
+    try {
+      await withPlugin(plugin(BOARD_TYPE), {}, async ({ host, roomTypes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await launchPlugin(host, "other", other.root);
+        assert.deepEqual(roomTypes.list(), [
+          { pluginId: "hello", type: "board" },
+          { pluginId: "other", type: "board" },
+        ]);
+      });
+    } finally {
+      await rm(other.parent, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a room type registered after start has returned", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/late", handle: () => {
+           app.rooms.registerType({ type: "board" });
+         } });`,
+      ),
+      {},
+      async ({ host, routes, roomTypes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/late"), /plugin is stopped/);
+        assert.deepEqual(roomTypes.list(), []);
+      },
+    );
+  });
+
+  it("drops the room types of a worker that dies", async () => {
+    await withPlugin(
+      plugin(
+        `${BOARD_TYPE} app.routes.register({ method: "GET", path: "/exit", handle: () => process.exit(1) });`,
+      ),
+      {},
+      async ({ host, routes, roomTypes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/exit"));
+        await waitFor(() => !host.isRunning("hello"));
+        assert.deepEqual(roomTypes.list(), []);
       },
     );
   });

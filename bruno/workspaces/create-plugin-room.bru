@@ -1,0 +1,41 @@
+meta {
+  name: Create plugin room
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectSlug}}/workspaces/{{workspaceSlug}}/rooms
+  body: json
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "name": "Roadmap",
+    "kind": "PLUGIN",
+    "pluginId": "board-plugin",
+    "pluginRoomType": "board"
+  }
+}
+
+script:post-res {
+  if (res.getStatus() === 201) {
+    const body = res.getBody();
+    bru.setVar("roomSlug", body.slug);
+    bru.setVar("roomId", body.id);
+  }
+}
+
+tests {
+  test("creates a plugin room", function () {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.kind).to.equal("PLUGIN");
+    expect(body.plugin).to.deep.equal({ id: "board-plugin", type: "board" });
+  });
+}

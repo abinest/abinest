@@ -67,6 +67,7 @@ async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Pro
     slots: registrations.slots,
     composer: registrations.composer,
     embeds: registrations.embeds,
+    rooms: registrations.rooms,
     i18n: registrations.i18n,
   };
 

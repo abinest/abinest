@@ -4,7 +4,7 @@ export const PANEL_SLOT_IDS = ["room.header.actions"] as const;
 
 export type PanelSlotId = (typeof PANEL_SLOT_IDS)[number];
 
-export type PanelRoomKind = "ANNOUNCEMENT" | "CHAT" | "PRIVATE" | "GROUP";
+export type PanelRoomKind = "ANNOUNCEMENT" | "CHAT" | "PRIVATE" | "GROUP" | "PLUGIN";
 
 export interface PanelSlotProps {
   "room.header.actions": {
@@ -90,6 +90,26 @@ export interface PanelEmbedRenderer<C extends Component = Component> {
   component: PanelEmbedRendererComponent<C>;
 }
 
+/** Props the host passes to a room renderer. */
+export interface PanelRoomRendererProps {
+  roomId: string;
+  roomType: string;
+  archived: boolean;
+}
+
+export type PanelRoomRendererComponent<C extends Component = Component> =
+  PanelRoomRendererProps extends ComponentPropsOf<C> ? C : never;
+
+export interface PanelRoomRenderer<C extends Component = Component> {
+  /** The room type this renderer draws, as passed to `rooms.registerType`. */
+  type: string;
+  /** Key in the plugin's catalog, used to name the room type. */
+  label: string;
+  icon: Component;
+  /** The whole body of the room, below the host's header. */
+  component: PanelRoomRendererComponent<C>;
+}
+
 /** Nested translations; leaves are strings. Interpolation uses `{name}`. */
 export interface PluginCatalog {
   readonly [key: string]: string | PluginCatalog;
@@ -115,6 +135,11 @@ export interface PanelPluginEmbeds {
   registerRenderer<C extends Component>(renderer: PanelEmbedRenderer<C>): void;
 }
 
+export interface PanelPluginRooms {
+  /** Available only while `setup` runs. One renderer per room type. */
+  registerRenderer<C extends Component>(renderer: PanelRoomRenderer<C>): void;
+}
+
 export interface PanelPluginI18n {
   /** Available only while `setup` runs; call once. */
   register(catalogs: PluginCatalogs): void;
@@ -135,13 +160,14 @@ export interface PanelPluginCtx {
   readonly slots: PanelPluginSlots;
   readonly composer: PanelPluginComposer;
   readonly embeds: PanelPluginEmbeds;
+  readonly rooms: PanelPluginRooms;
   readonly i18n: PanelPluginI18n;
 }
 
 /** What slot components can read through `usePluginContext()`. */
 export type PanelPluginRuntimeCtx = Omit<
   PanelPluginCtx,
-  "slots" | "composer" | "embeds" | "i18n"
+  "slots" | "composer" | "embeds" | "rooms" | "i18n"
 > & {
   /** Translates a key in this plugin's catalog (`en` fallback, then the key itself). */
   readonly t: PluginTranslate;

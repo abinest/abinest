@@ -41,7 +41,7 @@ describe("PluginEmbedsService.create", () => {
     await expect(service.create("poll-plugin", input)).resolves.toEqual({ id: "cm3x" });
   });
 
-  it.each(["PRIVATE", "ANNOUNCEMENT"])("rejects a %s room", async (kind) => {
+  it.each(["PRIVATE", "ANNOUNCEMENT", "PLUGIN"])("rejects a %s room", async (kind) => {
     prisma.room.findUnique.mockResolvedValue({ kind, archivedAt: null });
     const error = await service.create("poll-plugin", input).catch((e: unknown) => e);
     expect(codeOf(error)).toBe(ErrorCode.ROOM_KIND_INVALID);

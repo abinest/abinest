@@ -5,6 +5,7 @@ import {
   installPluginSchema,
   pluginListItemSchema,
   pluginListSchema,
+  pluginRoomTypeListSchema,
   uninstallPluginQuerySchema,
 } from "../../src/plugins/plugin.schema";
 
@@ -113,5 +114,22 @@ describe("uninstallPluginQuerySchema", () => {
     assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "maybe" }).success, false);
     assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "1" }).success, false);
     assert.equal(uninstallPluginQuerySchema.safeParse({ extra: "x" }).success, false);
+  });
+});
+
+describe("pluginRoomTypeListSchema", () => {
+  it("accepts a list of room types", () => {
+    const input = {
+      data: [
+        { pluginId: "board-plugin", type: "board" },
+        { pluginId: "kanban-plugin", type: "board" },
+      ],
+    };
+    assert.deepEqual(pluginRoomTypeListSchema.parse(input), input);
+  });
+
+  it("rejects a type outside the grammar", () => {
+    const input = { data: [{ pluginId: "board-plugin", type: "Board" }] };
+    assert.equal(pluginRoomTypeListSchema.safeParse(input).success, false);
   });
 });

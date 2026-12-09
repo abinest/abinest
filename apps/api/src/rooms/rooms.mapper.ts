@@ -8,7 +8,9 @@ import {
   type MessageAuthor,
   type Room,
   type RoomParticipant,
+  type RoomPlugin,
   type WorkspaceRoom,
+  type WorkspaceRoomKind,
 } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
@@ -87,6 +89,23 @@ export function storedRoomName(room: { id: string; name: string | null }): strin
   return room.name;
 }
 
+export function toRoomPlugin(room: {
+  id: string;
+  kind: Room["kind"];
+  pluginId: string | null;
+  pluginRoomType: string | null;
+}): RoomPlugin | null {
+  if (room.kind !== "PLUGIN") {
+    return null;
+  }
+  if (room.pluginId === null || room.pluginRoomType === null) {
+    throw new AppException(ErrorCode.INTERNAL_ERROR, {
+      detail: `Plugin room ${room.id} has no plugin identity.`,
+    });
+  }
+  return { id: room.pluginId, type: room.pluginRoomType };
+}
+
 export function toRoomParticipant(row: ParticipantRow): RoomParticipant {
   return {
     userId: row.userId,
@@ -101,7 +120,9 @@ export function toDirectoryWorkspaceRoom(
     id: string;
     name: string | null;
     slug: string;
-    kind: "ANNOUNCEMENT" | "CHAT";
+    kind: WorkspaceRoomKind;
+    pluginId: string | null;
+    pluginRoomType: string | null;
     position: number | null;
     archivedAt: Date | null;
     createdAt: Date;
@@ -114,6 +135,7 @@ export function toDirectoryWorkspaceRoom(
     name: storedRoomName(row),
     slug: row.slug,
     kind: row.kind,
+    plugin: toRoomPlugin(row),
     position: row.position,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     unreadCount: cursor.unreadCount,
@@ -130,6 +152,8 @@ export function toRoom(
     name: string | null;
     slug: string;
     kind: Room["kind"];
+    pluginId: string | null;
+    pluginRoomType: string | null;
     workspaceId: string | null;
     archivedAt: Date | null;
     lastMessageSequence: number;
@@ -158,6 +182,7 @@ export function toRoom(
     customName: isGroup ? room.name : null,
     slug: room.slug,
     kind: room.kind,
+    plugin: toRoomPlugin(room),
     workspaceId: room.workspaceId,
     projectSlug: room.workspace?.project.slug ?? null,
     archivedAt: isDirect ? null : (room.archivedAt?.toISOString() ?? null),
@@ -169,7 +194,7 @@ export function toRoom(
     mutedAt: cursor.mutedAt?.toISOString() ?? null,
     leftAt: null,
     otherUser: room.kind === "PRIVATE" && other ? toMessageAuthor(other.user) : null,
-    participants: room.participants.map(toRoomParticipant),
+    participants: room.kind === "PLUGIN" ? [] : room.participants.map(toRoomParticipant),
     createdAt: room.createdAt.toISOString(),
     updatedAt: room.updatedAt.toISOString(),
   };
@@ -272,6 +297,7 @@ export function toDepartedRoom(
     customName,
     slug,
     kind,
+    plugin: null,
     workspaceId: null,
     projectSlug: null,
     archivedAt: null,

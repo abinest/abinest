@@ -44,6 +44,7 @@ function registerRenderers(renderers: { kind: string; component: unknown }[]) {
     slots: [],
     actions: [],
     renderers: renderers as never,
+    roomRenderers: [],
     catalogs: null,
   };
   panelSlots.commit("poll-plugin", bundle, {
@@ -118,7 +119,7 @@ describe("MessageBody plugin cards", () => {
     const other = { kind: "poll", component: Card };
     panelSlots.commit(
       "vote-plugin",
-      { slots: [], actions: [], renderers: [other as never], catalogs: null },
+      { slots: [], actions: [], renderers: [other as never], roomRenderers: [], catalogs: null },
       {
         pluginId: "vote-plugin",
         version: "1.0.0",
@@ -135,7 +136,7 @@ describe("MessageBody plugin cards", () => {
     wrapper.unmount();
     panelSlots.commit(
       "vote-plugin",
-      { slots: [], actions: [], renderers: [], catalogs: null },
+      { slots: [], actions: [], renderers: [], roomRenderers: [], catalogs: null },
       {} as never,
     );
   });

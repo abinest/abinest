@@ -79,6 +79,7 @@ function groupRoom(overrides: Partial<Room> = {}): Room {
     customName: null,
     slug: "group",
     kind: "GROUP",
+    plugin: null,
     workspaceId: null,
     projectSlug: null,
     archivedAt: null,

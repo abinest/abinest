@@ -72,6 +72,7 @@ export class MessagesService {
 
   async list(userId: string, roomId: string, query: MessageListQuery): Promise<MessageListPage> {
     const room = await loadReadableRoom(this.prisma, userId, roomId);
+    this.assertRoomSupportsMessages(room);
     const departure = departureOf(room.participant);
     const where: Prisma.MessageWhereInput = {
       roomId: room.id,
@@ -100,6 +101,7 @@ export class MessagesService {
     input: CreateMessageInput,
   ): Promise<Message> {
     const room = await loadWritableRoom(this.prisma, author.userId, roomId);
+    this.assertRoomSupportsMessages(room);
     if ((room.kind === "ANNOUNCEMENT" || room.kind === "CHAT") && room.archivedAt !== null) {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, {
         detail: "Archived rooms do not accept new messages.",
@@ -309,6 +311,14 @@ export class MessagesService {
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
     };
+  }
+
+  private assertRoomSupportsMessages(room: Pick<VisibleRoom, "kind">): void {
+    if (room.kind === "PLUGIN") {
+      throw new AppException(ErrorCode.ROOM_KIND_INVALID, {
+        detail: "Messages are not available in plugin rooms.",
+      });
+    }
   }
 
   private async createChat(

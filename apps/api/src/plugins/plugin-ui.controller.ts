@@ -5,6 +5,7 @@ import {
   ErrorCode,
   PLUGIN_UI_ENTRY,
   PLUGIN_UI_STYLE,
+  type PluginRoomTypeList,
   type PluginUiEntry,
   type PluginUiList,
 } from "@abinest/contracts";
@@ -14,15 +15,25 @@ import { type Response } from "express";
 import { AppException } from "../common/errors/app.exception";
 
 import { PluginHost } from "./plugin-host";
+import { PluginRoomTypeRegistry } from "./plugin-room-type-registry";
 import { type DiscoveredPlugin } from "./plugins.types";
 
 /**
- * Panel entries for any signed-in user. There is no class-level role: `PluginsController` is
- * admin-only. Asset routes read two fixed files, so no path parameter can reach anything else.
+ * Panel entries and room types for any signed-in user. There is no class-level role:
+ * `PluginsController` is admin-only. Asset routes read two fixed files, so no path parameter can
+ * reach anything else.
  */
 @Controller("plugins")
 export class PluginUiController {
-  constructor(private readonly host: PluginHost) {}
+  constructor(
+    private readonly host: PluginHost,
+    private readonly roomTypes: PluginRoomTypeRegistry,
+  ) {}
+
+  @Get("room-types")
+  listRoomTypes(): PluginRoomTypeList {
+    return { data: this.roomTypes.list() };
+  }
 
   @Get("ui")
   async list(): Promise<PluginUiList> {
