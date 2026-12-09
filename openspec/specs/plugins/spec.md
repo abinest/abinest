@@ -540,7 +540,7 @@ The context passed to `start` in a worker MUST expose `pluginId`, `version`, `ro
 - **THEN** the awaited call rejects and no event is delivered
 
 ### Requirement: Registrations are committed atomically after start
-Routes and commands registered during `start` MUST be collected in the worker and sent to the host only after `start` returns. The host MUST validate every collected registration with the existing path, auth, duplicate, and command-name rules and MUST commit them all or none. If any is invalid or conflicts, `start` MUST fail, no route or command of that plugin MUST be registered, and the worker MUST be terminated. A registration made outside `start` MUST fail.
+Routes, commands, and room types registered during `start` MUST be collected in the worker and sent to the host only after `start` returns. The host MUST validate every collected registration with the existing path, auth, duplicate, command-name, and room-type rules and MUST commit them all or none. If any is invalid or conflicts, `start` MUST fail, no route, command, or room type of that plugin MUST be registered, and the worker MUST be terminated. A registration made outside `start` MUST fail.
 
 #### Scenario: One bad route rejects all
 - **WHEN** a plugin registers `GET /ok` and then `POST /x` with `auth` `public` during `start`
@@ -549,6 +549,10 @@ Routes and commands registered during `start` MUST be collected in the worker an
 #### Scenario: Valid set is committed together
 - **WHEN** hello `start` registers `GET /ping`, `GET /calls`, and command `hello` and returns
 - **THEN** all three are served only after the plugin is running
+
+#### Scenario: Bad room type rejects routes too
+- **WHEN** a plugin registers `GET /ok` and room type `Board` during `start`
+- **THEN** the plugin is not running, `/ok` is not served, and it has no room type
 
 #### Scenario: Late registration fails
 - **WHEN** a handler calls `app.routes.register` after `start` has returned
@@ -1021,11 +1025,23 @@ A scoped route MUST read its target id (`roomId` for `room`, `embedId` for `embe
 - **THEN** the system responds with `401` and `handle` does not run
 
 ### Requirement: Room scope authorizes the target room
-For a `room` route, a caller who cannot see the room under the room-read visibility rules MUST receive `404` and `ROOM_NOT_FOUND`. A former group participant MUST count as unable to see the room, even though they may read its retained history. A room kind outside `roomKinds` MUST be rejected with `409` and `ROOM_KIND_INVALID`. For any method other than `GET`, an archived room MUST be rejected with `409` and `ROOM_ARCHIVED`. Otherwise `handle` MUST receive `req.room` with the room `id`, `kind` and `archived`.
+For a `room` route, a caller who cannot see the room under the room-read visibility rules MUST receive `404` and `ROOM_NOT_FOUND`. A former group participant MUST count as unable to see the room, even though they may read its retained history. A `PLUGIN` room hidden under the `plugin-rooms` visibility rule MUST count as unable to see the room. A room kind outside `roomKinds` MUST be rejected with `409` and `ROOM_KIND_INVALID`; `roomKinds` MAY include `PLUGIN`. The host MUST NOT limit a route to `PLUGIN` rooms of the calling plugin. For any method other than `GET`, an archived room MUST be rejected with `409` and `ROOM_ARCHIVED`. Otherwise `handle` MUST receive `req.room` with the room `id`, `kind`, `archived`, and `plugin`, which is `{ id, type }` for a `PLUGIN` room and `null` for every other kind.
 
 #### Scenario: Visible chat room
 - **WHEN** a participant posts `{ "roomId": "r1" }` to a `room` route with `roomKinds` `["CHAT", "GROUP"]` and `r1` is a non-archived `CHAT` room
-- **THEN** `handle` runs with `req.room` `{ id: "r1", kind: "CHAT", archived: false }`
+- **THEN** `handle` runs with `req.room` `{ id: "r1", kind: "CHAT", archived: false, plugin: null }`
+
+#### Scenario: Own plugin room
+- **WHEN** a project member posts `{ "roomId": "r5" }` to a `board-plugin` route with `roomKinds` `["PLUGIN"]` and `r5` is a visible `board` room of `board-plugin`
+- **THEN** `handle` runs with `req.room` `{ id: "r5", kind: "PLUGIN", archived: false, plugin: { id: "board-plugin", type: "board" } }`
+
+#### Scenario: Another plugin's room is passed through
+- **WHEN** a project member calls a `hello` route with `roomKinds` `["PLUGIN"]` for visible room `r5` of `board-plugin`
+- **THEN** `handle` runs with `req.room.plugin` `{ id: "board-plugin", type: "board" }`
+
+#### Scenario: Hidden plugin room
+- **WHEN** a project member calls a `room` route for a room of a disabled plugin
+- **THEN** the system responds with `404` and `ROOM_NOT_FOUND` and `handle` does not run
 
 #### Scenario: Hidden room
 - **WHEN** a signed-in user who cannot see room `r2` posts `{ "roomId": "r2" }` to a `room` route
