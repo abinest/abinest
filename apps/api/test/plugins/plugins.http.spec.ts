@@ -16,6 +16,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { AppConfigService } from "../../src/config/app-config.service";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
+import { PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { PLUGIN_HOST_VERSIONS } from "../../src/plugins/host-versions";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
@@ -93,13 +94,14 @@ describe("plugins HTTP", () => {
     const commands = new PluginCommandRegistry();
     const messageGateway = new PluginMessageGateway();
     const embedGateway = new PluginEmbedGateway();
+    const roomEventGateway = new PluginRoomEventGateway();
     host = new PluginHost(
       routes,
       commands,
       new PluginRoomTypeRegistry(),
       messageGateway,
       embedGateway,
-      new PluginRoomEventGateway(),
+      roomEventGateway,
       { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,
       async () => undefined,
       { core: "0.1.0", sdk: "0.1.0" },
@@ -131,6 +133,8 @@ describe("plugins HTTP", () => {
         { provide: PluginMessageGateway, useValue: messageGateway },
         { provide: PluginEmbedGateway, useValue: embedGateway },
         { provide: PluginEmbedsService, useValue: { create: jest.fn(), publish: jest.fn() } },
+        { provide: PluginRoomEventsService, useValue: { publish: jest.fn() } },
+        { provide: PluginRoomEventGateway, useValue: roomEventGateway },
         { provide: PluginRegistryClient, useValue: registry },
         { provide: PluginInstaller, useValue: installer },
         { provide: PLUGIN_HOST_VERSIONS, useValue: { core: "0.1.0", sdk: "0.1.0" } },
