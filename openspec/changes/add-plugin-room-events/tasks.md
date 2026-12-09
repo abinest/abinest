@@ -42,7 +42,7 @@
 
 ## 9. Docs
 
-- [ ] 9.1 Update `abinest/docs`: add `plugins/server/realtime.md` (publish rules, own-room limit, name grammar, 4 KB data, no storage, privacy note) and `plugins/panel/realtime.md` (`on`, `onReconnect`, resync pattern, scope cleanup), and link both from the plugin docs sidebar and `plugins/overview.md`. Verify that the docs site builds
+- [x] 9.1 Update `abinest/docs`: add `plugins/server/realtime.md` (publish rules, own-room limit, name grammar, 4 KB data, no storage, privacy note) and `plugins/panel/realtime.md` (`on`, `onReconnect`, resync pattern, scope cleanup), and link both from the plugin docs sidebar and `plugins/overview.md`. Verify that the docs site builds
 
 ## 10. Pull request
 
