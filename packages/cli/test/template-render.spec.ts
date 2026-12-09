@@ -34,6 +34,7 @@ const TEMPLATE_JSON = {
       devDependencies: ["prisma"],
       scripts: { "db:generate": null, test: "node --test" },
     },
+    openspec: { paths: ["openspec"] },
   },
 };
 
@@ -73,6 +74,7 @@ async function fixture(): Promise<{ root: string; source: string; out: string }>
       devDependencies: { prisma: "^7" },
     }),
     "prisma/schema.prisma": 'schemas = ["p_plugin_template"]\n',
+    "openspec/config.yaml": "schema: spec-driven\n",
     "src/db.ts": "export const createPluginTemplatePrisma = 1;\n",
     "src/pluginTemplate-notes.txt": "pluginTemplate\n",
     "src/plugin.ts": [
@@ -201,7 +203,12 @@ describe("applyRegions", () => {
 describe("renderTemplate", () => {
   it("renders with storage on", async () => {
     const { root, source, out } = await fixture();
-    await renderTemplate(source, out, { id: "poll-plugin", persona: "Poll", storage: true });
+    await renderTemplate(source, out, {
+      id: "poll-plugin",
+      persona: "Poll",
+      storage: true,
+      openspec: false,
+    });
 
     assert.equal(await exists(join(out, "template.json")), false);
     assert.equal(await readFile(join(out, "README.md"), "utf8"), "# poll-plugin\n");
@@ -243,6 +250,7 @@ describe("renderTemplate", () => {
       id: "poll-plugin",
       persona: "Poll Plugin",
       storage: false,
+      openspec: false,
     });
 
     assert.equal(await exists(join(out, "prisma")), false);
@@ -266,9 +274,36 @@ describe("renderTemplate", () => {
     await rm(root, { recursive: true });
   });
 
+  it("keeps openspec/config.yaml only when OpenSpec is chosen", async () => {
+    const { root, source, out } = await fixture();
+    await renderTemplate(source, join(out, "on"), {
+      id: "poll-plugin",
+      persona: "Poll",
+      storage: true,
+      openspec: true,
+    });
+    await renderTemplate(source, join(out, "off"), {
+      id: "poll-plugin",
+      persona: "Poll",
+      storage: true,
+      openspec: false,
+    });
+    assert.equal(
+      await readFile(join(out, "on/openspec/config.yaml"), "utf8"),
+      "schema: spec-driven\n",
+    );
+    assert.equal(await exists(join(out, "off/openspec")), false);
+    await rm(root, { recursive: true });
+  });
+
   it("leaves binary files untouched", async () => {
     const { root, source, out } = await fixture();
-    await renderTemplate(source, out, { id: "poll-plugin", persona: "Poll", storage: true });
+    await renderTemplate(source, out, {
+      id: "poll-plugin",
+      persona: "Poll",
+      storage: true,
+      openspec: false,
+    });
     assert.deepEqual(
       await readFile(join(out, "logo.bin")),
       Buffer.from([0x70, 0x6c, 0x75, 0x67, 0x69, 0x6e, 0x2d, 0x00, 0xff]),
@@ -279,7 +314,12 @@ describe("renderTemplate", () => {
   it("renames files and folders whose names hold a token", async () => {
     const { root, source, out } = await fixture();
     await writeFiles(source, { "src/plugin-template/index.ts": "export {};\n" });
-    await renderTemplate(source, out, { id: "poll-plugin", persona: "Poll", storage: true });
+    await renderTemplate(source, out, {
+      id: "poll-plugin",
+      persona: "Poll",
+      storage: true,
+      openspec: false,
+    });
     assert.equal(await exists(join(out, "src/poll-plugin/index.ts")), true);
     assert.equal(await exists(join(out, "src/plugin-template")), false);
     await rm(root, { recursive: true });
@@ -289,7 +329,12 @@ describe("renderTemplate", () => {
     const { root, source, out } = await fixture();
     for (const storage of [true, false]) {
       const target = join(out, String(storage));
-      await renderTemplate(source, target, { id: "poll-plugin", persona: "Poll", storage });
+      await renderTemplate(source, target, {
+        id: "poll-plugin",
+        persona: "Poll",
+        storage,
+        openspec: false,
+      });
       for (const file of ["README.md", "plugin.json", "package.json", "src/plugin.ts"]) {
         const text = await readFile(join(target, file), "utf8");
         assert.doesNotMatch(
@@ -305,7 +350,12 @@ describe("renderTemplate", () => {
   it("rejects a persona that would break the generated code", async () => {
     const { root, source, out } = await fixture();
     await assert.rejects(
-      renderTemplate(source, out, { id: "poll-plugin", persona: "a`b", storage: true }),
+      renderTemplate(source, out, {
+        id: "poll-plugin",
+        persona: "a`b",
+        storage: true,
+        openspec: false,
+      }),
       /persona name must not contain/,
     );
     await rm(root, { recursive: true });
@@ -318,7 +368,12 @@ describe("renderTemplate", () => {
       JSON.stringify({ ...TEMPLATE_JSON, templateOnly: ["../outside"] }),
     );
     await assert.rejects(
-      renderTemplate(source, out, { id: "poll-plugin", persona: "Poll", storage: true }),
+      renderTemplate(source, out, {
+        id: "poll-plugin",
+        persona: "Poll",
+        storage: true,
+        openspec: false,
+      }),
       /escapes the template/,
     );
     await rm(root, { recursive: true });

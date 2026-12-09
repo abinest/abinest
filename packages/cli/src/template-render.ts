@@ -44,6 +44,7 @@ export interface RenderAnswers {
   id: string;
   persona: string;
   storage: boolean;
+  openspec: boolean;
 }
 
 export async function readTemplateManifest(sourceDir: string): Promise<TemplateManifest> {
@@ -295,8 +296,9 @@ export async function renderTemplate(
   const manifest = await readTemplateManifest(sourceDir);
   const names = deriveNames(answers.id, answers.persona);
   const replace = createTokenReplacer(manifest.tokens, names);
+  const choices: Record<string, boolean> = { storage: answers.storage, openspec: answers.openspec };
   const enabled = new Map(
-    Object.keys(manifest.features).map((name) => [name, name === "storage" && answers.storage]),
+    Object.keys(manifest.features).map((name) => [name, choices[name] ?? false]),
   );
 
   await mkdir(outDir, { recursive: true });

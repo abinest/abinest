@@ -175,7 +175,7 @@ export async function runCreate(args: string[], cwd: string, io: CreateIo): Prom
     const render = ui.spinner();
     render.start("Creating the plugin");
     try {
-      await renderTemplate(source, output, { id, persona, storage });
+      await renderTemplate(source, output, { id, persona, storage, openspec });
     } catch (error) {
       render.fail("Could not create the plugin");
       throw error;
