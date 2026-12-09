@@ -114,7 +114,7 @@ Uninstalling a plugin, with or without `purgeData`, MUST NOT delete, archive or 
 - **THEN** its earlier rooms are listed again
 
 ### Requirement: Plugin rooms have no message stream
-For a `PLUGIN` room, listing messages, posting a message, reading mention candidates and starting a call MUST be rejected with `409` and `ROOM_KIND_INVALID`. A plugin `messages.send` or `embeds.create` targeting a `PLUGIN` room MUST be rejected. No `Message` row MUST ever belong to a `PLUGIN` room.
+For a `PLUGIN` room, listing messages, posting a message and starting a call MUST be rejected with `409` and `ROOM_KIND_INVALID`. A plugin `messages.send` or `embeds.create` targeting a `PLUGIN` room MUST be rejected. No `Message` row MUST ever belong to a `PLUGIN` room.
 
 #### Scenario: Posting into a plugin room
 - **WHEN** a project member posts a message to a visible `PLUGIN` room

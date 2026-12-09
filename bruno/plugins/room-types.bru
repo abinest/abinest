@@ -1,0 +1,22 @@
+meta {
+  name: Room types
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/plugins/room-types
+  body: none
+  auth: none
+}
+
+tests {
+  test("lists the room types of running plugins", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.all.keys("data");
+    for (const item of body.data) {
+      expect(item).to.have.all.keys("pluginId", "type");
+    }
+  });
+}

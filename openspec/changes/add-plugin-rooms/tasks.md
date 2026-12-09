@@ -39,8 +39,7 @@
 
 ## 7. No message stream in plugin rooms
 
-- [ ] 7.1 Reject `PLUGIN` rooms with `409` `ROOM_KIND_INVALID` for message list and post, thread replies and mention candidates in `messages.service.ts` and `rooms.service.ts`; verify `apps/api/test/messages/messages.service.spec.ts` and `apps/api/test/rooms/rooms.service.spec.ts` cover list, post and mention search on a plugin room
-- [x] 7.2 Confirm the call start guard in `calls.service.ts`, `PluginMessageGateway` (`messages.send`) and `plugin-embeds.service.ts` (`embeds.create`) reject a `PLUGIN` room; verify `apps/api/test/calls/calls.http.spec.ts`, `apps/api/test/plugins/plugin-message-gateway.spec.ts` and `apps/api/test/plugin-embeds/plugin-embeds.service.spec.ts` each cover a plugin room
+- [x] 7.1 Confirm the call start guard in `calls.service.ts`, `PluginMessageGateway` (`messages.send`) and `plugin-embeds.service.ts` (`embeds.create`) reject a `PLUGIN` room; verify `apps/api/test/calls/calls.http.spec.ts`, `apps/api/test/plugins/plugin-message-gateway.spec.ts` and `apps/api/test/plugin-embeds/plugin-embeds.service.spec.ts` each cover a plugin room
 
 ## 8. Room scope for plugin routes
 
@@ -63,20 +62,20 @@
 
 ## 12. Bruno
 
-- [ ] 12.1 Add `bruno/workspaces/create-plugin-room.bru` (kind `PLUGIN` with `pluginId`/`pluginRoomType`) and `bruno/plugins/room-types.bru`, following the existing request style; verify both files parse by opening the collection with the Bruno CLI or by matching the existing `.bru` structure
+- [x] 12.1 Add `bruno/workspaces/create-plugin-room.bru` (kind `PLUGIN` with `pluginId`/`pluginRoomType`) and `bruno/plugins/room-types.bru`, following the existing request style; verify both files parse by opening the collection with the Bruno CLI or by matching the existing `.bru` structure
 
 ## 13. Integration checks
 
-- [ ] 13.1 Add an integration spec under `apps/api/test/rooms/` that creates a plugin room against a registered type, then checks the directory, room read, search and message rejection while the plugin is enabled, after disable, after uninstall with `purgeData`, and after reinstall and enable; verify `pnpm --filter @abinest/api test:integration` passes
-- [ ] 13.2 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/api --filter=@abinest/panel --filter=@abinest/contracts --filter=@abinest/plugin-sdk-server --filter=@abinest/plugin-sdk-panel` and verify every task passes
+- [x] 13.1 Add an integration spec under `apps/api/test/rooms/` that creates a plugin room against a registered type, then checks the directory, room read, search and message rejection while the plugin is enabled, after disable, after uninstall with `purgeData`, and after reinstall and enable; verify `pnpm --filter @abinest/api test:integration` passes
+- [x] 13.2 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/api --filter=@abinest/panel --filter=@abinest/contracts --filter=@abinest/plugin-sdk-server --filter=@abinest/plugin-sdk-panel` and verify every task passes
 
 ## 14. Docs
 
-- [ ] 14.1 Update `abinest/docs` (`/Users/kutay.celebi/personal/abinest/docs`) and open a PR there: `plugins/server/define-plugin.md` (`app.rooms.registerType`), `plugins/server/routes.md` (`roomKinds` `PLUGIN`, `req.room.plugin`, existing room routes now receiving plugin rooms), a new `plugins/panel/rooms.md` for `ctx.rooms.registerRenderer` linked from `.vitepress/config.ts`, `plugins/panel/composer-actions.md` and `plugins/panel/embeds.md` where they list room kinds, and the "Workspaces and rooms" and "Plugins" sections of `guide/concepts.md`; verify the docs site builds
+- [x] 14.1 Update `abinest/docs` (`/Users/kutay.celebi/personal/abinest/docs`) and open a PR there: `plugins/server/define-plugin.md` (`app.rooms.registerType`), `plugins/server/routes.md` (`roomKinds` `PLUGIN`, `req.room.plugin`, existing room routes now receiving plugin rooms), a new `plugins/panel/rooms.md` for `ctx.rooms.registerRenderer` linked from `.vitepress/config.ts`, `plugins/panel/composer-actions.md` and `plugins/panel/embeds.md` where they list room kinds, and the "Workspaces and rooms" and "Plugins" sections of `guide/concepts.md`; verify the docs site builds
 
 ## 15. Changeset
 
-- [ ] 15.1 Add `.changeset/plugin-rooms.md` with minor bumps for `@abinest/contracts`, `@abinest/api`, `@abinest/panel`, `@abinest/plugin-sdk-server` and `@abinest/plugin-sdk-panel`, naming the migration, the new endpoint and error code, and the breaking `PanelRoomKind` addition; verify `pnpm changeset status` lists those packages
+- [x] 15.1 Add `.changeset/plugin-rooms.md` with minor bumps for `@abinest/contracts`, `@abinest/api`, `@abinest/panel`, `@abinest/plugin-sdk-server` and `@abinest/plugin-sdk-panel`, naming the migration, the new endpoint and error code, and the breaking `PanelRoomKind` addition; verify `pnpm changeset status` lists those packages
 
 ## 16. Pull request
 

@@ -66,7 +66,7 @@ Search already uses raw SQL for trigram similarity. The `PLUGIN` branch extends 
 Hiding on worker crashes would make rooms flicker in and out of the directory. The `enabled` flag is the admin's intent. The registry ("running") gates only creation, because a type cannot be validated without a running plugin.
 
 ### `PLUGIN` joins the workspace room kind lists
-`WORKSPACE_ROOM_KINDS` becomes `["ANNOUNCEMENT", "CHAT", "PLUGIN"]`. The literal kind filters in `createWorkspaceParticipantsForMember`, the directory mapper, reorder and archive move to that constant. Message, mention and call guards already allow only explicit kinds (`CHAT`/`GROUP`, `ANNOUNCEMENT`, `PRIVATE`/`GROUP`). The message list path checks the kind and rejects `PLUGIN` with `ROOM_KIND_INVALID`.
+`WORKSPACE_ROOM_KINDS` becomes `["ANNOUNCEMENT", "CHAT", "PLUGIN"]`. The literal kind filters in `createWorkspaceParticipantsForMember`, the directory mapper, reorder and archive move to that constant. Message, mention and call guards already allow only explicit kinds (`CHAT`/`GROUP`, `ANNOUNCEMENT`, `PRIVATE`/`GROUP`). The message list and post paths check the kind and reject `PLUGIN` with `ROOM_KIND_INVALID`. The mention candidates endpoint is left as it is for plugin rooms: it only lists people and writes nothing.
 
 ### Participant rows are kept for plugin rooms
 The cursor rows are the per-user settings row, used for mute today and possibly a plugin badge later. Creating them keeps the create and join code free of special cases. `unreadCount` is reported as zero for `PLUGIN` rooms without running `countUnreadByRoom` for them.
