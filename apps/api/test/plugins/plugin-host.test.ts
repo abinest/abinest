@@ -12,6 +12,7 @@ import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
+import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { type PluginHostVersions } from "../../src/plugins/plugins.types";
@@ -42,6 +43,7 @@ interface HostOptions {
   config?: Partial<PluginWorkerConfig>;
   versions?: PluginHostVersions;
   embeds?: Parameters<PluginEmbedGateway["configure"]>[0];
+  roomEvents?: Parameters<PluginRoomEventGateway["configure"]>[0];
 }
 
 function createHost(options: HostOptions = {}) {
@@ -55,6 +57,10 @@ function createHost(options: HostOptions = {}) {
   const embeds = new PluginEmbedGateway();
   if (options.embeds) {
     embeds.configure(options.embeds);
+  }
+  const roomEvents = new PluginRoomEventGateway();
+  if (options.roomEvents) {
+    roomEvents.configure(options.roomEvents);
   }
   const config = {
     pluginWorker: { ...BASE_CONFIG, ...options.config },
@@ -74,6 +80,7 @@ function createHost(options: HostOptions = {}) {
     roomTypes,
     messages,
     embeds,
+    roomEvents,
     config,
     ddl,
     options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
@@ -494,6 +501,54 @@ describe("PluginHost (worker threads)", () => {
         await launchPlugin(host, "hello", root);
         await assert.rejects(() => call(routes, "/e"), /room archived/);
         assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("forwards pluginId and the same input on realtime.publish", async () => {
+    const calls: unknown[] = [];
+    await withPlugin(
+      plugin(
+        `await app.realtime.publish({ roomId: "r5", event: "card.moved", data: { cardId: "c1" } });`,
+      ),
+      {
+        roomEvents: (pluginId, input) => {
+          calls.push([pluginId, input]);
+          return Promise.resolve();
+        },
+      },
+      async ({ host, root }) => {
+        assert.equal(await launchPlugin(host, "hello", root), true);
+        assert.deepEqual(calls, [
+          ["hello", { roomId: "r5", event: "card.moved", data: { cardId: "c1" } }],
+        ]);
+      },
+    );
+  });
+
+  it("rejects realtime.publish in the worker when the host refuses", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/e", handle: () => app.realtime.publish({ roomId: "r1", event: "card.moved", data: {} }) });`,
+      ),
+      { roomEvents: () => Promise.reject(new Error("room not found")) },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/e"), /room not found/);
+        assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("rejects realtime.publish in the worker before the gateway is configured", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/e", handle: () => app.realtime.publish({ roomId: "r1", event: "card.moved", data: {} }) });`,
+      ),
+      {},
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/e"), /not configured/);
       },
     );
   });

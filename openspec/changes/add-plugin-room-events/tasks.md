@@ -11,9 +11,9 @@
 
 ## 3. Server SDK and worker bridge
 
-- [ ] 3.1 Add `realtime.publish(input: { roomId; event; data }): Promise<void>` to `PluginAppCtx` in `plugin-sdk-server`, with a doc comment stating that only the plugin's own `PLUGIN` rooms are accepted and that `data` reaches every viewer of the room and is not stored. Verify that the package typecheck and tests pass
-- [ ] 3.2 Add `HostFns.publishRoomEvent` to `plugin-worker.protocol.ts` and map `realtime.publish` to it in `plugin-worker.entry.ts`. Verify with `apps/api/test/plugins/worker/plugin-worker.protocol.spec.ts` or the plugin host test that a worker call reaches the host function with the same input
-- [ ] 3.3 Add `PluginRoomEventGateway` (port with `configure` and `publish(pluginId, input)`) to `PluginHostModule`, and bind it in `PluginHost.createHostFns` with the caller's `pluginId` through `plainRejection`. Verify with a test that an unconfigured gateway rejects and a configured one receives the bound `pluginId`
+- [x] 3.1 Add `realtime.publish(input: { roomId; event; data }): Promise<void>` to `PluginAppCtx` in `plugin-sdk-server`, with a doc comment stating that only the plugin's own `PLUGIN` rooms are accepted and that `data` reaches every viewer of the room and is not stored. Verify that the package typecheck and tests pass
+- [x] 3.2 Add `HostFns.publishRoomEvent` to `plugin-worker.protocol.ts` and map `realtime.publish` to it in `plugin-worker.entry.ts`. Verify with `apps/api/test/plugins/worker/plugin-worker.protocol.spec.ts` or the plugin host test that a worker call reaches the host function with the same input
+- [x] 3.3 Add `PluginRoomEventGateway` (port with `configure` and `publish(pluginId, input)`) to `PluginHostModule`, and bind it in `PluginHost.createHostFns` with the caller's `pluginId` through `plainRejection`. Verify with a test that an unconfigured gateway rejects and a configured one receives the bound `pluginId`
 
 ## 4. Host publish service
 

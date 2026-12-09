@@ -20,6 +20,7 @@ import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
+import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginUiController } from "../../src/plugins/plugin-ui.controller";
@@ -81,6 +82,7 @@ describe("plugin panel entries HTTP", () => {
       roomTypes,
       new PluginMessageGateway(),
       new PluginEmbedGateway(),
+      new PluginRoomEventGateway(),
       config,
       async () => undefined,
       { core: "0.1.0", sdk: "0.1.0" },

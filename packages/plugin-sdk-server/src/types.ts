@@ -111,6 +111,15 @@ export interface PluginAppCtx {
      */
     publish(kind: string, ref: string, data: Record<string, unknown>): Promise<void>;
   };
+  readonly realtime: {
+    /**
+     * Sends a live event to everyone viewing one of this plugin's own `PLUGIN` rooms; any other
+     * room rejects. `event` is dot-separated lowercase segments of at most 64 characters, such as
+     * `card.moved`. The host does not store or replay `data`, so it must hold nothing a viewer of
+     * the room may not see: a JSON object of at most 4096 UTF-8 bytes.
+     */
+    publish(input: { roomId: string; event: string; data: Record<string, unknown> }): Promise<void>;
+  };
 }
 
 export interface PluginDefinition {
