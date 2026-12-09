@@ -3,7 +3,12 @@ import { computed, type Ref } from "vue";
 
 import type { SetupRegistrations, SlotRegistry } from "./panel-plugin-registry";
 import type { PluginUiEntry } from "@abinest/contracts";
-import type { PanelPluginCtx, PluginApi, PluginTranslate } from "@abinest/plugin-sdk-panel";
+import type {
+  PanelPluginCtx,
+  PanelPluginRealtime,
+  PluginApi,
+  PluginTranslate,
+} from "@abinest/plugin-sdk-panel";
 
 export const SETUP_TIMEOUT_MS = 10_000;
 
@@ -21,6 +26,7 @@ export interface PanelPluginLoaderDeps {
   attachStyle(url: string): Promise<void>;
   importScript(url: string): Promise<unknown>;
   createApi(pluginId: string): PluginApi;
+  createRealtime(pluginId: string): PanelPluginRealtime;
   registry: SlotRegistry;
   i18n: PluginI18nSource;
   createRegistrations(pluginId: string): SetupRegistrations;
@@ -89,6 +95,7 @@ async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Pro
         api: ctx.api,
         t: createPluginTranslate(entry.pluginId, deps.i18n),
         locale: computed(() => deps.i18n.locale.value),
+        realtime: deps.createRealtime(entry.pluginId),
       });
     }
   }

@@ -6,7 +6,7 @@ See proposal.md (Why). The pieces this change builds on already exist:
 
 - **Realtime:** the `/rooms` Socket.IO namespace has `room:<roomId>` channels. A connection joins one only through `room.subscribe`, which runs `loadVisibleRoom`. That check already hides `PLUGIN` rooms of disabled or uninstalled plugins and rooms outside the caller's projects. `RealtimePublisher` emits on these channels after commits.
 - **Embed publish:** `embeds.publish` follows the path worker → birpc `HostFns.publishEmbed` → `PluginHost.createHostFns` → `PluginEmbedGateway` (a port configured by `PluginsService`) → `PluginEmbedsService.publish` → `RealtimePublisher.emitPluginEmbedUpdated`. Data is validated with `embedDataSchema` (a JSON object of at most 4096 bytes) and not stored. This change follows the same path.
-- **Panel socket:** `useRealtimeSocket` owns one socket. It parses every `event` with `realtimeEventSchema`, so an unknown `type` is dropped, and it exposes `onRealtimeEvent` and `onRealtimeConnect`. The connect listeners run while the first `subscribeRoom` call is still unacknowledged. `useRealtimeRooms.reconcileAfterConnect` therefore awaits `subscribeRoom(activeRoomId)` again before it invalidates queries. `subscribeRoom` resolves `true` only on a positive ack.
+- **Panel socket:** `useRealtimeSocket` owns one socket. It parses every `event` with `realtimeEventSchema`, so an unknown `type` is dropped, and it exposes `onRealtimeEvent` and `onRealtimeConnect`. On every connect the socket re-subscribes the open room without waiting for the ack and then calls the `onRealtimeConnect` listeners, so a listener that needs the subscription must await `subscribeRoom` itself. `useRealtimeRooms.reconcileAfterConnect` runs once, on mount; reconnects reach other composables (calls, notifications, presence) through `onRealtimeConnect`. `subscribeRoom` resolves `true` only on a positive ack.
 - **Panel plugins:** `panel-plugin-loader` builds each plugin's `PanelPluginRuntimeCtx` from injected deps (`createApi`, `i18n`, and so on). `PluginBoundary` provides it to slot, embed and room renderer components through `usePluginContext()`.
 
 ## Goals / Non-Goals
@@ -82,7 +82,7 @@ sequenceDiagram
     Reg->>P: fn(data) for matching pluginId, roomId, event
     Note over Sock,Rooms: socket connect (first or reconnect)
     Sock-->>Rooms: onRealtimeConnect
-    Rooms->>Rooms: invalidate directory, await subscribeRoom(activeRoomId)
+    Rooms->>Rooms: await subscribeRoom(activeRoomId)
     alt ack true and route still on that room
         Rooms->>Reg: notifyReconnect(activeRoomId)
         Reg->>P: resync() for every plugin listener of that room
@@ -92,16 +92,16 @@ sequenceDiagram
     Note over P: component unmount disposes its scope and removes both listeners
 ```
 - A new panel module, `src/lib/plugin-realtime.ts`, holds listeners keyed by `pluginId`. It exposes `createRealtime(pluginId)`, which returns the SDK-facing `{ on, onReconnect }`, plus host-only `dispatch(event)` and `notifyReconnect(roomId)`. The loader receives `createRealtime` as a dep, the same way it receives `createApi`, so it stays free of socket singletons and stays testable.
-- `useRealtimeRooms` sends `plugin.event` to `dispatch`, next to the existing `plugin.embed.updated` branch. It calls `notifyReconnect` in `reconcileAfterConnect`, after `await subscribeRoom(roomId)` returns `true` and the route still shows that room. This is the only point where the subscription is known to be acknowledged.
+- `useRealtimeRooms` sends `plugin.event` to `dispatch`, next to the existing `plugin.embed.updated` branch. It registers its own `onRealtimeConnect` listener, removed on unmount, that awaits `subscribeRoom` for the open room and calls `notifyReconnect(roomId)` only when that returns `true` and the route still shows that room. That is the only point where the subscription is known to be acknowledged. `reconcileAfterConnect` is left as it is.
 - `on` and `onReconnect` call `getCurrentScope()`. When it is defined, they register `onScopeDispose(off)`. Called outside a scope, they rely on the returned `off`.
 - Each handler call is wrapped in try/catch, and a returned promise gets a `.catch`. Failures are logged with the plugin id prefix, as `PluginBoundary` does. One plugin's error cannot break host handling or other listeners.
 
 ### D5. The first connect also signals
-`reconcileAfterConnect` runs on every connect, including the first. A plugin room opened from a deep link can mount and fetch over HTTP before the socket's first subscription is acknowledged, so it has the same gap as a reconnect. Firing on every connect makes a single `onReconnect` handler correct in both cases. The cost is one extra fetch at startup. The SDK doc comment says the handler runs after every successful connect, so the name does not mislead.
+The connect listener runs on every connect, including the first. A plugin room opened from a deep link can mount and fetch over HTTP before the socket's first subscription is acknowledged, so it has the same gap as a reconnect. Firing on every connect makes a single `onReconnect` handler correct in both cases. The cost is one extra fetch at startup. The SDK doc comment says the handler runs after every successful connect, so the name does not mislead.
 
 ### D6. SDK surface
 - Server: `PluginAppCtx.realtime: { publish(input: { roomId: string; event: string; data: Record<string, unknown> }): Promise<void> }`.
-- Panel: `PanelPluginRuntimeCtx.realtime: { on(roomId, event, handler: (data: Readonly<Record<string, unknown>>) => void): () => void; onReconnect(roomId, handler: () => void): () => void }`. It goes on the runtime context, not the setup context, because listeners belong to mounted components and their rooms.
+- Panel: `PanelPluginRuntimeCtx.realtime: { on(roomId, event, handler: (data: Readonly<Record<string, unknown>>) => unknown): () => void; onReconnect(roomId, handler: () => unknown): () => void }`. It goes on the runtime context, not the setup context, because listeners belong to mounted components and their rooms.
 - Both changes are additive. One changeset bumps `@abinest/contracts`, `@abinest/api`, `@abinest/panel`, `@abinest/plugin-sdk-server` and `@abinest/plugin-sdk-panel` by a minor version.
 
 ## Risks / Trade-offs

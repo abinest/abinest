@@ -24,21 +24,21 @@
 
 ## 5. Panel SDK
 
-- [ ] 5.1 Add `realtime: { on(roomId, event, handler): () => void; onReconnect(roomId, handler): () => void }` to `PanelPluginRuntimeCtx` in `plugin-sdk-panel`, with doc comments stating that `onReconnect` runs after every successful connect once that room's subscription is acknowledged, and that listeners are removed when the calling effect scope is disposed. Verify with a type test in `packages/plugin-sdk-panel/test/` and the package tests
+- [x] 5.1 Add `realtime: { on(roomId, event, handler): () => void; onReconnect(roomId, handler): () => void }` to `PanelPluginRuntimeCtx` in `plugin-sdk-panel`, with doc comments stating that `onReconnect` runs after every successful connect once that room's subscription is acknowledged, and that listeners are removed when the calling effect scope is disposed. Verify with a type test in `packages/plugin-sdk-panel/test/` and the package tests
 
 ## 6. Panel host
 
-- [ ] 6.1 Create `apps/panel/src/lib/plugin-realtime.ts` with `createRealtime(pluginId)`, `dispatch(event)` and `notifyReconnect(roomId)`. It filters by plugin, room and event name, removes listeners on `onScopeDispose` when a scope is active, and logs a handler throw or rejection without stopping other listeners. Verify with `apps/panel/test/lib/plugin-realtime.spec.ts`, covering the panel requirement scenarios for matching, filtering, manual removal, scope disposal, reconnect for the right room only, and a failing handler
-- [ ] 6.2 Pass `createRealtime` into `panel-plugin-loader` deps and put its result on each committed runtime context. Verify in `apps/panel/test/lib/panel-plugin-loader.spec.ts` that a committed context exposes `realtime` bound to its plugin id
-- [ ] 6.3 In `useRealtimeRooms`, send `plugin.event` to `dispatch`. In `reconcileAfterConnect`, call `notifyReconnect(roomId)` only when `await subscribeRoom(roomId)` returns `true` and the route still shows that room. Verify with a unit test that a rejected subscription or a route change before the ack sends no signal, then run `pnpm --filter @abinest/panel test`
+- [x] 6.1 Create `apps/panel/src/lib/plugin-realtime.ts` with `createRealtime(pluginId)`, `dispatch(event)` and `notifyReconnect(roomId)`. It filters by plugin, room and event name, removes listeners on `onScopeDispose` when a scope is active, and logs a handler throw or rejection without stopping other listeners. Verify with `apps/panel/test/lib/plugin-realtime.spec.ts`, covering the panel requirement scenarios for matching, filtering, manual removal, scope disposal, reconnect for the right room only, and a failing handler
+- [x] 6.2 Pass `createRealtime` into `panel-plugin-loader` deps and put its result on each committed runtime context. Update the runtime context fixtures in the panel tests. Verify in `apps/panel/test/lib/panel-plugin-loader.spec.ts` that a committed context exposes `realtime` bound to its plugin id
+- [x] 6.3 In `useRealtimeRooms`, send `plugin.event` to `dispatch`. Register an `onRealtimeConnect` listener, removed on unmount, that awaits `subscribeRoom` for the open room and calls `notifyReconnect(roomId)` only when it returns `true` and the route still shows that room. Verify with a unit test that a rejected subscription or a route change before the ack sends no signal, then run `pnpm --filter @abinest/panel test`
 
 ## 7. Verification
 
-- [ ] 7.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/plugin-sdk-server --filter=@abinest/plugin-sdk-panel --filter=@abinest/api --filter=@abinest/panel` and confirm that every task passes
+- [x] 7.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/plugin-sdk-server --filter=@abinest/plugin-sdk-panel --filter=@abinest/api --filter=@abinest/panel` and confirm that every task passes
 
 ## 8. Changeset
 
-- [ ] 8.1 Add `.changeset/plugin-room-events.md` with minor bumps for `@abinest/contracts`, `@abinest/api`, `@abinest/panel`, `@abinest/plugin-sdk-server` and `@abinest/plugin-sdk-panel`, describing `realtime.publish`, `realtime.on`, `realtime.onReconnect` and the `plugin.event` event. Verify that `pnpm changeset status` lists those packages
+- [x] 8.1 Add `.changeset/plugin-room-events.md` with minor bumps for `@abinest/contracts`, `@abinest/api`, `@abinest/panel`, `@abinest/plugin-sdk-server` and `@abinest/plugin-sdk-panel`, describing `realtime.publish`, `realtime.on`, `realtime.onReconnect` and the `plugin.event` event. Verify that `pnpm changeset status` lists those packages
 
 ## 9. Docs
 

@@ -31,6 +31,7 @@ function register(
     pluginId,
     version: "1.0.0",
     api: {} as never,
+    realtime: {} as never,
     t: (key: string) => dict[key] ?? key,
     locale: ref("en"),
   });
