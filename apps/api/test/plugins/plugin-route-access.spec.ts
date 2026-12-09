@@ -41,12 +41,13 @@ describe("PluginRouteAccess", () => {
   }
 
   const post = (body: unknown) => ({ method: "POST", query: {}, body });
+  const chatRoom = { id: "r1", kind: "CHAT", archivedAt: null, workspace: { projectId: "p1" } };
   const get = (query: unknown) => ({ method: "GET", query, body: undefined });
 
   beforeEach(() => {
     jest.clearAllMocks();
-    loadRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: null } as never);
-    readRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: null } as never);
+    loadRoom.mockResolvedValue(chatRoom as never);
+    readRoom.mockResolvedValue(chatRoom as never);
   });
 
   it("returns nulls for an unscoped route without touching the database", async () => {
@@ -62,10 +63,23 @@ describe("PluginRouteAccess", () => {
 
     it("returns the room and a null embed for an allowed room", async () => {
       await expect(access.resolve(scoped, user, post({ roomId: "r1" }))).resolves.toEqual({
-        room: { id: "r1", kind: "CHAT", archived: false, plugin: null },
+        room: { id: "r1", kind: "CHAT", archived: false, projectId: "p1", plugin: null },
         embed: null,
       });
       expect(loadRoom).toHaveBeenCalledWith(prisma, "u1", "r1");
+    });
+
+    it("returns a null project for a group room", async () => {
+      loadRoom.mockResolvedValue({
+        id: "g1",
+        kind: "GROUP",
+        archivedAt: null,
+        workspace: null,
+      } as never);
+
+      await expect(access.resolve(scoped, user, post({ roomId: "g1" }))).resolves.toMatchObject({
+        room: { id: "g1", kind: "GROUP", projectId: null },
+      });
     });
 
     it("rejects a missing, empty or non-string roomId before loading the room", async () => {
@@ -92,7 +106,7 @@ describe("PluginRouteAccess", () => {
     });
 
     it("rejects a write in an archived room but allows a GET", async () => {
-      loadRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: new Date() } as never);
+      loadRoom.mockResolvedValue({ ...chatRoom, archivedAt: new Date() } as never);
       await expect(access.resolve(scoped, user, post({ roomId: "r1" }))).rejects.toMatchObject({
         code: ErrorCode.ROOM_ARCHIVED,
       });
@@ -119,6 +133,7 @@ describe("PluginRouteAccess", () => {
       archivedAt: null,
       pluginId: "board-plugin",
       pluginRoomType: "board",
+      workspace: { projectId: "p1" },
     };
 
     it.each(["board-plugin", "hello"])(
@@ -133,6 +148,7 @@ describe("PluginRouteAccess", () => {
             id: "r5",
             kind: "PLUGIN",
             archived: false,
+            projectId: "p1",
             plugin: { id: "board-plugin", type: "board" },
           },
           embed: null,
@@ -146,7 +162,7 @@ describe("PluginRouteAccess", () => {
           "../../src/rooms/room-access",
         ).loadVisibleRoom,
       );
-      prisma.room.findUnique.mockResolvedValue({ ...board, workspace: { projectId: "p1" } });
+      prisma.room.findUnique.mockResolvedValue(board);
       prisma.membership.findUnique.mockResolvedValue({ role: "MEMBER" });
       prisma.pluginInstall.findUnique.mockResolvedValue({ enabled: false });
 
@@ -164,9 +180,9 @@ describe("PluginRouteAccess", () => {
       embeds.getForPlugin.mockResolvedValue(embed);
     });
 
-    it("returns the room and embed of the plugin's own embed", async () => {
+    it("returns the room with its project and the embed of the plugin's own embed", async () => {
       await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).resolves.toEqual({
-        room: { id: "r1", kind: "CHAT", archived: false, plugin: null },
+        room: { id: "r1", kind: "CHAT", archived: false, projectId: "p1", plugin: null },
         embed: { id: "e1", kind: "poll", ref: "p1" },
       });
       expect(embeds.getForPlugin).toHaveBeenCalledWith("hello", "e1");
@@ -196,7 +212,7 @@ describe("PluginRouteAccess", () => {
     });
 
     it("rejects a write when the embed's room is archived", async () => {
-      readRoom.mockResolvedValue({ id: "r1", kind: "CHAT", archivedAt: new Date() } as never);
+      readRoom.mockResolvedValue({ ...chatRoom, archivedAt: new Date() } as never);
       await expect(access.resolve(scoped, user, post({ embedId: "e1" }))).rejects.toMatchObject({
         code: ErrorCode.ROOM_ARCHIVED,
       });

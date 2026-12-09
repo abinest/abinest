@@ -97,7 +97,13 @@ export class PluginRouteAccess {
     if (archived && request.method !== "GET") {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, { detail: "The room is archived." });
     }
-    return { id: room.id, kind: room.kind, archived, plugin: toRoomPlugin(room) };
+    return {
+      id: room.id,
+      kind: room.kind,
+      archived,
+      projectId: room.workspace?.projectId ?? null,
+      plugin: toRoomPlugin(room),
+    };
   }
 }
 

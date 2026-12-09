@@ -25,7 +25,7 @@
 
 ## 5. Scoped route room
 
-- [ ] 5.1 Add `projectId: string | null` to `PluginReqRoom` in `plugin-sdk-server` and set it from `room.workspace?.projectId ?? null` in `admit` in `plugin-route-access.ts`. Verify in `apps/api/test/plugins/plugin-route-access.spec.ts` the modified "Room scope authorizes the target room" scenarios, including `projectId` `null` for a `GROUP` room and an embed route in a `CHAT` room carrying its project id
+- [x] 5.1 Add `projectId: string | null` to `PluginReqRoom` in `plugin-sdk-server` and set it from `room.workspace?.projectId ?? null` in `admit` in `plugin-route-access.ts`. Verify in `apps/api/test/plugins/plugin-route-access.spec.ts` the modified "Room scope authorizes the target room" scenarios, including `projectId` `null` for a `GROUP` room and an embed route in a `CHAT` room carrying its project id
 
 ## 6. Host integration
 

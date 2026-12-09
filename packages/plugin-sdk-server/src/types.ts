@@ -26,6 +26,8 @@ export interface PluginReqRoom {
   id: string;
   kind: RoomKind;
   archived: boolean;
+  /** Null for a room that belongs to no project, such as a group. */
+  projectId: string | null;
   /** Set for a `PLUGIN` room, otherwise null. It may belong to another plugin. */
   plugin: RoomPlugin | null;
 }
