@@ -53,6 +53,7 @@ function registerRenderers(renderers: { kind: string; component: unknown }[]) {
     locale: ref("en"),
     me: () => null,
     avatarUrl: () => null,
+    navigation: {} as never,
   });
 }
 
@@ -126,6 +127,7 @@ describe("MessageBody plugin cards", () => {
         locale: ref("en"),
         me: () => null,
         avatarUrl: () => null,
+        navigation: {} as never,
       },
     );
     const wrapper = mountBody({ body: "<plugin:cm3x>", embeds: [embed("cm3x")], roomId: "r1" });

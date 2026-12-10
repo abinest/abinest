@@ -36,6 +36,7 @@ function register(
     locale: ref("en"),
     me: () => null,
     avatarUrl: () => null,
+    navigation: {} as never,
   });
 }
 

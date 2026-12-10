@@ -87,6 +87,7 @@ function harness(
     createRealtime: () => ({}) as never,
     currentUser: () => null,
     avatarUrl: () => null,
+    openRoom: () => undefined,
     createRegistrations: createSetupRegistrations,
     registry,
     i18n: i18n.source,
@@ -318,6 +319,26 @@ describe("plugin runtime context", () => {
     const ctx = h.registry.entriesFor("room.header.actions")[0]?.ctx;
     assert.ok(ctx);
     assert.equal(ctx.avatarUrl(panelUser("ada"), "sm"), "/avatar/ada/sm");
+  });
+
+  it("opens rooms through the injected function", async () => {
+    const opened: string[] = [];
+    const listen = {
+      default: {
+        setup: (ctx: { slots: { register(s: string, c: unknown): void } }) =>
+          ctx.slots.register("room.header.actions", {}),
+      },
+    };
+    const h = harness(
+      [entry("alpha"), entry("beta")],
+      { "/s/alpha.js": listen, "/s/beta.js": listen },
+      { openRoom: (roomId) => opened.push(roomId) },
+    );
+    await loadPanelPlugins(h.deps);
+    for (const { pluginId, ctx } of h.registry.entriesFor("room.header.actions")) {
+      ctx.navigation.openRoom(pluginId);
+    }
+    assert.deepEqual(opened, ["alpha", "beta"]);
   });
 
   it("falls back to en, then to the key, and interpolates values", async () => {

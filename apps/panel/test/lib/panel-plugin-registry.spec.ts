@@ -20,6 +20,7 @@ const ctx = (pluginId: string) => ({
   locale: ref("en"),
   me: () => null,
   avatarUrl: () => null,
+  navigation: {} as never,
 });
 const comp = (name: string) => ({ name });
 const bundle = (slots: SlotRegistration[] = [], extra: Partial<SetupBundle> = {}): SetupBundle => ({
