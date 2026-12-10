@@ -1,4 +1,4 @@
-import { ErrorCode } from "@abinest/contracts";
+import { ErrorCode, PLUGIN_EVENT_DATA_MAX_BYTES } from "@abinest/contracts";
 import { type PluginChannelDefinition } from "@abinest/plugin-sdk-server";
 import { Logger } from "@nestjs/common";
 
@@ -283,7 +283,10 @@ describe("PluginChannelsService publish", () => {
     ["a missing room id on a room-scoped channel", { channel: "cards", key: "s1" }],
     ["a key with a colon", { channel: "session", key: "a:b" }],
     ["an invalid event name", { channel: "session", key: "s1", event: "Card:Moved" }],
-    ["data of 5000 bytes", { channel: "session", key: "s1", data: { v: "x".repeat(4992) } }],
+    [
+      "data over the byte limit",
+      { channel: "session", key: "s1", data: { v: "x".repeat(PLUGIN_EVENT_DATA_MAX_BYTES) } },
+    ],
     ["array data", { channel: "session", key: "s1", data: [1] }],
   ])("rejects %s and delivers nothing", async (_name, changes) => {
     await expect(

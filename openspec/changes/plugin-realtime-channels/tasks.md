@@ -8,7 +8,7 @@
 
 - [x] 2.1 In `packages/contracts/src/realtime/realtime.schema.ts`, add the channel name (`^[a-z][a-z0-9-]{0,31}$`), key (`^[A-Za-z0-9_-]{1,128}$`) and room id (`^[A-Za-z0-9_-]{1,64}$`) grammars, `pluginEventDataSchema` with `PLUGIN_EVENT_DATA_MAX_BYTES` (moved from `embedDataSchema` / `EMBED_DATA_MAX_BYTES` in `message.schema.ts`), the `plugin.channel.subscribe` / `plugin.channel.unsubscribe` payload and ack schemas (`{ ok: true }` or `{ ok: false, reason: "denied" | "unavailable" }`), and `plugin.channel.event` / `plugin.channel.ended` (`kicked`, `closed`, `revoked`, `unavailable`) in `realtimeEventSchema`; verify `pnpm --filter @abinest/contracts typecheck` passes
 - [x] 2.2 Remove `pluginEventSchema` (`plugin.event`), `plugin.embed.updated` and `embedDataSchema` / `EMBED_DATA_MAX_BYTES` from contracts and their exports; verify no reference remains with `git grep -nE "plugin\.embed\.updated|\"plugin\.event\"|embedDataSchema|EMBED_DATA_MAX_BYTES" packages/contracts`
-- [x] 2.3 Replace `packages/contracts/test/realtime/plugin-event.spec.ts` with `plugin-channel.spec.ts` (grammars, 4096-byte UTF-8 limit at and over the bound, null `roomId`/`key`, ack and ended reasons) and drop the data cases from `test/messages/message-embed.spec.ts`; verify `pnpm --filter @abinest/contracts test` passes
+- [x] 2.3 Replace `packages/contracts/test/realtime/plugin-event.spec.ts` with `plugin-channel.spec.ts` (grammars, 65536-byte UTF-8 limit at and over the bound, null `roomId`/`key`, ack and ended reasons) and drop the data cases from `test/messages/message-embed.spec.ts`; verify `pnpm --filter @abinest/contracts test` passes
 
 ## 3. Server SDK and worker protocol
 
@@ -51,7 +51,7 @@
 
 ## 10. Documentation
 
-- [ ] 10.1 Update `abinest/docs`: rewrite `plugins/server/realtime.md` (registration, scope and `authorize`, targets, publish / kick / close, revocation and plugin stop, 4096-byte unstored data, privacy) and `plugins/panel/realtime.md` (`channel`, statuses, `on`, `onReconnect`, `release`, shared subscriptions), and in `plugins/server/embeds.md` and `plugins/panel/embeds.md` replace `embeds.publish` and the `data` prop with the room-scoped card channel pattern; verify no page in `abinest/docs` mentions `embeds.publish`, `realtime.on(` or the renderer `data` prop
+- [ ] 10.1 Update `abinest/docs`: rewrite `plugins/server/realtime.md` (registration, scope and `authorize`, targets, publish / kick / close, revocation and plugin stop, 65536-byte unstored data, privacy) and `plugins/panel/realtime.md` (`channel`, statuses, `on`, `onReconnect`, `release`, shared subscriptions), and in `plugins/server/embeds.md` and `plugins/panel/embeds.md` replace `embeds.publish` and the `data` prop with the room-scoped card channel pattern; verify no page in `abinest/docs` mentions `embeds.publish`, `realtime.on(` or the renderer `data` prop
 
 ## 11. Pull request
 

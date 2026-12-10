@@ -105,7 +105,7 @@ When a channel has `authorize`, the host MUST call it in the plugin's worker aft
 - **THEN** the call resolves and nothing is delivered
 
 ### Requirement: Publish validates its input and stores nothing
-The publish MUST reject and deliver nothing when the calling plugin has not registered `channel`, the target breaks the addressing rules, `event` is not 1 to 64 characters matching `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`, or `data` is not a JSON object whose UTF-8 JSON serialization is at most 4096 bytes. The host MUST NOT store `data` or replay it to later subscriptions.
+The publish MUST reject and deliver nothing when the calling plugin has not registered `channel`, the target breaks the addressing rules, `event` is not 1 to 64 characters matching `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`, or `data` is not a JSON object whose UTF-8 JSON serialization is at most 65536 bytes. The host MUST NOT store `data` or replay it to later subscriptions.
 
 #### Scenario: Unregistered channel
 - **WHEN** a plugin publishes to channel `other` that it never registered

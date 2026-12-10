@@ -15,7 +15,7 @@
 **Migration**: None; names valid before stay valid (`plugin-realtime-channels`, publish validation).
 
 ### Requirement: Publish data is a small unstored JSON object
-**Reason**: The same 4096-byte, unstored, unreplayed data rule moves to channel publish.
+**Reason**: The unstored, unreplayed data rule moves to channel publish, with a 65536-byte limit.
 **Migration**: None; data valid before stays valid (`plugin-realtime-channels`, publish validation).
 
 ### Requirement: Publish follows room visibility and changes nothing else

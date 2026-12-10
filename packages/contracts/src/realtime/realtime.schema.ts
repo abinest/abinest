@@ -71,7 +71,7 @@ export const pluginEventNameSchema = z
   .max(PLUGIN_EVENT_NAME_MAX_LENGTH)
   .regex(PLUGIN_EVENT_NAME_PATTERN);
 
-export const PLUGIN_EVENT_DATA_MAX_BYTES = 4096;
+export const PLUGIN_EVENT_DATA_MAX_BYTES = 64 * 1024;
 
 const utf8 = new TextEncoder();
 

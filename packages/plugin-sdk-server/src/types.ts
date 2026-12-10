@@ -179,7 +179,7 @@ export interface PluginAppCtx {
      * Sends a live event to the current subscribers of one channel instance. `event` is
      * dot-separated lowercase segments of at most 64 characters, such as `card.moved`. The host
      * does not store or replay `data`, so it must hold nothing a subscriber may not see: a JSON
-     * object of at most 4096 UTF-8 bytes.
+     * object of at most 65536 UTF-8 bytes.
      */
     publish(
       input: PluginChannelTarget & {

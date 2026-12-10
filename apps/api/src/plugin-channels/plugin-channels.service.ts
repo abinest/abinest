@@ -92,7 +92,7 @@ export class PluginChannelsService implements OnModuleInit {
     if (!parsed.success) {
       throw new AppException(ErrorCode.VALIDATION_FAILED, {
         detail:
-          "Plugin event needs a dot-separated lowercase event name of at most 64 characters and data as a JSON object of at most 4096 bytes.",
+          "Plugin event needs a dot-separated lowercase event name of at most 64 characters and data as a JSON object of at most 65536 bytes.",
       });
     }
     this.realtime.emitPluginChannelEvent(parsed.data);

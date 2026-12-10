@@ -116,7 +116,7 @@ sequenceDiagram
 ```
 - Publish makes no database read. Access is enforced when a user subscribes, and a publish to an instance nobody may join reaches nobody.
 - `PluginChannelGateway` replaces `PluginRoomEventGateway` and also carries `evict(pluginId)` (D5). `HostFns.publishEmbed` and `publishRoomEvent` are removed; `publishChannel`, `kickChannel` and `closeChannel` are added. `PluginEmbedGateway` keeps only `create`.
-- Data uses the 4096-byte schema, moved from `embedDataSchema` in `message.schema.ts` to `pluginEventDataSchema` in `realtime.schema.ts`. The event name schema stays.
+- Data uses the 65536-byte schema, moved from `embedDataSchema` in `message.schema.ts` to `pluginEventDataSchema` in `realtime.schema.ts`. The event name schema stays.
 
 ### D5. Eviction reads socket rooms
 ```mermaid
