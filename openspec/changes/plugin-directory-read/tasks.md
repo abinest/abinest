@@ -29,19 +29,19 @@
 
 ## 6. Host integration
 
-- [ ] 6.1 Add a fixture plugin to `plugin-host.test.ts` that calls each lookup from a route `handle`. Check that `users.get` resolves, `rooms.get` of a `PRIVATE` room resolves `null`, `rooms.participants` of it rejects with message `ROOM_NOT_FOUND`, and a lookup emits no realtime event. Verify with `pnpm --filter @abinest/api test:plugin-host`
+- [x] 6.1 Add a fixture plugin to `plugin-host.test.ts` that calls each lookup from a route `handle`. Check that `users.get` resolves, `rooms.get` of a `PRIVATE` room resolves `null`, `rooms.participants` of it rejects with message `ROOM_NOT_FOUND`, and a lookup emits no realtime event. Verify with `pnpm --filter @abinest/api test:plugin-host`
 
 ## 7. Verification
 
-- [ ] 7.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/plugin-sdk-server --filter=@abinest/api` and confirm that every task passes
+- [x] 7.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/plugin-sdk-server --filter=@abinest/api` and confirm that every task passes
 
 ## 8. Docs
 
-- [ ] 8.1 Update `abinest/docs`: add `plugins/server/host-reads.md` (the six lookups, result shapes, page limits, id cursors and what happens when the list changes between pages, the `PRIVATE` and hidden plugin room rules, plugin-wide reads including email, and the rule to take ids from `req.room` or the plugin's own data), add `projectId` to `req.room` on the scoped routes page, and link the new page from the plugin docs sidebar and `plugins/overview.md`. Verify that the docs site builds
+- [x] 8.1 Update `abinest/docs`: add `plugins/server/host-reads.md` (the six lookups, result shapes, page limits, id cursors and what happens when the list changes between pages, the `PRIVATE` and hidden plugin room rules, plugin-wide reads including email, and the rule to take ids from `req.room` or the plugin's own data), add `projectId` to `req.room` on the scoped routes page, and link the new page from the plugin docs sidebar and `plugins/overview.md`. Verify that the docs site builds
 
 ## 9. Changeset
 
-- [ ] 9.1 Add `.changeset/plugin-host-reads.md` with minor bumps for `@abinest/contracts`, `@abinest/api` and `@abinest/plugin-sdk-server`, describing the `users`, `projects` and `rooms` lookups and `req.room.projectId`. Verify that `pnpm changeset status` lists those packages
+- [x] 9.1 Add `.changeset/plugin-host-reads.md` with minor bumps for `@abinest/contracts`, `@abinest/api` and `@abinest/plugin-sdk-server`, describing the `users`, `projects` and `rooms` lookups and `req.room.projectId`. Verify that `pnpm changeset status` lists those packages
 
 ## 10. Pull request
 
