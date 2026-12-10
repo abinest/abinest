@@ -1,46 +1,47 @@
 import { type RealtimeEvent } from "@abinest/contracts";
+import { type PanelPluginChannel } from "@abinest/plugin-sdk-panel";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
 import { useRealtimeRooms } from "@/composables/useRealtimeRooms";
-import { pluginRealtime } from "@/lib/plugin-realtime";
+import { pluginRealtime } from "@/plugins/panel-plugins/realtime";
 
 const socket = vi.hoisted(() => ({
   events: new Set<(event: unknown) => void>(),
   connects: new Set<() => void>(),
-  subscribeRoom: vi.fn(),
+  disconnects: new Set<() => void>(),
+  subscribePluginChannel: vi.fn(),
 }));
 
 const route = vi.hoisted(() => ({ name: "room", params: { roomId: "r5" } }));
 
-vi.mock("@/composables/useRealtimeSocket", () => ({
-  useRealtimeSocket: vi.fn(),
-  onRealtimeEvent: (listener: (event: unknown) => void) => {
-    socket.events.add(listener);
-    return () => socket.events.delete(listener);
-  },
-  onRealtimeConnect: (listener: () => void) => {
-    socket.connects.add(listener);
-    return () => socket.connects.delete(listener);
-  },
-  subscribeRoom: socket.subscribeRoom,
-  unsubscribeRoom: vi.fn(),
-}));
+vi.mock("@/composables/useRealtimeSocket", () => {
+  const listen = <T>(listeners: Set<T>) => {
+    return (listener: T) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+  };
+  return {
+    useRealtimeSocket: vi.fn(),
+    onRealtimeEvent: listen(socket.events),
+    onRealtimeConnect: listen(socket.connects),
+    onRealtimeDisconnect: listen(socket.disconnects),
+    subscribeRoom: vi.fn(),
+    unsubscribeRoom: vi.fn(),
+    subscribePluginChannel: socket.subscribePluginChannel,
+    unsubscribePluginChannel: vi.fn(),
+  };
+});
 
 vi.mock("vue-router", () => ({ useRoute: () => route }));
 vi.mock("@/router", () => ({ isRoomRouteName: (name: unknown) => name === "room" }));
 vi.mock("@/stores/outbox.store", () => ({ useOutboxStore: () => ({ acceptCreated: vi.fn() }) }));
 vi.mock("@/api/rooms.api", () => ({ roomsApi: { markRead: vi.fn() } }));
 
-const pluginEvent: RealtimeEvent = {
-  type: "plugin.event",
-  roomId: "r5",
-  pluginId: "board-plugin",
-  event: "card.moved",
-  data: { cardId: "c1" },
-};
+const address = { pluginId: "board-plugin", channel: "cards", roomId: "r5", key: null };
 
 function emit(event: RealtimeEvent): void {
   for (const listener of socket.events) {
@@ -48,22 +49,19 @@ function emit(event: RealtimeEvent): void {
   }
 }
 
-async function connect(): Promise<void> {
-  for (const listener of socket.connects) {
+async function fire(listeners: Set<() => void>): Promise<void> {
+  for (const listener of listeners) {
     listener();
   }
   await flushPromises();
 }
 
-describe("useRealtimeRooms plugin events", () => {
+describe("useRealtimeRooms plugin channels", () => {
   let wrapper: VueWrapper;
-  const realtime = pluginRealtime.createRealtime("board-plugin");
-  const stops: (() => void)[] = [];
+  let channel: PanelPluginChannel;
 
   beforeEach(async () => {
-    route.name = "room";
-    route.params.roomId = "r5";
-    socket.subscribeRoom.mockResolvedValue(true);
+    socket.subscribePluginChannel.mockResolvedValue({ ok: true });
     wrapper = mount(
       defineComponent({
         setup() {
@@ -73,101 +71,47 @@ describe("useRealtimeRooms plugin events", () => {
       }),
       { global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] as never } },
     );
+    channel = pluginRealtime.createRealtime("board-plugin").channel("cards", { roomId: "r5" });
     await flushPromises();
-    socket.subscribeRoom.mockClear();
+    socket.subscribePluginChannel.mockClear();
   });
 
   afterEach(() => {
+    channel.release();
     wrapper.unmount();
-    for (const stop of stops.splice(0)) {
-      stop();
-    }
   });
 
-  it("hands a plugin event to the plugin's listener for that room", () => {
+  it("hands a channel event to the matching handle", () => {
     const handler = vi.fn();
-    stops.push(realtime.on("r5", "card.moved", handler));
+    channel.on("card.moved", handler);
 
-    emit(pluginEvent);
+    emit({ type: "plugin.channel.event", ...address, event: "card.moved", data: { cardId: "c1" } });
 
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith({ cardId: "c1" });
   });
 
-  it("signals the open room's listeners once its subscription is acknowledged", async () => {
-    const handler = vi.fn();
-    stops.push(realtime.onReconnect("r5", handler));
+  it("reports an ended channel on the handle", () => {
+    emit({ type: "plugin.channel.ended", ...address, reason: "closed" });
 
-    await connect();
-
-    expect(socket.subscribeRoom).toHaveBeenCalledWith("r5");
-    expect(handler).toHaveBeenCalledTimes(1);
+    expect(channel.status.value).toBe("closed");
   });
 
-  it("signals again on the next connect", async () => {
-    const handler = vi.fn();
-    stops.push(realtime.onReconnect("r5", handler));
+  it("subscribes the channel again after a disconnect", async () => {
+    await fire(socket.disconnects);
+    expect(channel.status.value).toBe("joining");
 
-    await connect();
-    await connect();
+    await fire(socket.connects);
 
-    expect(handler).toHaveBeenCalledTimes(2);
+    expect(socket.subscribePluginChannel).toHaveBeenCalledTimes(1);
+    expect(channel.status.value).toBe("joined");
   });
 
-  it("does not signal when the server rejects the subscription", async () => {
-    socket.subscribeRoom.mockResolvedValue(false);
-    const handler = vi.fn();
-    stops.push(realtime.onReconnect("r5", handler));
-
-    await connect();
-
-    expect(handler).not.toHaveBeenCalled();
-  });
-
-  it("does not signal when the route changed before the acknowledgement", async () => {
-    let acknowledge: (subscribed: boolean) => void = () => undefined;
-    socket.subscribeRoom.mockReturnValue(
-      new Promise<boolean>((resolve) => {
-        acknowledge = resolve;
-      }),
-    );
-    const first = vi.fn();
-    const second = vi.fn();
-    stops.push(realtime.onReconnect("r5", first), realtime.onReconnect("r7", second));
-
-    await connect();
-    route.params.roomId = "r7";
-    acknowledge(true);
-    await flushPromises();
-
-    expect(first).not.toHaveBeenCalled();
-    expect(second).not.toHaveBeenCalled();
-  });
-
-  it("does not signal listeners of a room that is not open", async () => {
-    const handler = vi.fn();
-    stops.push(realtime.onReconnect("r7", handler));
-
-    await connect();
-
-    expect(handler).not.toHaveBeenCalled();
-  });
-
-  it("does nothing on connect when no room is open", async () => {
-    route.name = "home";
-    const handler = vi.fn();
-    stops.push(realtime.onReconnect("r5", handler));
-
-    await connect();
-
-    expect(socket.subscribeRoom).not.toHaveBeenCalled();
-    expect(handler).not.toHaveBeenCalled();
-  });
-
-  it("stops listening for connects when it unmounts", () => {
+  it("stops listening to the socket when it unmounts", () => {
     wrapper.unmount();
 
-    expect(socket.connects.size).toBe(0);
     expect(socket.events.size).toBe(0);
+    expect(socket.connects.size).toBe(0);
+    expect(socket.disconnects.size).toBe(0);
   });
 });

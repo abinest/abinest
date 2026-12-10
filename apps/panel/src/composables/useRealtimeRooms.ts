@@ -13,20 +13,20 @@ import { queryKeys } from "@/api/query-keys";
 import { roomsApi } from "@/api/rooms.api";
 import {
   onRealtimeConnect,
+  onRealtimeDisconnect,
   onRealtimeEvent,
   subscribeRoom,
   unsubscribeRoom,
   useRealtimeSocket,
 } from "@/composables/useRealtimeSocket";
 import { patchDirectories } from "@/lib/directory-cache";
-import { embedData } from "@/lib/embed-data-store";
 import {
   patchReplyToForParent,
   prependConfirmedMessage,
   replaceConfirmedMessage,
 } from "@/lib/message-cache";
-import { pluginRealtime } from "@/lib/plugin-realtime";
 import { applyRoomMute } from "@/lib/room-mute";
+import { pluginRealtime } from "@/plugins/panel-plugins/realtime";
 import { isRoomRouteName } from "@/router";
 import { useOutboxStore } from "@/stores/outbox.store";
 
@@ -145,17 +145,6 @@ export function useRealtimeRooms(): void {
     }
   }
 
-  async function signalPluginsAfterConnect(): Promise<void> {
-    const roomId = routeActiveRoomId(route);
-    if (!roomId) {
-      return;
-    }
-    const subscribed = await subscribeRoom(roomId);
-    if (subscribed && routeActiveRoomId(route) === roomId) {
-      pluginRealtime.notifyReconnect(roomId);
-    }
-  }
-
   function markForegroundRoomRead(roomId: string, throughSequence: number): void {
     clearDirectoryUnread(queryClient, roomId, throughSequence);
     void roomsApi
@@ -172,16 +161,11 @@ export function useRealtimeRooms(): void {
 
   let stopEvents: (() => void) | null = null;
   let stopConnect: (() => void) | null = null;
+  let stopDisconnect: (() => void) | null = null;
 
   onMounted(() => {
-    embedData.open(routeActiveRoomId(route));
     stopEvents = onRealtimeEvent((event) => {
-      if (event.type === "plugin.embed.updated") {
-        embedData.apply(event);
-        return;
-      }
-
-      if (event.type === "plugin.event") {
+      if (event.type === "plugin.channel.event" || event.type === "plugin.channel.ended") {
         pluginRealtime.dispatch(event);
         return;
       }
@@ -279,20 +263,19 @@ export function useRealtimeRooms(): void {
     });
 
     void reconcileAfterConnect();
-    stopConnect = onRealtimeConnect(() => {
-      void signalPluginsAfterConnect();
-    });
+    stopConnect = onRealtimeConnect(() => pluginRealtime.connected());
+    stopDisconnect = onRealtimeDisconnect(() => pluginRealtime.disconnected());
   });
 
   onUnmounted(() => {
     stopEvents?.();
     stopConnect?.();
+    stopDisconnect?.();
   });
 
   watch(
     () => routeActiveRoomId(route),
     async (roomId, previous) => {
-      embedData.open(roomId);
       if (previous) {
         await unsubscribeRoom(previous);
       }
