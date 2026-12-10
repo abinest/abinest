@@ -15,10 +15,11 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
 import { MessagesService } from "../../src/messages/messages.service";
+import { PluginChannelsService } from "../../src/plugin-channels/plugin-channels.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
-import { PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { PLUGIN_HOST_VERSIONS } from "../../src/plugins/host-versions";
+import { PluginChannelGateway } from "../../src/plugins/plugin-channel-gateway";
 import { PluginChannelRegistry } from "../../src/plugins/plugin-channel-registry";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
@@ -28,7 +29,6 @@ import { PluginInstaller } from "../../src/plugins/plugin-installer";
 import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
-import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteAccess } from "../../src/plugins/plugin-route-access";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
@@ -97,7 +97,7 @@ describe("plugins HTTP", () => {
     const commands = new PluginCommandRegistry();
     const messageGateway = new PluginMessageGateway();
     const embedGateway = new PluginEmbedGateway();
-    const roomEventGateway = new PluginRoomEventGateway();
+    const channelGateway = new PluginChannelGateway();
     const lookupGateway = new PluginLookupGateway();
     host = new PluginHost(
       routes,
@@ -106,7 +106,7 @@ describe("plugins HTTP", () => {
       new PluginChannelRegistry(),
       messageGateway,
       embedGateway,
-      roomEventGateway,
+      channelGateway,
       lookupGateway,
       { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,
       async () => undefined,
@@ -138,9 +138,9 @@ describe("plugins HTTP", () => {
         { provide: PluginCommandRegistry, useValue: commands },
         { provide: PluginMessageGateway, useValue: messageGateway },
         { provide: PluginEmbedGateway, useValue: embedGateway },
-        { provide: PluginEmbedsService, useValue: { create: jest.fn(), publish: jest.fn() } },
-        { provide: PluginRoomEventsService, useValue: { publish: jest.fn() } },
-        { provide: PluginRoomEventGateway, useValue: roomEventGateway },
+        { provide: PluginEmbedsService, useValue: { create: jest.fn() } },
+        { provide: PluginChannelsService, useValue: {} },
+        { provide: PluginChannelGateway, useValue: channelGateway },
         { provide: PluginLookupsService, useValue: {} },
         { provide: PluginLookupGateway, useValue: lookupGateway },
         { provide: PluginRegistryClient, useValue: registry },

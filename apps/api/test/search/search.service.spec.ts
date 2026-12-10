@@ -32,7 +32,7 @@ describe("SearchService", () => {
     pluginEmbed: { findMany: embedFindMany },
   } as unknown as PrismaService;
   const config = { jwtAccessSecret: "unit-test-secret" } as unknown as AppConfigService;
-  const service = new SearchService(prisma, config, new PluginEmbedsService(prisma, {} as never));
+  const service = new SearchService(prisma, config, new PluginEmbedsService(prisma));
 
   beforeEach(() => {
     jest.resetAllMocks();

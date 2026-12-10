@@ -135,7 +135,7 @@ describeDb("group chat PostgreSQL flows", () => {
       messageFiles,
       { emit() {} } as never,
       new MessageCreateGuards(),
-      new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+      new PluginEmbedsService(prisma),
     );
     ada = await createUser("Ada");
     bora = await createUser("Bora");
@@ -549,7 +549,7 @@ describeDb("group chat PostgreSQL flows", () => {
     const handle = jest.fn();
 
     function embeds() {
-      return new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher);
+      return new PluginEmbedsService(prisma);
     }
 
     function card(roomId: string, ref: string) {
@@ -713,7 +713,7 @@ describeDb("group chat PostgreSQL flows", () => {
       const service = new SearchService(
         prisma,
         { jwtAccessSecret: "integration-search-secret" } as AppConfigService,
-        new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+        new PluginEmbedsService(prisma),
       );
       return service.search(callerId, globalSearchQuerySchema.parse({ q }));
     }
@@ -845,7 +845,7 @@ describeDb("group chat PostgreSQL flows", () => {
       const service = new SearchService(
         prisma,
         { jwtAccessSecret: "integration-search-secret" } as AppConfigService,
-        new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+        new PluginEmbedsService(prisma),
       );
       return service.search(callerId, globalSearchQuerySchema.parse({ q }));
     }

@@ -1,7 +1,6 @@
 import {
   EMBED_KIND_PATTERN,
   EMBED_REF_PATTERN,
-  embedDataSchema,
   ErrorCode,
   extractInlineTokens,
   type MessageEmbed,
@@ -12,7 +11,6 @@ import { Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import { RealtimePublisher } from "../realtime/realtime.publisher";
 
 export interface CreatePluginEmbedInput {
   roomId: string;
@@ -51,10 +49,7 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class PluginEmbedsService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly realtime: RealtimePublisher,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /** Registers a card for a room on behalf of a plugin and returns the host embed id. */
   async create(pluginId: string, input: CreatePluginEmbedInput): Promise<{ id: string }> {
@@ -122,36 +117,6 @@ export class PluginEmbedsService {
       select: { body: true },
     });
     return candidates.some((message) => pluginEmbedIds(message.body).includes(embedId));
-  }
-
-  /**
-   * Sends live data for one of the plugin's embeds to everyone subscribed to its room.
-   * The host keeps no copy: the plugin stores its own state and republishes on change.
-   */
-  async publish(pluginId: string, kind: string, ref: string, data: unknown): Promise<void> {
-    const parsed = embedDataSchema.safeParse(data);
-    if (!parsed.success) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, {
-        detail: "Embed data must be a JSON object of at most 4096 bytes.",
-      });
-    }
-
-    const embed = await this.prisma.pluginEmbed.findUnique({
-      where: { pluginId_kind_ref: { pluginId, kind, ref } },
-      select: { id: true, roomId: true },
-    });
-    if (!embed) {
-      throw new AppException(ErrorCode.EMBED_NOT_FOUND, { detail: "Embed not found." });
-    }
-
-    this.realtime.emitPluginEmbedUpdated({
-      type: "plugin.embed.updated",
-      roomId: embed.roomId,
-      embedId: embed.id,
-      pluginId,
-      kind,
-      data: parsed.data,
-    });
   }
 
   /**

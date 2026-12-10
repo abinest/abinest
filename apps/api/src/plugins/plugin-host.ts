@@ -9,12 +9,12 @@ import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common
 import { AppConfigService } from "../config/app-config.service";
 
 import { PLUGIN_HOST_VERSIONS } from "./host-versions";
+import { PluginChannelGateway } from "./plugin-channel-gateway";
 import { PluginChannelRegistry } from "./plugin-channel-registry";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
-import { PluginRoomEventGateway } from "./plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "./plugin-room-type-registry";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 import { pluginDatabaseUrl, pluginPostgresSchema } from "./plugin-schema";
@@ -42,7 +42,7 @@ export class PluginHost implements OnModuleDestroy {
     private readonly channels: PluginChannelRegistry,
     private readonly messages: PluginMessageGateway,
     private readonly embeds: PluginEmbedGateway,
-    private readonly roomEvents: PluginRoomEventGateway,
+    private readonly channelGateway: PluginChannelGateway,
     private readonly lookups: PluginLookupGateway,
     private readonly config: AppConfigService,
     @Inject(PLUGIN_DDL) private readonly ddl: PluginDdl,
@@ -169,6 +169,9 @@ export class PluginHost implements OnModuleDestroy {
         if (!expected) {
           this.logger.error(`plugin ${pluginId} worker is gone: ${reason.message}`);
         }
+        void this.channelGateway.evict(pluginId).catch((error: unknown) => {
+          this.logger.warn(`plugin ${pluginId} channel eviction failed: ${errorMessage(error)}`);
+        });
       },
     });
 
@@ -236,9 +239,9 @@ export class PluginHost implements OnModuleDestroy {
       },
       sendMessage: (input) => plainRejection(() => this.messages.sendMessage(pluginId, input)),
       createEmbed: (input) => plainRejection(() => this.embeds.create(pluginId, input)),
-      publishEmbed: (kind, ref, data) =>
-        plainRejection(() => this.embeds.publish(pluginId, kind, ref, data)),
-      publishRoomEvent: (input) => plainRejection(() => this.roomEvents.publish(pluginId, input)),
+      publishChannel: (input) => plainRejection(() => this.channelGateway.publish(pluginId, input)),
+      kickChannel: (input) => plainRejection(() => this.channelGateway.kick(pluginId, input)),
+      closeChannel: (input) => plainRejection(() => this.channelGateway.close(pluginId, input)),
       lookupUsers: (ids) => plainRejection(() => this.lookups.lookupUsers(ids)),
       searchUsers: (query) => plainRejection(() => this.lookups.searchUsers(query)),
       getProject: (projectId) => plainRejection(() => this.lookups.getProject(projectId)),

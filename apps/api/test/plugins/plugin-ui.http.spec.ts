@@ -16,13 +16,13 @@ import { SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { PluginChannelGateway } from "../../src/plugins/plugin-channel-gateway";
 import { PluginChannelRegistry } from "../../src/plugins/plugin-channel-registry";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
-import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginUiController } from "../../src/plugins/plugin-ui.controller";
@@ -85,7 +85,7 @@ describe("plugin panel entries HTTP", () => {
       new PluginChannelRegistry(),
       new PluginMessageGateway(),
       new PluginEmbedGateway(),
-      new PluginRoomEventGateway(),
+      new PluginChannelGateway(),
       new PluginLookupGateway(),
       config,
       async () => undefined,
