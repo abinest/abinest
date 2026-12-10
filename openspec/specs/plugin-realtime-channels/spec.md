@@ -1,10 +1,10 @@
-# Spec Delta
+# plugin-realtime-channels Specification
 
 ## Purpose
 
 Lets a plugin register its own realtime channels, decide who may subscribe to each channel instance, and push unstored events to those subscribers, while the host keeps room visibility and plugin availability authoritative.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Plugin registers realtime channels during start
 `app.realtime.registerChannel({ name, scope?, roomKinds?, authorize? })` MUST be callable only during `start`. `name` MUST match `^[a-z][a-z0-9-]{0,31}$` and MUST be unique within the plugin. `scope` MAY be `room`. `roomKinds` MUST be a non-empty list of distinct room kinds and MUST only be given with a scope. A channel without a scope MUST have `authorize`. Any violation MUST fail `start`.
@@ -112,7 +112,7 @@ The publish MUST reject and deliver nothing when the calling plugin has not regi
 - **THEN** the call rejects and nothing is delivered
 
 #### Scenario: Oversized data
-- **WHEN** a plugin publishes data that serializes to 5000 bytes
+- **WHEN** a plugin publishes data that serializes to 70000 bytes
 - **THEN** the call rejects and nothing is delivered
 
 #### Scenario: Invalid event name

@@ -521,7 +521,7 @@ The host MUST load and run each plugin in its own `worker_threads` worker. The p
 - **THEN** each has a separate worker and terminating one leaves the other running
 
 ### Requirement: Worker plugin context keeps the author-facing shape
-The context passed to `start` in a worker MUST expose `pluginId`, `version`, `root`, `db`, `log`, `routes.register`, `commands.register`, `messages.send`, `embeds.create` and `embeds.publish`. `log` calls MUST reach the host log with the `[plugin:<id>]` prefix. `messages.send`, `embeds.create` and `embeds.publish` MUST resolve with the host's result or reject with the host's error. `routes.register` and `commands.register` MUST remain synchronous from the plugin's point of view.
+The context passed to `start` in a worker MUST expose `pluginId`, `version`, `root`, `db`, `log`, `routes.register`, `commands.register`, `messages.send`, `embeds.create`, `realtime.registerChannel`, `realtime.publish`, `realtime.kick` and `realtime.close`. It MUST NOT expose `embeds.publish`. `log` calls MUST reach the host log with the `[plugin:<id>]` prefix. `messages.send`, `embeds.create`, `realtime.publish`, `realtime.kick` and `realtime.close` MUST resolve with the host's result or reject with the host's error. `routes.register`, `commands.register` and `realtime.registerChannel` MUST remain synchronous from the plugin's point of view.
 
 #### Scenario: Log reaches the host
 - **WHEN** a plugin calls `app.log.info("hi")` in its worker
@@ -536,11 +536,15 @@ The context passed to `start` in a worker MUST expose `pluginId`, `version`, `ro
 - **THEN** the awaited value holds the new embed `id`
 
 #### Scenario: Publish rejects through the host
-- **WHEN** a plugin awaits `app.embeds.publish` for a `kind` and `ref` it never created
+- **WHEN** a plugin awaits `app.realtime.publish` for a channel it never registered
 - **THEN** the awaited call rejects and no event is delivered
 
+#### Scenario: No embed publish
+- **WHEN** a plugin reads `app.embeds.publish`
+- **THEN** it is `undefined`
+
 ### Requirement: Registrations are committed atomically after start
-Routes, commands, and room types registered during `start` MUST be collected in the worker and sent to the host only after `start` returns. The host MUST validate every collected registration with the existing path, auth, duplicate, command-name, and room-type rules and MUST commit them all or none. If any is invalid or conflicts, `start` MUST fail, no route, command, or room type of that plugin MUST be registered, and the worker MUST be terminated. A registration made outside `start` MUST fail.
+Routes, commands, room types and realtime channels registered during `start` MUST be collected in the worker and sent to the host only after `start` returns. The host MUST validate every collected registration with the existing path, auth, duplicate, command-name, room-type and channel rules and MUST commit them all or none. If any is invalid or conflicts, `start` MUST fail, no route, command, room type or channel of that plugin MUST be registered, and the worker MUST be terminated. A registration made outside `start` MUST fail.
 
 #### Scenario: One bad route rejects all
 - **WHEN** a plugin registers `GET /ok` and then `POST /x` with `auth` `public` during `start`
@@ -554,9 +558,17 @@ Routes, commands, and room types registered during `start` MUST be collected in 
 - **WHEN** a plugin registers `GET /ok` and room type `Board` during `start`
 - **THEN** the plugin is not running, `/ok` is not served, and it has no room type
 
+#### Scenario: Bad channel rejects routes too
+- **WHEN** a plugin registers `GET /ok` and an unscoped channel `session` without `authorize` during `start`
+- **THEN** the plugin is not running, `/ok` is not served, and it has no channel
+
 #### Scenario: Late registration fails
 - **WHEN** a handler calls `app.routes.register` after `start` has returned
 - **THEN** the call throws in the worker and no route is added
+
+#### Scenario: Late channel registration fails
+- **WHEN** a handler calls `app.realtime.registerChannel` after `start` has returned
+- **THEN** the call throws in the worker and no channel is added
 
 ### Requirement: Plugin failure is isolated to its worker
 A worker error, out-of-memory exit, `process.exit` call, or unhandled rejection MUST NOT stop the API process. The host MUST then mark that plugin not running, remove its routes and commands, reject its pending calls, and leave `enabled` unchanged. The host MUST NOT restart the worker automatically. A later enable via PATCH, or an API process start, MAY start it again.
