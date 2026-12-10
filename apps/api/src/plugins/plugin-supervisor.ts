@@ -7,6 +7,7 @@ import { type BirpcReturn } from "birpc";
 import { AppException } from "../common/errors/app.exception";
 import { type PluginWorkerConfig } from "../config/app-config.service";
 
+import { type PluginChannelRegistry } from "./plugin-channel-registry";
 import { type PluginCommandRegistry } from "./plugin-command-registry";
 import { type PluginRoomTypeRegistry } from "./plugin-room-type-registry";
 import { type PluginRouteRegistry } from "./plugin-route-registry";
@@ -27,6 +28,7 @@ export interface PluginSupervisorOptions {
   routes: PluginRouteRegistry;
   commands: PluginCommandRegistry;
   roomTypes: PluginRoomTypeRegistry;
+  channels: PluginChannelRegistry;
   hostFns: HostFns;
   /** Called once when the worker is gone. `expected` is true for host-initiated stops. */
   onExit?: (reason: Error, expected: boolean) => void;
@@ -150,7 +152,7 @@ export class PluginSupervisor {
   }
 
   private commit(registrations: PluginRegistrations): void {
-    const { routes, commands, roomTypes } = this.options;
+    const { routes, commands, roomTypes, channels } = this.options;
     const pluginId = this.pluginId;
     try {
       for (const route of registrations.routes) {
@@ -172,6 +174,17 @@ export class PluginSupervisor {
       }
       for (const { type } of registrations.roomTypes) {
         roomTypes.register(pluginId, type);
+      }
+      for (const { name, scope, roomKinds, authorizeHandlerId } of registrations.channels) {
+        channels.register(pluginId, {
+          name,
+          scope,
+          roomKinds,
+          authorize:
+            authorizeHandlerId === undefined
+              ? undefined
+              : (ctx) => this.invoke(authorizeHandlerId, ctx),
+        });
       }
     } catch (error) {
       this.clearRegistrations();
@@ -217,6 +230,7 @@ export class PluginSupervisor {
     this.options.routes.removeAll(this.pluginId);
     this.options.commands.removeAll(this.pluginId);
     this.options.roomTypes.clear(this.pluginId);
+    this.options.channels.clear(this.pluginId);
   }
 
   private die(reason: Error): void {

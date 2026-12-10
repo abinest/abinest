@@ -9,6 +9,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common
 import { AppConfigService } from "../config/app-config.service";
 
 import { PLUGIN_HOST_VERSIONS } from "./host-versions";
+import { PluginChannelRegistry } from "./plugin-channel-registry";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginLookupGateway } from "./plugin-lookup-gateway";
@@ -38,6 +39,7 @@ export class PluginHost implements OnModuleDestroy {
     private readonly routes: PluginRouteRegistry,
     private readonly commands: PluginCommandRegistry,
     private readonly roomTypes: PluginRoomTypeRegistry,
+    private readonly channels: PluginChannelRegistry,
     private readonly messages: PluginMessageGateway,
     private readonly embeds: PluginEmbedGateway,
     private readonly roomEvents: PluginRoomEventGateway,
@@ -158,6 +160,7 @@ export class PluginHost implements OnModuleDestroy {
       routes: this.routes,
       commands: this.commands,
       roomTypes: this.roomTypes,
+      channels: this.channels,
       hostFns: this.createHostFns(pluginId),
       onExit: (reason, expected) => {
         if (this.supervisors.get(pluginId) === supervisor) {
@@ -180,6 +183,7 @@ export class PluginHost implements OnModuleDestroy {
     this.routes.removeAll(pluginId);
     this.commands.removeAll(pluginId);
     this.roomTypes.clear(pluginId);
+    this.channels.clear(pluginId);
     await supervisor?.stop();
   }
 

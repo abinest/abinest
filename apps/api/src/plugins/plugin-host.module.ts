@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 import { PLUGIN_HOST_VERSIONS, readHostVersions } from "./host-versions";
+import { PluginChannelRegistryModule } from "./plugin-channel-registry.module";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PLUGIN_DDL, PluginHost } from "./plugin-host";
@@ -14,7 +15,7 @@ import { PluginRoomTypesModule } from "./plugin-room-types.module";
 import { PluginRouteRegistry } from "./plugin-route-registry";
 
 @Module({
-  imports: [PluginRoomTypesModule],
+  imports: [PluginChannelRegistryModule, PluginRoomTypesModule],
   providers: [
     PluginCommandRegistry,
     PluginHost,

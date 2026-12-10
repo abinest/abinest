@@ -18,8 +18,8 @@
 
 ## 4. Channel registry and supervisor
 
-- [ ] 4.1 Add `PluginChannelRegistry` and `PluginChannelRegistryModule` in `apps/api/src/plugins/` (register, get, clear per plugin; reject duplicate names, `roomKinds` without `scope`, unscoped channels without `authorize`); verify a new `apps/api/test/plugins/plugin-channel-registry.spec.ts` covers each rule and passes
-- [ ] 4.2 Register channels in `PluginSupervisor.commit` (with `authorize` as a closure over `invoke`) and clear them in `clearRegistrations`; verify `plugin-host.test.ts` covers "bad channel rejects routes too" and channels being gone after the worker dies, and passes
+- [x] 4.1 Add `PluginChannelRegistry` and `PluginChannelRegistryModule` in `apps/api/src/plugins/` (register, get, clear per plugin; reject duplicate names, `roomKinds` without `scope`, unscoped channels without `authorize`); verify a new `apps/api/test/plugins/plugin-channel-registry.spec.ts` covers each rule and passes
+- [x] 4.2 Register channels in `PluginSupervisor.commit` (with `authorize` as a closure over `invoke`) and clear them in `clearRegistrations`; verify `plugin-host.test.ts` covers "bad channel rejects routes too" and channels being gone after the worker dies, and passes
 
 ## 5. Realtime layer
 

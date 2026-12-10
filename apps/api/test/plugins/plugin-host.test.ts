@@ -10,6 +10,7 @@ import {
   type PluginWorkerConfig,
 } from "../../src/config/app-config.service";
 import { type PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
+import { PluginChannelRegistry } from "../../src/plugins/plugin-channel-registry";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
@@ -54,6 +55,7 @@ function createHost(options: HostOptions = {}) {
   const routes = new PluginRouteRegistry();
   const commands = new PluginCommandRegistry();
   const roomTypes = new PluginRoomTypeRegistry();
+  const channels = new PluginChannelRegistry();
   const messages = new PluginMessageGateway();
   if (options.send) {
     messages.configure(options.send);
@@ -86,6 +88,7 @@ function createHost(options: HostOptions = {}) {
     routes,
     commands,
     roomTypes,
+    channels,
     messages,
     embeds,
     roomEvents,
@@ -94,7 +97,7 @@ function createHost(options: HostOptions = {}) {
     ddl,
     options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
   );
-  return { host, routes, commands, roomTypes, sql };
+  return { host, routes, commands, roomTypes, channels, sql };
 }
 
 // The generated Prisma client is ESM and cannot load under this runner, so the module that
@@ -436,15 +439,73 @@ describe("PluginHost (worker threads)", () => {
     );
   });
 
-  it("starts a plugin that registers channels", async () => {
+  it("commits channels with their authorize running in the worker and drops them on stop", async () => {
     await withPlugin(
       plugin(
         `app.realtime.registerChannel({ name: "cards", scope: "room", roomKinds: ["CHAT"] });
-         app.realtime.registerChannel({ name: "session", authorize: () => true });`,
+         app.realtime.registerChannel({ name: "session", authorize: (ctx) => ctx.key === "s1" });`,
       ),
       {},
-      async ({ host, root }) => {
+      async ({ host, channels, root }) => {
         assert.equal(await launchPlugin(host, "hello", root), true);
+        const cards = channels.get("hello", "cards");
+        assert.equal(cards?.scope, "room");
+        assert.deepEqual(cards.roomKinds, ["CHAT"]);
+        assert.equal(cards.authorize, undefined);
+
+        const authorize = channels.get("hello", "session")?.authorize;
+        assert.ok(authorize);
+        const user = { userId: "u1", email: "a@example.com", role: "USER" as const };
+        assert.equal(await authorize({ user, room: null, key: "s1" }), true);
+        assert.equal(await authorize({ user, room: null, key: "s2" }), false);
+
+        await host.stop("hello");
+        assert.equal(channels.get("hello", "cards"), undefined);
+        assert.equal(channels.get("hello", "session"), undefined);
+      },
+    );
+  });
+
+  for (const [name, declaration] of [
+    ["an unscoped channel without authorize", `{ name: "session" }`],
+    [
+      "roomKinds without a scope",
+      `{ name: "session", roomKinds: ["CHAT"], authorize: () => true }`,
+    ],
+    ["a duplicate channel name", `{ name: "cards", scope: "room" }`],
+  ]) {
+    it(`registers nothing when start declares ${name}`, async () => {
+      await withPlugin(
+        plugin(
+          `${PING_ROUTE}
+           app.realtime.registerChannel({ name: "cards", scope: "room" });
+           app.realtime.registerChannel(${declaration});`,
+        ),
+        {},
+        async ({ host, routes, channels, root }) => {
+          assert.equal(await launchPlugin(host, "hello", root), false);
+          assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
+          assert.equal(channels.get("hello", "cards"), undefined);
+        },
+      );
+    });
+  }
+
+  it("drops the channels of a worker that dies", async () => {
+    await withPlugin(
+      plugin(
+        `app.realtime.registerChannel({ name: "cards", scope: "room" });
+         app.routes.register({ method: "GET", path: "/exit", handle: () => process.exit(1) });`,
+      ),
+      {},
+      async ({ host, routes, channels, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.ok(channels.get("hello", "cards"));
+
+        await assert.rejects(() => call(routes, "/exit"));
+        await waitFor(() => !host.isRunning("hello"));
+
+        assert.equal(channels.get("hello", "cards"), undefined);
       },
     );
   });
@@ -458,9 +519,10 @@ describe("PluginHost (worker threads)", () => {
          } });`,
       ),
       {},
-      async ({ host, routes, root }) => {
+      async ({ host, routes, channels, root }) => {
         await launchPlugin(host, "hello", root);
         await assert.rejects(() => call(routes, "/late"), /plugin is stopped/);
+        assert.equal(channels.get("hello", "cards"), undefined);
         assert.equal(host.isRunning("hello"), true);
       },
     );

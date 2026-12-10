@@ -19,6 +19,7 @@ import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.servi
 import { PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
 import { PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { PLUGIN_HOST_VERSIONS } from "../../src/plugins/host-versions";
+import { PluginChannelRegistry } from "../../src/plugins/plugin-channel-registry";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginGatewayController } from "../../src/plugins/plugin-gateway.controller";
@@ -102,6 +103,7 @@ describe("plugins HTTP", () => {
       routes,
       commands,
       new PluginRoomTypeRegistry(),
+      new PluginChannelRegistry(),
       messageGateway,
       embedGateway,
       roomEventGateway,
