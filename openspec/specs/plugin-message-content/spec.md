@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets a plugin register an interactive card (an embed) for a room, lets members place that card inside the text of their own messages with a `plugin` inline token, keeps every displayed copy of the card live through a room event, and has the panel render the card with the plugin's own component while every other surface shows a short text label. The plugin keeps the card's state in its own storage; the host stores only which plugin, kind, ref and room a card belongs to.
+Lets a plugin register an interactive card (an embed) for a room, lets members place that card inside the text of their own messages with a `plugin` inline token, lets every displayed copy of the card stay live through a plugin realtime channel, and has the panel render the card with the plugin's own component while every other surface shows a short text label. The plugin keeps the card's state in its own storage; the host stores only which plugin, kind, ref and room a card belongs to.
 
 ## Requirements
 
@@ -107,25 +107,6 @@ Every message returned by the room message list, the read by id, a create or pat
 - **WHEN** a body holds `<plugin:cm3x>` twice
 - **THEN** `embeds` lists `cm3x` once
 
-### Requirement: Plugin publishes live embed data to the room
-A running plugin MUST be able to publish data for one of its embeds through the server SDK by `kind` and `ref`. `data` MUST be a JSON object whose UTF-8 JSON serialization is at most 4096 bytes. The host MUST NOT store `data`. The publish MUST be rejected when the plugin has no embed with that `kind` and `ref`, or when `data` breaks the rules. Otherwise every authorized connection subscribed to the embed's room MUST receive one `plugin.embed.updated` event `{ type, roomId, embedId, pluginId, kind, data }`. A publish MUST NOT emit `message.updated` or `room.unread.updated` and MUST NOT change any message.
-
-#### Scenario: Viewers receive new data
-- **WHEN** plugin `poll-plugin` publishes `{ "voterCount": 3 }` for kind `poll` ref `p_81` while user A is subscribed to its room `r1`
-- **THEN** user A receives one `plugin.embed.updated` with `embedId` of that embed and that `data`
-
-#### Scenario: Unknown ref is rejected
-- **WHEN** a plugin publishes for a `kind` and `ref` it never created
-- **THEN** the call rejects and no event is delivered
-
-#### Scenario: Oversized data is rejected
-- **WHEN** a plugin publishes data that serializes to 5000 bytes
-- **THEN** the call rejects and no event is delivered
-
-#### Scenario: Viewer outside the room
-- **WHEN** a plugin publishes for an embed in room `r1` and user B is not subscribed to `r1`
-- **THEN** user B receives no event
-
 ### Requirement: Panel plugins register embed renderers
 During `setup` a panel plugin MAY register an embed renderer with a `kind` and a component. `kind` MUST match the embed kind grammar. One plugin MUST NOT register two renderers for the same `kind`. A renderer MUST apply only to embeds whose `pluginId` is the registering plugin and whose `kind` is that `kind`.
 
@@ -138,15 +119,19 @@ During `setup` a panel plugin MAY register an embed renderer with a `kind` and a
 - **THEN** none of that plugin's registrations are kept
 
 ### Requirement: Message stream renders cards at the token position
-For a plugin token whose embed is in the message's `embeds` and matches a committed renderer, the message stream MUST render that renderer as a block at the token's position, and the text around the token MUST render as it would without the token. The component MUST receive props `embedId`, `roomId`, `kind` and `embedRef` (named so because `ref` is reserved by Vue), and a reactive `data` that is null until the first `plugin.embed.updated` for that embed arrives while the room is open. Every rendered copy of the same embed in the open room MUST receive each new `data`, and a new `data` MUST NOT remount the component. Author, time, quote banner and attachments MUST render as for any message.
+For a plugin token whose embed is in the message's `embeds` and matches a committed renderer, the message stream MUST render that renderer as a block at the token's position, and the text around the token MUST render as it would without the token. The component MUST receive props `embedId`, `roomId`, `kind` and `embedRef` (named so because `ref` is reserved by Vue). The host MUST NOT pass live data to the component; a card that needs live data opens a plugin realtime channel itself. Author, time, quote banner and attachments MUST render as for any message.
 
 #### Scenario: Card inside member text
 - **WHEN** the stream shows a message `Where should we eat? <plugin:cm3x>` and `poll-plugin` has a renderer for kind `poll`
 - **THEN** the row shows the text `Where should we eat?` followed by the plugin component with `embedId` `cm3x` and `embedRef` `p_81`
 
 #### Scenario: Live data reaches every copy
-- **WHEN** two messages in the open room both hold `<plugin:cm3x>` and a `plugin.embed.updated` for `cm3x` arrives
-- **THEN** both component instances receive the new `data` without remounting
+- **WHEN** two messages in the open room both hold `<plugin:cm3x>`, both card components open `realtime.channel("cards", { roomId })` and the plugin publishes to that instance
+- **THEN** both components receive the event through one shared subscription without remounting
+
+#### Scenario: No host data prop
+- **WHEN** the stream renders a card for embed `cm3x`
+- **THEN** the component receives no `data` prop
 
 ### Requirement: Plugin tokens fall back to a text label
 The message stream MUST render a plugin token as an inert chip labelled with the embed kind in brackets, for example `[poll]`, when the embed is not in `embeds` or no committed renderer matches, and MUST switch to that chip when the renderer throws during setup, render or a lifecycle hook. A renderer failure MUST be logged to the console and MUST NOT affect other rows or other cards in the same row. Previews (quote banners, thread rows, search results and notifications) MUST show a plugin token as `[kind]` when the embed is known and `[plugin]` otherwise.
