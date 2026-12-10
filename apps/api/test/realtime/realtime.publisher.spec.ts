@@ -1,79 +1,178 @@
-import { type CallView, type PluginEmbedUpdatedEvent, type PluginEvent } from "@abinest/contracts";
+import { type CallView, type PluginChannelEvent } from "@abinest/contracts";
+import { Logger } from "@nestjs/common";
 import { type Server } from "socket.io";
 
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 
-describe("RealtimePublisher.emitPluginEmbedUpdated", () => {
-  const event: PluginEmbedUpdatedEvent = {
-    type: "plugin.embed.updated",
-    roomId: "r1",
-    embedId: "cm3x",
-    pluginId: "poll-plugin",
-    kind: "poll",
-    data: { revision: 1 },
+const session = { pluginId: "poker-plugin", channel: "session", roomId: "g1", key: "s1" };
+const sessionName = "plugin:poker-plugin:session:g1:s1";
+
+function fakeSocket(...rooms: string[]) {
+  const joined = new Set(rooms);
+  return {
+    rooms: joined,
+    emit: jest.fn(),
+    leave: jest.fn((room: string) => {
+      joined.delete(room);
+    }),
+  };
+}
+
+const ended = (address: object, reason: string) => [
+  "event",
+  { type: "plugin.channel.ended", ...address, reason },
+];
+
+describe("RealtimePublisher.emitPluginChannelEvent", () => {
+  const event: PluginChannelEvent = {
+    ...session,
+    type: "plugin.channel.event",
+    event: "vote.cast",
+    data: { voterCount: 1 },
   };
 
-  it("emits only to the room channel", () => {
+  it("emits only to the channel instance", () => {
     const emit = jest.fn();
     const to = jest.fn().mockReturnValue({ emit });
     const publisher = new RealtimePublisher();
     publisher.bind({ to } as unknown as Server);
 
-    publisher.emitPluginEmbedUpdated(event);
+    publisher.emitPluginChannelEvent(event);
 
-    expect(to).toHaveBeenCalledTimes(1);
-    expect(to).toHaveBeenCalledWith("room:r1");
-    expect(emit).toHaveBeenCalledWith("event", event);
-  });
-
-  it("does nothing before a server is bound", () => {
-    expect(() => new RealtimePublisher().emitPluginEmbedUpdated(event)).not.toThrow();
+    expect(to.mock.calls).toEqual([[sessionName]]);
+    expect(emit.mock.calls).toEqual([["event", event]]);
   });
 });
 
-describe("RealtimePublisher.emitPluginEvent", () => {
-  const event: PluginEvent = {
-    type: "plugin.event",
-    roomId: "r5",
-    pluginId: "board-plugin",
-    event: "card.moved",
-    data: { cardId: "c1" },
-  };
-
-  it("emits only to the room channel", () => {
-    const emit = jest.fn();
-    const to = jest.fn().mockReturnValue({ emit });
+describe("RealtimePublisher.kickFromPluginChannel", () => {
+  it("ends only that instance on that user's connections", async () => {
+    const other = "plugin:poker-plugin:session:g1:s2";
+    const subscribed = fakeSocket("user:u1", sessionName, other);
+    const elsewhere = fakeSocket("user:u1", other);
+    const fetchSockets = jest.fn().mockResolvedValue([subscribed, elsewhere]);
+    const inRoom = jest.fn().mockReturnValue({ fetchSockets });
     const publisher = new RealtimePublisher();
-    publisher.bind({ to } as unknown as Server);
+    publisher.bind({ in: inRoom } as unknown as Server);
 
-    publisher.emitPluginEvent(event);
+    await publisher.kickFromPluginChannel(session, "u1");
 
-    expect(to).toHaveBeenCalledTimes(1);
-    expect(to).toHaveBeenCalledWith("room:r5");
-    expect(emit).toHaveBeenCalledTimes(1);
-    expect(emit).toHaveBeenCalledWith("event", event);
+    expect(inRoom.mock.calls).toEqual([["user:u1"]]);
+    expect(subscribed.emit.mock.calls).toEqual([ended(session, "kicked")]);
+    expect([...subscribed.rooms]).toEqual(["user:u1", other]);
+    expect(elsewhere.emit).not.toHaveBeenCalled();
+    expect(elsewhere.leave).not.toHaveBeenCalled();
   });
+});
 
-  it("does nothing before a server is bound", () => {
-    expect(() => new RealtimePublisher().emitPluginEvent(event)).not.toThrow();
+describe("RealtimePublisher.closePluginChannel", () => {
+  it("tells every subscriber and then empties the instance", () => {
+    const calls: unknown[] = [];
+    const publisher = new RealtimePublisher();
+    publisher.bind({
+      to: (name: string) => ({
+        emit: (...args: unknown[]) => calls.push(["emit", name, ...args]),
+      }),
+      in: (name: string) => ({
+        socketsLeave: (room: string) => calls.push(["leave", name, room]),
+      }),
+    } as unknown as Server);
+
+    publisher.closePluginChannel(session);
+
+    expect(calls).toEqual([
+      ["emit", sessionName, ...ended(session, "closed")],
+      ["leave", sessionName, sessionName],
+    ]);
+  });
+});
+
+describe("RealtimePublisher.evictPluginChannels", () => {
+  it("ends the plugin's channels on this process only", async () => {
+    const cards = { pluginId: "poker-plugin", channel: "cards", roomId: "g1", key: null };
+    const cardsName = "plugin:poker-plugin:cards:g1:";
+    const foreign = "plugin:board-plugin:cards:g1:";
+    const socket = fakeSocket(
+      "user:u1",
+      "plugin-index:poker-plugin",
+      sessionName,
+      cardsName,
+      foreign,
+    );
+    const fetchSockets = jest.fn().mockResolvedValue([socket]);
+    const inRoom = jest.fn().mockReturnValue({ fetchSockets });
+    const publisher = new RealtimePublisher();
+    // No cluster-wide `in`, so evicting through it would throw.
+    publisher.bind({ local: { in: inRoom } } as unknown as Server);
+
+    await publisher.evictPluginChannels("poker-plugin");
+
+    expect(inRoom.mock.calls).toEqual([["plugin-index:poker-plugin"]]);
+    expect(socket.emit.mock.calls).toEqual([
+      ended(session, "unavailable"),
+      ended(cards, "unavailable"),
+    ]);
+    expect([...socket.rooms]).toEqual(["user:u1", foreign]);
   });
 });
 
 describe("RealtimePublisher.removeUserFromRoom", () => {
-  it("removes every connection of that user from the room channel", () => {
+  const bind = (fetchSockets: jest.Mock) => {
     const socketsLeave = jest.fn();
-    const inRoom = jest.fn().mockReturnValue({ socketsLeave });
+    const inRoom = jest.fn().mockReturnValue({ socketsLeave, fetchSockets });
     const publisher = new RealtimePublisher();
     publisher.bind({ in: inRoom } as unknown as Server);
+    return { publisher, inRoom, socketsLeave };
+  };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-    publisher.removeUserFromRoom("u1", "r1");
+  it("removes every connection of that user from the room channel", () => {
+    const { publisher, inRoom, socketsLeave } = bind(jest.fn().mockResolvedValue([]));
+
+    publisher.removeUserFromRoom("u1", "g1");
 
     expect(inRoom).toHaveBeenCalledWith("user:u1");
-    expect(socketsLeave).toHaveBeenCalledWith("room:r1");
+    expect(socketsLeave).toHaveBeenCalledWith("room:g1");
   });
 
-  it("does nothing before a server is bound", () => {
-    expect(() => new RealtimePublisher().removeUserFromRoom("u1", "r1")).not.toThrow();
+  it("revokes only the room-scoped channels of that room", async () => {
+    const cards = "plugin:poll-plugin:cards:g1:";
+    const otherRoom = "plugin:poll-plugin:cards:g2:";
+    const unscoped = "plugin:poker-plugin:session::s1";
+    const socket = fakeSocket("user:u1", cards, sessionName, otherRoom, unscoped);
+    const { publisher } = bind(jest.fn().mockResolvedValue([socket]));
+
+    publisher.removeUserFromRoom("u1", "g1");
+    await settle();
+
+    expect(socket.emit.mock.calls).toEqual([
+      ended({ pluginId: "poll-plugin", channel: "cards", roomId: "g1", key: null }, "revoked"),
+      ended(session, "revoked"),
+    ]);
+    expect([...socket.rooms]).toEqual(["user:u1", otherRoom, unscoped]);
+  });
+
+  it("logs a failed revocation instead of throwing", async () => {
+    const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const { publisher } = bind(jest.fn().mockRejectedValue(new Error("redis timeout")));
+
+    publisher.removeUserFromRoom("u1", "g1");
+    await settle();
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("redis timeout"));
+    warn.mockRestore();
+  });
+});
+
+describe("RealtimePublisher before a server is bound", () => {
+  it("does nothing", async () => {
+    const publisher = new RealtimePublisher();
+
+    expect(() => {
+      publisher.removeUserFromRoom("u1", "g1");
+      publisher.closePluginChannel(session);
+    }).not.toThrow();
+    await expect(publisher.kickFromPluginChannel(session, "u1")).resolves.toBeUndefined();
+    await expect(publisher.evictPluginChannels("poker-plugin")).resolves.toBeUndefined();
   });
 });
 

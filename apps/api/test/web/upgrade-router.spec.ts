@@ -8,6 +8,7 @@ import { Test } from "@nestjs/testing";
 import { SessionService } from "../../src/auth/session.service";
 import { AppConfigService } from "../../src/config/app-config.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { PluginChannelAccess } from "../../src/realtime/plugin-channel-access";
 import { PresenceService } from "../../src/realtime/presence.service";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsGateway } from "../../src/realtime/rooms.gateway";
@@ -67,6 +68,7 @@ describe("upgrade routing beside the realtime gateway", () => {
         { provide: PrismaService, useValue: {} },
         { provide: RealtimePublisher, useValue: new RealtimePublisher() },
         { provide: PresenceService, useValue: { bind: jest.fn() } },
+        { provide: PluginChannelAccess, useValue: new PluginChannelAccess() },
         { provide: AppConfigService, useValue: { realtimeRedisEnabled: false } },
       ],
     }).compile();

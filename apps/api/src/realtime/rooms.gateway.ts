@@ -1,5 +1,7 @@
 import {
   ErrorCode,
+  pluginChannelSubscribeSchema,
+  pluginChannelUnsubscribeSchema,
   presenceWatchAckSchema,
   presenceWatchErrorSchema,
   presenceWatchSchema,
@@ -7,6 +9,7 @@ import {
   roomSubscribeErrorSchema,
   roomSubscribeSchema,
   roomUnsubscribeSchema,
+  type PluginChannelAck,
 } from "@abinest/contracts";
 import { Logger } from "@nestjs/common";
 import {
@@ -30,10 +33,13 @@ import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { loadVisibleRoom } from "../rooms/room-access";
 
+import { PluginChannelAccess } from "./plugin-channel-access";
+import { pluginChannelName, pluginIndexName } from "./plugin-channel-names";
 import { PRESENCE_SESSION_RECHECK_MS, PresenceService } from "./presence.service";
 import { RealtimePublisher } from "./realtime.publisher";
 
 type AuthedSocket = Socket & {
+  pendingPluginChannels?: Map<string, symbol>;
   data: {
     userId?: string;
     sessionId?: string;
@@ -62,6 +68,7 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     private readonly publisher: RealtimePublisher,
     private readonly presence: PresenceService,
     private readonly config: AppConfigService,
+    private readonly pluginChannels: PluginChannelAccess,
   ) {}
 
   async afterInit(server: Server): Promise<void> {
@@ -179,6 +186,67 @@ export class RoomsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     const input = roomUnsubscribeSchema.parse(body);
     await client.leave(this.publisher.roomChannel(input.roomId));
     return { roomId: input.roomId, ok: true };
+  }
+
+  @SubscribeMessage("plugin.channel.subscribe")
+  async subscribePluginChannel(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: unknown,
+  ): Promise<PluginChannelAck> {
+    const { userId, rawToken } = client.data;
+    const parsed = pluginChannelSubscribeSchema.safeParse(body);
+    if (!userId || !rawToken || !parsed.success) {
+      return { ok: false, reason: "denied" };
+    }
+    const { pluginId, channel, roomId, key } = parsed.data;
+    const name = pluginChannelName({
+      pluginId,
+      channel,
+      roomId: roomId ?? null,
+      key: key ?? null,
+    });
+
+    // An unsubscribe drops the ticket, which cancels every subscribe of the channel still waiting.
+    const pending = (client.pendingPluginChannels ??= new Map<string, symbol>());
+    const ticket = pending.get(name) ?? Symbol(name);
+    pending.set(name, ticket);
+    const decision = await this.pluginChannels.decide(rawToken, parsed.data);
+    if (!decision.ok) {
+      return decision;
+    }
+    // Socket.IO lets a disconnected socket join, and nothing would remove it again.
+    if (client.disconnected || pending.get(name) !== ticket) {
+      return { ok: false, reason: "denied" };
+    }
+
+    await client.join([name, pluginIndexName(pluginId)]);
+    const visible = roomId === undefined || (await this.canSee(userId, roomId));
+    if (!visible) {
+      await client.leave(name);
+      return { ok: false, reason: "denied" };
+    }
+    return decision;
+  }
+
+  @SubscribeMessage("plugin.channel.unsubscribe")
+  async unsubscribePluginChannel(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: unknown,
+  ): Promise<PluginChannelAck> {
+    const parsed = pluginChannelUnsubscribeSchema.safeParse(body);
+    if (!parsed.success) {
+      return { ok: false, reason: "denied" };
+    }
+    const { pluginId, channel, roomId, key } = parsed.data;
+    const name = pluginChannelName({
+      pluginId,
+      channel,
+      roomId: roomId ?? null,
+      key: key ?? null,
+    });
+    client.pendingPluginChannels?.delete(name);
+    await client.leave(name);
+    return { ok: true };
   }
 
   private async canSee(userId: string, roomId: string): Promise<boolean> {

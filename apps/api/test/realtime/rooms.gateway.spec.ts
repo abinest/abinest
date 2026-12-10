@@ -1,6 +1,7 @@
 import { ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../../src/common/errors/app.exception";
+import { PluginChannelAccess } from "../../src/realtime/plugin-channel-access";
 import { PRESENCE_SESSION_RECHECK_MS } from "../../src/realtime/presence.service";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsGateway } from "../../src/realtime/rooms.gateway";
@@ -20,6 +21,7 @@ describe("RoomsGateway room.subscribe", () => {
     new RealtimePublisher(),
     {} as never,
     {} as never,
+    new PluginChannelAccess(),
   );
   const client = {
     data: { userId: "u1" },
@@ -69,6 +71,7 @@ describe("RoomsGateway plugin rooms", () => {
     new RealtimePublisher(),
     {} as never,
     {} as never,
+    new PluginChannelAccess(),
   );
   const client = { data: { userId: "u1" }, join: jest.fn(), leave: jest.fn() };
 
@@ -127,6 +130,7 @@ describe("RoomsGateway expired password", () => {
     new RealtimePublisher(),
     presence as never,
     {} as never,
+    new PluginChannelAccess(),
   );
   const connect = () => ({
     data: {} as Record<string, unknown>,
@@ -212,6 +216,7 @@ describe("RoomsGateway pending email verification", () => {
     new RealtimePublisher(),
     presence as never,
     {} as never,
+    new PluginChannelAccess(),
   );
   const connect = () => ({
     data: {} as Record<string, unknown>,
@@ -275,5 +280,135 @@ describe("RoomsGateway pending email verification", () => {
     expect(client.disconnect).not.toHaveBeenCalled();
     expect(client.join).toHaveBeenCalled();
     await gateway.handleDisconnect(client as never);
+  });
+});
+
+describe("RoomsGateway plugin channels", () => {
+  const access = new PluginChannelAccess();
+  const decide = jest.fn();
+  const gatewayWith = (port: PluginChannelAccess) =>
+    new RoomsGateway(
+      {} as never,
+      {} as never,
+      new RealtimePublisher(),
+      {} as never,
+      {} as never,
+      port,
+    );
+  const gateway = gatewayWith(access);
+  const connected = () => ({
+    data: { userId: "u1", rawToken: "raw" },
+    disconnected: false,
+    join: jest.fn(),
+    leave: jest.fn(),
+  });
+  const input = { pluginId: "poker-plugin", channel: "session", roomId: "r1", key: "s1" };
+  const name = "plugin:poker-plugin:session:r1:s1";
+  const denied = { ok: false, reason: "denied" };
+  const subscribe = (client: object, body: unknown = input) =>
+    gateway.subscribePluginChannel(client as never, body);
+  const unsubscribe = (client: object, body: unknown = input) =>
+    gateway.unsubscribePluginChannel(client as never, body);
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    access.configure(decide);
+    decide.mockResolvedValue({ ok: true });
+    visibility.mockResolvedValue({} as never);
+  });
+
+  it("asks with the session token and joins the instance and index channels", async () => {
+    const client = connected();
+
+    await expect(subscribe(client)).resolves.toEqual({ ok: true });
+    expect(decide).toHaveBeenCalledWith("raw", input);
+    expect(client.join.mock.calls).toEqual([[[name, "plugin-index:poker-plugin"]]]);
+    expect(client.leave).not.toHaveBeenCalled();
+  });
+
+  it("joins an unscoped instance without checking any room", async () => {
+    const client = connected();
+
+    await expect(
+      subscribe(client, { pluginId: "poker-plugin", channel: "session", key: "s1" }),
+    ).resolves.toEqual({ ok: true });
+    expect(client.join).toHaveBeenCalledWith([
+      "plugin:poker-plugin:session::s1",
+      "plugin-index:poker-plugin",
+    ]);
+    expect(visibility).not.toHaveBeenCalled();
+  });
+
+  it.each(["denied", "unavailable"])("passes on %s without joining", async (reason) => {
+    decide.mockResolvedValue({ ok: false, reason });
+    const client = connected();
+
+    await expect(subscribe(client)).resolves.toEqual({ ok: false, reason });
+    expect(client.join).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable while the port is not configured", async () => {
+    const client = connected();
+
+    await expect(
+      gatewayWith(new PluginChannelAccess()).subscribePluginChannel(client as never, input),
+    ).resolves.toEqual({ ok: false, reason: "unavailable" });
+    expect(client.join).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a malformed payload", connected(), { ...input, channel: "a:b" }],
+    ["a socket without a user", { ...connected(), data: {} }, input],
+  ])("denies %s without asking", async (_name, client, body) => {
+    await expect(subscribe(client, body)).resolves.toEqual(denied);
+    expect(decide).not.toHaveBeenCalled();
+    expect(client.join).not.toHaveBeenCalled();
+  });
+
+  it("leaves the instance when the room is lost while joining", async () => {
+    visibility.mockRejectedValue(
+      new AppException(ErrorCode.ROOM_NOT_FOUND, { detail: "Room not found." }),
+    );
+    const client = connected();
+
+    await expect(subscribe(client)).resolves.toEqual(denied);
+    expect(client.leave.mock.calls).toEqual([[name]]);
+  });
+
+  it("does not join a socket that disconnected while waiting", async () => {
+    const client = connected();
+    decide.mockImplementation(() => {
+      client.disconnected = true;
+      return Promise.resolve({ ok: true });
+    });
+
+    await expect(subscribe(client)).resolves.toEqual(denied);
+    expect(client.join).not.toHaveBeenCalled();
+  });
+
+  it("does not join after an unsubscribe overtook the decision", async () => {
+    let grant: (ack: object) => void = () => undefined;
+    decide.mockReturnValueOnce(
+      new Promise((resolve) => {
+        grant = resolve;
+      }),
+    );
+    const client = connected();
+    const waiting = subscribe(client);
+
+    await unsubscribe(client);
+    grant({ ok: true });
+
+    await expect(waiting).resolves.toEqual(denied);
+    expect(client.join).not.toHaveBeenCalled();
+    await expect(subscribe(client)).resolves.toEqual({ ok: true });
+    expect(client.join).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves only the instance channel on unsubscribe", async () => {
+    const client = connected();
+
+    await expect(unsubscribe(client)).resolves.toEqual({ ok: true });
+    expect(client.leave.mock.calls).toEqual([[name]]);
   });
 });

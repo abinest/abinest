@@ -23,9 +23,9 @@
 
 ## 5. Realtime layer
 
-- [ ] 5.1 Add `apps/api/src/realtime/plugin-channel-names.ts` (instance name with empty segments, index name, parser); verify `apps/api/test/realtime/plugin-channel-names.spec.ts` round-trips names with and without `roomId` / `key` and rejects foreign names
-- [ ] 5.2 Add to `RealtimePublisher`: `emitPluginChannelEvent`, `kickFromPluginChannel`, `closePluginChannel`, revocation of room-scoped instances inside `removeUserFromRoom` (cluster `fetchSockets` on the user channel, `void` with a logged catch) and local eviction by plugin through the index channel (`server.local`); remove `emitPluginEmbedUpdated` and `emitPluginEvent`; verify `realtime.publisher.spec.ts` covers kick, close, revoke (only matching `roomId`, unscoped untouched) and local eviction, and passes
-- [ ] 5.3 Add the `PluginChannelAccess` port to `RealtimeModule` and the `plugin.channel.subscribe` / `plugin.channel.unsubscribe` handlers to `RoomsGateway` (parse, ask the port, join instance and index channels, re-check room scope after the join); verify `rooms.gateway.spec.ts` covers ok, `denied`, `unavailable`, an unconfigured port and the post-join re-check, and passes
+- [x] 5.1 Add `apps/api/src/realtime/plugin-channel-names.ts` (instance name with empty segments, index name, parser); verify `apps/api/test/realtime/plugin-channel-names.spec.ts` round-trips names with and without `roomId` / `key` and rejects foreign names
+- [x] 5.2 Add to `RealtimePublisher`: `emitPluginChannelEvent`, `kickFromPluginChannel`, `closePluginChannel`, revocation of room-scoped instances inside `removeUserFromRoom` (cluster `fetchSockets` on the user channel, `void` with a logged catch) and local eviction by plugin through the index channel (`server.local`); remove `emitPluginEmbedUpdated` and `emitPluginEvent`; verify `realtime.publisher.spec.ts` covers kick, close, revoke (only matching `roomId`, unscoped untouched) and local eviction, and passes
+- [x] 5.3 Add the `PluginChannelAccess` port to `RealtimeModule` and the `plugin.channel.subscribe` / `plugin.channel.unsubscribe` handlers to `RoomsGateway` (parse, ask the port, join instance and index channels, re-check room scope after the join); verify `rooms.gateway.spec.ts` covers ok, `denied`, `unavailable`, an unconfigured port and the post-join re-check, and passes
 
 ## 6. Plugin channels service and host wiring
 
