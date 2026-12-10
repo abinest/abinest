@@ -26,7 +26,7 @@
 
 ## 6. Docs and changeset
 
-- [ ] 6.1 In `abinest/docs`, document the room renderer `query` prop (key grammar, value and key limits, filtering, in-place updates) and `navigation.openRoom` (any room, push vs `replace`, whole-query replacement, throws on invalid input) on the panel plugin rooms page, creating `plugins/panel/rooms.md` and its sidebar link if the page does not exist yet. Add `navigation` to the context table in `plugins/panel/composer-actions.md`, show an embed card opening a plugin room in `plugins/panel/embeds.md`, and state that a query value is untrusted input and that a value containing `://` does not survive sign-in. Verify the docs site builds
+- [x] 6.1 In `abinest/docs`, document the room renderer `query` prop (key grammar, value and key limits, filtering, in-place updates) and `navigation.openRoom` (any room, push vs `replace`, whole-query replacement, throws on invalid input) on the panel plugin rooms page, creating `plugins/panel/rooms.md` and its sidebar link if the page does not exist yet. Add `navigation` to the context table in `plugins/panel/composer-actions.md`, show an embed card opening a plugin room in `plugins/panel/embeds.md`, and state that a query value is untrusted input and that a value containing `://` does not survive sign-in. Verify the docs site builds
 - [x] 6.2 Add a changeset in `.changeset/` for `@abinest/plugin-sdk-panel` (minor) and `@abinest/panel` describing the `query` prop and `navigation.openRoom`, and verify `pnpm changeset status` lists them
 
 ## 7. Verification
