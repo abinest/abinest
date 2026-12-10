@@ -85,6 +85,37 @@ export interface PluginRoomTypeDefinition {
   type: string;
 }
 
+/**
+ * Picks one instance of a channel. A `scope: "room"` channel needs `roomId` and may add `key`;
+ * a channel without a scope needs `key` and takes no `roomId`.
+ */
+export interface PluginChannelTarget {
+  roomId?: string;
+  /** 1 to 128 letters, digits, `_` or `-`. */
+  key?: string;
+}
+
+export interface PluginChannelAuthorizeCtx {
+  user: AuthUser;
+  /** Set for `scope: "room"` channels, otherwise null. */
+  room: PluginReqRoom | null;
+  key: string | null;
+}
+
+export interface PluginChannelDefinition {
+  /** Lowercase letters, digits and `-`, starting with a letter, at most 32 characters. */
+  name: string;
+  /** With `room`, only users who can see the target room may subscribe. */
+  scope?: "room";
+  /** Room kinds the channel accepts; requires `scope`. */
+  roomKinds?: readonly RoomKind[];
+  /**
+   * Decides who may subscribe, after the host's own checks. Only `true` grants; any other result,
+   * a throw or a timeout denies. Required without `scope`.
+   */
+  authorize?: (ctx: PluginChannelAuthorizeCtx) => unknown;
+}
+
 export interface PluginDb {
   readonly url: string;
   readonly schema: string;
@@ -140,21 +171,30 @@ export interface PluginAppCtx {
      * message as `<plugin:{id}>`. Only existing, non-archived chat or group rooms are accepted.
      */
     create(input: { roomId: string; kind: string; ref: string }): Promise<{ id: string }>;
-    /**
-     * Sends live data for one of this plugin's embeds to everyone viewing its room. The host
-     * does not store it, so it must hold nothing a viewer may not see: a JSON object of at most
-     * 4096 UTF-8 bytes.
-     */
-    publish(kind: string, ref: string, data: Record<string, unknown>): Promise<void>;
   };
   readonly realtime: {
+    /** Declares a channel; only callable during `start`. */
+    registerChannel(channel: PluginChannelDefinition): void;
     /**
-     * Sends a live event to everyone viewing one of this plugin's own `PLUGIN` rooms; any other
-     * room rejects. `event` is dot-separated lowercase segments of at most 64 characters, such as
-     * `card.moved`. The host does not store or replay `data`, so it must hold nothing a viewer of
-     * the room may not see: a JSON object of at most 4096 UTF-8 bytes.
+     * Sends a live event to the current subscribers of one channel instance. `event` is
+     * dot-separated lowercase segments of at most 64 characters, such as `card.moved`. The host
+     * does not store or replay `data`, so it must hold nothing a subscriber may not see: a JSON
+     * object of at most 4096 UTF-8 bytes.
      */
-    publish(input: { roomId: string; event: string; data: Record<string, unknown> }): Promise<void>;
+    publish(
+      input: PluginChannelTarget & {
+        channel: string;
+        event: string;
+        data: Record<string, unknown>;
+      },
+    ): Promise<void>;
+    /**
+     * Unsubscribes one user from a channel instance. The user may subscribe again, so make
+     * `authorize` refuse them in your own data first, then kick.
+     */
+    kick(input: PluginChannelTarget & { channel: string; userId: string }): Promise<void>;
+    /** Unsubscribes everyone from a channel instance; later subscriptions are checked as usual. */
+    close(input: PluginChannelTarget & { channel: string }): Promise<void>;
   };
 }
 

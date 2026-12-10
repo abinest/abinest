@@ -5,6 +5,7 @@ import {
   isPluginHttpError,
   parsePluginDefinition,
   type PluginAppCtx,
+  type PluginChannelDefinition,
   type PluginCommand,
   type PluginDefinition,
   type PluginRoute,
@@ -36,6 +37,7 @@ const handlers = new Map<number, Handler>();
 const routes: PluginRegistrations["routes"] = [];
 const commands: PluginRegistrations["commands"] = [];
 const roomTypes: PluginRegistrations["roomTypes"] = [];
+const channels: PluginRegistrations["channels"] = [];
 let nextHandlerId = 0;
 let allowRegister = true;
 let definition: PluginDefinition | undefined;
@@ -50,7 +52,7 @@ const host = createBirpc<HostFns, WorkerFns>(
       } finally {
         allowRegister = false;
       }
-      return { routes, commands, roomTypes };
+      return { routes, commands, roomTypes, channels };
     },
     stop: async () => {
       allowRegister = false;
@@ -141,10 +143,20 @@ function createCtx(): PluginAppCtx {
     },
     embeds: {
       create: (input) => host.createEmbed(input),
-      publish: (kind, ref, data) => host.publishEmbed(kind, ref, data),
     },
     realtime: {
-      publish: (input) => host.publishRoomEvent(input),
+      registerChannel: (channel: PluginChannelDefinition) => {
+        assertCanRegister();
+        channels.push({
+          name: channel.name,
+          scope: channel.scope,
+          roomKinds: channel.roomKinds,
+          authorizeHandlerId: channel.authorize ? register(channel.authorize) : undefined,
+        });
+      },
+      publish: (input) => host.publishChannel(input),
+      kick: (input) => host.kickChannel(input),
+      close: (input) => host.closeChannel(input),
     },
     commands: {
       register: (command: PluginCommand) => {

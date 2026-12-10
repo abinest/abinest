@@ -1,5 +1,6 @@
 import {
   type PluginAppCtx,
+  type PluginChannelDefinition,
   type PluginCommand,
   type PluginDb,
   type PluginLogger,
@@ -49,6 +50,12 @@ type WorkerDataWire = z.infer<typeof pluginWorkerDataSchema>;
 type _WorkerDataMatchesSdk = Assert<Equal<WorkerDataWire, PluginWorkerData>>;
 type _WorkerDbMatchesSdk = Assert<Equal<WorkerDataWire["db"], PluginDb>>;
 
+// Inlined so the worker bundle does not load contracts at runtime; the Asserts below catch drift.
+const roomKindsSchema = z
+  .array(z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP", "PLUGIN"]))
+  .readonly()
+  .optional();
+
 export const pluginRegistrationsSchema = z.object({
   routes: z.array(
     z.object({
@@ -56,11 +63,7 @@ export const pluginRegistrationsSchema = z.object({
       path: z.string(),
       auth: z.enum(["session", "public"]).optional(),
       scope: z.enum(["room", "embed"]).optional(),
-      // Inlined so the worker bundle does not load contracts at runtime; the Assert below catches drift.
-      roomKinds: z
-        .array(z.enum(["ANNOUNCEMENT", "CHAT", "PRIVATE", "GROUP", "PLUGIN"]))
-        .readonly()
-        .optional(),
+      roomKinds: roomKindsSchema,
       handlerId: z.number().int().nonnegative(),
     }),
   ),
@@ -77,6 +80,19 @@ export const pluginRegistrationsSchema = z.object({
     .refine((items) => new Set(items.map((item) => item.type)).size === items.length, {
       message: "Duplicate plugin room type",
     }),
+  channels: z
+    .array(
+      z.object({
+        // Same grammar as `PLUGIN_CHANNEL_NAME_PATTERN`.
+        name: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+        scope: z.literal("room").optional(),
+        roomKinds: roomKindsSchema,
+        authorizeHandlerId: z.number().int().nonnegative().optional(),
+      }),
+    )
+    .refine((items) => new Set(items.map((item) => item.name)).size === items.length, {
+      message: "Duplicate plugin channel",
+    }),
 });
 
 interface HandlerRef {
@@ -86,11 +102,15 @@ interface HandlerRef {
 type RouteRegistration = Pick<PluginRoute, "method" | "path" | "auth" | "scope" | "roomKinds"> &
   HandlerRef;
 type CommandRegistration = Pick<PluginCommand, "name" | "description"> & HandlerRef;
+type ChannelRegistration = Pick<PluginChannelDefinition, "name" | "scope" | "roomKinds"> & {
+  authorizeHandlerId?: number;
+};
 
 export interface PluginRegistrations {
   routes: RouteRegistration[];
   commands: CommandRegistration[];
   roomTypes: PluginRoomTypeDefinition[];
+  channels: ChannelRegistration[];
 }
 
 type RegistrationsWire = z.infer<typeof pluginRegistrationsSchema>;
@@ -99,6 +119,7 @@ type _CommandsMatchSdk = Assert<Equal<RegistrationsWire["commands"][number], Com
 type _RoomTypesMatchSdk = Assert<
   Equal<RegistrationsWire["roomTypes"][number], PluginRoomTypeDefinition>
 >;
+type _ChannelsMatchSdk = Assert<Equal<RegistrationsWire["channels"][number], ChannelRegistration>>;
 
 export type PluginLogLevel = keyof PluginLogger;
 
@@ -108,12 +129,9 @@ export interface HostFns {
   log(level: PluginLogLevel, message: string): void;
   sendMessage(input: Parameters<PluginAppCtx["messages"]["send"]>[0]): Promise<unknown>;
   createEmbed(input: Parameters<PluginAppCtx["embeds"]["create"]>[0]): Promise<{ id: string }>;
-  publishEmbed(
-    kind: string,
-    ref: string,
-    data: Parameters<PluginAppCtx["embeds"]["publish"]>[2],
-  ): Promise<void>;
-  publishRoomEvent(input: Parameters<PluginAppCtx["realtime"]["publish"]>[0]): Promise<void>;
+  publishChannel: PluginAppCtx["realtime"]["publish"];
+  kickChannel: PluginAppCtx["realtime"]["kick"];
+  closeChannel: PluginAppCtx["realtime"]["close"];
   lookupUsers: PluginAppCtx["users"]["get"];
   searchUsers: PluginAppCtx["users"]["search"];
   getProject: PluginAppCtx["projects"]["get"];
