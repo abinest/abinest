@@ -21,6 +21,7 @@ import { PluginCommandSearchController } from "../../src/plugins/plugin-command-
 import { PluginGatewayController } from "../../src/plugins/plugin-gateway.controller";
 import { PluginRouteAccess } from "../../src/plugins/plugin-route-access";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { PluginChannelAccess } from "../../src/realtime/plugin-channel-access";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsGateway } from "../../src/realtime/rooms.gateway";
 import { RoomsService } from "../../src/rooms/rooms.service";
@@ -134,7 +135,7 @@ describeDb("group chat PostgreSQL flows", () => {
       messageFiles,
       { emit() {} } as never,
       new MessageCreateGuards(),
-      new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+      new PluginEmbedsService(prisma),
     );
     ada = await createUser("Ada");
     bora = await createUser("Bora");
@@ -532,6 +533,7 @@ describeDb("group chat PostgreSQL flows", () => {
         new RealtimePublisher(),
         {} as never,
         {} as never,
+        new PluginChannelAccess(),
       );
       const client = { data: { userId: bora }, join: jest.fn(), leave: jest.fn() };
       await expect(gateway.subscribe(client as never, { roomId: room.id })).resolves.toEqual({
@@ -547,7 +549,7 @@ describeDb("group chat PostgreSQL flows", () => {
     const handle = jest.fn();
 
     function embeds() {
-      return new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher);
+      return new PluginEmbedsService(prisma);
     }
 
     function card(roomId: string, ref: string) {
@@ -711,7 +713,7 @@ describeDb("group chat PostgreSQL flows", () => {
       const service = new SearchService(
         prisma,
         { jwtAccessSecret: "integration-search-secret" } as AppConfigService,
-        new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+        new PluginEmbedsService(prisma),
       );
       return service.search(callerId, globalSearchQuerySchema.parse({ q }));
     }
@@ -843,7 +845,7 @@ describeDb("group chat PostgreSQL flows", () => {
       const service = new SearchService(
         prisma,
         { jwtAccessSecret: "integration-search-secret" } as AppConfigService,
-        new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+        new PluginEmbedsService(prisma),
       );
       return service.search(callerId, globalSearchQuerySchema.parse({ q }));
     }

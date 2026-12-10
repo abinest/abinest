@@ -1,4 +1,8 @@
 import {
+  type PluginChannelAck,
+  pluginChannelAckSchema,
+  type PluginChannelSubscribeInput,
+  type PluginChannelUnsubscribeInput,
   type RealtimeEvent,
   realtimeEventSchema,
   roomSubscribeAckSchema,
@@ -13,6 +17,7 @@ let socket: Socket | null = null;
 let subscribedRoomId: string | null = null;
 const listeners = new Set<(event: RealtimeEvent) => void>();
 const connectListeners = new Set<() => void>();
+const disconnectListeners = new Set<() => void>();
 
 function ensureSocket(): Socket {
   if (socket?.connected) {
@@ -49,6 +54,12 @@ function ensureSocket(): Socket {
     }
   });
 
+  socket.on("disconnect", () => {
+    for (const listener of disconnectListeners) {
+      listener();
+    }
+  });
+
   return socket;
 }
 
@@ -65,13 +76,21 @@ export function onRealtimeConnect(listener: () => void): () => void {
   };
 }
 
+export function onRealtimeDisconnect(listener: () => void): () => void {
+  disconnectListeners.add(listener);
+  return () => {
+    disconnectListeners.delete(listener);
+  };
+}
+
 function disconnectSocket(): void {
   subscribedRoomId = null;
   if (!socket) {
     return;
   }
-  socket.removeAllListeners();
+  // Disconnect first so the `disconnect` listeners still hear a sign-out.
   socket.disconnect();
+  socket.removeAllListeners();
   socket = null;
 }
 
@@ -97,6 +116,28 @@ export async function unsubscribeRoom(roomId: string): Promise<void> {
     return;
   }
   await socket.emitWithAck("room.unsubscribe", { roomId });
+}
+
+/** Null when the socket did not carry an answer; subscribe again after the next connect. */
+export async function subscribePluginChannel(
+  input: PluginChannelSubscribeInput,
+): Promise<PluginChannelAck | null> {
+  // Never emit while offline: socket.io would buffer it and replay a stale subscription.
+  if (!socket?.connected) {
+    return null;
+  }
+  try {
+    const response: unknown = await socket.emitWithAck("plugin.channel.subscribe", input);
+    return pluginChannelAckSchema.parse(response);
+  } catch {
+    return null;
+  }
+}
+
+export function unsubscribePluginChannel(input: PluginChannelUnsubscribeInput): void {
+  if (socket?.connected) {
+    socket.emit("plugin.channel.unsubscribe", input);
+  }
 }
 
 export function onRealtimeEvent(listener: (event: RealtimeEvent) => void): () => void {

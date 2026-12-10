@@ -13,6 +13,7 @@ import { MailModule } from "./mail/mail.module";
 import { MessagesModule } from "./messages/messages.module";
 import { NotificationModule } from "./notification/notification.module";
 import { PeopleModule } from "./people/people.module";
+import { PluginChannelsModule } from "./plugin-channels/plugin-channels.module";
 import { PluginsModule } from "./plugins/plugins.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -52,6 +53,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     RealtimeModule,
     MailModule,
     NotificationModule,
+    PluginChannelsModule,
     PluginsModule,
     SystemModule,
     ImageProcessModule,

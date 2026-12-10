@@ -169,7 +169,7 @@ describeDb("group chat realtime delivery", () => {
       messageFiles,
       { emit() {} } as never,
       new MessageCreateGuards(),
-      new PluginEmbedsService(prisma, publisher),
+      new PluginEmbedsService(prisma),
     );
     ada = await createUser("Ada");
     bora = await createUser("Bora");

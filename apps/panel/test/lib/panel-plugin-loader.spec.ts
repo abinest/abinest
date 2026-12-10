@@ -242,7 +242,15 @@ describe("plugin runtime context", () => {
   });
 
   it("gives each plugin a realtime bound to its own id", async () => {
-    const hub = createPluginRealtimeHub(() => undefined);
+    const subscribed: string[] = [];
+    const hub = createPluginRealtimeHub({
+      subscribe: async (input) => {
+        subscribed.push(input.pluginId);
+        return { ok: true };
+      },
+      unsubscribe: () => undefined,
+      log: () => undefined,
+    });
     const seen: string[] = [];
     const listen = {
       default: {
@@ -257,17 +265,20 @@ describe("plugin runtime context", () => {
     );
     await loadPanelPlugins(h.deps);
     for (const { pluginId, ctx } of h.registry.entriesFor("room.header.actions")) {
-      ctx.realtime.on("r5", "card.moved", () => seen.push(pluginId));
+      ctx.realtime.channel("cards", { roomId: "r5" }).on("card.moved", () => seen.push(pluginId));
     }
 
     hub.dispatch({
-      type: "plugin.event",
-      roomId: "r5",
+      type: "plugin.channel.event",
       pluginId: "beta",
+      channel: "cards",
+      roomId: "r5",
+      key: null,
       event: "card.moved",
       data: {},
     });
 
+    assert.deepEqual(subscribed.sort(), ["alpha", "beta"]);
     assert.deepEqual(seen, ["beta"]);
   });
 

@@ -74,7 +74,7 @@ describeDb("private chat PostgreSQL flows", () => {
       new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings()),
       { emit() {} } as never,
       new MessageCreateGuards(),
-      new PluginEmbedsService(prisma, realtime as unknown as RealtimePublisher),
+      new PluginEmbedsService(prisma),
     );
 
     [userA, userB, userC] = await Promise.all([

@@ -48,8 +48,6 @@ export interface PanelEmbedRendererProps {
   kind: string;
   /** The plugin's own reference from `embeds.create`. Not `ref`: Vue reserves that name. */
   embedRef: string;
-  /** Latest data from `embeds.publish`; null until the first update arrives while the room is open. */
-  data: Readonly<Record<string, unknown>> | null;
 }
 
 export type PanelEmbedRendererComponent<C extends Component = Component> =
@@ -164,26 +162,40 @@ export interface PanelPluginCtx {
   readonly i18n: PanelPluginI18n;
 }
 
+/** `roomId` for a room-scoped channel; `key` picks one instance among several. */
+export interface PanelPluginChannelTarget {
+  roomId?: string;
+  key?: string;
+}
+
+export type PanelPluginChannelStatus =
+  "joining" | "joined" | "denied" | "kicked" | "closed" | "revoked" | "unavailable";
+
+export interface PanelPluginChannel {
+  /** Reactive. `joining` again while the socket is down; the later statuses are final. */
+  readonly status: Readonly<Ref<PanelPluginChannelStatus>>;
+  /**
+   * Listens for this instance's `realtime.publish` events and returns a function that stops
+   * listening. Events are neither stored nor replayed; refetch state in `onReconnect`. A handler
+   * that throws or rejects is logged and does not affect other listeners.
+   */
+  on(event: string, handler: (data: Readonly<Record<string, unknown>>) => unknown): () => void;
+  /**
+   * Calls `handler` each time the server accepts the subscription: the first time and after every
+   * socket reconnect. A handle opened on an already joined channel is not called for the past.
+   */
+  onReconnect(handler: () => unknown): () => void;
+  /** Stops this handle's handlers; releasing the last handle unsubscribes. */
+  release(): void;
+}
+
 export interface PanelPluginRealtime {
   /**
-   * Listens for this plugin's own `realtime.publish` events in a room and returns a function that
-   * stops listening. Events are neither stored nor replayed, so one sent while the socket was down
-   * is lost; refetch the room's state from the plugin's API in `onReconnect`. Called inside a Vue
-   * effect scope, such as a component's `setup`, it also stops listening when that scope is
-   * disposed. A handler that throws or rejects is logged and does not affect other listeners.
+   * Opens a handle on one of this plugin's channels. Handles with the same name and target share
+   * one subscription. A handle opened inside a Vue effect scope, such as a component's `setup`,
+   * is released when that scope is disposed; elsewhere call `release`.
    */
-  on(
-    roomId: string,
-    event: string,
-    handler: (data: Readonly<Record<string, unknown>>) => unknown,
-  ): () => void;
-  /**
-   * Calls `handler` after every successful socket connect, the first one included, once the panel
-   * has re-subscribed `roomId` and the server has acknowledged it. It is not called when `roomId`
-   * is not the open room or the server rejects the subscription. Returns a function that stops
-   * listening, and also stops when the calling effect scope is disposed.
-   */
-  onReconnect(roomId: string, handler: () => unknown): () => void;
+  channel(name: string, target: PanelPluginChannelTarget): PanelPluginChannel;
 }
 
 export type PanelAvatarSize = "thumb" | "sm";

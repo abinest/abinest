@@ -6,9 +6,9 @@ import { createPluginApi } from "@/lib/panel-plugin-api";
 import { loadPanelPlugins } from "@/lib/panel-plugin-loader";
 import { createSetupRegistrations, panelSlots } from "@/lib/panel-plugin-registry";
 import { pluginAvatarUrl, toPanelUser } from "@/lib/panel-plugin-user";
-import { pluginRealtime } from "@/lib/plugin-realtime";
 import { normalizeError } from "@/lib/problem-detail";
 import { i18n, SUPPORTED_LOCALES, type AppLocale } from "@/plugins/i18n";
+import { pluginRealtime } from "@/plugins/panel-plugins/realtime";
 import { useAuthStore } from "@/stores/auth.store";
 
 async function prepareHost(): Promise<void> {

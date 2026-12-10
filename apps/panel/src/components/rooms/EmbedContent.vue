@@ -3,7 +3,6 @@ import { type MessageEmbed } from "@abinest/contracts";
 import { NTag } from "naive-ui";
 import { computed, h } from "vue";
 
-import { embedData } from "@/lib/embed-data-store";
 import { panelSlots } from "@/lib/panel-plugin-registry";
 import PluginBoundary from "@/plugins/panel-plugins/PluginBoundary";
 
@@ -14,13 +13,11 @@ const props = defineProps<{
 
 const renderer = computed(() => panelSlots.rendererFor(props.embed.pluginId, props.embed.kind));
 
-// Read here, not in the message body, so a new `data` patches the card instead of remounting it.
 const rendererProps = computed(() => ({
   embedId: props.embed.id,
   roomId: props.roomId,
   kind: props.embed.kind,
   embedRef: props.embed.ref,
-  data: embedData.dataFor(props.embed.id),
 }));
 
 const label = computed(() => `[${props.embed.kind}]`);

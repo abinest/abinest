@@ -11,8 +11,8 @@ import {
   loadVisibleRoom,
   type VisibleRoom,
 } from "../rooms/room-access";
-import { toRoomPlugin } from "../rooms/rooms.mapper";
 
+import { toPluginReqRoom } from "./plugin-req-room.mapper";
 import { type RegisteredPluginRoute } from "./plugin-route-registry";
 
 export interface PluginRouteRequest {
@@ -93,17 +93,11 @@ export class PluginRouteAccess {
         detail: "This action is not available in this kind of room.",
       });
     }
-    const archived = room.archivedAt !== null;
-    if (archived && request.method !== "GET") {
+    const target = toPluginReqRoom(room);
+    if (target.archived && request.method !== "GET") {
       throw new AppException(ErrorCode.ROOM_ARCHIVED, { detail: "The room is archived." });
     }
-    return {
-      id: room.id,
-      kind: room.kind,
-      archived,
-      projectId: room.workspace?.projectId ?? null,
-      plugin: toRoomPlugin(room),
-    };
+    return target;
   }
 }
 

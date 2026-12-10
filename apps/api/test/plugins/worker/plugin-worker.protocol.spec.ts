@@ -38,6 +38,7 @@ describe("pluginRegistrationsSchema", () => {
       ],
       commands: [{ name: "hello", handlerId: 2 }],
       roomTypes: [],
+      channels: [],
     });
     expect(parsed.routes).toHaveLength(2);
     expect(parsed.commands[0]?.name).toBe("hello");
@@ -46,7 +47,12 @@ describe("pluginRegistrationsSchema", () => {
   it.each([
     [
       "unknown method",
-      { routes: [{ method: "TRACE", path: "/x", handlerId: 0 }], commands: [], roomTypes: [] },
+      {
+        routes: [{ method: "TRACE", path: "/x", handlerId: 0 }],
+        commands: [],
+        roomTypes: [],
+        channels: [],
+      },
     ],
     [
       "unknown auth",
@@ -54,14 +60,16 @@ describe("pluginRegistrationsSchema", () => {
         routes: [{ method: "GET", path: "/x", auth: "any", handlerId: 0 }],
         commands: [],
         roomTypes: [],
+        channels: [],
       },
     ],
     [
       "negative handler id",
-      { routes: [], commands: [{ name: "a", handlerId: -1 }], roomTypes: [] },
+      { routes: [], commands: [{ name: "a", handlerId: -1 }], roomTypes: [], channels: [] },
     ],
-    ["missing commands", { routes: [], roomTypes: [] }],
-    ["missing room types", { routes: [], commands: [] }],
+    ["missing commands", { routes: [], roomTypes: [], channels: [] }],
+    ["missing room types", { routes: [], commands: [], channels: [] }],
+    ["missing channels", { routes: [], commands: [], roomTypes: [] }],
   ])("rejects %s", (_name, value) => {
     expect(pluginRegistrationsSchema.safeParse(value).success).toBe(false);
   });
@@ -72,6 +80,7 @@ describe("pluginRegistrationsSchema room types", () => {
     routes: [],
     commands: [],
     roomTypes: types.map((type) => ({ type })),
+    channels: [],
   });
 
   it("accepts valid distinct types", () => {
@@ -101,7 +110,46 @@ describe("pluginRegistrationsSchema room kinds", () => {
       routes: [route],
       commands: [],
       roomTypes: [],
+      channels: [],
     });
     expect(parsed.routes[0]?.roomKinds).toEqual(["PLUGIN"]);
+  });
+});
+
+describe("pluginRegistrationsSchema channels", () => {
+  const withChannels = (...channels: object[]) => ({
+    routes: [],
+    commands: [],
+    roomTypes: [],
+    channels,
+  });
+
+  it("accepts a room-scoped channel and an unscoped one with authorize", () => {
+    const value = withChannels(
+      { name: "cards", scope: "room", roomKinds: ["CHAT", "GROUP"] },
+      { name: "session", authorizeHandlerId: 0 },
+    );
+    expect(pluginRegistrationsSchema.parse(value)).toEqual(value);
+  });
+
+  it.each(["Cards", "card_room", "1cards", "", "a:b", "a".repeat(33)])(
+    "rejects the channel name %j",
+    (name) => {
+      const value = withChannels({ name, scope: "room" });
+      expect(pluginRegistrationsSchema.safeParse(value).success).toBe(false);
+    },
+  );
+
+  it("rejects the same name twice", () => {
+    const value = withChannels(
+      { name: "cards", scope: "room" },
+      { name: "cards", authorizeHandlerId: 0 },
+    );
+    expect(pluginRegistrationsSchema.safeParse(value).success).toBe(false);
+  });
+
+  it("rejects an unknown scope", () => {
+    const value = withChannels({ name: "cards", scope: "embed" });
+    expect(pluginRegistrationsSchema.safeParse(value).success).toBe(false);
   });
 });

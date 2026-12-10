@@ -1,4 +1,4 @@
-import { defineComponent, type PropType } from "vue";
+import { defineComponent } from "vue";
 
 import { usePluginI18n } from "../src/plugin-i18n.js";
 
@@ -26,7 +26,6 @@ const renderer = defineComponent({
     roomId: { type: String, required: true },
     kind: String,
     embedRef: String,
-    data: { type: Object as PropType<Record<string, unknown> | null>, required: true },
   },
   setup: () => () => null,
 });

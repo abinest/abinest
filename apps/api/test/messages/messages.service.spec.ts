@@ -274,7 +274,7 @@ describe("MessagesService", () => {
     messageFiles,
     pluginEvents as unknown as EventEmitter2,
     createGuards,
-    new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never),
+    new PluginEmbedsService(prisma as unknown as PrismaService),
   );
 
   beforeEach(() => {

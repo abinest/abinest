@@ -8,17 +8,17 @@ import { ErrorCode, pluginListItemSchema, updatePluginInstallSchema } from "@abi
 import { AppException } from "../../src/common/errors/app.exception";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { type MessagesService } from "../../src/messages/messages.service";
+import { type PluginChannelsService } from "../../src/plugin-channels/plugin-channels.service";
 import { type PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { type PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
-import { type PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { type RegistryIndex } from "../../src/plugins/dto/registry-index.schema";
+import { type PluginChannelGateway } from "../../src/plugins/plugin-channel-gateway";
 import { type PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { type PluginHost } from "../../src/plugins/plugin-host";
 import { type PluginInstaller } from "../../src/plugins/plugin-installer";
 import { type PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { type PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { type PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
-import { type PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { pluginStagingRoot } from "../../src/plugins/plugins-directory";
 import { PluginsService } from "../../src/plugins/plugins.service";
 import { type DiscoveredPlugin, type LaunchOptions } from "../../src/plugins/plugins.types";
@@ -83,15 +83,14 @@ describe("PluginsService", () => {
   };
   const embeds = {
     create: jest.fn(),
-    publish: jest.fn(),
   };
   const embedGateway = {
     configure: jest.fn(),
   };
-  const roomEvents = {
+  const channels = {
     publish: jest.fn(),
   };
-  const roomEventGateway = {
+  const channelGateway = {
     configure: jest.fn(),
   };
   const lookups = {
@@ -120,8 +119,8 @@ describe("PluginsService", () => {
       messageGateway as unknown as PluginMessageGateway,
       embeds as unknown as PluginEmbedsService,
       embedGateway as unknown as PluginEmbedGateway,
-      roomEvents as unknown as PluginRoomEventsService,
-      roomEventGateway as unknown as PluginRoomEventGateway,
+      channels as unknown as PluginChannelsService,
+      channelGateway as unknown as PluginChannelGateway,
       lookups as unknown as PluginLookupsService,
       lookupGateway as unknown as PluginLookupGateway,
       { pluginsDir } as unknown as AppConfigService,
@@ -1244,36 +1243,10 @@ describe("PluginsService", () => {
       await expect(handlers().create("poll-plugin", input)).resolves.toEqual({ id: "cm3x" });
       expect(embeds.create).toHaveBeenCalledWith("poll-plugin", input);
     });
-
-    it("publishes only under the calling plugin id, never one the plugin supplies", async () => {
-      await handlers().publish("poll-plugin", "poll", "p1", { revision: 2 });
-      expect(embeds.publish).toHaveBeenCalledWith("poll-plugin", "poll", "p1", { revision: 2 });
-    });
   });
 
-  describe("room event bridge", () => {
-    function publish() {
-      const [configured] = roomEventGateway.configure.mock.calls[0] as [
-        Parameters<PluginRoomEventGateway["configure"]>[0],
-      ];
-      return configured;
-    }
-
-    it("publishes under the calling plugin id, never one the plugin supplies", async () => {
-      const input = { roomId: "r5", event: "card.moved", data: { cardId: "c1" } };
-
-      await publish()("board-plugin", input);
-
-      expect(roomEvents.publish).toHaveBeenCalledWith("board-plugin", input);
-    });
-
-    it("rejects when the service rejects", async () => {
-      roomEvents.publish.mockRejectedValue(new Error("room not found"));
-
-      await expect(
-        publish()("board-plugin", { roomId: "r9", event: "card.moved", data: {} }),
-      ).rejects.toThrow("room not found");
-    });
+  it("hands the channel service to the host's channel port", () => {
+    expect(channelGateway.configure).toHaveBeenCalledWith(channels);
   });
 
   describe("lookup bridge", () => {

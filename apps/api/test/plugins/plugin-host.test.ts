@@ -9,17 +9,19 @@ import {
   type AppConfigService,
   type PluginWorkerConfig,
 } from "../../src/config/app-config.service";
+import { type PluginChannelsService } from "../../src/plugin-channels/plugin-channels.service";
 import { type PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
-import { type PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
+import { PluginChannelGateway } from "../../src/plugins/plugin-channel-gateway";
+import { PluginChannelRegistry } from "../../src/plugins/plugin-channel-registry";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
-import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { type PluginHostVersions } from "../../src/plugins/plugins.types";
+import { PluginChannelAccess } from "../../src/realtime/plugin-channel-access";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 
 const TEST_DB = {
@@ -48,7 +50,7 @@ interface HostOptions {
   config?: Partial<PluginWorkerConfig>;
   versions?: PluginHostVersions;
   embeds?: Parameters<PluginEmbedGateway["configure"]>[0];
-  roomEvents?: Parameters<PluginRoomEventGateway["configure"]>[0];
+  channelHandlers?: Parameters<PluginChannelGateway["configure"]>[0];
   lookups?: Parameters<PluginLookupGateway["configure"]>[0];
 }
 
@@ -56,6 +58,7 @@ function createHost(options: HostOptions = {}) {
   const routes = new PluginRouteRegistry();
   const commands = new PluginCommandRegistry();
   const roomTypes = new PluginRoomTypeRegistry();
+  const channels = new PluginChannelRegistry();
   const messages = new PluginMessageGateway();
   if (options.send) {
     messages.configure(options.send);
@@ -64,9 +67,9 @@ function createHost(options: HostOptions = {}) {
   if (options.embeds) {
     embeds.configure(options.embeds);
   }
-  const roomEvents = new PluginRoomEventGateway();
-  if (options.roomEvents) {
-    roomEvents.configure(options.roomEvents);
+  const channelGateway = new PluginChannelGateway();
+  if (options.channelHandlers) {
+    channelGateway.configure(options.channelHandlers);
   }
   const lookups = new PluginLookupGateway();
   if (options.lookups) {
@@ -88,15 +91,16 @@ function createHost(options: HostOptions = {}) {
     routes,
     commands,
     roomTypes,
+    channels,
     messages,
     embeds,
-    roomEvents,
+    channelGateway,
     lookups,
     config,
     ddl,
     options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
   );
-  return { host, routes, commands, roomTypes, sql };
+  return { host, routes, commands, roomTypes, channels, channelGateway, sql };
 }
 
 // The generated Prisma client is ESM and cannot load under this runner, so the module that
@@ -113,10 +117,10 @@ function loadWithStubPrisma<T>(modulePath: string): T {
   return load(modulePath) as T;
 }
 
-function loadRoomEventsService(): typeof PluginRoomEventsService {
-  return loadWithStubPrisma<{ PluginRoomEventsService: typeof PluginRoomEventsService }>(
-    "../../src/plugin-room-events/plugin-room-events.service",
-  ).PluginRoomEventsService;
+function loadChannelsService(): typeof PluginChannelsService {
+  return loadWithStubPrisma<{ PluginChannelsService: typeof PluginChannelsService }>(
+    "../../src/plugin-channels/plugin-channels.service",
+  ).PluginChannelsService;
 }
 
 function loadLookupsService(): typeof PluginLookupsService {
@@ -444,6 +448,208 @@ describe("PluginHost (worker threads)", () => {
     );
   });
 
+  it("commits channels with their authorize running in the worker and drops them on stop", async () => {
+    await withPlugin(
+      plugin(
+        `app.realtime.registerChannel({ name: "cards", scope: "room", roomKinds: ["CHAT"] });
+         app.realtime.registerChannel({ name: "session", authorize: (ctx) => ctx.key === "s1" });`,
+      ),
+      {},
+      async ({ host, channels, root }) => {
+        assert.equal(await launchPlugin(host, "hello", root), true);
+        const cards = channels.get("hello", "cards");
+        assert.equal(cards?.scope, "room");
+        assert.deepEqual(cards.roomKinds, ["CHAT"]);
+        assert.equal(cards.authorize, undefined);
+
+        const authorize = channels.get("hello", "session")?.authorize;
+        assert.ok(authorize);
+        const user = { userId: "u1", email: "a@example.com", role: "USER" as const };
+        assert.equal(await authorize({ user, room: null, key: "s1" }), true);
+        assert.equal(await authorize({ user, room: null, key: "s2" }), false);
+
+        await host.stop("hello");
+        assert.equal(channels.get("hello", "cards"), undefined);
+        assert.equal(channels.get("hello", "session"), undefined);
+      },
+    );
+  });
+
+  for (const [name, declaration] of [
+    ["an unscoped channel without authorize", `{ name: "session" }`],
+    [
+      "roomKinds without a scope",
+      `{ name: "session", roomKinds: ["CHAT"], authorize: () => true }`,
+    ],
+    ["a duplicate channel name", `{ name: "cards", scope: "room" }`],
+  ]) {
+    it(`registers nothing when start declares ${name}`, async () => {
+      await withPlugin(
+        plugin(
+          `${PING_ROUTE}
+           app.realtime.registerChannel({ name: "cards", scope: "room" });
+           app.realtime.registerChannel(${declaration});`,
+        ),
+        {},
+        async ({ host, routes, channels, root }) => {
+          assert.equal(await launchPlugin(host, "hello", root), false);
+          assert.equal(routes.lookup("hello", "GET", "/ping"), undefined);
+          assert.equal(channels.get("hello", "cards"), undefined);
+        },
+      );
+    });
+  }
+
+  it("drops the channels of a worker that dies", async () => {
+    await withPlugin(
+      plugin(
+        `app.realtime.registerChannel({ name: "cards", scope: "room" });
+         app.routes.register({ method: "GET", path: "/exit", handle: () => process.exit(1) });`,
+      ),
+      {},
+      async ({ host, routes, channels, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.ok(channels.get("hello", "cards"));
+
+        await assert.rejects(() => call(routes, "/exit"));
+        await waitFor(() => !host.isRunning("hello"));
+
+        assert.equal(channels.get("hello", "cards"), undefined);
+      },
+    );
+  });
+
+  it("rejects a channel registered after start has returned", async () => {
+    await withPlugin(
+      plugin(
+        `globalThis.__app = app;
+         app.routes.register({ method: "GET", path: "/late", handle: () => {
+           globalThis.__app.realtime.registerChannel({ name: "cards", scope: "room" });
+         } });`,
+      ),
+      {},
+      async ({ host, routes, channels, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/late"), /plugin is stopped/);
+        assert.equal(channels.get("hello", "cards"), undefined);
+        assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("forwards pluginId and the same input on publish, kick and close", async () => {
+    const calls: unknown[] = [];
+    const record = (name: string) => async (pluginId: string, input: unknown) => {
+      calls.push([name, pluginId, input]);
+    };
+    await withPlugin(
+      plugin(
+        `await app.realtime.publish({ channel: "cards", roomId: "r5", event: "card.moved", data: { cardId: "c1" } });
+         await app.realtime.kick({ channel: "session", key: "s1", userId: "u2" });
+         await app.realtime.close({ channel: "session", key: "s1" });`,
+      ),
+      {
+        channelHandlers: {
+          publish: record("publish"),
+          kick: record("kick"),
+          close: record("close"),
+          evict: async () => undefined,
+        },
+      },
+      async ({ host, root }) => {
+        assert.equal(await launchPlugin(host, "hello", root), true);
+        assert.deepEqual(calls, [
+          [
+            "publish",
+            "hello",
+            { channel: "cards", roomId: "r5", event: "card.moved", data: { cardId: "c1" } },
+          ],
+          ["kick", "hello", { channel: "session", key: "s1", userId: "u2" }],
+          ["close", "hello", { channel: "session", key: "s1" }],
+        ]);
+      },
+    );
+  });
+
+  it("rejects publish in the worker for a channel the plugin never registered", async () => {
+    const sent: unknown[] = [];
+    const publisher = new RealtimePublisher();
+    publisher.bind({
+      to: (name: string) => ({ emit: (...args: unknown[]) => sent.push([name, ...args]) }),
+    } as never);
+    const ChannelsService = loadChannelsService();
+
+    await withPlugin(
+      plugin(
+        `app.realtime.registerChannel({ name: "cards", scope: "room" });
+         app.routes.register({ method: "GET", path: "/publish", handle: () => app.realtime.publish({ channel: "cards", roomId: "r1", event: "card.moved", data: {} }) });
+         app.routes.register({ method: "GET", path: "/unknown", handle: () => app.realtime.publish({ channel: "other", key: "s1", event: "card.moved", data: {} }) });`,
+      ),
+      {},
+      async ({ host, routes, channels, channelGateway, root }) => {
+        channelGateway.configure(
+          new ChannelsService(
+            {} as never,
+            {} as never,
+            channels,
+            publisher,
+            new PluginChannelAccess(),
+          ),
+        );
+        assert.equal(await launchPlugin(host, "hello", root), true);
+
+        await assert.rejects(() => call(routes, "/unknown"), /Unknown channel/);
+        assert.deepEqual(sent, []);
+        await call(routes, "/publish");
+        assert.equal(sent.length, 1);
+        assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("rejects publish in the worker before the gateway is configured", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/e", handle: () => app.realtime.publish({ channel: "cards", roomId: "r1", event: "card.moved", data: {} }) });`,
+      ),
+      {},
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/e"), /not configured/);
+      },
+    );
+  });
+
+  it("evicts the plugin's channels when its worker exits or is stopped", async () => {
+    const evicted: string[] = [];
+    const unused = async () => undefined;
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/exit", handle: () => process.exit(1) });`,
+      ),
+      {
+        channelHandlers: {
+          publish: unused,
+          kick: unused,
+          close: unused,
+          evict: async (pluginId) => {
+            evicted.push(pluginId);
+          },
+        },
+      },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/exit"));
+        await waitFor(() => !host.isRunning("hello"));
+        assert.deepEqual(evicted, ["hello"]);
+
+        await launchPlugin(host, "hello", root);
+        await host.stop("hello");
+        assert.deepEqual(evicted, ["hello", "hello"]);
+      },
+    );
+  });
+
   it("forwards pluginId on messages.send and returns the host result", async () => {
     const sent: { pluginId: string; roomId: string; body: string }[] = [];
     await withPlugin(
@@ -492,13 +698,12 @@ describe("PluginHost (worker threads)", () => {
     );
   });
 
-  it("forwards pluginId on embeds.create and embeds.publish", async () => {
+  it("forwards pluginId on embeds.create and offers no embeds.publish", async () => {
     const calls: unknown[] = [];
     await withPlugin(
       plugin(
         `const made = await app.embeds.create({ roomId: "r1", kind: "poll", ref: "p1" });
-         await app.embeds.publish("poll", "p1", { revision: 2 });
-         app.routes.register({ method: "GET", path: "/e", handle: () => made });`,
+         app.routes.register({ method: "GET", path: "/e", handle: () => ({ ...made, publish: typeof app.embeds.publish }) });`,
       ),
       {
         embeds: {
@@ -506,19 +711,12 @@ describe("PluginHost (worker threads)", () => {
             calls.push(["create", pluginId, input]);
             return Promise.resolve({ id: "cm3x" });
           },
-          publish: (pluginId, kind, ref, data) => {
-            calls.push(["publish", pluginId, kind, ref, data]);
-            return Promise.resolve();
-          },
         },
       },
       async ({ host, routes, root }) => {
         await launchPlugin(host, "hello", root);
-        assert.deepEqual(calls, [
-          ["create", "hello", { roomId: "r1", kind: "poll", ref: "p1" }],
-          ["publish", "hello", "poll", "p1", { revision: 2 }],
-        ]);
-        assert.deepEqual(await call(routes, "/e"), { id: "cm3x" });
+        assert.deepEqual(calls, [["create", "hello", { roomId: "r1", kind: "poll", ref: "p1" }]]);
+        assert.deepEqual(await call(routes, "/e"), { id: "cm3x", publish: "undefined" });
       },
     );
   });
@@ -531,113 +729,12 @@ describe("PluginHost (worker threads)", () => {
       {
         embeds: {
           create: () => Promise.reject(new Error("room archived")),
-          publish: () => Promise.resolve(),
         },
       },
       async ({ host, routes, root }) => {
         await launchPlugin(host, "hello", root);
         await assert.rejects(() => call(routes, "/e"), /room archived/);
         assert.equal(host.isRunning("hello"), true);
-      },
-    );
-  });
-
-  it("forwards pluginId and the same input on realtime.publish", async () => {
-    const calls: unknown[] = [];
-    await withPlugin(
-      plugin(
-        `await app.realtime.publish({ roomId: "r5", event: "card.moved", data: { cardId: "c1" } });`,
-      ),
-      {
-        roomEvents: (pluginId, input) => {
-          calls.push([pluginId, input]);
-          return Promise.resolve();
-        },
-      },
-      async ({ host, root }) => {
-        assert.equal(await launchPlugin(host, "hello", root), true);
-        assert.deepEqual(calls, [
-          ["hello", { roomId: "r5", event: "card.moved", data: { cardId: "c1" } }],
-        ]);
-      },
-    );
-  });
-
-  it("rejects realtime.publish in the worker when the host refuses", async () => {
-    await withPlugin(
-      plugin(
-        `app.routes.register({ method: "GET", path: "/e", handle: () => app.realtime.publish({ roomId: "r1", event: "card.moved", data: {} }) });`,
-      ),
-      { roomEvents: () => Promise.reject(new Error("room not found")) },
-      async ({ host, routes, root }) => {
-        await launchPlugin(host, "hello", root);
-        await assert.rejects(() => call(routes, "/e"), /room not found/);
-        assert.equal(host.isRunning("hello"), true);
-      },
-    );
-  });
-
-  it("publishes realtime events only to the plugin's own plugin room", async () => {
-    const rooms: Record<string, { kind: string; pluginId: string | null }> = {
-      "board-1": { kind: "PLUGIN", pluginId: "hello" },
-      "chat-1": { kind: "CHAT", pluginId: null },
-    };
-    const sent: unknown[] = [];
-    const publisher = new RealtimePublisher();
-    // Only `to` exists, so any other emit path (message, unread, directory) would throw.
-    publisher.bind({
-      to: (channel: string) => ({
-        emit: (name: string, payload: unknown) => sent.push([channel, name, payload]),
-      }),
-    } as never);
-    const RoomEventsService = loadRoomEventsService();
-    const service = new RoomEventsService(
-      {
-        room: {
-          findUnique: async ({ where }: { where: { id: string } }) => rooms[where.id] ?? null,
-        },
-      } as never,
-      publisher,
-    );
-
-    await withPlugin(
-      plugin(
-        `await app.realtime.publish({ roomId: "board-1", event: "card.moved", data: { cardId: "c1" } });
-         app.routes.register({ method: "GET", path: "/chat", handle: () => app.realtime.publish({ roomId: "chat-1", event: "card.moved", data: {} }) });`,
-      ),
-      { roomEvents: (pluginId, input) => service.publish(pluginId, input) },
-      async ({ host, routes, root }) => {
-        assert.equal(await launchPlugin(host, "hello", root), true);
-        assert.deepEqual(sent, [
-          [
-            "room:board-1",
-            "event",
-            {
-              type: "plugin.event",
-              roomId: "board-1",
-              pluginId: "hello",
-              event: "card.moved",
-              data: { cardId: "c1" },
-            },
-          ],
-        ]);
-
-        await assert.rejects(() => call(routes, "/chat"), /only available in plugin rooms/);
-        assert.equal(sent.length, 1);
-        assert.equal(host.isRunning("hello"), true);
-      },
-    );
-  });
-
-  it("rejects realtime.publish in the worker before the gateway is configured", async () => {
-    await withPlugin(
-      plugin(
-        `app.routes.register({ method: "GET", path: "/e", handle: () => app.realtime.publish({ roomId: "r1", event: "card.moved", data: {} }) });`,
-      ),
-      {},
-      async ({ host, routes, root }) => {
-        await launchPlugin(host, "hello", root);
-        await assert.rejects(() => call(routes, "/e"), /not configured/);
       },
     );
   });

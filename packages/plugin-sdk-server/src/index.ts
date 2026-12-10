@@ -13,6 +13,9 @@ export type {
 } from "@abinest/contracts";
 export type {
   PluginAppCtx,
+  PluginChannelAuthorizeCtx,
+  PluginChannelDefinition,
+  PluginChannelTarget,
   PluginCommand,
   PluginCommandCtx,
   PluginDb,

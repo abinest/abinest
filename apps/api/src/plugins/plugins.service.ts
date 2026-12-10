@@ -17,12 +17,13 @@ import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 import { PluginInstallSource, UserRole } from "../generated/prisma/enums";
 import { MessagesService } from "../messages/messages.service";
+import { PluginChannelsService } from "../plugin-channels/plugin-channels.service";
 import { PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
 import { PluginLookupsService } from "../plugin-lookups/plugin-lookups.service";
-import { PluginRoomEventsService } from "../plugin-room-events/plugin-room-events.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 import { PLUGIN_HOST_VERSIONS } from "./host-versions";
+import { PluginChannelGateway } from "./plugin-channel-gateway";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginHost } from "./plugin-host";
 import { PluginInstaller } from "./plugin-installer";
@@ -35,7 +36,6 @@ import {
   toRegistryEntry,
 } from "./plugin-registry.catalog";
 import { PluginRegistryClient } from "./plugin-registry.client";
-import { PluginRoomEventGateway } from "./plugin-room-event-gateway";
 import { pluginPostgresSchema } from "./plugin-schema";
 import { pluginBackupPath, pluginStagingRoot, preparePluginsDir } from "./plugins-directory";
 import { type Catalog, type GetIndexOptions, type PluginHostVersions } from "./plugins.types";
@@ -57,8 +57,8 @@ export class PluginsService implements OnModuleInit {
     messageGateway: PluginMessageGateway,
     embeds: PluginEmbedsService,
     embedGateway: PluginEmbedGateway,
-    roomEvents: PluginRoomEventsService,
-    roomEventGateway: PluginRoomEventGateway,
+    channels: PluginChannelsService,
+    channelGateway: PluginChannelGateway,
     lookups: PluginLookupsService,
     lookupGateway: PluginLookupGateway,
     private readonly config: AppConfigService,
@@ -69,11 +69,8 @@ export class PluginsService implements OnModuleInit {
     messageGateway.configure((pluginId, input) =>
       this.messages.createForPlugin(pluginId, input.roomId, input.body),
     );
-    embedGateway.configure({
-      create: (pluginId, input) => embeds.create(pluginId, input),
-      publish: (pluginId, kind, ref, data) => embeds.publish(pluginId, kind, ref, data),
-    });
-    roomEventGateway.configure((pluginId, input) => roomEvents.publish(pluginId, input));
+    embedGateway.configure({ create: (pluginId, input) => embeds.create(pluginId, input) });
+    channelGateway.configure(channels);
     lookupGateway.configure(lookups);
   }
 

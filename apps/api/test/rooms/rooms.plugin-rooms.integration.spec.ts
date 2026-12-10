@@ -10,16 +10,16 @@ import { type AppConfigService } from "../../src/config/app-config.service";
 import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesService } from "../../src/messages/messages.service";
+import { type PluginChannelsService } from "../../src/plugin-channels/plugin-channels.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
-import { PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
+import { PluginChannelGateway } from "../../src/plugins/plugin-channel-gateway";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { type PluginHost } from "../../src/plugins/plugin-host";
 import { type PluginInstaller } from "../../src/plugins/plugin-installer";
 import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { type PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
-import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginsService } from "../../src/plugins/plugins.service";
 import { type DiscoveredPlugin, type LaunchOptions } from "../../src/plugins/plugins.types";
@@ -68,8 +68,7 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       emitToUser: jest.fn(),
     } as unknown as RealtimePublisher;
     const messageFiles = new MessageFilesService(prisma, {} as StorageService, fakeFilesSettings());
-    const embeds = new PluginEmbedsService(prisma, realtime);
-    const roomEvents = new PluginRoomEventsService(prisma, realtime);
+    const embeds = new PluginEmbedsService(prisma);
     const roomTypes = new PluginRoomTypeRegistry();
 
     workspaces = new WorkspacesService(prisma, realtime, messageFiles, roomTypes);
@@ -123,8 +122,8 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       new PluginMessageGateway(),
       embeds,
       new PluginEmbedGateway(),
-      roomEvents,
-      new PluginRoomEventGateway(),
+      {} as PluginChannelsService,
+      new PluginChannelGateway(),
       new PluginLookupsService(prisma),
       new PluginLookupGateway(),
       { pluginsDir } as AppConfigService,

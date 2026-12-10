@@ -6,7 +6,6 @@ import { defineComponent, h, ref, type FunctionalComponent } from "vue";
 import { globalConfig } from "./helpers";
 
 import MessageBody from "@/components/rooms/MessageBody.vue";
-import { embedData } from "@/lib/embed-data-store";
 import { panelSlots, type SetupBundle } from "@/lib/panel-plugin-registry";
 
 const embed = (id: string, kind = "poll", ref = `ref_${id}`): MessageEmbed => ({
@@ -25,13 +24,11 @@ const Card = defineComponent({
     roomId: { type: String, required: true },
     kind: { type: String, required: true },
     embedRef: { type: String, required: true },
-    data: { type: Object, default: null },
   },
   setup(props) {
     seen.mounts += 1;
     seen.props.push({ ...props });
-    return () =>
-      h("div", { class: "card", "data-embed": props.embedId }, JSON.stringify(props.data));
+    return () => h("div", { class: "card", "data-embed": props.embedId });
   },
 });
 
@@ -70,8 +67,6 @@ function mountBody(props: Record<string, unknown>) {
 beforeEach(() => {
   seen.mounts = 0;
   seen.props = [];
-  embedData.open(null);
-  embedData.open("r1");
   registerRenderers([]);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -82,7 +77,7 @@ afterEach(() => {
 });
 
 describe("MessageBody plugin cards", () => {
-  it("renders the matching renderer with the card props and null data at the token position", async () => {
+  it("renders the matching renderer with the card props at the token position", async () => {
     registerRenderers([{ kind: "poll", component: Card }]);
     const wrapper = mountBody({
       body: "Where should we eat? <plugin:cm3x> Reply by noon.",
@@ -96,7 +91,6 @@ describe("MessageBody plugin cards", () => {
       roomId: "r1",
       kind: "poll",
       embedRef: "p_81",
-      data: null,
     });
     // Text before and after the card render as before, in order.
     const text = wrapper.text();
@@ -184,41 +178,6 @@ describe("MessageBody plugin cards", () => {
 });
 
 describe("MessageBody card lifetime", () => {
-  const apply = (embedId: string, data: Record<string, number>) =>
-    embedData.apply({
-      type: "plugin.embed.updated",
-      roomId: "r1",
-      embedId,
-      pluginId: "poll-plugin",
-      kind: "poll",
-      data,
-    });
-
-  it("gives every copy of a card the new data without remounting", async () => {
-    registerRenderers([{ kind: "poll", component: Card }]);
-    const first = mountBody({ body: "<plugin:cm3x>", embeds: [embed("cm3x")], roomId: "r1" });
-    const second = mountBody({
-      body: "Again <plugin:cm3x>",
-      embeds: [embed("cm3x")],
-      roomId: "r1",
-    });
-    await flushPromises();
-    expect(seen.mounts).toBe(2);
-
-    apply("cm3x", { voterCount: 3 });
-    await flushPromises();
-    expect(seen.mounts).toBe(2);
-    expect(first.find(".card").text()).toBe('{"voterCount":3}');
-    expect(second.find(".card").text()).toBe('{"voterCount":3}');
-
-    apply("cm3x", { voterCount: 4 });
-    await flushPromises();
-    expect(seen.mounts).toBe(2);
-    expect(first.find(".card").text()).toBe('{"voterCount":4}');
-    first.unmount();
-    second.unmount();
-  });
-
   it("does not remount when the message is replaced with the same body", async () => {
     registerRenderers([{ kind: "poll", component: Card }]);
     const wrapper = mountBody({
@@ -235,23 +194,6 @@ describe("MessageBody card lifetime", () => {
     await flushPromises();
     expect(seen.mounts).toBe(1);
     expect(wrapper.find(".card").exists()).toBe(true);
-    wrapper.unmount();
-  });
-
-  it("only touches the card whose data changed", async () => {
-    registerRenderers([{ kind: "poll", component: Card }]);
-    const wrapper = mountBody({
-      body: "<plugin:a> <plugin:b>",
-      embeds: [embed("a"), embed("b")],
-      roomId: "r1",
-    });
-    await flushPromises();
-    apply("a", { n: 1 });
-    await flushPromises();
-    const cards = wrapper.findAll(".card");
-    expect(cards[0]?.text()).toBe('{"n":1}');
-    expect(cards[1]?.text()).toBe("null");
-    expect(seen.mounts).toBe(2);
     wrapper.unmount();
   });
 });

@@ -12,14 +12,12 @@ function codeOf(error: unknown): string | undefined {
   return error instanceof AppException ? error.code : undefined;
 }
 
-const realtime = { emitPluginEmbedUpdated: jest.fn() };
-
 describe("PluginEmbedsService.create", () => {
   const prisma = {
     room: { findUnique: jest.fn() },
     pluginEmbed: { create: jest.fn() },
   };
-  const service = new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never);
+  const service = new PluginEmbedsService(prisma as unknown as PrismaService);
   const input = { roomId: "r1", kind: "poll", ref: "p_81" };
 
   beforeEach(() => {
@@ -101,7 +99,7 @@ describe("PluginEmbedsService.create", () => {
 describe("PluginEmbedsService token helpers", () => {
   const prisma = { pluginEmbed: { findMany: jest.fn() } };
   const db = prisma as unknown as PrismaService;
-  const service = new PluginEmbedsService(db, realtime as never);
+  const service = new PluginEmbedsService(db);
   const poll = { id: "cm3x", pluginId: "poll-plugin", kind: "poll", ref: "p_81", roomId: "r1" };
 
   beforeEach(() => {
@@ -215,81 +213,9 @@ describe("PluginEmbedsService token helpers", () => {
   });
 });
 
-describe("PluginEmbedsService.publish", () => {
-  const prisma = { pluginEmbed: { findUnique: jest.fn() } };
-  const service = new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never);
-  const data = { revision: 3, voterCount: 3 };
-
-  beforeEach(() => {
-    jest.resetAllMocks();
-    prisma.pluginEmbed.findUnique.mockResolvedValue({ id: "cm3x", roomId: "r1" });
-  });
-
-  it("emits the data to the embed's room and stores nothing", async () => {
-    await service.publish("poll-plugin", "poll", "p_81", data);
-
-    expect(prisma.pluginEmbed.findUnique).toHaveBeenCalledWith({
-      where: { pluginId_kind_ref: { pluginId: "poll-plugin", kind: "poll", ref: "p_81" } },
-      select: { id: true, roomId: true },
-    });
-    expect(realtime.emitPluginEmbedUpdated).toHaveBeenCalledTimes(1);
-    expect(realtime.emitPluginEmbedUpdated).toHaveBeenCalledWith({
-      type: "plugin.embed.updated",
-      roomId: "r1",
-      embedId: "cm3x",
-      pluginId: "poll-plugin",
-      kind: "poll",
-      data,
-    });
-  });
-
-  it("rejects a kind and ref the plugin never created", async () => {
-    prisma.pluginEmbed.findUnique.mockResolvedValue(null);
-    const error = await service
-      .publish("poll-plugin", "poll", "nope", data)
-      .catch((e: unknown) => e);
-    expect(codeOf(error)).toBe(ErrorCode.EMBED_NOT_FOUND);
-    expect(realtime.emitPluginEmbedUpdated).not.toHaveBeenCalled();
-  });
-
-  it("only finds embeds under the calling plugin id", async () => {
-    await service.publish("vote-plugin", "poll", "p_81", data);
-    expect(prisma.pluginEmbed.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { pluginId_kind_ref: { pluginId: "vote-plugin", kind: "poll", ref: "p_81" } },
-      }),
-    );
-  });
-
-  it.each([
-    ["oversized", { a: "x".repeat(5000) }],
-    ["array", [1, 2]],
-    ["null", null],
-    ["non-JSON", { at: new Date() }],
-  ])("rejects %s data before any lookup", async (_name, bad) => {
-    const error = await service
-      .publish("poll-plugin", "poll", "p_81", bad)
-      .catch((e: unknown) => e);
-    expect(codeOf(error)).toBe(ErrorCode.VALIDATION_FAILED);
-    expect(prisma.pluginEmbed.findUnique).not.toHaveBeenCalled();
-    expect(realtime.emitPluginEmbedUpdated).not.toHaveBeenCalled();
-  });
-
-  it("does not touch message events", async () => {
-    const other = { emitMessageUpdated: jest.fn(), emitToUser: jest.fn() };
-    const isolated = new PluginEmbedsService(
-      prisma as unknown as PrismaService,
-      { ...realtime, ...other } as never,
-    );
-    await isolated.publish("poll-plugin", "poll", "p_81", data);
-    expect(other.emitMessageUpdated).not.toHaveBeenCalled();
-    expect(other.emitToUser).not.toHaveBeenCalled();
-  });
-});
-
 describe("PluginEmbedsService.getForPlugin", () => {
   const prisma = { pluginEmbed: { findUnique: jest.fn() } };
-  const service = new PluginEmbedsService(prisma as unknown as PrismaService, realtime as never);
+  const service = new PluginEmbedsService(prisma as unknown as PrismaService);
   const row = { id: "cm3x", pluginId: "poll-plugin", kind: "poll", ref: "p1", roomId: "r1" };
 
   beforeEach(() => {

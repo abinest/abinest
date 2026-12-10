@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { callViewSchema } from "../calls/calls.schema";
-import { embedDataSchema, messageSchema } from "../messages/message.schema";
+import { messageSchema } from "../messages/message.schema";
+import { PLUGIN_ID_PATTERN } from "../plugins/manifest.schema";
 import {
   presenceSelfUpdatedEventSchema,
   presenceUpdatedEventSchema,
@@ -62,17 +63,6 @@ export const messageUpdatedEventSchema = z.object({
 
 export type MessageUpdatedEvent = z.infer<typeof messageUpdatedEventSchema>;
 
-export const pluginEmbedUpdatedEventSchema = z.object({
-  type: z.literal("plugin.embed.updated"),
-  roomId: z.string(),
-  embedId: z.string(),
-  pluginId: z.string(),
-  kind: z.string(),
-  data: embedDataSchema,
-});
-
-export type PluginEmbedUpdatedEvent = z.infer<typeof pluginEmbedUpdatedEventSchema>;
-
 export const PLUGIN_EVENT_NAME_MAX_LENGTH = 64;
 export const PLUGIN_EVENT_NAME_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 
@@ -81,15 +71,85 @@ export const pluginEventNameSchema = z
   .max(PLUGIN_EVENT_NAME_MAX_LENGTH)
   .regex(PLUGIN_EVENT_NAME_PATTERN);
 
-export const pluginEventSchema = z.object({
-  type: z.literal("plugin.event"),
-  roomId: z.string(),
-  pluginId: z.string(),
+export const PLUGIN_EVENT_DATA_MAX_BYTES = 64 * 1024;
+
+const utf8 = new TextEncoder();
+
+export const pluginEventDataSchema = z
+  .record(z.string(), z.json())
+  .refine((data) => utf8.encode(JSON.stringify(data)).length <= PLUGIN_EVENT_DATA_MAX_BYTES, {
+    message: `data must encode to at most ${PLUGIN_EVENT_DATA_MAX_BYTES} bytes`,
+  });
+
+export type PluginEventData = z.infer<typeof pluginEventDataSchema>;
+
+// None of these may admit ":", which separates them inside a Socket.IO room name.
+export const PLUGIN_CHANNEL_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+export const PLUGIN_CHANNEL_KEY_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+export const PLUGIN_CHANNEL_ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+export const pluginChannelNameSchema = z.string().regex(PLUGIN_CHANNEL_NAME_PATTERN);
+export const pluginChannelKeySchema = z.string().regex(PLUGIN_CHANNEL_KEY_PATTERN);
+export const pluginChannelRoomIdSchema = z.string().regex(PLUGIN_CHANNEL_ROOM_ID_PATTERN);
+
+export const pluginChannelSubscribeSchema = z
+  .object({
+    pluginId: z.string().regex(PLUGIN_ID_PATTERN),
+    channel: pluginChannelNameSchema,
+    roomId: pluginChannelRoomIdSchema.optional(),
+    key: pluginChannelKeySchema.optional(),
+  })
+  .strict();
+
+export type PluginChannelSubscribeInput = z.infer<typeof pluginChannelSubscribeSchema>;
+
+export const pluginChannelUnsubscribeSchema = pluginChannelSubscribeSchema;
+
+export type PluginChannelUnsubscribeInput = z.infer<typeof pluginChannelUnsubscribeSchema>;
+
+export const pluginChannelRefusalSchema = z.enum(["denied", "unavailable"]);
+
+export type PluginChannelRefusal = z.infer<typeof pluginChannelRefusalSchema>;
+
+export const pluginChannelAckSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }).strict(),
+  z.object({ ok: z.literal(false), reason: pluginChannelRefusalSchema }).strict(),
+]);
+
+export type PluginChannelAck = z.infer<typeof pluginChannelAckSchema>;
+
+const pluginChannelAddressShape = {
+  pluginId: z.string().regex(PLUGIN_ID_PATTERN),
+  channel: pluginChannelNameSchema,
+  roomId: pluginChannelRoomIdSchema.nullable(),
+  key: pluginChannelKeySchema.nullable(),
+};
+
+export const pluginChannelEventSchema = z.object({
+  type: z.literal("plugin.channel.event"),
+  ...pluginChannelAddressShape,
   event: pluginEventNameSchema,
-  data: embedDataSchema,
+  data: pluginEventDataSchema,
 });
 
-export type PluginEvent = z.infer<typeof pluginEventSchema>;
+export type PluginChannelEvent = z.infer<typeof pluginChannelEventSchema>;
+
+export const pluginChannelEndedReasonSchema = z.enum([
+  "kicked",
+  "closed",
+  "revoked",
+  "unavailable",
+]);
+
+export type PluginChannelEndedReason = z.infer<typeof pluginChannelEndedReasonSchema>;
+
+export const pluginChannelEndedEventSchema = z.object({
+  type: z.literal("plugin.channel.ended"),
+  ...pluginChannelAddressShape,
+  reason: pluginChannelEndedReasonSchema,
+});
+
+export type PluginChannelEndedEvent = z.infer<typeof pluginChannelEndedEventSchema>;
 
 export const roomUnreadUpdatedEventSchema = z.object({
   type: z.literal("room.unread.updated"),
@@ -143,8 +203,8 @@ export type CallUpdatedEvent = z.infer<typeof callUpdatedEventSchema>;
 export const realtimeEventSchema = z.discriminatedUnion("type", [
   messageCreatedEventSchema,
   messageUpdatedEventSchema,
-  pluginEmbedUpdatedEventSchema,
-  pluginEventSchema,
+  pluginChannelEventSchema,
+  pluginChannelEndedEventSchema,
   roomUnreadUpdatedEventSchema,
   roomReadUpdatedEventSchema,
   roomMuteUpdatedEventSchema,
