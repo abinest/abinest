@@ -29,6 +29,8 @@ const cards = usePluginContext().realtime.channel("cards", { roomId: props.roomI
 cards.on("poll.updated", (data) => {
   if (data.ref === props.embedRef) apply(data);
 });
-// Events are not replayed: load the card's current state from the plugin's API here.
+// Events are not replayed, so load the state again after every acknowledgement. Load it once up
+// front too: a refused subscription, such as a former group member's, is never acknowledged.
 cards.onReconnect(() => refetch());
+void refetch();
 ```

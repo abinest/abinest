@@ -46,12 +46,12 @@
 
 ## 9. Verification
 
-- [ ] 9.1 Run `pnpm exec turbo run lint typecheck test build` for the touched packages and verify every task succeeds
-- [ ] 9.2 Run `openspec validate plugin-realtime-channels` and verify the change is valid
+- [x] 9.1 Run `pnpm exec turbo run lint typecheck test build` for the touched packages and verify every task succeeds
+- [x] 9.2 Run `openspec validate plugin-realtime-channels` and verify the change is valid
 
 ## 10. Documentation
 
-- [ ] 10.1 Update `abinest/docs`: rewrite `plugins/server/realtime.md` (registration, scope and `authorize`, targets, publish / kick / close, revocation and plugin stop, 65536-byte unstored data, privacy, and per-user delivery: the user id as `key` with `authorize: ({ user, key }) => key === user.userId`, noting that a room-scoped channel without that check lets any room member subscribe to another user's key) and `plugins/panel/realtime.md` (`channel`, statuses, `on`, `onReconnect`, `release`, shared subscriptions, and that a handle opened on an already joined channel gets no `onReconnect` for the past), and in `plugins/server/embeds.md` and `plugins/panel/embeds.md` replace `embeds.publish` and the `data` prop with the room-scoped card channel pattern; verify no page in `abinest/docs` mentions `embeds.publish`, `realtime.on(` or the renderer `data` prop
+- [x] 10.1 Update `abinest/docs`: rewrite `plugins/server/realtime.md` (registration, scope and `authorize`, targets, publish / kick / close, revocation and plugin stop, 65536-byte unstored data, privacy, and per-user delivery: the user id as `key` with `authorize: ({ user, key }) => key === user.userId`, noting that a room-scoped channel without that check lets any room member subscribe to another user's key) and `plugins/panel/realtime.md` (`channel`, statuses, `on`, `onReconnect`, `release`, shared subscriptions, and that a handle opened on an already joined channel gets no `onReconnect` for the past), and in `plugins/server/embeds.md` and `plugins/panel/embeds.md` replace `embeds.publish` and the `data` prop with the room-scoped card channel pattern; verify no page in `abinest/docs` mentions `embeds.publish`, `realtime.on(` or the renderer `data` prop
 
 ## 11. Pull request
 
