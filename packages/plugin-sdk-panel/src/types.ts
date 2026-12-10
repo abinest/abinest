@@ -88,11 +88,19 @@ export interface PanelEmbedRenderer<C extends Component = Component> {
   component: PanelEmbedRendererComponent<C>;
 }
 
+/**
+ * Keys match `^[a-z][a-z0-9-]{0,31}$`, values have at most 256 characters, at most 8 keys.
+ * Whoever shares a link chooses them, so plugin routes must authorize what a value names.
+ */
+export type PanelRoomQuery = Readonly<Record<string, string>>;
+
 /** Props the host passes to a room renderer. */
 export interface PanelRoomRendererProps {
   roomId: string;
   roomType: string;
   archived: boolean;
+  /** The URL query of the room. It changes in place, without starting the component again. */
+  query: PanelRoomQuery;
 }
 
 export type PanelRoomRendererComponent<C extends Component = Component> =
@@ -198,6 +206,18 @@ export interface PanelPluginRealtime {
   channel(name: string, target: PanelPluginChannelTarget): PanelPluginChannel;
 }
 
+export interface PanelRoomOpenOptions {
+  /** Becomes the whole URL query of the room; it is not merged with the current one. */
+  query?: PanelRoomQuery;
+  /** Replaces the current history entry instead of adding one. */
+  replace?: boolean;
+}
+
+export interface PanelPluginNavigation {
+  /** Opens any room. Throws, without navigating, on an empty id or an invalid query. */
+  openRoom(roomId: string, options?: PanelRoomOpenOptions): void;
+}
+
 export type PanelAvatarSize = "thumb" | "sm";
 
 export interface PanelUser {
@@ -219,6 +239,7 @@ export type PanelPluginRuntimeCtx = Omit<
   /** The panel's active locale; reactive. */
   readonly locale: Readonly<Ref<string>>;
   readonly realtime: PanelPluginRealtime;
+  readonly navigation: PanelPluginNavigation;
   /** The signed-in user, or null once the session has ended; reactive. */
   me(): PanelUser | null;
   avatarUrl(
