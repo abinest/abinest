@@ -16,6 +16,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { AppConfigService } from "../../src/config/app-config.service";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
+import { PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
 import { PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { PLUGIN_HOST_VERSIONS } from "../../src/plugins/host-versions";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
@@ -23,6 +24,7 @@ import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginGatewayController } from "../../src/plugins/plugin-gateway.controller";
 import { PluginHost } from "../../src/plugins/plugin-host";
 import { PluginInstaller } from "../../src/plugins/plugin-installer";
+import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
 import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
@@ -95,6 +97,7 @@ describe("plugins HTTP", () => {
     const messageGateway = new PluginMessageGateway();
     const embedGateway = new PluginEmbedGateway();
     const roomEventGateway = new PluginRoomEventGateway();
+    const lookupGateway = new PluginLookupGateway();
     host = new PluginHost(
       routes,
       commands,
@@ -102,6 +105,7 @@ describe("plugins HTTP", () => {
       messageGateway,
       embedGateway,
       roomEventGateway,
+      lookupGateway,
       { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,
       async () => undefined,
       { core: "0.1.0", sdk: "0.1.0" },
@@ -135,6 +139,8 @@ describe("plugins HTTP", () => {
         { provide: PluginEmbedsService, useValue: { create: jest.fn(), publish: jest.fn() } },
         { provide: PluginRoomEventsService, useValue: { publish: jest.fn() } },
         { provide: PluginRoomEventGateway, useValue: roomEventGateway },
+        { provide: PluginLookupsService, useValue: {} },
+        { provide: PluginLookupGateway, useValue: lookupGateway },
         { provide: PluginRegistryClient, useValue: registry },
         { provide: PluginInstaller, useValue: installer },
         { provide: PLUGIN_HOST_VERSIONS, useValue: { core: "0.1.0", sdk: "0.1.0" } },

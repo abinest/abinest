@@ -3,7 +3,7 @@ import { Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service";
 
-const PEOPLE_SEARCH_LIMIT = 20;
+import { peopleSearchArgs } from "./people-search";
 
 const personSelect = {
   id: true,
@@ -17,26 +17,12 @@ export class PeopleService {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(callerId: string, query: PeopleSearchQuery): Promise<PeopleSearchResponse> {
-    const search = query.search.trim();
-    const exact = await this.prisma.user.findFirst({
-      where: { id: search, NOT: { id: callerId } },
-      select: personSelect,
-    });
+    const { exact, match } = peopleSearchArgs(query.search.trim(), callerId);
+    const exactUser = await this.prisma.user.findFirst({ where: exact, select: personSelect });
 
-    const users = exact
-      ? [exact]
-      : await this.prisma.user.findMany({
-          where: {
-            id: { not: callerId },
-            OR: [
-              { name: { contains: search, mode: "insensitive" } },
-              { email: { contains: search, mode: "insensitive" } },
-            ],
-          },
-          select: personSelect,
-          orderBy: [{ name: { sort: "asc", nulls: "last" } }, { email: "asc" }, { id: "asc" }],
-          take: PEOPLE_SEARCH_LIMIT,
-        });
+    const users = exactUser
+      ? [exactUser]
+      : await this.prisma.user.findMany({ ...match, select: personSelect });
 
     return {
       data: users.map((user) => ({

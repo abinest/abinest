@@ -4,6 +4,14 @@ export { isPluginHttpError, PluginHttpError } from "./plugin-http-error.js";
 export type { PluginHttpErrorStatus } from "./plugin-http-error.js";
 export { runPrismaMigration } from "./run-prisma-migration.js";
 export type {
+  PluginMember,
+  PluginMemberPage,
+  PluginProject,
+  PluginRoom,
+  PluginUser,
+  PluginUserPage,
+} from "@abinest/contracts";
+export type {
   PluginAppCtx,
   PluginCommand,
   PluginCommandCtx,
@@ -11,6 +19,7 @@ export type {
   PluginDefinition,
   PluginHttpMethod,
   PluginLogger,
+  PluginPageInput,
   PluginReqCtx,
   PluginReqEmbed,
   PluginReqRoom,

@@ -9,10 +9,12 @@ import {
   type AppConfigService,
   type PluginWorkerConfig,
 } from "../../src/config/app-config.service";
+import { type PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
 import { type PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
+import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
@@ -47,6 +49,7 @@ interface HostOptions {
   versions?: PluginHostVersions;
   embeds?: Parameters<PluginEmbedGateway["configure"]>[0];
   roomEvents?: Parameters<PluginRoomEventGateway["configure"]>[0];
+  lookups?: Parameters<PluginLookupGateway["configure"]>[0];
 }
 
 function createHost(options: HostOptions = {}) {
@@ -64,6 +67,10 @@ function createHost(options: HostOptions = {}) {
   const roomEvents = new PluginRoomEventGateway();
   if (options.roomEvents) {
     roomEvents.configure(options.roomEvents);
+  }
+  const lookups = new PluginLookupGateway();
+  if (options.lookups) {
+    lookups.configure(options.lookups);
   }
   const config = {
     pluginWorker: { ...BASE_CONFIG, ...options.config },
@@ -84,6 +91,7 @@ function createHost(options: HostOptions = {}) {
     messages,
     embeds,
     roomEvents,
+    lookups,
     config,
     ddl,
     options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
@@ -93,7 +101,7 @@ function createHost(options: HostOptions = {}) {
 
 // The generated Prisma client is ESM and cannot load under this runner, so the module that
 // imports it is replaced before the service is loaded.
-function loadRoomEventsService(): typeof PluginRoomEventsService {
+function loadWithStubPrisma<T>(modulePath: string): T {
   const load = createRequire(__filename);
   const prismaServicePath = load.resolve("../../src/prisma/prisma.service");
   load.cache[prismaServicePath] = {
@@ -102,10 +110,19 @@ function loadRoomEventsService(): typeof PluginRoomEventsService {
     loaded: true,
     exports: { PrismaService: class PrismaService {} },
   } as never;
-  const loaded = load("../../src/plugin-room-events/plugin-room-events.service") as {
-    PluginRoomEventsService: typeof PluginRoomEventsService;
-  };
-  return loaded.PluginRoomEventsService;
+  return load(modulePath) as T;
+}
+
+function loadRoomEventsService(): typeof PluginRoomEventsService {
+  return loadWithStubPrisma<{ PluginRoomEventsService: typeof PluginRoomEventsService }>(
+    "../../src/plugin-room-events/plugin-room-events.service",
+  ).PluginRoomEventsService;
+}
+
+function loadLookupsService(): typeof PluginLookupsService {
+  return loadWithStubPrisma<{ PluginLookupsService: typeof PluginLookupsService }>(
+    "../../src/plugin-lookups/plugin-lookups.service",
+  ).PluginLookupsService;
 }
 
 function launchPlugin(
@@ -621,6 +638,187 @@ describe("PluginHost (worker threads)", () => {
       async ({ host, routes, root }) => {
         await launchPlugin(host, "hello", root);
         await assert.rejects(() => call(routes, "/e"), /not configured/);
+      },
+    );
+  });
+
+  it("forwards every lookup with the same arguments and returns the host's results", async () => {
+    const user = {
+      id: "u1",
+      email: "a@example.com",
+      name: "Ada",
+      avatarUpdatedAt: null,
+      bot: false,
+    };
+    const project = { id: "p1", name: "Acme", slug: "acme", description: null };
+    const room = {
+      id: "r1",
+      kind: "CHAT" as const,
+      name: "general",
+      archived: false,
+      projectId: "p1",
+      plugin: null,
+    };
+    const members = {
+      data: [{ ...user, role: "ADMIN" as const }],
+      nextCursor: null,
+      hasMore: false,
+    };
+    const participants = { data: [user], nextCursor: "c1", hasMore: true };
+    const calls: unknown[] = [];
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/lookups", handle: async () => ({
+           users: await app.users.get(["u1", "u2"]),
+           search: await app.users.search("ada"),
+           project: await app.projects.get("p1"),
+           members: await app.projects.members("p1", { limit: 10 }),
+           room: await app.rooms.get("r1"),
+           participants: await app.rooms.participants("r1"),
+         }) });`,
+      ),
+      {
+        lookups: {
+          lookupUsers: async (ids) => {
+            calls.push(["lookupUsers", ids]);
+            return [user];
+          },
+          searchUsers: async (query) => {
+            calls.push(["searchUsers", query]);
+            return [user];
+          },
+          getProject: async (projectId) => {
+            calls.push(["getProject", projectId]);
+            return project;
+          },
+          listProjectMembers: async (projectId, page) => {
+            calls.push(["listProjectMembers", projectId, page]);
+            return members;
+          },
+          getRoom: async (roomId) => {
+            calls.push(["getRoom", roomId]);
+            return room;
+          },
+          listRoomParticipants: async (roomId, page) => {
+            calls.push(["listRoomParticipants", roomId, page]);
+            return participants;
+          },
+        },
+      },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        assert.deepEqual(await call(routes, "/lookups"), {
+          users: [user],
+          search: [user],
+          project,
+          members,
+          room,
+          participants,
+        });
+        assert.deepEqual(calls, [
+          ["lookupUsers", ["u1", "u2"]],
+          ["searchUsers", "ada"],
+          ["getProject", "p1"],
+          ["listProjectMembers", "p1", { limit: 10 }],
+          ["getRoom", "r1"],
+          ["listRoomParticipants", "r1", undefined],
+        ]);
+      },
+    );
+  });
+
+  it("rejects a lookup in the worker with the host's error message", async () => {
+    const reject = () => Promise.reject(new Error("PROJECT_NOT_FOUND"));
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/m", handle: () => app.projects.members("missing") });`,
+      ),
+      {
+        lookups: {
+          lookupUsers: reject,
+          searchUsers: reject,
+          getProject: reject,
+          listProjectMembers: reject,
+          getRoom: reject,
+          listRoomParticipants: reject,
+        },
+      },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/m"), /PROJECT_NOT_FOUND/);
+        assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("reads through the lookup service and keeps private rooms out of reach", async () => {
+    const users = [
+      { id: "u1", email: "ada@example.com", name: "Ada", avatarUpdatedAt: null, role: "USER" },
+    ];
+    const rooms: Record<string, object> = {
+      d1: {
+        id: "d1",
+        kind: "PRIVATE",
+        name: "private",
+        archivedAt: null,
+        pluginId: null,
+        pluginRoomType: null,
+        workspace: null,
+      },
+    };
+    const calls: string[] = [];
+    const reads = {
+      user: {
+        findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
+          users.filter((row) => where.id.in.includes(row.id)),
+      },
+      room: {
+        findUnique: async ({ where }: { where: { id: string } }) => rooms[where.id] ?? null,
+      },
+    };
+    // Records every Prisma method the service reaches, so a write or an unexpected model fails the test.
+    const prisma = new Proxy(reads, {
+      get: (target, model: string) =>
+        new Proxy(target[model as keyof typeof target], {
+          get: (delegate, method: string) => {
+            calls.push(`${model}.${method}`);
+            return (delegate as Record<string, unknown>)[method];
+          },
+        }),
+    });
+    const LookupsService = loadLookupsService();
+    const service = new LookupsService(prisma as never);
+
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/users", handle: () => app.users.get(["u1", "missing"]) });
+         app.routes.register({ method: "GET", path: "/dm", handle: () => app.rooms.get("d1") });
+         app.routes.register({ method: "GET", path: "/dm-people", handle: () => app.rooms.participants("d1") });`,
+      ),
+      { lookups: service },
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+
+        assert.deepEqual(await call(routes, "/users"), [
+          { id: "u1", email: "ada@example.com", name: "Ada", avatarUpdatedAt: null, bot: false },
+        ]);
+        assert.equal(await call(routes, "/dm"), null);
+        await assert.rejects(() => call(routes, "/dm-people"), /ROOM_NOT_FOUND/);
+        assert.deepEqual(calls, ["user.findMany", "room.findUnique", "room.findUnique"]);
+        assert.equal(host.isRunning("hello"), true);
+      },
+    );
+  });
+
+  it("rejects a lookup in the worker before the gateway is configured", async () => {
+    await withPlugin(
+      plugin(
+        `app.routes.register({ method: "GET", path: "/u", handle: () => app.users.get(["u1"]) });`,
+      ),
+      {},
+      async ({ host, routes, root }) => {
+        await launchPlugin(host, "hello", root);
+        await assert.rejects(() => call(routes, "/u"), /not configured/);
       },
     );
   });

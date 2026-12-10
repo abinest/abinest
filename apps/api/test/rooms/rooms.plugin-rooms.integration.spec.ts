@@ -11,10 +11,12 @@ import { MessageCreateGuards } from "../../src/messages/message-create-guards";
 import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
+import { PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
 import { PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { type PluginHost } from "../../src/plugins/plugin-host";
 import { type PluginInstaller } from "../../src/plugins/plugin-installer";
+import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { type PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
 import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
@@ -123,6 +125,8 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       new PluginEmbedGateway(),
       roomEvents,
       new PluginRoomEventGateway(),
+      new PluginLookupsService(prisma),
+      new PluginLookupGateway(),
       { pluginsDir } as AppConfigService,
       { getIndex: async () => index } as unknown as PluginRegistryClient,
       { install: async () => undefined } as unknown as PluginInstaller,

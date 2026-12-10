@@ -19,6 +19,7 @@ import { AppConfigService } from "../../src/config/app-config.service";
 import { PluginCommandRegistry } from "../../src/plugins/plugin-command-registry";
 import { PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { PluginHost } from "../../src/plugins/plugin-host";
+import { PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
@@ -83,6 +84,7 @@ describe("plugin panel entries HTTP", () => {
       new PluginMessageGateway(),
       new PluginEmbedGateway(),
       new PluginRoomEventGateway(),
+      new PluginLookupGateway(),
       config,
       async () => undefined,
       { core: "0.1.0", sdk: "0.1.0" },

@@ -11,6 +11,7 @@ import { AppConfigService } from "../config/app-config.service";
 import { PLUGIN_HOST_VERSIONS } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
+import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRoomEventGateway } from "./plugin-room-event-gateway";
 import { PluginRoomTypeRegistry } from "./plugin-room-type-registry";
@@ -40,6 +41,7 @@ export class PluginHost implements OnModuleDestroy {
     private readonly messages: PluginMessageGateway,
     private readonly embeds: PluginEmbedGateway,
     private readonly roomEvents: PluginRoomEventGateway,
+    private readonly lookups: PluginLookupGateway,
     private readonly config: AppConfigService,
     @Inject(PLUGIN_DDL) private readonly ddl: PluginDdl,
     @Inject(PLUGIN_HOST_VERSIONS) private readonly versions: PluginHostVersions,
@@ -233,6 +235,14 @@ export class PluginHost implements OnModuleDestroy {
       publishEmbed: (kind, ref, data) =>
         plainRejection(() => this.embeds.publish(pluginId, kind, ref, data)),
       publishRoomEvent: (input) => plainRejection(() => this.roomEvents.publish(pluginId, input)),
+      lookupUsers: (ids) => plainRejection(() => this.lookups.lookupUsers(ids)),
+      searchUsers: (query) => plainRejection(() => this.lookups.searchUsers(query)),
+      getProject: (projectId) => plainRejection(() => this.lookups.getProject(projectId)),
+      listProjectMembers: (projectId, page) =>
+        plainRejection(() => this.lookups.listProjectMembers(projectId, page)),
+      getRoom: (roomId) => plainRejection(() => this.lookups.getRoom(roomId)),
+      listRoomParticipants: (roomId, page) =>
+        plainRejection(() => this.lookups.listRoomParticipants(roomId, page)),
     };
   }
 }

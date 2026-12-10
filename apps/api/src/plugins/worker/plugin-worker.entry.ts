@@ -152,11 +152,21 @@ function createCtx(): PluginAppCtx {
         commands.push({ name: command.name, description: command.description, handlerId });
       },
     },
+    users: {
+      get: (ids) => host.lookupUsers(ids),
+      search: (query) => host.searchUsers(query),
+    },
+    projects: {
+      get: (projectId) => host.getProject(projectId),
+      members: (projectId, page) => host.listProjectMembers(projectId, page),
+    },
     rooms: {
       registerType: (roomType) => {
         assertCanRegister();
         roomTypes.push({ type: roomType.type });
       },
+      get: (roomId) => host.getRoom(roomId),
+      participants: (roomId, page) => host.listRoomParticipants(roomId, page),
     },
     messages: {
       send: (input) => host.sendMessage(input),

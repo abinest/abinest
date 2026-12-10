@@ -18,6 +18,7 @@ import { AppConfigService } from "../config/app-config.service";
 import { PluginInstallSource, UserRole } from "../generated/prisma/enums";
 import { MessagesService } from "../messages/messages.service";
 import { PluginEmbedsService } from "../plugin-embeds/plugin-embeds.service";
+import { PluginLookupsService } from "../plugin-lookups/plugin-lookups.service";
 import { PluginRoomEventsService } from "../plugin-room-events/plugin-room-events.service";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -25,6 +26,7 @@ import { PLUGIN_HOST_VERSIONS } from "./host-versions";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginHost } from "./plugin-host";
 import { PluginInstaller } from "./plugin-installer";
+import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import {
   buildCatalog,
@@ -57,6 +59,8 @@ export class PluginsService implements OnModuleInit {
     embedGateway: PluginEmbedGateway,
     roomEvents: PluginRoomEventsService,
     roomEventGateway: PluginRoomEventGateway,
+    lookups: PluginLookupsService,
+    lookupGateway: PluginLookupGateway,
     private readonly config: AppConfigService,
     private readonly registry: PluginRegistryClient,
     private readonly installer: PluginInstaller,
@@ -70,6 +74,7 @@ export class PluginsService implements OnModuleInit {
       publish: (pluginId, kind, ref, data) => embeds.publish(pluginId, kind, ref, data),
     });
     roomEventGateway.configure((pluginId, input) => roomEvents.publish(pluginId, input));
+    lookupGateway.configure(lookups);
   }
 
   async onModuleInit(): Promise<void> {

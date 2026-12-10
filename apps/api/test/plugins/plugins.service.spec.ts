@@ -9,11 +9,13 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { type MessagesService } from "../../src/messages/messages.service";
 import { type PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
+import { type PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
 import { type PluginRoomEventsService } from "../../src/plugin-room-events/plugin-room-events.service";
 import { type RegistryIndex } from "../../src/plugins/dto/registry-index.schema";
 import { type PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { type PluginHost } from "../../src/plugins/plugin-host";
 import { type PluginInstaller } from "../../src/plugins/plugin-installer";
+import { type PluginLookupGateway } from "../../src/plugins/plugin-lookup-gateway";
 import { type PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { type PluginRegistryClient } from "../../src/plugins/plugin-registry.client";
 import { type PluginRoomEventGateway } from "../../src/plugins/plugin-room-event-gateway";
@@ -92,6 +94,13 @@ describe("PluginsService", () => {
   const roomEventGateway = {
     configure: jest.fn(),
   };
+  const lookups = {
+    lookupUsers: jest.fn(),
+    listRoomParticipants: jest.fn(),
+  };
+  const lookupGateway = {
+    configure: jest.fn(),
+  };
   const registry = {
     getIndex: jest.fn(),
   };
@@ -113,6 +122,8 @@ describe("PluginsService", () => {
       embedGateway as unknown as PluginEmbedGateway,
       roomEvents as unknown as PluginRoomEventsService,
       roomEventGateway as unknown as PluginRoomEventGateway,
+      lookups as unknown as PluginLookupsService,
+      lookupGateway as unknown as PluginLookupGateway,
       { pluginsDir } as unknown as AppConfigService,
       registry as unknown as PluginRegistryClient,
       installer as unknown as PluginInstaller,
@@ -1262,6 +1273,27 @@ describe("PluginsService", () => {
       await expect(
         publish()("board-plugin", { roomId: "r9", event: "card.moved", data: {} }),
       ).rejects.toThrow("room not found");
+    });
+  });
+
+  describe("lookup bridge", () => {
+    function configured() {
+      const [handlers] = lookupGateway.configure.mock.calls[0] as [
+        Parameters<PluginLookupGateway["configure"]>[0],
+      ];
+      return handlers;
+    }
+
+    it("forwards lookups to the lookup service", async () => {
+      const page = { data: [], nextCursor: null, hasMore: false };
+      lookups.lookupUsers.mockResolvedValue([]);
+      lookups.listRoomParticipants.mockResolvedValue(page);
+
+      await expect(configured().lookupUsers(["u1"])).resolves.toEqual([]);
+      await expect(configured().listRoomParticipants("r1", { limit: 5 })).resolves.toEqual(page);
+
+      expect(lookups.lookupUsers).toHaveBeenCalledWith(["u1"]);
+      expect(lookups.listRoomParticipants).toHaveBeenCalledWith("r1", { limit: 5 });
     });
   });
 });

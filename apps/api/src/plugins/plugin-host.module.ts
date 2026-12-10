@@ -6,6 +6,7 @@ import { PLUGIN_HOST_VERSIONS, readHostVersions } from "./host-versions";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PLUGIN_DDL, PluginHost } from "./plugin-host";
+import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageCommandListener } from "./plugin-message-command.listener";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRoomEventGateway } from "./plugin-room-event-gateway";
@@ -26,6 +27,7 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
     },
     { provide: PLUGIN_HOST_VERSIONS, useFactory: readHostVersions },
     PluginEmbedGateway,
+    PluginLookupGateway,
     PluginMessageCommandListener,
     PluginMessageGateway,
     PluginRoomEventGateway,
@@ -35,6 +37,7 @@ import { PluginRouteRegistry } from "./plugin-route-registry";
     PluginCommandRegistry,
     PluginEmbedGateway,
     PluginHost,
+    PluginLookupGateway,
     PluginMessageGateway,
     PluginRoomEventGateway,
     PluginRouteRegistry,
