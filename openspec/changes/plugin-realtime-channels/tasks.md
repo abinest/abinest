@@ -42,7 +42,7 @@
 
 ## 8. Changeset
 
-- [ ] 8.1 Replace `.changeset/plugin-room-events.md` with `.changeset/plugin-realtime-channels.md` (minor for `@abinest/contracts`, `@abinest/api`, `@abinest/panel`, `@abinest/plugin-sdk-server`, `@abinest/plugin-sdk-panel`), describing channels and marking the `embeds.publish` and embed `data` removals as breaking with their migration; verify the file exists and the old one is gone
+- [x] 8.1 Replace `.changeset/plugin-room-events.md` with `.changeset/plugin-realtime-channels.md` (minor for `@abinest/contracts`, `@abinest/api`, `@abinest/panel`, `@abinest/plugin-sdk-server`, `@abinest/plugin-sdk-panel`), describing channels and marking the `embeds.publish` and embed `data` removals as breaking with their migration; verify the file exists and the old one is gone
 
 ## 9. Verification
 
@@ -51,7 +51,7 @@
 
 ## 10. Documentation
 
-- [ ] 10.1 Update `abinest/docs`: rewrite `plugins/server/realtime.md` (registration, scope and `authorize`, targets, publish / kick / close, revocation and plugin stop, 65536-byte unstored data, privacy) and `plugins/panel/realtime.md` (`channel`, statuses, `on`, `onReconnect`, `release`, shared subscriptions), and in `plugins/server/embeds.md` and `plugins/panel/embeds.md` replace `embeds.publish` and the `data` prop with the room-scoped card channel pattern; verify no page in `abinest/docs` mentions `embeds.publish`, `realtime.on(` or the renderer `data` prop
+- [ ] 10.1 Update `abinest/docs`: rewrite `plugins/server/realtime.md` (registration, scope and `authorize`, targets, publish / kick / close, revocation and plugin stop, 65536-byte unstored data, privacy, and per-user delivery: the user id as `key` with `authorize: ({ user, key }) => key === user.userId`, noting that a room-scoped channel without that check lets any room member subscribe to another user's key) and `plugins/panel/realtime.md` (`channel`, statuses, `on`, `onReconnect`, `release`, shared subscriptions, and that a handle opened on an already joined channel gets no `onReconnect` for the past), and in `plugins/server/embeds.md` and `plugins/panel/embeds.md` replace `embeds.publish` and the `data` prop with the room-scoped card channel pattern; verify no page in `abinest/docs` mentions `embeds.publish`, `realtime.on(` or the renderer `data` prop
 
 ## 11. Pull request
 
