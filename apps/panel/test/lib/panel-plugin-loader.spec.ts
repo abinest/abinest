@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { computed, shallowRef } from "vue";
 import { createI18n } from "vue-i18n";
 
 import {
@@ -15,6 +16,7 @@ import {
 import { createPluginRealtimeHub } from "../../src/lib/plugin-realtime.ts";
 
 import type { PluginUiEntry } from "@abinest/contracts";
+import type { PanelUser } from "@abinest/plugin-sdk-panel";
 
 const entry = (pluginId: string): PluginUiEntry => ({
   pluginId,
@@ -25,6 +27,14 @@ const entry = (pluginId: string): PluginUiEntry => ({
 
 type TestLocale = "en" | "tr";
 const asLocale = (locale: string): TestLocale => (locale === "tr" ? "tr" : "en");
+
+const panelUser = (id: string): PanelUser => ({
+  id,
+  email: `${id}@example.com`,
+  name: id,
+  avatarUpdatedAt: null,
+  role: "USER",
+});
 
 function fakeI18n() {
   const i18n = createI18n({
@@ -75,6 +85,8 @@ function harness(
     },
     createApi: () => ({}) as never,
     createRealtime: () => ({}) as never,
+    currentUser: () => null,
+    avatarUrl: () => null,
     createRegistrations: createSetupRegistrations,
     registry,
     i18n: i18n.source,
@@ -257,6 +269,44 @@ describe("plugin runtime context", () => {
     });
 
     assert.deepEqual(seen, ["beta"]);
+  });
+
+  const slotOnly = {
+    default: {
+      setup: (ctx: { slots: { register(s: string, c: unknown): void } }) =>
+        ctx.slots.register("room.header.actions", {}),
+    },
+  };
+
+  it("reads the current user from the source on every call, reactively", async () => {
+    const user = shallowRef<PanelUser | null>(panelUser("ada"));
+    const h = harness(
+      [entry("alpha"), entry("beta")],
+      { "/s/alpha.js": slotOnly, "/s/beta.js": slotOnly },
+      { currentUser: () => user.value },
+    );
+    await loadPanelPlugins(h.deps);
+    const contexts = h.registry.entriesFor("room.header.actions").map((e) => e.ctx);
+    const seen = contexts.map((ctx) => computed(() => ctx.me()?.id ?? null));
+    const read = () => seen.map((id) => id.value);
+
+    assert.deepEqual(read(), ["ada", "ada"]);
+    user.value = panelUser("grace");
+    assert.deepEqual(read(), ["grace", "grace"]);
+    user.value = null;
+    assert.deepEqual(read(), [null, null]);
+  });
+
+  it("builds avatar URLs with the injected builder", async () => {
+    const h = harness(
+      [entry("alpha")],
+      { "/s/alpha.js": slotOnly },
+      { avatarUrl: (user, size) => `/avatar/${user.id}/${size}` },
+    );
+    await loadPanelPlugins(h.deps);
+    const ctx = h.registry.entriesFor("room.header.actions")[0]?.ctx;
+    assert.ok(ctx);
+    assert.equal(ctx.avatarUrl(panelUser("ada"), "sm"), "/avatar/ada/sm");
   });
 
   it("falls back to en, then to the key, and interpolates values", async () => {

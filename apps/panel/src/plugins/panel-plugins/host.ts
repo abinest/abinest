@@ -5,9 +5,11 @@ import { pluginsUiApi } from "@/api/plugins-ui.api";
 import { createPluginApi } from "@/lib/panel-plugin-api";
 import { loadPanelPlugins } from "@/lib/panel-plugin-loader";
 import { createSetupRegistrations, panelSlots } from "@/lib/panel-plugin-registry";
+import { pluginAvatarUrl, toPanelUser } from "@/lib/panel-plugin-user";
 import { pluginRealtime } from "@/lib/plugin-realtime";
 import { normalizeError } from "@/lib/problem-detail";
 import { i18n, SUPPORTED_LOCALES, type AppLocale } from "@/plugins/i18n";
+import { useAuthStore } from "@/stores/auth.store";
 
 async function prepareHost(): Promise<void> {
   // Loaded lazily: users without any plugin UI never download the full Naive UI namespace.
@@ -45,6 +47,7 @@ let loading: Promise<void> | undefined;
 
 /** Runs once per page load; later calls share the first run. A disabled plugin's UI goes away on reload. */
 export function loadPanelPluginsOnce(): Promise<void> {
+  const authStore = useAuthStore();
   loading ??= loadPanelPlugins({
     list: () => pluginsUiApi.list(),
     prepareHost,
@@ -53,6 +56,8 @@ export function loadPanelPluginsOnce(): Promise<void> {
     createApi: (pluginId) =>
       createPluginApi(pluginId, { request: (config) => http.request(config) }, normalizeError),
     createRealtime: pluginRealtime.createRealtime,
+    currentUser: () => toPanelUser(authStore.user),
+    avatarUrl: pluginAvatarUrl,
     createRegistrations: createSetupRegistrations,
     registry: panelSlots,
     i18n: {

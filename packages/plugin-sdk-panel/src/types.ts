@@ -186,6 +186,17 @@ export interface PanelPluginRealtime {
   onReconnect(roomId: string, handler: () => unknown): () => void;
 }
 
+export type PanelAvatarSize = "thumb" | "sm";
+
+export interface PanelUser {
+  readonly id: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly avatarUpdatedAt: string | null;
+  /** For display only; plugin routes must authorize with `auth.user`. */
+  readonly role: "USER" | "ADMIN";
+}
+
 /** What slot components can read through `usePluginContext()`. */
 export type PanelPluginRuntimeCtx = Omit<
   PanelPluginCtx,
@@ -196,6 +207,12 @@ export type PanelPluginRuntimeCtx = Omit<
   /** The panel's active locale; reactive. */
   readonly locale: Readonly<Ref<string>>;
   readonly realtime: PanelPluginRealtime;
+  /** The signed-in user, or null once the session has ended; reactive. */
+  me(): PanelUser | null;
+  avatarUrl(
+    user: { id: string; avatarUpdatedAt: string | null },
+    size: PanelAvatarSize,
+  ): string | null;
 };
 
 export interface PanelPluginDefinition {

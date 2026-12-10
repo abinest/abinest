@@ -18,6 +18,8 @@ const ctx = (pluginId: string) => ({
   realtime: {} as never,
   t: (key: string) => key,
   locale: ref("en"),
+  me: () => null,
+  avatarUrl: () => null,
 });
 const comp = (name: string) => ({ name });
 const bundle = (slots: SlotRegistration[] = [], extra: Partial<SetupBundle> = {}): SetupBundle => ({

@@ -5,6 +5,7 @@ export type { PluginCatalogKey, PluginI18n } from "./plugin-i18n.js";
 export { PluginApiError } from "./plugin-api-error.js";
 export { PANEL_SLOT_IDS } from "./types.js";
 export type {
+  PanelAvatarSize,
   PanelComposerActivation,
   PanelComposerAction,
   PanelComposerRoomKind,
@@ -27,6 +28,7 @@ export type {
   PanelSlotComponent,
   PanelSlotId,
   PanelSlotProps,
+  PanelUser,
   PluginApi,
   PluginApiQuery,
   PluginCatalog,
