@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { type MessageAuthor } from "@abinest/contracts";
+import { type PanelRoomQuery } from "@abinest/plugin-sdk-panel";
 import { BellIcon, BellOffIcon } from "@lucide/vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { NButton, NFlex, NIcon, NPopconfirm, NText, useMessage } from "naive-ui";
@@ -25,6 +26,7 @@ import { subscribeRoom, unsubscribeRoom } from "@/composables/useRealtimeSocket"
 import { patchDirectories } from "@/lib/directory-cache";
 import { normalizeError } from "@/lib/problem-detail";
 import { applyRoomMute } from "@/lib/room-mute";
+import { isSameRoomQuery, parseRoomQuery } from "@/lib/room-query";
 import PluginSlot from "@/plugins/panel-plugins/PluginSlot.vue";
 
 const route = useRoute();
@@ -39,6 +41,12 @@ const roomId = computed(() => String(route.params.roomId));
 const focusMessageId = computed(() => {
   const id = route.params.messageId;
   return typeof id === "string" && id.length > 0 ? id : null;
+});
+
+// The previous object is kept so a plugin's watcher on `query` runs only on a real change.
+const pluginQuery = computed<PanelRoomQuery>((previous) => {
+  const next = parseRoomQuery(route.query);
+  return previous && isSameRoomQuery(previous, next) ? previous : next;
 });
 
 const roomQuery = useQuery({
@@ -274,6 +282,7 @@ function personLabel(person: MessageAuthor | null): string {
       :room-id="room.id"
       :plugin="room.plugin"
       :archived="isArchived"
+      :query="pluginQuery"
     />
     <RoomRosterDrawer v-if="showsRoster && room" v-model:show="rosterOpen" :room="room" />
   </div>

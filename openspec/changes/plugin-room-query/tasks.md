@@ -11,27 +11,27 @@
 
 ## 3. Room query rules
 
-- [ ] 3.1 Add `apps/panel/src/lib/room-query.ts` with the key grammar, the 256-character and 8-key limits, `parseRoomQuery` (vue-router `LocationQuery` in, frozen `PanelRoomQuery` out: drops invalid keys, long values and keys without a value, takes the first string of an array, keeps the first 8 in order) and `assertRoomQuery` (throws on the first violation). Add `apps/panel/test/lib/room-query.spec.ts` for every scenario of "Room query keys and values are filtered" and "openRoom rejects invalid input", and verify the panel test task passes
+- [x] 3.1 Add `apps/panel/src/lib/room-query.ts` with the key grammar, the 256-character and 8-key limits, `parseRoomQuery` (vue-router `LocationQuery` in, frozen `PanelRoomQuery` out: drops invalid keys, long values and keys without a value, takes the first string of an array, keeps the first 8 in order) and `assertRoomQuery` (throws on the first violation). Add `apps/panel/test/lib/room-query.spec.ts` for every scenario of "Room query keys and values are filtered" and "openRoom rejects invalid input", and verify the panel test task passes
 
 ## 4. Room view
 
-- [ ] 4.1 In `RoomView.vue`, compute the parsed query from `route.query` for `PLUGIN` rooms only, keeping the previous object when keys and values are unchanged, and pass it to `PluginRoomBody`. Add `query` to `PluginRoomBody`'s props and to the renderer's `componentProps`, leaving the `roomId` key on `PluginBoundary` as is. Verify the panel typecheck passes
-- [ ] 4.2 Extend `apps/panel/test/components/plugin-room-body.test.ts`: the renderer receives `query`, a query change updates the same instance without starting it again, a room switch starts it again, and the unavailable placeholder gets no query. Verify the panel test task passes
+- [x] 4.1 In `RoomView.vue`, compute the parsed query from `route.query` for `PLUGIN` rooms only, keeping the previous object when keys and values are unchanged, and pass it to `PluginRoomBody`. Add `query` to `PluginRoomBody`'s props and to the renderer's `componentProps`, leaving the `roomId` key on `PluginBoundary` as is. Verify the panel typecheck passes
+- [x] 4.2 Extend `apps/panel/test/components/plugin-room-body.test.ts`: the renderer receives `query`, a query change updates the same instance without starting it again, a room switch starts it again, and the unavailable placeholder gets no query. Verify the panel test task passes
 
 ## 5. Plugin navigation
 
-- [ ] 5.1 Add `apps/panel/src/lib/panel-plugin-navigation.ts` exporting `createPluginNavigation(navigate)`, which validates `roomId` (non-empty string) and the query with `assertRoomQuery`, then calls `navigate({ name: "rooms", params: { roomId }, query }, replace)` with an empty query when none is given. Add `apps/panel/test/lib/panel-plugin-navigation.spec.ts` for push by default, `replace: true`, whole-query replacement, and that invalid input throws without calling `navigate`. Verify the tests pass
-- [ ] 5.2 Add `openRoom` to `PanelPluginLoaderDeps` and put `navigation: { openRoom }` into every committed runtime context in `apps/panel/src/lib/panel-plugin-loader.ts`. Extend `apps/panel/test/lib/panel-plugin-loader.spec.ts` to check each plugin's runtime context calls the injected `openRoom`. Verify the panel test task passes
-- [ ] 5.3 Wire `openRoom` in `apps/panel/src/plugins/panel-plugins/host.ts` with a `navigate` that calls `router.push` or `router.replace` and voids the promise. Verify the panel typecheck and build pass
+- [x] 5.1 Add `apps/panel/src/lib/panel-plugin-navigation.ts` exporting `createPluginNavigation(navigate)`, which validates `roomId` (non-empty string) and the query with `assertRoomQuery`, then calls `navigate({ name: "rooms", params: { roomId }, query }, replace)` with an empty query when none is given. Add `apps/panel/test/lib/panel-plugin-navigation.spec.ts` for push by default, `replace: true`, whole-query replacement, and that invalid input throws without calling `navigate`. Verify the tests pass
+- [x] 5.2 Add `openRoom` to `PanelPluginLoaderDeps` and put `navigation: { openRoom }` into every committed runtime context in `apps/panel/src/lib/panel-plugin-loader.ts`. Extend `apps/panel/test/lib/panel-plugin-loader.spec.ts` to check each plugin's runtime context calls the injected `openRoom`. Verify the panel test task passes
+- [x] 5.3 Wire `openRoom` in `apps/panel/src/plugins/panel-plugins/host.ts` with a `navigate` that calls `router.push` or `router.replace` and voids the promise. Verify the panel typecheck and build pass
 
 ## 6. Docs and changeset
 
 - [ ] 6.1 In `abinest/docs`, document the room renderer `query` prop (key grammar, value and key limits, filtering, in-place updates) and `navigation.openRoom` (any room, push vs `replace`, whole-query replacement, throws on invalid input) on the panel plugin rooms page, creating `plugins/panel/rooms.md` and its sidebar link if the page does not exist yet. Add `navigation` to the context table in `plugins/panel/composer-actions.md`, show an embed card opening a plugin room in `plugins/panel/embeds.md`, and state that a query value is untrusted input and that a value containing `://` does not survive sign-in. Verify the docs site builds
-- [ ] 6.2 Add a changeset in `.changeset/` for `@abinest/plugin-sdk-panel` (minor) and `@abinest/panel` describing the `query` prop and `navigation.openRoom`, and verify `pnpm changeset status` lists them
+- [x] 6.2 Add a changeset in `.changeset/` for `@abinest/plugin-sdk-panel` (minor) and `@abinest/panel` describing the `query` prop and `navigation.openRoom`, and verify `pnpm changeset status` lists them
 
 ## 7. Verification
 
-- [ ] 7.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/plugin-sdk-panel --filter=@abinest/panel` and verify every task passes
+- [x] 7.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/plugin-sdk-panel --filter=@abinest/panel` and verify every task passes
 
 ## 8. Pull request
 

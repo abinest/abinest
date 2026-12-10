@@ -4,11 +4,13 @@ import { http } from "@/api/http";
 import { pluginsUiApi } from "@/api/plugins-ui.api";
 import { createPluginApi } from "@/lib/panel-plugin-api";
 import { loadPanelPlugins } from "@/lib/panel-plugin-loader";
+import { createPluginNavigation } from "@/lib/panel-plugin-navigation";
 import { createSetupRegistrations, panelSlots } from "@/lib/panel-plugin-registry";
 import { pluginAvatarUrl, toPanelUser } from "@/lib/panel-plugin-user";
 import { normalizeError } from "@/lib/problem-detail";
 import { i18n, SUPPORTED_LOCALES, type AppLocale } from "@/plugins/i18n";
 import { pluginRealtime } from "@/plugins/panel-plugins/realtime";
+import { router } from "@/router";
 import { useAuthStore } from "@/stores/auth.store";
 
 async function prepareHost(): Promise<void> {
@@ -43,6 +45,10 @@ panelSlots.bindCatalogTarget({
   },
 });
 
+const navigation = createPluginNavigation((location, replace) => {
+  void (replace ? router.replace(location) : router.push(location));
+});
+
 let loading: Promise<void> | undefined;
 
 /** Runs once per page load; later calls share the first run. A disabled plugin's UI goes away on reload. */
@@ -58,6 +64,7 @@ export function loadPanelPluginsOnce(): Promise<void> {
     createRealtime: pluginRealtime.createRealtime,
     currentUser: () => toPanelUser(authStore.user),
     avatarUrl: pluginAvatarUrl,
+    openRoom: navigation.openRoom,
     createRegistrations: createSetupRegistrations,
     registry: panelSlots,
     i18n: {

@@ -52,6 +52,7 @@ describe("ThreadComposer", () => {
         locale: ref("en"),
         me: () => null,
         avatarUrl: () => null,
+        navigation: {} as never,
       },
     );
     expect(panelSlots.composerActions()).toHaveLength(1);

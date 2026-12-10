@@ -5,6 +5,7 @@ import type { SetupRegistrations, SlotRegistry } from "./panel-plugin-registry";
 import type { PluginUiEntry } from "@abinest/contracts";
 import type {
   PanelPluginCtx,
+  PanelPluginNavigation,
   PanelPluginRealtime,
   PanelPluginRuntimeCtx,
   PluginApi,
@@ -30,6 +31,7 @@ export interface PanelPluginLoaderDeps {
   createRealtime(pluginId: string): PanelPluginRealtime;
   currentUser: PanelPluginRuntimeCtx["me"];
   avatarUrl: PanelPluginRuntimeCtx["avatarUrl"];
+  openRoom: PanelPluginNavigation["openRoom"];
   registry: SlotRegistry;
   i18n: PluginI18nSource;
   createRegistrations(pluginId: string): SetupRegistrations;
@@ -101,6 +103,7 @@ async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Pro
         realtime: deps.createRealtime(entry.pluginId),
         me: deps.currentUser,
         avatarUrl: deps.avatarUrl,
+        navigation: { openRoom: deps.openRoom },
       });
     }
   }

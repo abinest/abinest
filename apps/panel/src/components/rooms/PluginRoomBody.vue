@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { type RoomPlugin } from "@abinest/contracts";
+import { type PanelRoomQuery } from "@abinest/plugin-sdk-panel";
 import { NSkeleton } from "naive-ui";
 import { computed, h, ref } from "vue";
 
@@ -12,6 +13,7 @@ const props = defineProps<{
   roomId: string;
   plugin: RoomPlugin;
   archived: boolean;
+  query: PanelRoomQuery;
 }>();
 
 const entry = computed(() => panelSlots.roomRendererFor(props.plugin.id, props.plugin.type));
@@ -34,7 +36,7 @@ const fallback = () => h(PluginUnavailable);
       :plugin-id="entry.pluginId"
       :component="entry.renderer.component"
       :ctx="entry.ctx"
-      :component-props="{ roomId, roomType: plugin.type, archived }"
+      :component-props="{ roomId, roomType: plugin.type, archived, query }"
       :fallback="fallback"
     />
     <NSkeleton v-else-if="!loaded" text :repeat="3" />
