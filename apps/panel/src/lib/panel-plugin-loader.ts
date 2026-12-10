@@ -6,6 +6,7 @@ import type { PluginUiEntry } from "@abinest/contracts";
 import type {
   PanelPluginCtx,
   PanelPluginRealtime,
+  PanelPluginRuntimeCtx,
   PluginApi,
   PluginTranslate,
 } from "@abinest/plugin-sdk-panel";
@@ -27,6 +28,8 @@ export interface PanelPluginLoaderDeps {
   importScript(url: string): Promise<unknown>;
   createApi(pluginId: string): PluginApi;
   createRealtime(pluginId: string): PanelPluginRealtime;
+  currentUser: PanelPluginRuntimeCtx["me"];
+  avatarUrl: PanelPluginRuntimeCtx["avatarUrl"];
   registry: SlotRegistry;
   i18n: PluginI18nSource;
   createRegistrations(pluginId: string): SetupRegistrations;
@@ -96,6 +99,8 @@ async function loadEntry(entry: PluginUiEntry, deps: PanelPluginLoaderDeps): Pro
         t: createPluginTranslate(entry.pluginId, deps.i18n),
         locale: computed(() => deps.i18n.locale.value),
         realtime: deps.createRealtime(entry.pluginId),
+        me: deps.currentUser,
+        avatarUrl: deps.avatarUrl,
       });
     }
   }

@@ -54,6 +54,8 @@ function registerRenderers(renderers: { kind: string; component: unknown }[]) {
     realtime: {} as never,
     t: (key: string) => key,
     locale: ref("en"),
+    me: () => null,
+    avatarUrl: () => null,
   });
 }
 
@@ -128,6 +130,8 @@ describe("MessageBody plugin cards", () => {
         realtime: {} as never,
         t: (key: string) => key,
         locale: ref("en"),
+        me: () => null,
+        avatarUrl: () => null,
       },
     );
     const wrapper = mountBody({ body: "<plugin:cm3x>", embeds: [embed("cm3x")], roomId: "r1" });

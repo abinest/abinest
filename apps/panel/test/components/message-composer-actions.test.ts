@@ -34,6 +34,8 @@ function register(
     realtime: {} as never,
     t: (key: string) => dict[key] ?? key,
     locale: ref("en"),
+    me: () => null,
+    avatarUrl: () => null,
   });
 }
 

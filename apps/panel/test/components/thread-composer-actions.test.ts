@@ -50,6 +50,8 @@ describe("ThreadComposer", () => {
         realtime: {} as never,
         t: (key: string) => key,
         locale: ref("en"),
+        me: () => null,
+        avatarUrl: () => null,
       },
     );
     expect(panelSlots.composerActions()).toHaveLength(1);
