@@ -78,20 +78,8 @@ function requireBodyOrFiles(
   });
 }
 
-export const EMBED_DATA_MAX_BYTES = 4096;
 export const EMBED_KIND_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 export const EMBED_REF_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
-
-const utf8 = new TextEncoder();
-
-/** Live card data a plugin publishes to a room; the host never stores it. */
-export const embedDataSchema = z
-  .record(z.string(), z.json())
-  .refine((data) => utf8.encode(JSON.stringify(data)).length <= EMBED_DATA_MAX_BYTES, {
-    message: `data must encode to at most ${EMBED_DATA_MAX_BYTES} bytes`,
-  });
-
-export type EmbedData = z.infer<typeof embedDataSchema>;
 
 /** A plugin card referenced by a `<plugin:id>` token in a message body. */
 export const messageEmbedSchema = z.object({
