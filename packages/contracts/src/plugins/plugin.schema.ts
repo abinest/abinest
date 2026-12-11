@@ -86,6 +86,7 @@ export const pluginListItemSchema = z
     pluginId: z.string().min(1).max(64),
     install: pluginInstallStateSchema.nullable(),
     registry: pluginRegistryEntrySchema.nullable(),
+    listing: pluginListingSchema,
   })
   .strict();
 

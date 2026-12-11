@@ -22,5 +22,6 @@ tests {
     expect(body.install.source).to.equal("REGISTRY");
     expect(body.install).to.have.property("running");
     expect(body.install).to.have.property("version");
+    expect(body.listing).to.have.all.keys("name", "description", "category");
   });
 }

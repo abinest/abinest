@@ -2,6 +2,7 @@ import {
   ErrorCode,
   PLUGIN_VERSION_PATTERN,
   pluginManifestSchema,
+  readPluginListing,
   type PluginManifest,
   type PluginRegistryEntry,
 } from "@abinest/contracts";
@@ -26,11 +27,13 @@ export function buildCatalog(index: RegistryIndex, versions: PluginHostVersions)
       .map((release) => toCatalogRelease(pluginId, release, versions))
       .sort((a, b) => compareVersionsDesc(a.version, b.version));
     const latest = releases.find((release) => release.compatible && !release.prerelease);
+    const newestStable = releases.find((release) => !release.prerelease);
     catalog.set(pluginId, {
       pluginId,
       repository: plugin.repository,
       latestVersion: latest?.version ?? null,
       releases,
+      listing: readPluginListing(newestStable?.source.manifest),
     });
   }
   return catalog;

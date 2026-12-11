@@ -1,4 +1,4 @@
-import { type PluginManifest } from "@abinest/contracts";
+import { type PluginListing, type PluginManifest } from "@abinest/contracts";
 
 import { type RegistryRelease } from "./dto/registry-index.schema";
 
@@ -48,6 +48,8 @@ export interface CatalogEntry {
   repository: string;
   latestVersion: string | null;
   releases: CatalogRelease[];
+  /** From the newest non-prerelease release, compatible or not. */
+  listing: PluginListing;
 }
 
 export type Catalog = Map<string, CatalogEntry>;

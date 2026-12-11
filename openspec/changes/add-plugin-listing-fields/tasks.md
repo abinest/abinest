@@ -12,8 +12,8 @@
 
 ## 3. API
 
-- [ ] 3.1 Store the newest non-prerelease release's listing fields on the catalog entry in `plugin-registry.catalog.ts`. Verify: `plugin-registry.catalog.spec.ts` covers incompatible, unparsable and prerelease releases.
-- [ ] 3.2 Add `listing` to `pluginListItemSchema` and return it from every list item in `PluginsService`, following the `LOCAL` and `REGISTRY` source rules without reading the installed manifest twice; update the panel test fixtures and `bruno/plugins/list.bru`. Verify: `plugins.service.spec.ts` and `plugins.http.spec.ts` cover the local, registry, registry unreachable and no-listing cases, and lint, typecheck and test pass for contracts, API and panel.
+- [x] 3.1 Store the newest non-prerelease release's listing fields on the catalog entry in `plugin-registry.catalog.ts`. Verify: `plugin-registry.catalog.spec.ts` covers incompatible, unparsable and prerelease releases.
+- [x] 3.2 Add `listing` to `pluginListItemSchema` and return it from every list item in `PluginsService`, following the `LOCAL` and `REGISTRY` source rules without reading the installed manifest twice; update the panel test fixtures and `bruno/plugins/list.bru`. Verify: `plugins.service.spec.ts` and `plugins.http.spec.ts` cover the local, registry, registry unreachable and no-listing cases, and lint, typecheck and test pass for contracts, API and panel.
 
 ## 4. Panel
 

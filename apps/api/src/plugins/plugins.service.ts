@@ -4,9 +4,10 @@ import { join } from "node:path";
 
 import {
   ErrorCode,
+  readPluginListing,
   type InstallPluginInput,
-  type PluginInstallState,
   type PluginList,
+  type PluginListing,
   type PluginListItem,
   type PluginManifest,
 } from "@abinest/contracts";
@@ -38,7 +39,13 @@ import {
 import { PluginRegistryClient } from "./plugin-registry.client";
 import { pluginPostgresSchema } from "./plugin-schema";
 import { pluginBackupPath, pluginStagingRoot, preparePluginsDir } from "./plugins-directory";
-import { type Catalog, type GetIndexOptions, type PluginHostVersions } from "./plugins.types";
+import {
+  type Catalog,
+  type CatalogEntry,
+  type DiscoveredPlugin,
+  type GetIndexOptions,
+  type PluginHostVersions,
+} from "./plugins.types";
 
 /**
  * Plugin install rows, persona users, registry installs and the admin list. Loading and running
@@ -105,11 +112,8 @@ export class PluginsService implements OnModuleInit {
     const data = await Promise.all(
       ids.map(async (pluginId) => {
         const row = rowById.get(pluginId);
-        return {
-          pluginId,
-          install: row ? await this.installState(pluginId, row) : null,
-          registry: registryOf(catalog, pluginId),
-        };
+        const plugin = row ? await this.host.find(pluginId) : null;
+        return this.toListItem(pluginId, row, plugin, catalog?.get(pluginId));
       }),
     );
     return { registry: { available: catalog !== null }, data };
@@ -153,11 +157,7 @@ export class PluginsService implements OnModuleInit {
     }
     this.logger.log(`Plugin [${pluginId}@${release.version}] installed.`);
 
-    return {
-      pluginId,
-      install: await this.installState(pluginId, row),
-      registry: toRegistryEntry(entry),
-    };
+    return this.toListItem(pluginId, row, plugin, entry);
   }
 
   /**
@@ -193,14 +193,16 @@ export class PluginsService implements OnModuleInit {
     const staged = await this.installer.stage(pluginId, release, pluginsDir);
     const target = join(pluginsDir, pluginId);
     const backup = pluginBackupPath(pluginsDir, pluginId);
+    let updated: DiscoveredPlugin | null;
     try {
       await rm(backup, { recursive: true, force: true });
       await this.host.stop(pluginId);
       await rename(target, backup);
       await rename(staged, target);
 
+      const plugin = await this.host.find(pluginId);
+      updated = plugin;
       if (row.enabled) {
-        const plugin = await this.host.find(pluginId);
         const launched =
           plugin !== null &&
           (await this.host.launch(plugin, {
@@ -222,11 +224,7 @@ export class PluginsService implements OnModuleInit {
 
     await rm(backup, { recursive: true, force: true });
     this.logger.log(`Plugin [${pluginId}@${release.version}] updated.`);
-    return {
-      pluginId,
-      install: await this.installState(pluginId, row),
-      registry: toRegistryEntry(entry),
-    };
+    return this.toListItem(pluginId, row, updated, entry);
   }
 
   /** Puts the previous folder back and leaves the plugin stopped. Never throws. */
@@ -327,26 +325,26 @@ export class PluginsService implements OnModuleInit {
       throw new AppException(ErrorCode.PLUGIN_NOT_FOUND);
     }
 
+    const plugin = await this.host.find(pluginId);
     if (row.enabled !== enabled) {
       await this.prisma.pluginInstall.update({ where: { pluginId }, data: { enabled } });
 
       if (!enabled) {
         await this.host.stop(pluginId);
-      } else {
-        const plugin = await this.host.find(pluginId);
-        if (plugin) {
-          await this.host.launch(plugin, {
-            beforeStart: () => this.ensurePersona(pluginId, plugin.manifest, row.personaUserId),
-          });
-        }
+      } else if (plugin) {
+        await this.host.launch(plugin, {
+          beforeStart: () => this.ensurePersona(pluginId, plugin.manifest, row.personaUserId),
+        });
       }
     }
 
-    return {
+    const catalog = await this.loadCatalog();
+    return this.toListItem(
       pluginId,
-      install: await this.installState(pluginId, { enabled, source: row.source }),
-      registry: registryOf(await this.loadCatalog(), pluginId),
-    };
+      { enabled, source: row.source },
+      plugin,
+      catalog?.get(pluginId),
+    );
   }
 
   /**
@@ -399,16 +397,24 @@ export class PluginsService implements OnModuleInit {
     }
   }
 
-  private async installState(
+  private toListItem(
     pluginId: string,
-    row: { enabled: boolean; source: PluginInstallSource },
-  ): Promise<PluginInstallState> {
-    const plugin = await this.host.find(pluginId);
+    row: { enabled: boolean; source: PluginInstallSource } | undefined,
+    plugin: DiscoveredPlugin | null,
+    entry: CatalogEntry | undefined,
+  ): PluginListItem {
     return {
-      enabled: row.enabled,
-      source: row.source,
-      running: this.host.isRunning(pluginId),
-      version: plugin?.manifest.version ?? null,
+      pluginId,
+      install: row
+        ? {
+            enabled: row.enabled,
+            source: row.source,
+            running: this.host.isRunning(pluginId),
+            version: plugin?.manifest.version ?? null,
+          }
+        : null,
+      registry: entry ? toRegistryEntry(entry) : null,
+      listing: resolveListing(row?.source, plugin, entry),
     };
   }
 
@@ -497,9 +503,19 @@ export class PluginsService implements OnModuleInit {
   }
 }
 
-function registryOf(catalog: Catalog | null, pluginId: string): PluginListItem["registry"] {
-  const entry = catalog?.get(pluginId);
-  return entry ? toRegistryEntry(entry) : null;
+/** A local plugin's id may belong to someone else's plugin in the registry. */
+function resolveListing(
+  source: PluginInstallSource | undefined,
+  plugin: DiscoveredPlugin | null,
+  entry: CatalogEntry | undefined,
+): PluginListing {
+  const installed = readPluginListing(plugin?.manifest);
+  const published = source === PluginInstallSource.LOCAL ? undefined : entry?.listing;
+  return {
+    name: published?.name ?? installed.name,
+    description: published?.description ?? installed.description,
+    category: published?.category ?? installed.category,
+  };
 }
 
 async function pathExists(path: string): Promise<boolean> {

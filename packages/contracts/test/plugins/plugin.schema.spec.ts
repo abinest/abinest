@@ -25,6 +25,7 @@ const item = {
       },
     ],
   },
+  listing: { name: "Hello", description: null, category: "developer-tools" },
 };
 
 describe("pluginListItemSchema", () => {
@@ -33,8 +34,18 @@ describe("pluginListItemSchema", () => {
   });
 
   it("accepts null install and null registry", () => {
-    const input = { pluginId: "hello-plugin", install: null, registry: null };
+    const input = {
+      pluginId: "hello-plugin",
+      install: null,
+      registry: null,
+      listing: { name: null, description: null, category: null },
+    };
     assert.deepEqual(pluginListItemSchema.parse(input), input);
+  });
+
+  it("requires listing", () => {
+    const { listing: _listing, ...withoutListing } = item;
+    assert.equal(pluginListItemSchema.safeParse(withoutListing).success, false);
   });
 
   it("rejects extra keys", () => {
