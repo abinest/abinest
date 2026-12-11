@@ -27,14 +27,14 @@
 
 ## 6. Panel
 
-- [ ] 6.1 Add the sign-in protection section to the Security tab after the password policy, with its own form over `security`, the five fields, the lockout warning, save bar labels and `en` and `tr` texts. Verify: component tests cover the defaults, the warning, a partial patch and an out-of-range value; `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel` passes.
-- [ ] 6.2 Confirm the sign-in, registration, profile and expired password screens show the translated `RATE_LIMITED` message and keep their input. Verify: a component test for sign-in and registration with a `429` response.
+- [x] 6.1 Add the sign-in protection section to the Security tab after the password policy, with its own form over `security`, the five fields, the lockout warning, save bar labels and `en` and `tr` texts. Verify: component tests cover the defaults, the warning, a partial patch and an out-of-range value; `pnpm exec turbo run lint typecheck test build --filter=@abinest/panel` passes.
+- [x] 6.2 Confirm the sign-in, registration, profile and expired password screens show the translated `RATE_LIMITED` message and keep their input. Verify: a component test for sign-in and registration with a `429` response.
 
 ## 7. Integration, changeset and docs
 
-- [ ] 7.1 Run lint, typecheck, tests and builds for all touched packages. Verify: `pnpm exec turbo run lint typecheck test build` passes.
-- [ ] 7.2 Add a changeset for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` that names the new settings, their defaults, the `429` response and that the limits are on after the upgrade. Verify: the file exists in `.changeset/`.
-- [ ] 7.3 Update `abinest/docs`: `self-hosting/docker-swarm.md` and `self-hosting/docker-compose.md` (proxy requirement, spoofing, shared addresses behind Swarm ingress or two proxies), `reference/environment-variables.md` (`REDIS_URL` also holds the counters), `self-hosting/upgrading.md` (limits on by default, and a rollback resets the security settings to defaults until saved again), and the settings, defaults, ranges and the fixed 100 per hour account cap on a new `self-hosting/features/sign-in-protection.md`. Verify: the pages are updated, or an issue in `abinest/docs` lists them.
+- [x] 7.1 Run lint, typecheck, tests and builds for all touched packages. Verify: `pnpm exec turbo run lint typecheck test build` passes.
+- [x] 7.2 Add a changeset for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` that names the new settings, their defaults, the `429` response and that the limits are on after the upgrade. Verify: the file exists in `.changeset/`.
+- [x] 7.3 Update `abinest/docs`: `self-hosting/docker-swarm.md` and `self-hosting/docker-compose.md` (proxy requirement, spoofing, shared addresses behind Swarm ingress or two proxies), `reference/environment-variables.md` (`REDIS_URL` also holds the counters), `self-hosting/upgrading.md` (limits on by default, and a rollback resets the security settings to defaults until saved again), and the settings, defaults, ranges and the fixed 100 per hour account cap on a new `self-hosting/features/sign-in-protection.md`. Verify: the pages are updated, or an issue in `abinest/docs` lists them.
 
 ## 8. Pull request
 

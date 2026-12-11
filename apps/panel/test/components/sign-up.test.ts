@@ -19,13 +19,14 @@ const api = vi.hoisted(() => ({
   read: vi.fn(),
   ensureCsrf: vi.fn(),
   register: vi.fn(),
+  login: vi.fn(),
   previewJoinToken: vi.fn(),
   patchSystemSettings: vi.fn(),
 }));
 
 vi.mock("@/api/public-settings.api", () => ({ publicSettingsApi: { read: api.read } }));
 vi.mock("@/api/auth.api", () => ({
-  authApi: { ensureCsrf: api.ensureCsrf, register: api.register },
+  authApi: { ensureCsrf: api.ensureCsrf, register: api.register, login: api.login },
 }));
 vi.mock("@/api/projects.api", () => ({
   projectsApi: { previewJoinToken: api.previewJoinToken },
@@ -270,5 +271,40 @@ describe("registration page", () => {
     expect(wrapper!.text()).toContain(i18n.global.t(`errors.${code}`));
     expect(wrapper!.text()).not.toContain(`errors.${code}`);
     expect(wrapper!.findAll("input")[0]!.element.value).toBe("ali@gmail.com");
+  });
+});
+
+describe("a rate limited request", () => {
+  function tooManyRequests(): AxiosError {
+    const error = new AxiosError("rejected");
+    // Test double: the panel reads only the status and the problem body.
+    error.response = {
+      status: 429,
+      data: {
+        type: "about:blank",
+        title: "Rejected",
+        status: 429,
+        detail: "raw server detail",
+        code: "RATE_LIMITED",
+        traceId: "t1",
+      },
+    } as AxiosResponse;
+    return error;
+  }
+
+  it.each([
+    ["sign-in", LoginView, "/login", api.login],
+    ["registration", RegisterView, "/register", api.register],
+  ] as const)("is explained on %s and keeps the input", async (_label, view, path, call) => {
+    call.mockRejectedValue(tooManyRequests());
+    await render(view, path);
+
+    await fillAndSubmit();
+
+    expect(wrapper!.get("[role='alert']").text()).toContain("Too many requests. Please slow down.");
+    expect(wrapper!.text()).not.toContain("raw server detail");
+    expect(wrapper!.findAll("input").map((input) => input.element.value)).toEqual(
+      expect.arrayContaining(["ali@gmail.com", "password-123"]),
+    );
   });
 });

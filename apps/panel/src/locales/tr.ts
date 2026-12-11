@@ -739,6 +739,22 @@ const tr: MessageSchema = {
       expiryNote:
         "Parolasının süresi dolanlar giriş yapabilir, ancak parolalarını değiştirene kadar başka bir şey yapamaz. Sayım son değişiklikten başlar, bu yüzden daha kısa bir sınır bazı parolaların süresini hemen doldurur.",
     },
+    signInProtection: {
+      title: "Giriş koruması",
+      description: "Parola tahmininin ve hesap açmanın ne kadar hızlı yapılabileceğini sınırlar.",
+      warning: "Çok düşük değerler, yönetici olarak sen dahil gerçek kullanıcıları engelleyebilir.",
+      maxFailedLogins: "Engellemeden önceki hatalı giriş sayısı",
+      maxFailedLoginsHint: "Tek bir IP adresinden tek bir hesap için sayılır.",
+      lockoutMinutes: "Engel süresi (dakika)",
+      lockoutMinutesHint: "Girişte ve parola değiştirmede kullanılır.",
+      maxFailedLoginsPerIp: "IP adresi başına saatlik hatalı giriş",
+      maxFailedLoginsPerIpHint:
+        "Tüm hesaplar birlikte sayılır. Aynı ağdaki kişiler tek bir adresi paylaşabilir.",
+      maxRegistrationsPerIp: "IP adresi başına saatlik yeni hesap",
+      maxFailedPasswordChanges: "Engellemeden önceki hatalı mevcut parola sayısı",
+      maxFailedPasswordChangesHint:
+        "Oturum açmışken parola değiştirenler için. Engel, giriş engeli kadar sürer.",
+    },
     general: {
       title: "Uygulama adı",
       description: "Uygulamada, tarayıcı sekmesinde ve bu sunucudan gelen e-postalarda görünen ad.",
@@ -906,6 +922,11 @@ const tr: MessageSchema = {
       historyCount: "1 ile 24 arasında bir tam sayı gir.",
       expiryDays: "1 ile 3650 arasında bir tam sayı gir.",
       appName: "1 ile 60 karakter arasında bir ad gir.",
+      maxFailedLogins: "3 ile 10 arasında bir tam sayı gir.",
+      lockoutMinutes: "5 ile 30 dakika arasında bir süre gir.",
+      maxFailedLoginsPerIp: "20 ile 1000 arasında bir tam sayı gir.",
+      maxRegistrationsPerIp: "1 ile 1000 arasında bir tam sayı gir.",
+      maxFailedPasswordChanges: "3 ile 10 arasında bir tam sayı gir.",
       ttlDays: "1 ile 365 arasında bir tam sayı gir.",
       idleHours: "1 ile 720 saat arasında, yeniden giriş süresini aşmayacak şekilde gir.",
       host: "Sunucu adresini gir. E-posta gönderimi açıkken gereklidir.",

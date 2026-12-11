@@ -735,6 +735,22 @@ export default {
       expiryNote:
         "People with an expired password can sign in, but can only change their password until they do. Counting starts from the last change, so a shorter limit expires some passwords at once.",
     },
+    signInProtection: {
+      title: "Sign-in protection",
+      description: "Limits how fast passwords can be guessed and accounts created.",
+      warning: "Very low values can lock out real people, including you as the administrator.",
+      maxFailedLogins: "Failed sign-ins before a block",
+      maxFailedLoginsHint: "Counted for one account from one IP address.",
+      lockoutMinutes: "Block duration (minutes)",
+      lockoutMinutesHint: "Used for sign-in and for password changes.",
+      maxFailedLoginsPerIp: "Failed sign-ins per IP address per hour",
+      maxFailedLoginsPerIpHint:
+        "Counted across all accounts. People on the same network can share one address.",
+      maxRegistrationsPerIp: "New accounts per IP address per hour",
+      maxFailedPasswordChanges: "Wrong current passwords before a block",
+      maxFailedPasswordChangesHint:
+        "For signed-in people changing their password. The block lasts as long as the sign-in block.",
+    },
     general: {
       title: "App name",
       description:
@@ -902,6 +918,11 @@ export default {
       historyCount: "Enter a whole number from 1 to 24.",
       expiryDays: "Enter a whole number from 1 to 3650.",
       appName: "Enter a name of 1 to 60 characters.",
+      maxFailedLogins: "Enter a whole number from 3 to 10.",
+      lockoutMinutes: "Enter 5 to 30 minutes.",
+      maxFailedLoginsPerIp: "Enter a whole number from 20 to 1000.",
+      maxRegistrationsPerIp: "Enter a whole number from 1 to 1000.",
+      maxFailedPasswordChanges: "Enter a whole number from 3 to 10.",
       ttlDays: "Enter a whole number from 1 to 365.",
       idleHours:
         "Enter 1 to 720 hours. This cannot be longer than the time before people must sign in again.",
