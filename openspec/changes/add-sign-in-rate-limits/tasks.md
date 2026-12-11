@@ -38,4 +38,4 @@
 
 ## 8. Pull request
 
-- [ ] 8.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #43. Verify: the pull request exists.
+- [x] 8.1 Commit the remaining work, push the branch, and open a pull request against `main` that closes #43. Verify: the pull request exists.
