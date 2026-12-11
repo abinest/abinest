@@ -46,7 +46,7 @@
 
 ## 10. Verification
 
-- [ ] 10.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/api --filter=@abinest/contracts --filter=@abinest/panel` and verify every task passes
+- [x] 10.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/api --filter=@abinest/contracts --filter=@abinest/panel` and verify every task passes
 
 ## 11. Pull request
 
