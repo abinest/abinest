@@ -20,9 +20,9 @@
 
 ## 5. Integration, changeset and docs
 
-- [ ] 5.1 Run lint, typecheck, tests and builds for the touched packages. Verify: `pnpm exec turbo run lint typecheck test build --filter=@abinest/api --filter=@abinest/panel` passes.
-- [ ] 5.2 Update the **Codes** bullet of the unreleased `.changeset/email-verification-password-reset.md`: at most 10 attempts per person and purpose in 24 hours across codes, a new code does not give them back, and the confirm endpoints then answer `429` with `RATE_LIMITED` and `Retry-After`, for unknown addresses too. Add no new changeset. Verify: the bullet states the cap and the `429`.
-- [ ] 5.3 Update `abinest/docs`: in `self-hosting/features/email-verification.md`, the **Wrong guesses** row of the code table, step 2 of the password reset steps, and the `RATE_LIMITED` row of the error table; in `self-hosting/features/sign-in-protection.md`, the fixed 10 per 24 hours email code cap next to the fixed 100 per hour caps. Verify: the pages are updated on a branch from `next` with a pull request, or an issue in `abinest/docs` lists them.
+- [x] 5.1 Run lint, typecheck, tests and builds for the touched packages. Verify: `pnpm exec turbo run lint typecheck test build --filter=@abinest/api --filter=@abinest/panel` passes.
+- [x] 5.2 Update the **Codes** bullet of the unreleased `.changeset/email-verification-password-reset.md`: at most 10 attempts per person and purpose in 24 hours across codes, a new code does not give them back, and the confirm endpoints then answer `429` with `RATE_LIMITED` and `Retry-After`, for unknown addresses too. Add no new changeset. Verify: the bullet states the cap and the `429`.
+- [x] 5.3 Update `abinest/docs`: in `self-hosting/features/email-verification.md`, the **Wrong guesses** row of the code table, step 2 of the password reset steps, and the `RATE_LIMITED` row of the error table; in `self-hosting/features/sign-in-protection.md`, the fixed 10 per 24 hours email code cap next to the fixed 100 per hour caps. Verify: the pages are updated on a branch from `next` with a pull request, or an issue in `abinest/docs` lists them.
 
 ## 6. Pull request
 
