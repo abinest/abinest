@@ -306,6 +306,17 @@ describe("verification screen", () => {
     expect(auth.emailVerificationPending).toBe(true);
   });
 
+  it("shows the translated message and keeps the code when attempts are capped", async () => {
+    await render();
+    api.confirmEmail.mockRejectedValue(problem("RATE_LIMITED", 429));
+
+    await enterCode("123456");
+
+    expect(wrapper!.get("[role='alert']").text()).toBe("Too many requests. Please slow down.");
+    expect(wrapper!.findAll("input").map((box) => box.element.value)).toEqual([..."123456"]);
+    expect(auth.emailVerificationPending).toBe(true);
+  });
+
   it("does not send a malformed code", async () => {
     await render();
 

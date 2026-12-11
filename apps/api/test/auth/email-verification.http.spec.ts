@@ -140,6 +140,17 @@ describe("pending email verification gate", () => {
     expect(res.body).toMatchObject({ code: "EMAIL_CODE_INVALID" });
   });
 
+  it("answers a capped confirmation with 429 and Retry-After", async () => {
+    auth.confirmEmailVerification.mockRejectedValue(
+      new AppException(ErrorCode.RATE_LIMITED, { retryAfterSeconds: 86_399.4 }),
+    );
+
+    const res = await send("post", "/verification/email/confirm", { code: "123456" }).expect(429);
+
+    expect(res.body).toMatchObject({ code: ErrorCode.RATE_LIMITED });
+    expect(res.headers["retry-after"]).toBe("86400");
+  });
+
   it("lets the user ask for a new code", async () => {
     await send("post", "/verification/email/resend").expect(204);
 

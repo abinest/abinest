@@ -13,13 +13,16 @@ import { type RateLimitBucket, type RateLimitStore } from "./rate-limit.types";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 // OWASP ASVS 4.0.3, 2.2.1. Not a setting, so no admin value can exceed it.
 const ACCOUNT_HOURLY_CAP = 100;
+// A code has only 10^6 values and a new one can be requested every minute, so the cap spans codes.
+const EMAIL_CODE_DAILY_CAP = 10;
 
 export interface AuthAttempt {
-  /** The password was right: forget the lockout count and give the hourly attempts back. */
+  /** The password or code was right: forget the lockout count and give the windowed attempts back. */
   succeed(): Promise<void>;
-  /** The password was never checked: give everything back. */
+  /** The password or code was never checked: give everything back. */
   release(): Promise<void>;
 }
 
@@ -73,6 +76,22 @@ export class AuthThrottle {
     ]);
   }
 
+  reservePasswordReset(email: string): Promise<AuthAttempt> {
+    return this.reserve([
+      {
+        key: `email-code-reset:${this.accountKey(email)}`,
+        limit: EMAIL_CODE_DAILY_CAP,
+        windowMs: DAY_MS,
+      },
+    ]);
+  }
+
+  reserveEmailVerification(userId: string): Promise<AuthAttempt> {
+    return this.reserve([
+      { key: `email-code-verify:${userId}`, limit: EMAIL_CODE_DAILY_CAP, windowMs: DAY_MS },
+    ]);
+  }
+
   private accountKey(email: string): string {
     return createHmac("sha256", this.config.deriveKey("rate-limit"))
       .update(email.toLowerCase())
@@ -88,7 +107,7 @@ export class AuthThrottle {
       });
     }
     const { ticket } = decision;
-    // Only the buckets that block are lockouts; the rest count attempts per hour.
+    // Only the buckets that block are lockouts; the rest count attempts per window.
     const lockouts = new Set(
       buckets.filter(({ blockMs }) => blockMs !== undefined).map(({ key }) => key),
     );

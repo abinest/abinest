@@ -10,6 +10,8 @@ import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { SessionService } from "../../src/auth/session.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { type AuthThrottle } from "../../src/rate-limit/auth-throttle.service";
+import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
 import { mockDeriveKey } from "../config/mock-derive-key";
 import { testThrottle } from "../rate-limit/test-throttle";
 import { fakeAccessSettings } from "../system-settings/access-settings.fake";
@@ -18,6 +20,7 @@ loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const describeDb = databaseUrl.length > 0 ? describe : describe.skip;
+const SECURITY = { passwordHistoryCount: 5, passwordExpiryDays: 30, passwordMinLength: 8 };
 
 describeDb("password reset against PostgreSQL", () => {
   jest.setTimeout(60_000);
@@ -26,6 +29,8 @@ describeDb("password reset against PostgreSQL", () => {
   const NEW_PASSWORD = "new-password-9";
 
   let prisma: PrismaService;
+  let sessions: SessionService;
+  let emailCodes: EmailCodeService;
   let auth: AuthService;
   let sendTemplate: jest.Mock;
   let userId: string;
@@ -44,23 +49,19 @@ describeDb("password reset against PostgreSQL", () => {
     await auth.requestPasswordReset(address);
     await settle();
   };
-
-  beforeAll(async () => {
-    prisma = new PrismaService({ databaseUrl } as AppConfigService);
-    await prisma.$connect();
-    sendTemplate = jest.fn();
-    const settings = fakeAccessSettings(
-      {},
-      { passwordHistoryCount: 5, passwordExpiryDays: 30, passwordMinLength: 8 },
-      { enabled: true },
-    );
-    const sessions = new SessionService(prisma, settings);
-    const emailCodes = new EmailCodeService(
-      prisma,
-      { deriveKey: mockDeriveKey("integration-secret") } as AppConfigService,
-      { enabled: true, sendTemplate } as never,
-    );
-    auth = new AuthService(
+  const requestNewCode = async () => {
+    await prisma.emailCode.updateMany({
+      where: { userId },
+      data: { issuedAt: new Date(Date.now() - 61_000) },
+    });
+    await auth.requestPasswordReset(email);
+    await settle();
+  };
+  const buildAuth = (
+    throttle: AuthThrottle = testThrottle(),
+    settings: SystemSettingsService = fakeAccessSettings({}, SECURITY, { enabled: true }),
+  ) =>
+    new AuthService(
       prisma,
       sessions,
       {} as never,
@@ -68,7 +69,18 @@ describeDb("password reset against PostgreSQL", () => {
       settings,
       emailCodes,
       new PasswordHasher(),
-      testThrottle(),
+      throttle,
+    );
+
+  beforeAll(async () => {
+    prisma = new PrismaService({ databaseUrl } as AppConfigService);
+    await prisma.$connect();
+    sendTemplate = jest.fn();
+    sessions = new SessionService(prisma, fakeAccessSettings({}, SECURITY));
+    emailCodes = new EmailCodeService(
+      prisma,
+      { deriveKey: mockDeriveKey("integration-secret") } as AppConfigService,
+      { enabled: true, sendTemplate } as never,
     );
 
     const passwordHash = await argon2.hash(OLD_PASSWORD);
@@ -91,6 +103,7 @@ describeDb("password reset against PostgreSQL", () => {
   });
 
   beforeEach(async () => {
+    auth = buildAuth();
     sendTemplate.mockClear();
     await prisma.session.deleteMany({ where: { userId } });
   });
@@ -103,6 +116,24 @@ describeDb("password reset against PostgreSQL", () => {
   const userRow = () => prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const confirm = (code: string, newPassword = NEW_PASSWORD, address = email) =>
     auth.confirmPasswordReset({ email: address, code, newPassword });
+  const wrong = (code: string) => `${(Number(code[0]) + 1) % 10}${code.slice(1)}`;
+  const outcome = (attempt: Promise<unknown>) =>
+    attempt.then(
+      () => "ok",
+      (error: { code?: string }) => error.code,
+    );
+  const guess = async (count: number) => {
+    for (let index = 0; index < count; index += 1) {
+      await expect(confirm(wrong(lastCode()))).rejects.toMatchObject({
+        code: ErrorCode.EMAIL_CODE_INVALID,
+      });
+    }
+  };
+  const resetAttempts = () =>
+    prisma.emailCode.findUniqueOrThrow({
+      where: { userId_purpose: { userId, purpose: "PASSWORD_RESET" } },
+      select: { attempts: true },
+    });
 
   it("sets the password, records history, verifies the email and ends an expired password", async () => {
     await requestCode("Reset-IT-" + suffix.toUpperCase() + "@Example.Test");
@@ -223,5 +254,99 @@ describeDb("password reset against PostgreSQL", () => {
     await settle();
 
     expect(issuedCodes()).toBe(1);
+  });
+
+  it("does not give attempts back for a new code and then refuses the correct one", async () => {
+    await requestCode();
+    await guess(5);
+    await requestNewCode();
+    await guess(5);
+    await requestNewCode();
+    const before = await userRow();
+
+    const error: unknown = await confirm(lastCode()).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: ErrorCode.RATE_LIMITED });
+    expect((error as { retryAfterSeconds: number }).retryAfterSeconds).toBeGreaterThan(86_000);
+    expect((await userRow()).passwordHash).toBe(before.passwordHash);
+    expect((await resetAttempts()).attempts).toBe(0);
+  });
+
+  it("answers an unknown address with the same sequence as a registered one", async () => {
+    const unknown = `nobody-cap-${suffix}@example.test`;
+    await requestCode();
+    const code = lastCode();
+    const registered: unknown[] = [];
+    const unregistered: unknown[] = [];
+    for (let index = 0; index < 11; index += 1) {
+      registered.push(await outcome(confirm(wrong(code))));
+      unregistered.push(await outcome(confirm(wrong(code), NEW_PASSWORD, unknown)));
+    }
+
+    expect(registered).toEqual([
+      ...Array<string>(10).fill(ErrorCode.EMAIL_CODE_INVALID),
+      ErrorCode.RATE_LIMITED,
+    ]);
+    expect(unregistered).toEqual(registered);
+  });
+
+  it("compares at most the attempts left when guesses arrive at once", async () => {
+    await requestCode();
+    await guess(5);
+    await requestNewCode();
+    await guess(3);
+
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => outcome(confirm(wrong(lastCode())))),
+    );
+
+    expect(results.filter((code) => code === ErrorCode.EMAIL_CODE_INVALID)).toHaveLength(2);
+    expect(results.filter((code) => code === ErrorCode.RATE_LIMITED)).toHaveLength(18);
+    expect((await resetAttempts()).attempts).toBe(5);
+  });
+
+  it("gives back only the attempt of a successful reset", async () => {
+    await requestCode();
+    await guess(5);
+    await requestNewCode();
+    await guess(4);
+
+    await confirm(lastCode(), "counted-password-1");
+
+    await expect(confirm(wrong(lastCode()))).rejects.toMatchObject({
+      code: ErrorCode.EMAIL_CODE_INVALID,
+    });
+    await expect(confirm(wrong(lastCode()))).rejects.toMatchObject({
+      code: ErrorCode.RATE_LIMITED,
+    });
+  });
+
+  it("keeps counting an attempt whose new password was rejected", async () => {
+    await requestCode();
+    await guess(5);
+    await requestNewCode();
+    await guess(4);
+    await expect(confirm(lastCode(), "short")).rejects.toMatchObject({
+      code: ErrorCode.PASSWORD_POLICY_VIOLATION,
+    });
+    await requestNewCode();
+
+    await expect(confirm(lastCode(), "policy-password-2")).rejects.toMatchObject({
+      code: ErrorCode.RATE_LIMITED,
+    });
+  });
+
+  it("counts nothing while mail is disabled", async () => {
+    const throttle = testThrottle();
+    const mailOff = buildAuth(throttle, fakeAccessSettings({}, SECURITY, { enabled: false }));
+    for (let index = 0; index < 11; index += 1) {
+      await expect(
+        mailOff.confirmPasswordReset({ email, code: "123456", newPassword: NEW_PASSWORD }),
+      ).rejects.toMatchObject({ code: ErrorCode.MAIL_DISABLED });
+    }
+    auth = buildAuth(throttle);
+    await requestCode();
+
+    await expect(confirm(lastCode(), "mail-off-password-3")).resolves.toBeUndefined();
   });
 });

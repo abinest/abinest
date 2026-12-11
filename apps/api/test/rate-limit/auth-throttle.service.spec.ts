@@ -9,6 +9,7 @@ import { type SystemSettingsService } from "../../src/system-settings/system-set
 import { mockDeriveKey } from "../config/mock-derive-key";
 
 const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 const EMAIL = "user@example.com";
 const IP = "192.0.2.1";
 const LIMITED = { code: ErrorCode.RATE_LIMITED };
@@ -150,5 +151,54 @@ describe("AuthThrottle", () => {
     }
 
     await expect(throttle.reservePasswordChange("user-1")).rejects.toMatchObject(LIMITED);
+  });
+
+  async function failCodes(count: number, reserve: () => Promise<unknown>) {
+    for (let index = 0; index < count; index += 1) {
+      await reserve();
+    }
+  }
+
+  const reset = (email = EMAIL) => throttle.reservePasswordReset(email);
+  const verify = (userId = "user-1") => throttle.reserveEmailVerification(userId);
+
+  it("caps password reset codes at 10 attempts per address for 24 hours", async () => {
+    await failCodes(10, reset);
+
+    await expect(reset()).rejects.toMatchObject({ ...LIMITED, retryAfterSeconds: 86_400 });
+    await expect(reset("other@example.com")).resolves.toBeDefined();
+    time += DAY_MS;
+    await expect(reset()).resolves.toBeDefined();
+  });
+
+  it("counts a reset address the same in any case", async () => {
+    await failCodes(10, reset);
+
+    await expect(reset("User@Example.COM")).rejects.toMatchObject(LIMITED);
+  });
+
+  it("keeps the email and its unkeyed hash out of the reset key", async () => {
+    const consume = jest.spyOn(store, "consume");
+    await reset();
+
+    const [{ key }] = consume.mock.calls[0][0];
+    expect(key).not.toContain(EMAIL);
+    expect(key).not.toContain(createHash("sha256").update(EMAIL).digest("hex"));
+  });
+
+  it("caps verification codes per user and apart from password reset", async () => {
+    await failCodes(10, reset);
+    await failCodes(10, verify);
+
+    await expect(verify()).rejects.toMatchObject({ ...LIMITED, retryAfterSeconds: 86_400 });
+    await expect(verify("user-2")).resolves.toBeDefined();
+  });
+
+  it("gives back only the code attempt that succeeded", async () => {
+    await failCodes(9, reset);
+    await (await reset()).succeed();
+
+    await reset();
+    await expect(reset()).rejects.toMatchObject(LIMITED);
   });
 });
