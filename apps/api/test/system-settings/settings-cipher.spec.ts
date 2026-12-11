@@ -1,12 +1,10 @@
-import { ErrorCode } from "@abinest/contracts";
-
-import { AppException } from "../../src/common/errors/app.exception";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { SettingsCipher } from "../../src/system-settings/settings-cipher";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
-function cipherWith(key: string | undefined): SettingsCipher {
-  // Only the key getter is read by the cipher.
-  return new SettingsCipher({ settingsEncryptionKey: key } as AppConfigService);
+function cipherWith(secret: string): SettingsCipher {
+  // Only the key derivation is read by the cipher.
+  return new SettingsCipher({ deriveKey: mockDeriveKey(secret) } as AppConfigService);
 }
 
 const KEY_A = "a".repeat(32);
@@ -30,6 +28,12 @@ describe("SettingsCipher", () => {
     expect(first.$enc.iv).not.toBe(second.$enc.iv);
   });
 
+  it("reads a secret stored under the same APP_SECRET after a restart", () => {
+    const stored = cipherWith(KEY_A).encrypt("hunter2-long");
+
+    expect(cipherWith(KEY_A).decrypt(stored)).toEqual({ state: "set", value: "hunter2-long" });
+  });
+
   it("reads a secret from another key as unreadable", () => {
     const stored = cipherWith(KEY_A).encrypt("hunter2-long");
 
@@ -44,24 +48,7 @@ describe("SettingsCipher", () => {
     expect(cipher.decrypt(tampered)).toEqual({ state: "unreadable" });
   });
 
-  it("reads anything when no key is configured as unreadable", () => {
-    const stored = cipherWith(KEY_A).encrypt("hunter2-long");
-
-    expect(cipherWith(undefined).decrypt(stored)).toEqual({ state: "unreadable" });
+  it("reads a value that is not an envelope as unreadable", () => {
     expect(cipherWith(KEY_A).decrypt("plain")).toEqual({ state: "unreadable" });
-  });
-
-  it("refuses to encrypt without a key", () => {
-    const cipher = cipherWith(undefined);
-
-    expect(cipher.writable).toBe(false);
-    try {
-      cipher.encrypt("hunter2-long");
-      throw new Error("expected encrypt to throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(AppException);
-      expect((error as AppException).code).toBe(ErrorCode.SETTINGS_SECRET_KEY_MISSING);
-      expect((error as AppException).getStatus()).toBe(422);
-    }
   });
 });

@@ -40,9 +40,7 @@ type Overrides = { [G in SystemSettingGroup]?: Partial<SystemSettings[G]> };
 
 function response(
   overrides: Overrides = {},
-  extra: Partial<Pick<SystemSettingsResponse, "secretsWritable">> & {
-    runtime?: Partial<SystemSettingsResponse["runtime"]>;
-  } = {},
+  extra: { runtime?: Partial<SystemSettingsResponse["runtime"]> } = {},
 ): SystemSettingsResponse {
   const settings = Object.fromEntries(
     SYSTEM_SETTING_GROUPS.map((group) => [
@@ -59,7 +57,6 @@ function response(
   return {
     // Safe: one entry per group, built from the contract defaults.
     settings: settings as unknown as SystemSettings,
-    secretsWritable: extra.secretsWritable ?? true,
     runtime: {
       version: "0.2.0",
       nodeEnv: "production",
@@ -560,14 +557,11 @@ describe("secret fields", () => {
   it.each([
     ["email", "field-mail-password"],
     ["plugins", "field-registry-token"],
-  ])("disables the %s secret without an encryption key", async (tab, field) => {
-    await open(
-      tab,
-      response({ mail: { password: { state: "unreadable" } } }, { secretsWritable: false }),
-    );
+  ])("keeps the %s secret editable with no key hint", async (tab, field) => {
+    await open(tab);
 
-    expect(input(field).element.disabled).toBe(true);
-    expect(find(`.${field}`).text()).toContain("cannot store passwords or tokens yet");
+    expect(input(field).element.disabled).toBe(false);
+    expect(find(`.${field}`).text()).toContain("No value is stored.");
   });
 });
 

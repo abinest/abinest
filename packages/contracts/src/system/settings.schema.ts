@@ -307,7 +307,6 @@ export type SystemSettings = { [G in SystemSettingGroup]: ResolvedSystemSettings
 export const systemSettingsResponseSchema = z
   .object({
     settings: systemSettingsSchema,
-    secretsWritable: z.boolean(),
     runtime: systemSettingsRuntimeSchema,
   })
   .strict();

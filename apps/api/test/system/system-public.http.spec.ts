@@ -13,6 +13,7 @@ import { SessionGuard } from "../../src/auth/guards/session.guard";
 import { SessionService } from "../../src/auth/session.service";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { MailService } from "../../src/mail/mail.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { SystemPublicController } from "../../src/system/system-public.controller";
@@ -21,6 +22,7 @@ import { SystemSettingsController } from "../../src/system/system-settings.contr
 import { SYSTEM_CORE_VERSION } from "../../src/system/update-check.service";
 import { SettingsCipher } from "../../src/system-settings/settings-cipher";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const SECRET = "x".repeat(32);
 const ADMIN = { userId: "admin", email: "admin@example.com", role: "ADMIN", sessionId: "s1" };
@@ -51,9 +53,8 @@ describe("public settings HTTP", () => {
   const sessions = { authenticate: jest.fn() };
   const appConfig = {
     isProduction: false,
-    jwtAccessSecret: SECRET,
+    deriveKey: mockDeriveKey(SECRET),
     corsOrigins: [],
-    settingsEncryptionKey: SECRET,
     nodeEnv: "production",
     storageDriver: "fs",
     redisUrl: undefined,
@@ -106,7 +107,7 @@ describe("public settings HTTP", () => {
 
   async function patch(group: string, body: object): Promise<void> {
     sessions.authenticate.mockResolvedValue(ADMIN);
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     await server()
       .patch(`/api/v1/system/settings/${group}`)
       .set("Cookie", `sid=raw; csrf=${csrf}`)

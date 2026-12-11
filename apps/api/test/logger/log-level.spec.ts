@@ -14,6 +14,7 @@ import { ROOT_LOGGER } from "../../src/logger/root-logger.module";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { SystemSettingsModule } from "../../src/system-settings/system-settings.module";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -38,7 +39,12 @@ describe("API log level", () => {
   let lines: Record<string, unknown>[] = [];
 
   async function boot(environment: Level | "silent", stored?: string): Promise<void> {
-    const config = { logLevel: environment, nodeEnv: "production", isProduction: true };
+    const config = {
+      logLevel: environment,
+      nodeEnv: "production",
+      isProduction: true,
+      deriveKey: mockDeriveKey("x".repeat(32)),
+    };
     const prisma = {
       systemSetting: {
         findMany: async () => (stored ? [{ key: "diagnostics", value: { logLevel: stored } }] : []),

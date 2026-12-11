@@ -26,6 +26,7 @@ import { PluginMessageGateway } from "../../src/plugins/plugin-message-gateway";
 import { PluginRoomTypeRegistry } from "../../src/plugins/plugin-room-type-registry";
 import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginUiController } from "../../src/plugins/plugin-ui.controller";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const SECRET = "x".repeat(32);
 const SCRIPT = "export default { setup() {} };\n";
@@ -101,7 +102,7 @@ describe("plugin panel entries HTTP", () => {
         { provide: APP_GUARD, useClass: RolesGuard },
         {
           provide: AppConfigService,
-          useValue: { isProduction: false, jwtAccessSecret: SECRET, corsOrigins: [] },
+          useValue: { isProduction: false, deriveKey: mockDeriveKey(SECRET), corsOrigins: [] },
         },
         { provide: SessionService, useValue: sessions },
         { provide: PluginHost, useValue: host },

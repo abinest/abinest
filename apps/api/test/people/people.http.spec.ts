@@ -14,6 +14,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { AppConfigService } from "../../src/config/app-config.service";
 import { PeopleController } from "../../src/people/people.controller";
 import { PeopleService } from "../../src/people/people.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 describe("people HTTP", () => {
   let app: INestApplication;
@@ -30,7 +31,11 @@ describe("people HTTP", () => {
         { provide: APP_GUARD, useClass: RolesGuard },
         {
           provide: AppConfigService,
-          useValue: { isProduction: false, jwtAccessSecret: "x".repeat(32), corsOrigins: [] },
+          useValue: {
+            isProduction: false,
+            deriveKey: mockDeriveKey("x".repeat(32)),
+            corsOrigins: [],
+          },
         },
         { provide: SessionService, useValue: sessions },
         { provide: PeopleService, useValue: people },

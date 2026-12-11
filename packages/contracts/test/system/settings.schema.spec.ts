@@ -380,7 +380,6 @@ describe("system settings response runtime", () => {
   };
   const response = (overrides: Record<string, unknown>) => ({
     settings,
-    secretsWritable: false,
     runtime: { ...runtime, ...overrides },
   });
 

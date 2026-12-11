@@ -17,6 +17,8 @@ import { VerificationController } from "../../src/auth/verification.controller";
 import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const SECRET = "x".repeat(32);
 
@@ -43,7 +45,7 @@ describe("pending email verification gate", () => {
     confirmEmailVerification: jest.fn(),
     resendEmailVerification: jest.fn(),
   };
-  const config = { isProduction: false, jwtAccessSecret: SECRET, corsOrigins: [] };
+  const config = { isProduction: false, deriveKey: mockDeriveKey(SECRET), corsOrigins: [] };
 
   const session = (emailVerificationPending: boolean, passwordExpired = false) => ({
     sessionId: "s1",
@@ -89,7 +91,7 @@ describe("pending email verification gate", () => {
   });
 
   function send(method: "get" | "post" | "patch", path: string, body?: object) {
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     return request(app.getHttpServer() as never)
       [method](`/api/v1${path}`)
       .set("Cookie", `sid=raw; csrf=${csrf}`)

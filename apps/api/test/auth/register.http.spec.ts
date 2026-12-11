@@ -21,6 +21,7 @@ import { SessionGuard } from "../../src/auth/guards/session.guard";
 import { SessionService } from "../../src/auth/session.service";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { ImageProcessService } from "../../src/image-process/image-process.service";
 import { MailService } from "../../src/mail/mail.service";
 import { PluginsService } from "../../src/plugins/plugins.service";
@@ -31,6 +32,7 @@ import { SystemSettingsController } from "../../src/system/system-settings.contr
 import { SYSTEM_CORE_VERSION } from "../../src/system/update-check.service";
 import { SettingsCipher } from "../../src/system-settings/settings-cipher";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -108,9 +110,8 @@ describe("registration HTTP", () => {
   };
   const config = {
     isProduction: false,
-    jwtAccessSecret: SECRET,
+    deriveKey: mockDeriveKey(SECRET),
     corsOrigins: [],
-    settingsEncryptionKey: SECRET,
     adminEmail: "owner@gmail.com",
     adminPassword: PASSWORD,
   };
@@ -164,7 +165,7 @@ describe("registration HTTP", () => {
   });
 
   function send(method: "post" | "patch", path: string, body: object) {
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     return request(app.getHttpServer() as never)
       [method](`/api/v1${path}`)
       .set("Cookie", `sid=raw; csrf=${csrf}`)

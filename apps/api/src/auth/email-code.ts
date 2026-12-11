@@ -19,12 +19,11 @@ export function generateEmailCode(): string {
  * The key is derived from the server secret and the input is bound to user and purpose.
  */
 export function hashEmailCode(
-  secret: string,
+  key: Buffer,
   userId: string,
   purpose: EmailCodePurpose,
   code: string,
 ): string {
-  const key = createHmac("sha256", secret).update("email-code").digest();
   return createHmac("sha256", key).update(`${userId}:${purpose}:${code}`).digest("hex");
 }
 

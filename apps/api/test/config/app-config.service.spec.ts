@@ -3,12 +3,22 @@ import { join } from "node:path";
 import { type ConfigService } from "@nestjs/config";
 
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { type Env } from "../../src/config/env.schema";
 
 function configWith(values: Partial<Record<keyof Env, unknown>>): AppConfigService {
   const config = { get: (key: keyof Env) => values[key] } as unknown as ConfigService<Env, true>;
   return new AppConfigService(config);
 }
+
+describe("AppConfigService.deriveKey", () => {
+  it("derives from APP_SECRET once per purpose", () => {
+    const config = configWith({ APP_SECRET: "x".repeat(32) });
+
+    expect(config.deriveKey("csrf")).toEqual(deriveSecretKey("x".repeat(32), "csrf"));
+    expect(config.deriveKey("csrf")).toBe(config.deriveKey("csrf"));
+  });
+});
 
 describe("AppConfigService.pluginsDir", () => {
   const apiRoot = join(__dirname, "../..");

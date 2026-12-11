@@ -5,15 +5,15 @@ const CSRF_HEADER = "x-csrf-token";
 export { CSRF_HEADER };
 
 /** Issues a signed CSRF value: `nonce.hmac`. */
-export function createCsrfToken(secret: string): string {
+export function createCsrfToken(key: Buffer): string {
   const nonce = randomBytes(24).toString("base64url");
-  const signature = sign(secret, nonce);
+  const signature = sign(key, nonce);
   return `${nonce}.${signature}`;
 }
 
 /** True when the header matches the cookie and the cookie HMAC is valid. */
 export function verifyCsrfPair(
-  secret: string,
+  key: Buffer,
   cookieValue: string | undefined,
   headerValue: string | undefined,
 ): boolean {
@@ -28,12 +28,12 @@ export function verifyCsrfPair(
     return false;
   }
   const [nonce, signature] = parts;
-  const expected = sign(secret, nonce);
+  const expected = sign(key, nonce);
   return safeEqual(signature, expected);
 }
 
-function sign(secret: string, nonce: string): string {
-  return createHmac("sha256", secret).update(nonce).digest("base64url");
+function sign(key: Buffer, nonce: string): string {
+  return createHmac("sha256", key).update(nonce).digest("base64url");
 }
 
 function safeEqual(a: string, b: string): boolean {

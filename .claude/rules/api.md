@@ -72,11 +72,19 @@ throw new Error("user row missing in db");
 ## Security & auth
 - Hash passwords with **argon2**; never store or log plaintext. Strip secrets before returning
   entities (e.g. drop `passwordHash` via `toPublicUser`) — never `select` a secret into a response.
-- Access tokens: short-lived JWTs (`sub`, `email`, `role`). Refresh tokens: opaque random strings
-  persisted only as a SHA-256 hash, with rotation + a `family` id (presenting a revoked token
-  revokes the whole family). Preserve this reuse-detection invariant when touching token logic.
-- Routes are authenticated by default (global JWT guard); opt out explicitly with `@Public()`. Get the
-  caller via `@CurrentUser()` — never trust a user id from the body.
+- Sessions are opaque random tokens in the HttpOnly, `SameSite=Lax` `sid` cookie, persisted only as a
+  SHA-256 hash (`SessionService`). Each session has an absolute and an idle expiry, and revoking one
+  also drops its open sockets.
+- Global guards run as `CsrfGuard`, `SessionGuard`, `RolesGuard`. Routes are authenticated by default;
+  opt out of the session check with `@Public()` (CSRF still applies). A pending email verification or an
+  expired password blocks a route unless it has `@AllowUnverified()` / `@AllowExpiredPassword()`. Get
+  the caller via `@CurrentUser()` — never trust a user id from the body.
+- CSRF is a signed double submit: state-changing requests need an allowed `Origin`/`Referer` and an
+  `X-CSRF-Token` header equal to the signed `csrf` cookie. Use `@SkipCsrf()` only for callers that
+  cannot hold the cookie and authenticate the request another way.
+- Never use `APP_SECRET` directly. `AppConfigService.deriveKey(purpose)` gives one key per purpose; a
+  new use gets its own purpose in `config/derive-key.ts`. Renaming a purpose invalidates everything
+  made under it.
 - Platform roles only: `User.role` (`USER`|`ADMIN`) via `@Roles(...)`. Higher ranks satisfy lower
   ones. No multi-tenancy / org membership in the template — add it per-project if needed.
 

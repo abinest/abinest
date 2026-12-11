@@ -49,7 +49,7 @@ export class CsrfGuard implements CanActivate {
     const headerRaw = req.headers[CSRF_HEADER];
     const headerValue = Array.isArray(headerRaw) ? headerRaw[0] : headerRaw;
 
-    if (!verifyCsrfPair(this.config.jwtAccessSecret, cookieValue, headerValue)) {
+    if (!verifyCsrfPair(this.config.deriveKey("csrf"), cookieValue, headerValue)) {
       throw new AppException(ErrorCode.FORBIDDEN, {
         detail: "CSRF token missing or invalid.",
       });

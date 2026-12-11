@@ -16,6 +16,8 @@ import { SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const SECRET = "x".repeat(32);
 
@@ -24,7 +26,7 @@ describe("password reset HTTP", () => {
 
   const sessions = { authenticate: jest.fn(), absoluteMaxAgeMs: () => 86_400_000 };
   const auth = { requestPasswordReset: jest.fn(), confirmPasswordReset: jest.fn() };
-  const config = { isProduction: false, jwtAccessSecret: SECRET, corsOrigins: [] };
+  const config = { isProduction: false, deriveKey: mockDeriveKey(SECRET), corsOrigins: [] };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -58,7 +60,7 @@ describe("password reset HTTP", () => {
   });
 
   function send(path: string, body: object) {
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     return request(app.getHttpServer() as never)
       .post(`/api/v1/auth/password/reset/${path}`)
       .set("Cookie", `csrf=${csrf}`)

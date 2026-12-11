@@ -14,8 +14,10 @@ import { SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { UsersController } from "../../src/users/users.controller";
 import { UsersService } from "../../src/users/users.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const SECRET = "x".repeat(32);
 
@@ -24,7 +26,7 @@ describe("admin users HTTP", () => {
 
   const sessions = { authenticate: jest.fn() };
   const users = { verifyEmail: jest.fn(), update: jest.fn() };
-  const config = { isProduction: false, jwtAccessSecret: SECRET, corsOrigins: [] };
+  const config = { isProduction: false, deriveKey: mockDeriveKey(SECRET), corsOrigins: [] };
   const session = (role: "ADMIN" | "USER") => ({
     sessionId: "s1",
     userId: "u1",
@@ -66,7 +68,7 @@ describe("admin users HTTP", () => {
   });
 
   function send(method: "post" | "patch", path: string, body?: object) {
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     return request(app.getHttpServer() as never)
       [method](`/api/v1${path}`)
       .set("Cookie", `sid=raw; csrf=${csrf}`)

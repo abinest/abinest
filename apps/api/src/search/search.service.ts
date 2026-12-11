@@ -126,7 +126,7 @@ export class SearchService {
     }
 
     const cursor = decodeSearchCursor(
-      this.config.jwtAccessSecret,
+      this.config.deriveKey("search-cursor"),
       cursorRaw,
       "people",
       q,
@@ -194,7 +194,7 @@ export class SearchService {
     const last = page.at(-1);
     const nextCursor =
       hasMore && last
-        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+        ? encodeSearchCursor(this.config.deriveKey("search-cursor"), {
             kind: "people",
             score: Number(last.score),
             id: last.id,
@@ -229,7 +229,7 @@ export class SearchService {
     }
 
     const cursor = decodeSearchCursor(
-      this.config.jwtAccessSecret,
+      this.config.deriveKey("search-cursor"),
       cursorRaw,
       "rooms",
       q,
@@ -351,7 +351,7 @@ export class SearchService {
     const last = page.at(-1);
     const nextCursor =
       hasMore && last
-        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+        ? encodeSearchCursor(this.config.deriveKey("search-cursor"), {
             kind: "rooms",
             score: Number(last.score),
             id: last.id,
@@ -381,7 +381,7 @@ export class SearchService {
     }
 
     const cursor = decodeSearchCursor(
-      this.config.jwtAccessSecret,
+      this.config.deriveKey("search-cursor"),
       cursorRaw,
       "messages",
       q,
@@ -519,7 +519,7 @@ export class SearchService {
     const last = page.at(-1);
     const nextCursor =
       hasMore && last
-        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+        ? encodeSearchCursor(this.config.deriveKey("search-cursor"), {
             kind: "messages",
             score: Number(last.score),
             createdAt: last.createdAt.toISOString(),
@@ -565,7 +565,7 @@ export class SearchService {
     }
 
     const cursor = decodeSearchCursor(
-      this.config.jwtAccessSecret,
+      this.config.deriveKey("search-cursor"),
       cursorRaw,
       "files",
       q,
@@ -676,7 +676,7 @@ export class SearchService {
     const last = page.at(-1);
     const nextCursor =
       hasMore && last
-        ? encodeSearchCursor(this.config.jwtAccessSecret, {
+        ? encodeSearchCursor(this.config.deriveKey("search-cursor"), {
             kind: "files",
             score: Number(last.score),
             id: last.id,

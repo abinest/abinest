@@ -27,7 +27,7 @@ describe("MessagesModule", () => {
   it("accepts file ids with no storage variable set", async () => {
     const values = validateEnv({
       DATABASE_URL: "postgresql://user:password@localhost:5432/dbname",
-      JWT_ACCESS_SECRET: "x".repeat(32),
+      APP_SECRET: "x".repeat(32),
     });
     const config = new AppConfigService({
       get: (key: keyof Env) => values[key],

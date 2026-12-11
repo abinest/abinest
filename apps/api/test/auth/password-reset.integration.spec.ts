@@ -9,6 +9,7 @@ import { EmailCodeService } from "../../src/auth/email-code.service";
 import { SessionService } from "../../src/auth/session.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 import { fakeAccessSettings } from "../system-settings/access-settings.fake";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
@@ -54,7 +55,7 @@ describeDb("password reset against PostgreSQL", () => {
     const sessions = new SessionService(prisma, settings);
     const emailCodes = new EmailCodeService(
       prisma,
-      { jwtAccessSecret: "integration-secret" } as AppConfigService,
+      { deriveKey: mockDeriveKey("integration-secret") } as AppConfigService,
       { enabled: true, sendTemplate } as never,
     );
     auth = new AuthService(prisma, sessions, {} as never, {} as never, settings, emailCodes);
@@ -172,7 +173,7 @@ describeDb("password reset against PostgreSQL", () => {
     await prisma.emailCode.deleteMany({ where: { userId } });
     const emailCodes = new EmailCodeService(
       prisma,
-      { jwtAccessSecret: "integration-secret" } as AppConfigService,
+      { deriveKey: mockDeriveKey("integration-secret") } as AppConfigService,
       { enabled: true, sendTemplate } as never,
     );
     await emailCodes.issue(userId, "EMAIL_VERIFICATION");

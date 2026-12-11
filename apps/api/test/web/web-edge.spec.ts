@@ -4,6 +4,7 @@ import request from "supertest";
 import { registerWebEdge } from "../../src/web/web-edge";
 import { createWebhookApp } from "../calls/calls-webhook.app";
 import { participantLeft, postWebhook, signWebhook } from "../calls/livekit-webhook.fixture";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 import { createPanelDir, INDEX_HTML, removePanelDir } from "./panel-app";
 
@@ -30,7 +31,7 @@ describe("web edge on a Nest application", () => {
       callsConfigured: true,
       liveKit: { url: "http://livekit:7880", apiKey, apiSecret },
       isProduction: true,
-      jwtAccessSecret: "x".repeat(32),
+      deriveKey: mockDeriveKey("x".repeat(32)),
       corsOrigins: [],
     };
     app = await createWebhookApp(calls, config, (nest) =>

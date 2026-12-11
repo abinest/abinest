@@ -11,7 +11,7 @@ import SettingsSection from "@/components/settings/SettingsSection.vue";
 import { useSettingsGroup } from "@/composables/useSettingsGroup";
 import { useSettingsSave } from "@/composables/useSettingsSave";
 
-const props = defineProps<{ settings: SystemSettings; secretsWritable: boolean }>();
+const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
 const plugins = useSettingsGroup("plugins", () => props.settings.plugins);
@@ -64,7 +64,6 @@ const { saving, save } = useSettingsSave(plugins, {
         class="field-registry-token"
         :label="t('systemSettings.plugins.token')"
         :state="settings.plugins.registryToken.state"
-        :writable="secretsWritable"
         :draft="plugins.secrets.value.registryToken"
         :invalid="plugins.invalidFields.value.has('registryToken')"
         @change="plugins.setSecret('registryToken', $event)"

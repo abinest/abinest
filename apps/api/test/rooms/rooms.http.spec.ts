@@ -12,6 +12,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { AppConfigService } from "../../src/config/app-config.service";
 import { RoomsController } from "../../src/rooms/rooms.controller";
 import { RoomsService } from "../../src/rooms/rooms.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -30,7 +31,11 @@ describe("rooms HTTP", () => {
         { provide: APP_GUARD, useClass: SessionGuard },
         {
           provide: AppConfigService,
-          useValue: { isProduction: false, jwtAccessSecret: "x".repeat(32), corsOrigins: [] },
+          useValue: {
+            isProduction: false,
+            deriveKey: mockDeriveKey("x".repeat(32)),
+            corsOrigins: [],
+          },
         },
         { provide: SessionService, useValue: sessions },
         { provide: RoomsService, useValue: rooms },

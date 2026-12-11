@@ -25,6 +25,7 @@ import { type RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { type StorageService } from "../../src/storage/storage.types";
 import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 import { createWebhookApp } from "./calls-webhook.app";
@@ -1609,7 +1610,7 @@ describeDb("calls PostgreSQL flows", () => {
       app = await createWebhookApp(calls, {
         ...config,
         isProduction: true,
-        jwtAccessSecret: "x".repeat(32),
+        deriveKey: mockDeriveKey("x".repeat(32)),
         corsOrigins: [],
       });
     });
@@ -2126,7 +2127,7 @@ describeDb("calls PostgreSQL flows", () => {
       const app = await createWebhookApp(calls, {
         ...config,
         isProduction: true,
-        jwtAccessSecret: "x".repeat(32),
+        deriveKey: mockDeriveKey("x".repeat(32)),
         corsOrigins: [],
       });
       const body = participantLeft(callId, bora);

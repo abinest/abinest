@@ -5,6 +5,7 @@ import { config as loadEnv } from "dotenv";
 import { EmailCodeService } from "../../src/auth/email-code.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -37,7 +38,7 @@ describeDb("EmailCodeService against PostgreSQL", () => {
     sendTemplate = jest.fn();
     service = new EmailCodeService(
       prisma,
-      { jwtAccessSecret: "integration-secret" } as AppConfigService,
+      { deriveKey: mockDeriveKey("integration-secret") } as AppConfigService,
       { enabled: true, sendTemplate } as never,
     );
     const user = await prisma.user.create({

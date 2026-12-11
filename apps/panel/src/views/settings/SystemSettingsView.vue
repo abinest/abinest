@@ -96,10 +96,7 @@ function selectTab(name: string): void {
         :tab="t('systemSettings.tabs.email')"
         display-directive="show:lazy"
       >
-        <EmailSettingsTab
-          :settings="settingsQuery.data.value.settings"
-          :secrets-writable="settingsQuery.data.value.secretsWritable"
-        />
+        <EmailSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
         key="notifications"
@@ -126,10 +123,7 @@ function selectTab(name: string): void {
         :tab="t('systemSettings.tabs.plugins')"
         display-directive="show:lazy"
       >
-        <PluginsSettingsTab
-          :settings="settingsQuery.data.value.settings"
-          :secrets-writable="settingsQuery.data.value.secretsWritable"
-        />
+        <PluginsSettingsTab :settings="settingsQuery.data.value.settings" />
       </NTabPane>
       <NTabPane
         key="about"
