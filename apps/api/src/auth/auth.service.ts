@@ -141,6 +141,7 @@ export class AuthService {
   async confirmEmailVerification(userId: string, code: string): Promise<PublicUser> {
     const user = await this.requireUser(userId);
     this.assertVerificationPending(user);
+    const attempt = await this.throttle.reserveEmailVerification(userId);
 
     if (!(await this.emailCodes.check(userId, "EMAIL_VERIFICATION", code))) {
       throw this.invalidEmailCode();
@@ -151,6 +152,7 @@ export class AuthService {
       }
       return tx.user.update({ where: { id: userId }, data: { emailVerified: true } });
     });
+    await attempt.succeed();
     return this.present(verified);
   }
 
@@ -230,6 +232,7 @@ export class AuthService {
 
   async confirmPasswordReset(input: ConfirmPasswordResetInput): Promise<void> {
     this.assertMailEnabled();
+    const attempt = await this.throttle.reservePasswordReset(input.email);
     const user = await this.prisma.user.findUnique({
       where: { email: input.email.toLowerCase() },
       select: { id: true, role: true },
@@ -250,6 +253,7 @@ export class AuthService {
       }
       await this.writePassword(tx, user.id, passwordHash, { emailVerified: true });
     });
+    await attempt.succeed();
     await this.sessions.revokeAll(user.id);
   }
 

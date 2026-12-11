@@ -240,6 +240,16 @@ describe("reset-password screen", () => {
     expect(fieldValues()).toEqual(["ali@acme.com", "123456", "", ""]);
   });
 
+  it("shows the translated message and keeps everything typed when attempts are capped", async () => {
+    api.confirmPasswordReset.mockRejectedValue(problem("RATE_LIMITED", 429));
+    await render(ResetPasswordView);
+
+    await submitReset({ email: "ali@acme.com", code: "123456" });
+
+    expect(wrapper!.get("[role='alert']").text()).toBe("Too many requests. Please slow down.");
+    expect(fieldValues()).toEqual(["ali@acme.com", "123456", "new-password-9", "new-password-9"]);
+  });
+
   it("marks a recently used password and keeps what was typed", async () => {
     api.confirmPasswordReset.mockRejectedValue(
       problem("PASSWORD_POLICY_VIOLATION", 422, ["history"]),

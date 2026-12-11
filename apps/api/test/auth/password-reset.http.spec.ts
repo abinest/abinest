@@ -123,6 +123,17 @@ describe("password reset HTTP", () => {
     expect(res.body).toMatchObject({ code });
   });
 
+  it("answers a capped confirmation with 429 and Retry-After", async () => {
+    auth.confirmPasswordReset.mockRejectedValue(
+      new AppException(ErrorCode.RATE_LIMITED, { retryAfterSeconds: 86_399.4 }),
+    );
+
+    const res = await send("confirm", confirmBody).expect(429);
+
+    expect(res.body).toMatchObject({ code: ErrorCode.RATE_LIMITED });
+    expect(res.headers["retry-after"]).toBe("86400");
+  });
+
   it("requires the CSRF token like every other write", async () => {
     await request(app.getHttpServer() as never)
       .post("/api/v1/auth/password/reset/request")

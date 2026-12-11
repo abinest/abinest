@@ -8,6 +8,7 @@ import { type SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { type ImageProcessService } from "../../src/image-process/image-process.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
+import { type AuthThrottle } from "../../src/rate-limit/auth-throttle.service";
 import { type StorageService } from "../../src/storage/storage.types";
 import { testThrottle } from "../rate-limit/test-throttle";
 import { fakeAccessSettings } from "../system-settings/access-settings.fake";
@@ -724,7 +725,9 @@ describe("AuthService email verification", () => {
   };
   const emailCodes = { issue: jest.fn(), check: jest.fn(), consume: jest.fn() };
 
-  function build(options: { required?: boolean; mailEnabled?: boolean } = {}): AuthService {
+  function build(
+    options: { required?: boolean; mailEnabled?: boolean; throttle?: AuthThrottle } = {},
+  ): AuthService {
     return new AuthService(
       prisma as unknown as PrismaService,
       {} as unknown as SessionService,
@@ -737,8 +740,18 @@ describe("AuthService email verification", () => {
       ),
       emailCodes as never,
       new PasswordHasher(),
-      testThrottle(),
+      options.throttle ?? testThrottle(),
     );
+  }
+
+  async function failVerifications(service: AuthService, count: number) {
+    emailCodes.check.mockResolvedValue(false);
+    for (let index = 0; index < count; index += 1) {
+      await expect(service.confirmEmailVerification("user-1", "000000")).rejects.toMatchObject({
+        code: ErrorCode.EMAIL_CODE_INVALID,
+      });
+    }
+    emailCodes.check.mockResolvedValue(true);
   }
 
   beforeEach(() => {
@@ -796,6 +809,55 @@ describe("AuthService email verification", () => {
         code: ErrorCode.EMAIL_VERIFICATION_NOT_REQUIRED,
       });
       expect(emailCodes.check).not.toHaveBeenCalled();
+    });
+
+    it("refuses even the correct code after 10 failed attempts across codes and keeps the user pending", async () => {
+      const service = build();
+      await failVerifications(service, 10);
+      emailCodes.check.mockClear();
+
+      await expect(service.confirmEmailVerification("user-1", "123456")).rejects.toMatchObject({
+        code: ErrorCode.RATE_LIMITED,
+      });
+      expect(emailCodes.check).not.toHaveBeenCalled();
+      expect(tx.user.update).not.toHaveBeenCalled();
+    });
+
+    it("gives back only the attempt of a successful confirmation", async () => {
+      const service = build();
+      await failVerifications(service, 9);
+      await service.confirmEmailVerification("user-1", "123456");
+
+      await failVerifications(service, 1);
+      await expect(service.confirmEmailVerification("user-1", "123456")).rejects.toMatchObject({
+        code: ErrorCode.RATE_LIMITED,
+      });
+    });
+
+    it("counts nothing for a user who is not pending", async () => {
+      const throttle = testThrottle();
+      prisma.user.findUnique.mockResolvedValue({ ...pendingUser, emailVerified: true });
+      for (let index = 0; index < 11; index += 1) {
+        await expect(
+          build({ throttle }).confirmEmailVerification("user-1", "123456"),
+        ).rejects.toMatchObject({ code: ErrorCode.EMAIL_VERIFICATION_NOT_REQUIRED });
+      }
+      prisma.user.findUnique.mockResolvedValue(pendingUser);
+
+      await expect(
+        build({ throttle }).confirmEmailVerification("user-1", "123456"),
+      ).resolves.toMatchObject({ emailVerified: true });
+    });
+
+    it("is not blocked by a capped password reset", async () => {
+      const throttle = testThrottle();
+      for (let index = 0; index < 10; index += 1) {
+        await throttle.reservePasswordReset(pendingUser.email);
+      }
+
+      await expect(
+        build({ throttle }).confirmEmailVerification("user-1", "123456"),
+      ).resolves.toMatchObject({ emailVerified: true });
     });
   });
 
