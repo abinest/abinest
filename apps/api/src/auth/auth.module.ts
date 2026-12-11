@@ -11,6 +11,7 @@ import { EmailCodeService } from "./email-code.service";
 import { CsrfGuard } from "./guards/csrf.guard";
 import { RolesGuard } from "./guards/roles.guard";
 import { SessionGuard } from "./guards/session.guard";
+import { PasswordHasher } from "./password-hasher.service";
 import { SessionService } from "./session.service";
 import { VerificationController } from "./verification.controller";
 
@@ -20,12 +21,13 @@ import { VerificationController } from "./verification.controller";
   providers: [
     AuthService,
     EmailCodeService,
+    PasswordHasher,
     SessionService,
     // Order: CSRF on mutations, then session auth, then roles.
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [SessionService, AuthService, EmailCodeService],
+  exports: [SessionService, AuthService, EmailCodeService, PasswordHasher],
 })
 export class AuthModule {}

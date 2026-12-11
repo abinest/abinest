@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { ErrorCode, globalSearchQuerySchema } from "@abinest/contracts";
 import { config as loadEnv } from "dotenv";
 
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { type CallsService } from "../../src/calls/calls.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { MessageCreateGuards } from "../../src/messages/message-create-guards";
@@ -135,6 +136,7 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       { getIndex: async () => index } as unknown as PluginRegistryClient,
       { install: async () => undefined } as unknown as PluginInstaller,
       { core: version, sdk: version },
+      new PasswordHasher(),
     );
 
     const user = await prisma.user.create({

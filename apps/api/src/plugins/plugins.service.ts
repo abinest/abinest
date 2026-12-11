@@ -11,8 +11,8 @@ import {
   type PluginManifest,
 } from "@abinest/contracts";
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
-import * as argon2 from "argon2";
 
+import { PasswordHasher } from "../auth/password-hasher.service";
 import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 import { PluginInstallSource, UserRole } from "../generated/prisma/enums";
@@ -65,6 +65,7 @@ export class PluginsService implements OnModuleInit {
     private readonly registry: PluginRegistryClient,
     private readonly installer: PluginInstaller,
     @Inject(PLUGIN_HOST_VERSIONS) private readonly versions: PluginHostVersions,
+    private readonly passwords: PasswordHasher,
   ) {
     messageGateway.configure((pluginId, input) =>
       this.messages.createForPlugin(pluginId, input.roomId, input.body),
@@ -471,7 +472,7 @@ export class PluginsService implements OnModuleInit {
         return true;
       }
 
-      const passwordHash = await argon2.hash(randomBytes(32).toString("hex"));
+      const passwordHash = await this.passwords.hash(randomBytes(32).toString("hex"));
       await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: {

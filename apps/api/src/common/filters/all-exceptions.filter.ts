@@ -44,6 +44,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     this.logException(exception, problem);
 
     response.setHeader(TRACE_ID_HEADER, traceId);
+    if (exception instanceof AppException && exception.retryAfterSeconds !== undefined) {
+      response.setHeader("Retry-After", Math.max(1, Math.ceil(exception.retryAfterSeconds)));
+    }
     response.status(problem.status).type(PROBLEM_JSON_CONTENT_TYPE).json(problem);
   }
 

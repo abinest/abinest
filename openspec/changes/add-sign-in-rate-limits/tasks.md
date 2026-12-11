@@ -16,8 +16,8 @@
 
 ## 4. Responses and hashing
 
-- [ ] 4.1 Add `retryAfterSeconds` to `AppException` and set `Retry-After` in `AllExceptionsFilter`. Verify: a filter test shows the header is a whole number of at least 1 when set and absent otherwise.
-- [ ] 4.2 Add `PasswordHasher` (2 running, 20 waiting, 5 s wait, `429` with retry 5) and route every request-time `argon2` call in `AuthService` and `PluginsService` through it; the seed keeps calling `argon2` directly. Verify: tests cover the concurrency cap, the full queue, the timeout and slot release after an error; no other request-time `argon2` import remains in `apps/api/src`.
+- [x] 4.1 Add `retryAfterSeconds` to `AppException` and set `Retry-After` in `AllExceptionsFilter`. Verify: a filter test shows the header is a whole number of at least 1 when set and absent otherwise.
+- [x] 4.2 Add `PasswordHasher` (2 running, 20 waiting, 5 s wait, `429` with retry 5) and route every request-time `argon2` call in `AuthService` and `PluginsService` through it; the seed keeps calling `argon2` directly. Verify: tests cover the concurrency cap, the full queue, the timeout and slot release after an error; no other request-time `argon2` import remains in `apps/api/src`.
 
 ## 5. Auth flows
 

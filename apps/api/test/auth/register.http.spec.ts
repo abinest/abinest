@@ -18,6 +18,7 @@ import { EmailCodeService } from "../../src/auth/email-code.service";
 import { CsrfGuard } from "../../src/auth/guards/csrf.guard";
 import { RolesGuard } from "../../src/auth/guards/roles.guard";
 import { SessionGuard } from "../../src/auth/guards/session.guard";
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { SessionService } from "../../src/auth/session.service";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
@@ -135,6 +136,7 @@ describe("registration HTTP", () => {
         SettingsCipher,
         SystemSettingsService,
         AuthService,
+        PasswordHasher,
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -429,6 +431,7 @@ describe("registration HTTP", () => {
         {} as never,
         {} as never,
         { core: "0.1.0", sdk: "0.1.0" },
+        new PasswordHasher(),
       );
 
       try {

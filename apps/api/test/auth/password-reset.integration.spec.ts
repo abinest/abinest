@@ -6,6 +6,7 @@ import { config as loadEnv } from "dotenv";
 
 import { AuthService } from "../../src/auth/auth.service";
 import { EmailCodeService } from "../../src/auth/email-code.service";
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { SessionService } from "../../src/auth/session.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
@@ -58,7 +59,15 @@ describeDb("password reset against PostgreSQL", () => {
       { deriveKey: mockDeriveKey("integration-secret") } as AppConfigService,
       { enabled: true, sendTemplate } as never,
     );
-    auth = new AuthService(prisma, sessions, {} as never, {} as never, settings, emailCodes);
+    auth = new AuthService(
+      prisma,
+      sessions,
+      {} as never,
+      {} as never,
+      settings,
+      emailCodes,
+      new PasswordHasher(),
+    );
 
     const passwordHash = await argon2.hash(OLD_PASSWORD);
     const user = await prisma.user.create({

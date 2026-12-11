@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { ErrorCode, pluginListItemSchema, updatePluginInstallSchema } from "@abinest/contracts";
 
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { type MessagesService } from "../../src/messages/messages.service";
@@ -127,6 +128,7 @@ describe("PluginsService", () => {
       registry as unknown as PluginRegistryClient,
       installer as unknown as PluginInstaller,
       versions,
+      new PasswordHasher(),
     );
   }
 

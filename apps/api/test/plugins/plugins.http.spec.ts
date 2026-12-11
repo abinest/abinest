@@ -10,6 +10,7 @@ import { createCsrfToken } from "../../src/auth/csrf";
 import { CsrfGuard } from "../../src/auth/guards/csrf.guard";
 import { RolesGuard } from "../../src/auth/guards/roles.guard";
 import { SessionGuard } from "../../src/auth/guards/session.guard";
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
@@ -155,6 +156,7 @@ describe("plugins HTTP", () => {
           },
         },
         PluginsService,
+        PasswordHasher,
       ],
     }).compile();
 

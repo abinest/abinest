@@ -10,6 +10,8 @@ export interface AppExceptionOptions {
   errors?: FieldError[];
   /** The plugin's own error code, surfaced as `problem.pluginCode` with `PLUGIN_REJECTED`. */
   pluginCode?: string;
+  /** Sent as the `Retry-After` header. */
+  retryAfterSeconds?: number;
   /** Original error, kept for server-side logging (never sent to the client). */
   cause?: unknown;
 }
@@ -28,6 +30,7 @@ export class AppException extends HttpException {
   readonly detailMessage?: string;
   readonly fieldErrors?: FieldError[];
   readonly pluginCode?: string;
+  readonly retryAfterSeconds?: number;
 
   constructor(code: ErrorCode, options: AppExceptionOptions = {}) {
     const status = options.status ?? defaultStatusForCode(code);
@@ -37,5 +40,6 @@ export class AppException extends HttpException {
     this.detailMessage = options.detail;
     this.fieldErrors = options.errors;
     this.pluginCode = options.pluginCode;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }

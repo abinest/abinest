@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { defaultStatusForCode, ErrorCode, type ResolvedSystemSettings } from "@abinest/contracts";
 
 import { AuthService, type UploadedAvatarPart } from "../../src/auth/auth.service";
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { type SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { type ImageProcessService } from "../../src/image-process/image-process.service";
@@ -86,6 +87,7 @@ describe("AuthService profile", () => {
       storage as unknown as StorageService,
       fakeAccessSettings(),
       fakeEmailCodes(),
+      new PasswordHasher(),
     );
     storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
@@ -144,6 +146,7 @@ describe("AuthService profile", () => {
       storage as unknown as StorageService,
       fakeAccessSettings(),
       fakeEmailCodes(),
+      new PasswordHasher(),
       presence as never,
     );
     prisma.user.update.mockResolvedValue({ ...userRow, availability: "AWAY" });
@@ -288,6 +291,7 @@ describe("AuthService changePassword", () => {
       storage as unknown as StorageService,
       fakeAccessSettings({}, policy),
       fakeEmailCodes(),
+      new PasswordHasher(),
     );
   }
 
@@ -350,6 +354,7 @@ describe("AuthService password policy", () => {
       {} as unknown as StorageService,
       fakeAccessSettings({}, policy),
       fakeEmailCodes(),
+      new PasswordHasher(),
     );
   }
 
@@ -561,6 +566,7 @@ describe("AuthService avatar", () => {
       storage as unknown as StorageService,
       fakeAccessSettings(),
       fakeEmailCodes(),
+      new PasswordHasher(),
     );
     storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
@@ -724,6 +730,7 @@ describe("AuthService email verification", () => {
         { enabled: options.mailEnabled ?? true },
       ),
       emailCodes as never,
+      new PasswordHasher(),
     );
   }
 
@@ -837,6 +844,7 @@ describe("AuthService password reset", () => {
       {} as unknown as StorageService,
       fakeAccessSettings({}, options.policy, { enabled: options.mailEnabled ?? true }),
       emailCodes as never,
+      new PasswordHasher(),
     );
   }
 

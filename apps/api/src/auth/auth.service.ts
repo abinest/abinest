@@ -17,7 +17,6 @@ import {
   userRoleSchema,
 } from "@abinest/contracts";
 import { Inject, Injectable, Logger, Optional, forwardRef } from "@nestjs/common";
-import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma, type User } from "../generated/prisma/client";
@@ -34,6 +33,7 @@ import { type RegisterDto } from "./dto/register.dto";
 import { EmailCodeService } from "./email-code.service";
 import { isEmailVerificationRequired } from "./email-verification";
 import { passwordExpiresAt } from "./password-expiry";
+import { PasswordHasher } from "./password-hasher.service";
 import { type SessionMeta, SessionService } from "./session.service";
 
 const AVATAR_PROFILES = ["thumb", "sm"] as const satisfies readonly AvatarSize[];
@@ -72,6 +72,7 @@ export class AuthService {
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     private readonly settings: SystemSettingsService,
     private readonly emailCodes: EmailCodeService,
+    private readonly passwords: PasswordHasher,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -93,7 +94,7 @@ export class AuthService {
     );
 
     const verificationRequired = isEmailVerificationRequired(this.settings);
-    const passwordHash = await argon2.hash(dto.password);
+    const passwordHash = await this.passwords.hash(dto.password);
     const user = await this.prisma.user.create({
       data: {
         email,
@@ -115,7 +116,11 @@ export class AuthService {
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
 
-    if (!user || user.role === "BOT" || !(await argon2.verify(user.passwordHash, dto.password))) {
+    if (
+      !user ||
+      user.role === "BOT" ||
+      !(await this.passwords.verify(user.passwordHash, dto.password))
+    ) {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
         detail: "Invalid email or password.",
       });
@@ -182,7 +187,7 @@ export class AuthService {
 
     const user = await this.requireUser(userId);
 
-    if (!(await argon2.verify(user.passwordHash, input.currentPassword))) {
+    if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
         detail: "Invalid email or password.",
       });
@@ -190,7 +195,7 @@ export class AuthService {
 
     await this.assertPasswordAllowed(userId, input.newPassword);
 
-    const passwordHash = await argon2.hash(input.newPassword);
+    const passwordHash = await this.passwords.hash(input.newPassword);
     await this.prisma.$transaction((tx) => this.writePassword(tx, userId, passwordHash));
     await this.sessions.revokeOthers(userId, sessionId);
   }
@@ -224,7 +229,7 @@ export class AuthService {
     }
     await this.assertPasswordAllowed(user.id, input.newPassword);
 
-    const passwordHash = await argon2.hash(input.newPassword);
+    const passwordHash = await this.passwords.hash(input.newPassword);
     await this.prisma.$transaction(async (tx) => {
       if (!(await this.emailCodes.consume(user.id, "PASSWORD_RESET", input.code, tx))) {
         throw this.invalidEmailCode();
@@ -392,7 +397,7 @@ export class AuthService {
       select: { passwordHash: true },
     });
     for (const row of recent) {
-      if (await argon2.verify(row.passwordHash, password)) {
+      if (await this.passwords.verify(row.passwordHash, password)) {
         return true;
       }
     }
