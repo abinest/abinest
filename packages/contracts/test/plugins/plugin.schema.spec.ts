@@ -6,6 +6,7 @@ import {
   pluginListItemSchema,
   pluginListSchema,
   pluginRoomTypeListSchema,
+  readPluginListing,
   uninstallPluginQuerySchema,
 } from "../../src/plugins/plugin.schema";
 
@@ -114,6 +115,28 @@ describe("uninstallPluginQuerySchema", () => {
     assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "maybe" }).success, false);
     assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "1" }).success, false);
     assert.equal(uninstallPluginQuerySchema.safeParse({ extra: "x" }).success, false);
+  });
+});
+
+describe("readPluginListing", () => {
+  const empty = { name: null, description: null, category: null };
+  const listing = { name: "Polls", description: "Vote in rooms", category: "communication" };
+
+  it("reads the fields of a manifest with fields this host does not know", () => {
+    assert.deepEqual(readPluginListing({ ...listing, id: "poll-plugin", future: true }), listing);
+  });
+
+  it("drops only the invalid field", () => {
+    assert.deepEqual(readPluginListing({ ...listing, description: 5 }), {
+      ...listing,
+      description: null,
+    });
+  });
+
+  it("returns nulls for a manifest that is missing or not an object", () => {
+    for (const manifest of [undefined, null, "manifest", [], {}]) {
+      assert.deepEqual(readPluginListing(manifest), empty);
+    }
   });
 });
 

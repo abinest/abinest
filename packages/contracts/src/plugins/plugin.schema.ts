@@ -4,6 +4,7 @@ import {
   PLUGIN_ID_PATTERN,
   PLUGIN_ROOM_TYPE_PATTERN,
   PLUGIN_VERSION_PATTERN,
+  pluginManifestSchema,
 } from "./manifest.schema";
 
 export const pluginIdSchema = z.string().min(1).max(64).regex(PLUGIN_ID_PATTERN);
@@ -48,6 +49,36 @@ export const pluginRegistryEntrySchema = z
   .strict();
 
 export type PluginRegistryEntry = z.infer<typeof pluginRegistryEntrySchema>;
+
+export const pluginListingSchema = z
+  .object({
+    name: z.string().nullable(),
+    description: z.string().nullable(),
+    category: z.string().nullable(),
+  })
+  .strict();
+
+export type PluginListing = z.infer<typeof pluginListingSchema>;
+
+const { name, description, category } = pluginManifestSchema.shape;
+const manifestListingSchema = z.object({
+  name: name.catch(undefined),
+  description: description.catch(undefined),
+  category: category.catch(undefined),
+});
+
+/**
+ * Reads each field on its own, so a manifest this host cannot parse as a whole, such as one from a
+ * later release, still yields its listing.
+ */
+export function readPluginListing(manifest: unknown): PluginListing {
+  const { data } = manifestListingSchema.safeParse(manifest);
+  return {
+    name: data?.name ?? null,
+    description: data?.description ?? null,
+    category: data?.category ?? null,
+  };
+}
 
 /** `install` is null without a row; `registry` is null when the index lacks the id or cannot be read. */
 export const pluginListItemSchema = z

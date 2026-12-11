@@ -6,9 +6,9 @@
 
 ## 2. Contracts
 
-- [ ] 2.1 Add `name`, `description` and `category` to `pluginManifestSchema`, and export `PLUGIN_CATEGORIES`, `PLUGIN_LISTING_LIMITS` and the PNG or WebP detection from `packages/contracts/src/plugins`. Verify: specs in `packages/contracts/test/plugins` cover valid and rejected fields, an unknown well-formed category and the image detection.
-- [ ] 2.2 Add the `0.2.0` core floor check to `engines.ts`. Verify: `engines.spec.ts` covers `^0.2.0`, `>=0.2.0`, `^0.1.0`, `*` and a compound range.
-- [ ] 2.3 Add the listing schema and the lenient read of `name`, `description` and `category` from a raw manifest. Verify: contract specs cover an unknown manifest field, an invalid single field and a non-object input.
+- [x] 2.1 Add `name`, `description` and `category` to `pluginManifestSchema`, and export `PLUGIN_CATEGORIES`, `PLUGIN_LISTING_LIMITS` and the PNG or WebP detection from `packages/contracts/src/plugins`. Verify: specs in `packages/contracts/test/plugins` cover valid and rejected fields, an unknown well-formed category and the image detection.
+- [x] 2.2 Add the `0.2.0` core floor check to `engines.ts`. Verify: `engines.spec.ts` covers `^0.2.0`, `>=0.2.0`, `^0.1.0`, `*` and a compound range.
+- [x] 2.3 Add the listing schema and the lenient read of `name`, `description` and `category` from a raw manifest. Verify: contract specs cover an unknown manifest field, an invalid single field and a non-object input.
 
 ## 3. API
 

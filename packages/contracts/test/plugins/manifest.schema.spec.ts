@@ -50,7 +50,32 @@ describe("pluginManifestSchema", () => {
   });
 
   it("rejects extra fields", () => {
-    assert.equal(accepts({ ...base, name: "Hello" }), false);
+    assert.equal(accepts({ ...base, entry: "dist/index.js" }), false);
+  });
+
+  it("accepts listing fields and trims the texts", () => {
+    assert.deepEqual(
+      pluginManifestSchema.parse({
+        ...base,
+        name: " Hello ",
+        description: " Says hello ",
+        category: "developer-tools",
+      }),
+      { ...base, name: "Hello", description: "Says hello", category: "developer-tools" },
+    );
+  });
+
+  it("accepts a well-formed category outside the list", () => {
+    assert.equal(accepts({ ...base, category: "security" }), true);
+  });
+
+  it("rejects empty, over-long and malformed listing fields", () => {
+    assert.equal(accepts({ ...base, name: " " }), false);
+    assert.equal(accepts({ ...base, name: "n".repeat(81) }), false);
+    assert.equal(accepts({ ...base, description: "" }), false);
+    assert.equal(accepts({ ...base, description: "d".repeat(201) }), false);
+    assert.equal(accepts({ ...base, category: "Developer Tools" }), false);
+    assert.equal(accepts({ ...base, category: "a".repeat(33) }), false);
   });
 
   it("rejects non-boolean storage", () => {
