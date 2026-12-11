@@ -161,7 +161,21 @@ describe("SystemSettingsService", () => {
       passwordRequireSymbol: false,
       passwordHistoryCount: 5,
       passwordExpiryDays: 90,
+      maxFailedLogins: 5,
+      lockoutMinutes: 15,
+      maxFailedLoginsPerIp: 50,
+      maxRegistrationsPerIp: 5,
+      maxFailedPasswordChanges: 5,
     });
+  });
+
+  it("fills the sign-in protection fields of a row stored without them", async () => {
+    const { service, upsert } = await loaded({
+      rows: [{ key: "security", value: { sessionTtlDays: 30 } }],
+    });
+
+    expect(service.get("security")).toMatchObject({ sessionTtlDays: 30, maxFailedLogins: 5 });
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it("ignores rows stored under the old group keys", async () => {
