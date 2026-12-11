@@ -10,9 +10,9 @@
 
 ## 3. Counters
 
-- [ ] 3.1 Add the rate limit module to the API with the bucket store interface (`consume`, `refund`, `clear`), the bounded in-memory store, and a shared store test suite. Verify: tests cover the fixed window, the block starting at the limit, all-or-nothing rejection across two buckets, retry time, refund, clear, a changed limit and key eviction.
-- [ ] 3.2 Add the Redis store (one Lua script per operation, `abinest:ratelimit:` prefix, fast failure) and the wrapper that falls back to memory and warns once per outage. No Redis client is created without `REDIS_URL`. Verify: the shared suite passes against a local Redis with `REDIS_URL` set and is skipped without it; fallback and refund routing are tested with a failing fake client.
-- [ ] 3.3 Add the `rate-limit` key purpose and the throttle service that builds the keys (HMAC of the lowercased email, /64 for IPv6, IPv4 for mapped addresses) and reads the `security` group on every call. Verify: unit tests cover the account and hourly cap buckets, email case, no email or unkeyed hash in a key, IPv6 subnet, IPv4-mapped addresses, a missing IP and a changed setting.
+- [x] 3.1 Add the rate limit module to the API with the bucket store interface (`consume`, `refund`, `clear`), the bounded in-memory store, and a shared store test suite. Verify: tests cover the fixed window, the block starting at the limit, all-or-nothing rejection across two buckets, retry time, refund, clear, a changed limit and key eviction.
+- [x] 3.2 Add the Redis store (one Lua script per operation, `abinest:ratelimit:` prefix, fast failure) and the wrapper that falls back to memory and warns once per outage. No Redis client is created without `REDIS_URL`. Verify: the shared suite passes against a local Redis with `REDIS_URL` set and is skipped without it; fallback and refund routing are tested with a failing fake client.
+- [x] 3.3 Add the `rate-limit` key purpose and the throttle service that builds the keys (HMAC of the lowercased email, /64 for IPv6, IPv4 for mapped addresses) and reads the `security` group on every call. Verify: unit tests cover the account and hourly cap buckets, email case, no email or unkeyed hash in a key, IPv6 subnet, IPv4-mapped addresses, a missing IP and a changed setting.
 
 ## 4. Responses and hashing
 
