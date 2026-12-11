@@ -17,10 +17,10 @@
 
 ## 4. Panel
 
-- [ ] 4.1 Add pure helpers for the entry title, avatar letter, category mapping and offered categories, and extend `filterPluginItems` with name, description and category. Verify: `node:test` specs in `apps/panel/test/lib`.
-- [ ] 4.2 Add the category labels and the new search placeholder to the English and Turkish locales. Verify: panel typecheck and tests pass, and every category of `PLUGIN_CATEGORIES` has a label in both.
-- [ ] 4.3 Show title, id, description, category and letter avatar in `PluginRow.vue`. Verify: a component test covers an entry with and without listing information.
-- [ ] 4.4 Add the category filter to `PluginsView.vue`, including the reset when the selected category disappears. Verify: a component test covers the offered choices, an unknown category and the reset.
+- [x] 4.1 Add pure helpers for the entry title, avatar letter, category mapping and offered categories, and extend `filterPluginItems` with name, description and category. Verify: `node:test` specs in `apps/panel/test/lib`.
+- [x] 4.2 Add the category labels and the new search placeholder to the English and Turkish locales. Verify: panel typecheck and tests pass, and every category of `PLUGIN_CATEGORIES` has a label in both.
+- [x] 4.3 Show title, id, description, category and letter avatar in `PluginRow.vue`. Verify: a component test covers an entry with and without listing information.
+- [x] 4.4 Add the category filter to `PluginsView.vue`, including the reset when the selected category disappears. Verify: a component test covers the offered choices, an unknown category and the reset.
 
 ## 5. CLI
 

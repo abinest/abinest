@@ -4,6 +4,7 @@ import { NAvatar, NButton, NFlex, NListItem, NTag, NText } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { avatarLetter, categoryOf, entryTitle } from "@/lib/plugin-listing";
 import { type PluginAction, type PluginState, derivePluginState } from "@/lib/plugin-state";
 
 const props = defineProps<{
@@ -43,7 +44,9 @@ const STATE_KEYS: Record<PluginState, string> = {
   running: "plugins.stateRunning",
 };
 
-const initial = computed(() => props.item.pluginId.charAt(0).toUpperCase());
+const title = computed(() => entryTitle(props.item));
+const initial = computed(() => avatarLetter(title.value));
+const category = computed(() => categoryOf(props.item));
 const installedVersion = computed(() => props.item.install?.version ?? null);
 const latestVersion = computed(() => props.item.registry?.latestVersion ?? null);
 const updateTo = computed(() => derived.value?.actions.update?.to ?? null);
@@ -66,11 +69,19 @@ const note = computed(() => {
 
       <div class="plugin-row-main">
         <NFlex align="center" :size="8" :wrap="true">
-          <NText strong class="plugin-row-name">{{ item.pluginId }}</NText>
+          <NText strong class="plugin-row-name">{{ title }}</NText>
           <NTag size="small" round :type="TAG_TYPES[derived.state]" :bordered="false">
             {{ t(STATE_KEYS[derived.state]) }}
           </NTag>
+          <NTag v-if="category" size="small">{{ t(`plugins.categoryNames.${category}`) }}</NTag>
         </NFlex>
+
+        <NText v-if="item.listing.name" depth="3" class="plugin-row-meta plugin-row-id">
+          {{ item.pluginId }}
+        </NText>
+        <NText v-if="item.listing.description" depth="2" class="plugin-row-description">
+          {{ item.listing.description }}
+        </NText>
 
         <NText v-if="updateTo && installedVersion" depth="3" class="plugin-row-meta">
           {{ installedVersion }} → {{ updateTo }}
@@ -148,8 +159,14 @@ const note = computed(() => {
   min-width: 0;
 }
 
-.plugin-row-name {
+.plugin-row-name,
+.plugin-row-id,
+.plugin-row-description {
   overflow-wrap: anywhere;
+}
+
+.plugin-row-description {
+  font-size: 13px;
 }
 
 .plugin-row-meta {

@@ -10,11 +10,12 @@ import {
   NList,
   NRadioButton,
   NRadioGroup,
+  NSelect,
   NSkeleton,
   NText,
   useMessage,
 } from "naive-ui";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { pluginsApi } from "@/api/plugins.api";
@@ -24,6 +25,7 @@ import PluginRow from "@/components/plugins/PluginRow.vue";
 import PluginUninstallDialog from "@/components/plugins/PluginUninstallDialog.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
 import { type PluginFilter, filterPluginItems } from "@/lib/plugin-filter";
+import { type PluginCategoryFilter, offeredCategories } from "@/lib/plugin-listing";
 import {
   PLUGIN_GROUP_ORDER,
   type PluginAction,
@@ -38,6 +40,7 @@ const queryClient = useQueryClient();
 
 const filter = ref<PluginFilter>("all");
 const search = ref("");
+const category = ref<PluginCategoryFilter>("all");
 const needsReload = ref(false);
 
 const busy = ref<Record<string, PluginAction | undefined>>({});
@@ -53,7 +56,21 @@ const listQuery = useQuery({
 
 const registryAvailable = computed(() => listQuery.data.value?.registry.available ?? true);
 const items = computed(() => listQuery.data.value?.data ?? []);
-const visibleItems = computed(() => filterPluginItems(items.value, filter.value, search.value));
+const visibleItems = computed(() =>
+  filterPluginItems(items.value, filter.value, search.value, category.value),
+);
+
+const categories = computed(() => offeredCategories(items.value));
+const categoryOptions = computed(() => [
+  { value: "all", label: t("plugins.filterAllCategories") },
+  ...categories.value.map((value) => ({ value, label: t(`plugins.categoryNames.${value}`) })),
+]);
+
+watch(categories, (offered) => {
+  if (category.value !== "all" && !offered.includes(category.value)) {
+    category.value = "all";
+  }
+});
 
 const GROUP_KEYS: Record<PluginGroup, string> = {
   attention: "plugins.groupAttention",
@@ -71,6 +88,7 @@ const groups = computed(() => {
 function clearSearch(): void {
   search.value = "";
   filter.value = "all";
+  category.value = "all";
 }
 
 function begin(pluginId: string, action: PluginAction): void {
@@ -210,6 +228,13 @@ function keyOf(item: PluginListItem): string {
         <NRadioButton value="installed">{{ t("plugins.filterInstalled") }}</NRadioButton>
         <NRadioButton value="available">{{ t("plugins.filterAvailable") }}</NRadioButton>
       </NRadioGroup>
+      <NSelect
+        v-if="categories.length > 0"
+        v-model:value="category"
+        class="plugin-category"
+        :options="categoryOptions"
+        :aria-label="t('plugins.categoryFilterLabel')"
+      />
       <NInput
         v-model:value="search"
         class="plugin-search"
@@ -278,6 +303,10 @@ function keyOf(item: PluginListItem): string {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+
+.plugin-category {
+  flex: 0 1 14rem;
 }
 
 .plugin-search {
