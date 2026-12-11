@@ -206,6 +206,11 @@ describe("system settings HTTP", () => {
       passwordRequireSymbol: false,
       passwordHistoryCount: 5,
       passwordExpiryDays: 90,
+      maxFailedLogins: 5,
+      lockoutMinutes: 15,
+      maxFailedLoginsPerIp: 50,
+      maxRegistrationsPerIp: 5,
+      maxFailedPasswordChanges: 5,
     });
   });
 
@@ -239,6 +244,10 @@ describe("system settings HTTP", () => {
     ["a minimum length below the fixed limit", "security", { passwordMinLength: 7 }],
     ["a history count above 24", "security", { passwordHistoryCount: 25 }],
     ["a zero expiry", "security", { passwordExpiryDays: 0 }],
+    ["too few failed sign-ins", "security", { maxFailedLogins: 2 }],
+    ["a block above 30 minutes", "security", { lockoutMinutes: 31 }],
+    ["a per-address limit below 20", "security", { maxFailedLoginsPerIp: 19 }],
+    ["a null registration limit", "security", { maxRegistrationsPerIp: null }],
     ["an unknown field", "updates", { interval: 5 }],
     ["the silent log level", "diagnostics", { logLevel: "silent" }],
   ])("answers 422 for %s", async (_label, group, body) => {

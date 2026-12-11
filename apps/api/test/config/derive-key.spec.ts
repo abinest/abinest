@@ -3,7 +3,13 @@ import { hkdfSync } from "node:crypto";
 import { deriveSecretKey, type SecretPurpose } from "../../src/config/derive-key";
 
 const secret = "x".repeat(32);
-const purposes: SecretPurpose[] = ["csrf", "search-cursor", "email-code", "system-settings"];
+const purposes: SecretPurpose[] = [
+  "csrf",
+  "search-cursor",
+  "email-code",
+  "system-settings",
+  "rate-limit",
+];
 
 describe("deriveSecretKey", () => {
   it("gives every purpose its own 32-byte key", () => {

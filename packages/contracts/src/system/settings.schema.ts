@@ -82,6 +82,12 @@ export const SYSTEM_SETTINGS = {
         passwordHistoryCount: z.number().int().min(0).max(PASSWORD_HISTORY_MAX),
         /** `null` turns expiry off. */
         passwordExpiryDays: z.number().int().min(1).max(3650).nullable(),
+        /** The per-account and lockout ranges follow OWASP WSTG-ATHN-03. */
+        maxFailedLogins: z.number().int().min(3).max(10),
+        lockoutMinutes: z.number().int().min(5).max(30),
+        maxFailedLoginsPerIp: z.number().int().min(20).max(1000),
+        maxRegistrationsPerIp: z.number().int().min(1).max(1000),
+        maxFailedPasswordChanges: z.number().int().min(3).max(10),
       })
       .strict(),
     defaults: {
@@ -95,6 +101,11 @@ export const SYSTEM_SETTINGS = {
       passwordRequireSymbol: false,
       passwordHistoryCount: 5,
       passwordExpiryDays: 90,
+      maxFailedLogins: 5,
+      lockoutMinutes: 15,
+      maxFailedLoginsPerIp: 50,
+      maxRegistrationsPerIp: 5,
+      maxFailedPasswordChanges: 5,
     },
     secrets: [],
     refine: (value, ctx) => {

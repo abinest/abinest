@@ -1226,6 +1226,72 @@ describe("email verification setting", () => {
   });
 });
 
+describe("sign-in protection section", () => {
+  beforeEach(() => {
+    i18n.global.locale.value = "en";
+  });
+
+  it("shows the defaults with nothing to save", async () => {
+    await open("security");
+
+    expect(input("field-failed-logins").element.value).toBe("5");
+    expect(input("field-lockout-minutes").element.value).toBe("15");
+    expect(input("field-failed-logins-per-ip").element.value).toBe("50");
+    expect(input("field-registrations-per-ip").element.value).toBe("5");
+    expect(input("field-failed-password-changes").element.value).toBe("5");
+    expect(saveDisabled()).toBe(true);
+  });
+
+  it.each([
+    [
+      "en",
+      "Very low values can lock out real people, including you as the administrator.",
+      "The block lasts as long as the sign-in block.",
+    ],
+    [
+      "tr",
+      "Çok düşük değerler, yönetici olarak sen dahil gerçek kullanıcıları engelleyebilir.",
+      "Engel, giriş engeli kadar sürer.",
+    ],
+  ] as const)("warns about lockouts in %s", async (locale, warning, sharedBlock) => {
+    i18n.global.locale.value = locale;
+    await open("security");
+
+    expect(find(".sign-in-warning").text()).toBe(warning);
+    expect(wrapper?.text()).toContain(sharedBlock);
+    i18n.global.locale.value = "en";
+  });
+
+  it("sends only the changed fields", async () => {
+    await open("security");
+    api.patchSystemSettings.mockResolvedValue(response().settings.security);
+
+    await type("field-lockout-minutes", "30");
+    await type("field-registrations-per-ip", "20");
+    await save();
+
+    expect(api.patchSystemSettings.mock.calls).toEqual([
+      ["security", { lockoutMinutes: 30, maxRegistrationsPerIp: 20 }],
+    ]);
+  });
+
+  it.each([
+    ["field-failed-logins", "1", "Enter a whole number from 3 to 10."],
+    ["field-lockout-minutes", "31", "Enter 5 to 30 minutes."],
+    ["field-failed-logins-per-ip", "19", "Enter a whole number from 20 to 1000."],
+    ["field-registrations-per-ip", "0", "Enter a whole number from 1 to 1000."],
+    ["field-failed-password-changes", "11", "Enter a whole number from 3 to 10."],
+  ])("sends nothing while %s is %s", async (field, value, message) => {
+    await open("security");
+
+    await type(field, value);
+
+    expect(wrapper?.text()).toContain(message);
+    expect(saveDisabled()).toBe(true);
+    expect(api.patchSystemSettings).not.toHaveBeenCalled();
+  });
+});
+
 describe("security tab", () => {
   it("holds the session lifetime, email verification and the password policy together", async () => {
     await open("security");
@@ -1235,11 +1301,19 @@ describe("security tab", () => {
       "field-idle-hours",
       "field-email-verification",
       "field-min-length",
+      "field-failed-logins",
     ]) {
       expect(wrapper?.find(`.${field}`).exists(), field).toBe(true);
     }
-    expect(wrapper?.text()).toContain("Staying signed in");
-    expect(wrapper?.text()).toContain("Email verification");
+    const titles = wrapper?.findAll(".settings-section-title").map((item) => item.text());
+    expect(titles).toEqual([
+      "Staying signed in",
+      "Email verification",
+      "Password rules",
+      "Reusing passwords",
+      "Password expiry",
+      "Sign-in protection",
+    ]);
   });
 
   it("is no longer part of the General tab, and the old Passwords tab is gone", async () => {

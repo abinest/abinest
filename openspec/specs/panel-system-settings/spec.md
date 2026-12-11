@@ -30,7 +30,7 @@ The page MUST show the tabs General, Access, Security, Email, Notifications, Fil
 
 #### Scenario: Passwords tab
 - **WHEN** an admin selects the Security tab
-- **THEN** the URL has `?tab=security` and the tab shows the session lifetime, email verification and password policy sections, in that order
+- **THEN** the URL has `?tab=security` and the tab shows the session lifetime, email verification, password policy and sign-in protection sections, in that order
 
 #### Scenario: Sections save their own fields
 - **WHEN** an admin changes one field in the session section and one in the password policy section and saves
@@ -257,3 +257,18 @@ The section MUST say that, while the switch is on, new users must enter an email
 #### Scenario: Turning off explained
 - **WHEN** an admin opens the Security tab
 - **THEN** the section says that turning verification off lifts the restriction and leaves users unverified
+
+### Requirement: The Security tab edits sign-in protection
+The Security tab MUST edit the five sign-in protection fields of `security` in their own section, each with a translated plain-language label. The section MUST show a warning that very low values can lock out real users, including the administrator. It MUST say that the password change limit uses the same block duration as sign-in. Each text MUST be available in English and Turkish.
+
+#### Scenario: Defaults shown
+- **WHEN** an admin opens the Security tab on a fresh install
+- **THEN** 5 failed sign-ins, 15 minutes, 50 per IP, 5 registrations and 5 password changes are shown, and Save is disabled
+
+#### Scenario: Warning shown
+- **WHEN** an admin opens the Security tab
+- **THEN** the sign-in protection section shows the lockout warning
+
+#### Scenario: Out of range
+- **WHEN** an admin enters `1` failed sign-in and saves
+- **THEN** the panel shows the validation message and sends nothing

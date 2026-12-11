@@ -18,6 +18,7 @@ import { EmailCodeService } from "../../src/auth/email-code.service";
 import { CsrfGuard } from "../../src/auth/guards/csrf.guard";
 import { RolesGuard } from "../../src/auth/guards/roles.guard";
 import { SessionGuard } from "../../src/auth/guards/session.guard";
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { SessionService } from "../../src/auth/session.service";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
@@ -26,6 +27,9 @@ import { ImageProcessService } from "../../src/image-process/image-process.servi
 import { MailService } from "../../src/mail/mail.service";
 import { PluginsService } from "../../src/plugins/plugins.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { AuthThrottle } from "../../src/rate-limit/auth-throttle.service";
+import { MemoryRateLimitStore } from "../../src/rate-limit/memory-rate-limit.store";
+import { RATE_LIMIT_STORE } from "../../src/rate-limit/rate-limit.constants";
 import { SystemAdminSeed } from "../../src/seed/system-admin.seed";
 import { STORAGE_SERVICE } from "../../src/storage/storage.constants";
 import { SystemSettingsController } from "../../src/system/system-settings.controller";
@@ -135,6 +139,9 @@ describe("registration HTTP", () => {
         SettingsCipher,
         SystemSettingsService,
         AuthService,
+        PasswordHasher,
+        AuthThrottle,
+        { provide: RATE_LIMIT_STORE, useValue: new MemoryRateLimitStore() },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -159,6 +166,7 @@ describe("registration HTTP", () => {
       maxJoinLinkDuration: "unlimited",
     });
     await requireVerification(false);
+    await raiseRegistrationLimit();
     jest.clearAllMocks();
     sessions.authenticate.mockResolvedValue(null);
     sessions.create.mockResolvedValue({ rawToken: "raw-session" });
@@ -176,6 +184,13 @@ describe("registration HTTP", () => {
   async function access(patch: Record<string, unknown>): Promise<void> {
     sessions.authenticate.mockResolvedValue(ADMIN);
     await send("patch", "/system/settings/access", patch).expect(200);
+    sessions.authenticate.mockResolvedValue(null);
+  }
+
+  // One app serves every test here, so their registrations add up in the same counter.
+  async function raiseRegistrationLimit(): Promise<void> {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+    await send("patch", "/system/settings/security", { maxRegistrationsPerIp: 1000 }).expect(200);
     sessions.authenticate.mockResolvedValue(null);
   }
 
@@ -429,6 +444,7 @@ describe("registration HTTP", () => {
         {} as never,
         {} as never,
         { core: "0.1.0", sdk: "0.1.0" },
+        new PasswordHasher(),
       );
 
       try {

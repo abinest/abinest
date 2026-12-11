@@ -52,6 +52,11 @@ describe("system settings registry", () => {
       passwordRequireSymbol: false,
       passwordHistoryCount: 5,
       passwordExpiryDays: 90,
+      maxFailedLogins: 5,
+      lockoutMinutes: 15,
+      maxFailedLoginsPerIp: 50,
+      maxRegistrationsPerIp: 5,
+      maxFailedPasswordChanges: 5,
     });
     assert.deepEqual(systemSettingDefaults("mail"), {
       enabled: false,
@@ -306,6 +311,31 @@ describe("security password field bounds", () => {
     assert.equal(patch.safeParse({ passwordRequireDigit: true }).success, true);
     assert.equal(patch.safeParse({ passwordHistoryCount: null }).success, false);
   });
+});
+
+describe("security sign-in protection bounds", () => {
+  const ranges = [
+    ["maxFailedLogins", 3, 10],
+    ["lockoutMinutes", 5, 30],
+    ["maxFailedLoginsPerIp", 20, 1000],
+    ["maxRegistrationsPerIp", 1, 1000],
+    ["maxFailedPasswordChanges", 3, 10],
+  ] as const;
+
+  for (const [field, min, max] of ranges) {
+    it(`${field} is an integer from ${min} to ${max}`, () => {
+      assert.equal(valid("security", { [field]: min - 1 }), false);
+      assert.equal(valid("security", { [field]: min }), true);
+      assert.equal(valid("security", { [field]: max }), true);
+      assert.equal(valid("security", { [field]: max + 1 }), false);
+      assert.equal(valid("security", { [field]: min + 0.5 }), false);
+      assert.equal(valid("security", { [field]: null }), false);
+      assert.equal(
+        systemSettingPatchSchema("security").safeParse({ [field]: null }).success,
+        false,
+      );
+    });
+  }
 });
 
 describe("securityPasswordComplexity", () => {

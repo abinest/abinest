@@ -16,12 +16,14 @@ import { AppModule } from "../../src/app.module";
 import { AuthAvatarController } from "../../src/auth/auth-avatar.controller";
 import { AuthService } from "../../src/auth/auth.service";
 import { EmailCodeService } from "../../src/auth/email-code.service";
+import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { SessionService } from "../../src/auth/session.service";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
 import { FilesModule } from "../../src/files/files.module";
 import { ImageProcessService } from "../../src/image-process/image-process.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { AuthThrottle } from "../../src/rate-limit/auth-throttle.service";
 import { STORAGE_SERVICE } from "../../src/storage/storage.constants";
 import { SystemSettingsModule } from "../../src/system-settings/system-settings.module";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
@@ -110,6 +112,8 @@ describe("upload rules over HTTP", () => {
         { provide: SessionService, useValue: {} },
         { provide: ImageProcessService, useValue: imageProcess },
         AuthService,
+        PasswordHasher,
+        { provide: AuthThrottle, useValue: {} },
         { provide: EmailCodeService, useValue: {} },
       ],
     }).compile();

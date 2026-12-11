@@ -17,13 +17,13 @@ import {
   userRoleSchema,
 } from "@abinest/contracts";
 import { Inject, Injectable, Logger, Optional, forwardRef } from "@nestjs/common";
-import * as argon2 from "argon2";
 
 import { AppException } from "../common/errors/app.exception";
 import { type Prisma, type User } from "../generated/prisma/client";
 import { ImageProcessService } from "../image-process/image-process.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { joinTokenStatus } from "../projects/join-token";
+import { type AuthAttempt, AuthThrottle } from "../rate-limit/auth-throttle.service";
 import { PresenceService } from "../realtime/presence.service";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
@@ -34,6 +34,7 @@ import { type RegisterDto } from "./dto/register.dto";
 import { EmailCodeService } from "./email-code.service";
 import { isEmailVerificationRequired } from "./email-verification";
 import { passwordExpiresAt } from "./password-expiry";
+import { PasswordHasher } from "./password-hasher.service";
 import { type SessionMeta, SessionService } from "./session.service";
 
 const AVATAR_PROFILES = ["thumb", "sm"] as const satisfies readonly AvatarSize[];
@@ -72,6 +73,8 @@ export class AuthService {
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     private readonly settings: SystemSettingsService,
     private readonly emailCodes: EmailCodeService,
+    private readonly passwords: PasswordHasher,
+    private readonly throttle: AuthThrottle,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -92,8 +95,9 @@ export class AuthService {
       evaluatePasswordPolicy(securityPasswordComplexity(this.security()), dto.password),
     );
 
+    const attempt = await this.throttle.reserveRegistration(meta.ip);
     const verificationRequired = isEmailVerificationRequired(this.settings);
-    const passwordHash = await argon2.hash(dto.password);
+    const passwordHash = await this.releaseOnFailure(attempt, this.passwords.hash(dto.password));
     const user = await this.prisma.user.create({
       data: {
         email,
@@ -113,14 +117,23 @@ export class AuthService {
 
   async login(dto: LoginDto, meta: SessionMeta): Promise<AuthSessionIssue> {
     const email = dto.email.toLowerCase();
+    const attempt = await this.throttle.reserveSignIn(email, meta.ip);
     const user = await this.prisma.user.findUnique({ where: { email } });
+    const verified =
+      user && user.role !== "BOT"
+        ? await this.releaseOnFailure(
+            attempt,
+            this.passwords.verify(user.passwordHash, dto.password),
+          )
+        : false;
 
-    if (!user || user.role === "BOT" || !(await argon2.verify(user.passwordHash, dto.password))) {
+    if (!user || !verified) {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
         detail: "Invalid email or password.",
       });
     }
 
+    await attempt.succeed();
     const { rawToken } = await this.sessions.create(user.id, meta);
     return { session: { user: this.present(user) }, rawToken };
   }
@@ -181,16 +194,22 @@ export class AuthService {
     }
 
     const user = await this.requireUser(userId);
+    const attempt = await this.throttle.reservePasswordChange(userId);
+    const verified = await this.releaseOnFailure(
+      attempt,
+      this.passwords.verify(user.passwordHash, input.currentPassword),
+    );
 
-    if (!(await argon2.verify(user.passwordHash, input.currentPassword))) {
+    if (!verified) {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
         detail: "Invalid email or password.",
       });
     }
+    await attempt.succeed();
 
     await this.assertPasswordAllowed(userId, input.newPassword);
 
-    const passwordHash = await argon2.hash(input.newPassword);
+    const passwordHash = await this.passwords.hash(input.newPassword);
     await this.prisma.$transaction((tx) => this.writePassword(tx, userId, passwordHash));
     await this.sessions.revokeOthers(userId, sessionId);
   }
@@ -224,7 +243,7 @@ export class AuthService {
     }
     await this.assertPasswordAllowed(user.id, input.newPassword);
 
-    const passwordHash = await argon2.hash(input.newPassword);
+    const passwordHash = await this.passwords.hash(input.newPassword);
     await this.prisma.$transaction(async (tx) => {
       if (!(await this.emailCodes.consume(user.id, "PASSWORD_RESET", input.code, tx))) {
         throw this.invalidEmailCode();
@@ -363,6 +382,16 @@ export class AuthService {
     }
   }
 
+  /** A hasher call that fails, on a full queue too, checked nothing, so it costs no attempt. */
+  private async releaseOnFailure<T>(attempt: AuthAttempt, hashing: Promise<T>): Promise<T> {
+    try {
+      return await hashing;
+    } catch (error) {
+      await attempt.release();
+      throw error;
+    }
+  }
+
   private security() {
     return this.settings.get("security");
   }
@@ -392,7 +421,7 @@ export class AuthService {
       select: { passwordHash: true },
     });
     for (const row of recent) {
-      if (await argon2.verify(row.passwordHash, password)) {
+      if (await this.passwords.verify(row.passwordHash, password)) {
         return true;
       }
     }

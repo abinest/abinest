@@ -66,8 +66,8 @@ export const envSchema = z
       .default("true")
       .transform((value) => value === "true"),
 
-    // Redis — optional. When set, notification deliveries use a BullMQ queue with retries;
-    // also required by the optional Socket.IO adapter.
+    // Redis — optional. When set, it queues notification deliveries and holds the sign-in
+    // limit counters; also required by the optional Socket.IO adapter.
     REDIS_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     REALTIME_REDIS_ENABLED: boolFromEnv("false"),
 
