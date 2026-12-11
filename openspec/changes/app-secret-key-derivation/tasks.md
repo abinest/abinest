@@ -50,4 +50,4 @@
 
 ## 11. Pull request
 
-- [ ] 11.1 Commit the remaining work, push the branch, and open a pull request against `main`. The description lists the out-of-repository updates: every local `apps/api/.env` and the cloud agent environment install script must set `APP_SECRET`
+- [x] 11.1 Commit the remaining work, push the branch, and open a pull request against `main`. The description lists the out-of-repository updates: every local `apps/api/.env` and the cloud agent environment install script must set `APP_SECRET`
