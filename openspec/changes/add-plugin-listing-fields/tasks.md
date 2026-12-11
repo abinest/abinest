@@ -28,9 +28,9 @@
 
 ## 6. Integration, changeset and docs
 
-- [ ] 6.1 Add a changeset for contracts, API, panel and CLI that marks the new `abinest pack` requirements as breaking. Verify: the file exists in `.changeset/`.
-- [ ] 6.2 Run lint, typecheck, tests and builds. Verify: `pnpm exec turbo run lint typecheck test build` passes.
-- [ ] 6.3 In `abinest/docs`, update `plugins/manifest.md`, `plugins/packaging.md`, `reference/cli.md` and `self-hosting/features/plugins.md`. Verify: the pages are updated on a branch from `next` with a pull request, or an issue in `abinest/docs` lists them.
+- [x] 6.1 Add a changeset for contracts, API, panel and CLI that marks the new `abinest pack` requirements as breaking. Verify: the file exists in `.changeset/`.
+- [x] 6.2 Run lint, typecheck, tests and builds. Verify: `pnpm exec turbo run lint typecheck test build` passes.
+- [x] 6.3 In `abinest/docs`, update `plugins/manifest.md`, `plugins/packaging.md`, `reference/cli.md` and `self-hosting/features/plugins.md`. Verify: the pages are updated on a branch from `next` with a pull request, or an issue in `abinest/docs` lists them.
 
 ## 7. Pull request
 
