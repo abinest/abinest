@@ -1,7 +1,9 @@
 import { createHmac } from "node:crypto";
 
+import { ErrorCode } from "@abinest/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 
+import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 import { SystemSettingsService } from "../system-settings/system-settings.service";
 
@@ -21,9 +23,6 @@ export interface AuthAttempt {
   release(): Promise<void>;
 }
 
-export type AuthAttemptDecision =
-  { allowed: true; attempt: AuthAttempt } | { allowed: false; retryAfterMs: number };
-
 @Injectable()
 export class AuthThrottle {
   constructor(
@@ -32,7 +31,7 @@ export class AuthThrottle {
     private readonly config: AppConfigService,
   ) {}
 
-  reserveSignIn(email: string, ip: string | undefined): Promise<AuthAttemptDecision> {
+  reserveSignIn(email: string, ip: string | undefined): Promise<AuthAttempt> {
     const { maxFailedLogins, lockoutMinutes, maxFailedLoginsPerIp } = this.settings.get("security");
     const account = this.accountKey(email);
     const address = normalizeClientAddress(ip);
@@ -49,7 +48,7 @@ export class AuthThrottle {
     ]);
   }
 
-  reserveRegistration(ip: string | undefined): Promise<AuthAttemptDecision> {
+  reserveRegistration(ip: string | undefined): Promise<AuthAttempt> {
     const { maxRegistrationsPerIp } = this.settings.get("security");
     return this.reserve([
       {
@@ -60,7 +59,7 @@ export class AuthThrottle {
     ]);
   }
 
-  reservePasswordChange(userId: string): Promise<AuthAttemptDecision> {
+  reservePasswordChange(userId: string): Promise<AuthAttempt> {
     const { maxFailedPasswordChanges, lockoutMinutes } = this.settings.get("security");
     const lockoutMs = lockoutMinutes * MINUTE_MS;
     return this.reserve([
@@ -80,10 +79,13 @@ export class AuthThrottle {
       .digest("hex");
   }
 
-  private async reserve(buckets: RateLimitBucket[]): Promise<AuthAttemptDecision> {
+  private async reserve(buckets: RateLimitBucket[]): Promise<AuthAttempt> {
     const decision = await this.store.consume(buckets);
     if (!decision.allowed) {
-      return decision;
+      throw new AppException(ErrorCode.RATE_LIMITED, {
+        detail: "Too many attempts. Try again later.",
+        retryAfterSeconds: decision.retryAfterMs / 1000,
+      });
     }
     const { ticket } = decision;
     // Only the buckets that block are lockouts; the rest count attempts per hour.
@@ -91,17 +93,14 @@ export class AuthThrottle {
       buckets.filter(({ blockMs }) => blockMs !== undefined).map(({ key }) => key),
     );
     return {
-      allowed: true,
-      attempt: {
-        succeed: async () => {
-          await Promise.all([...lockouts].map((key) => this.store.clear(key)));
-          await this.store.refund({
-            ...ticket,
-            entries: ticket.entries.filter(({ key }) => !lockouts.has(key)),
-          });
-        },
-        release: () => this.store.refund(ticket),
+      succeed: async () => {
+        await Promise.all([...lockouts].map((key) => this.store.clear(key)));
+        await this.store.refund({
+          ...ticket,
+          entries: ticket.entries.filter(({ key }) => !lockouts.has(key)),
+        });
       },
+      release: () => this.store.refund(ticket),
     };
   }
 }

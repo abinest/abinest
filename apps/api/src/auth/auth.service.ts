@@ -23,6 +23,7 @@ import { type Prisma, type User } from "../generated/prisma/client";
 import { ImageProcessService } from "../image-process/image-process.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { joinTokenStatus } from "../projects/join-token";
+import { type AuthAttempt, AuthThrottle } from "../rate-limit/auth-throttle.service";
 import { PresenceService } from "../realtime/presence.service";
 import { STORAGE_SERVICE } from "../storage/storage.constants";
 import { type StorageService } from "../storage/storage.types";
@@ -73,6 +74,7 @@ export class AuthService {
     private readonly settings: SystemSettingsService,
     private readonly emailCodes: EmailCodeService,
     private readonly passwords: PasswordHasher,
+    private readonly throttle: AuthThrottle,
     @Optional()
     @Inject(forwardRef(() => PresenceService))
     private readonly presence: PresenceService | undefined = undefined,
@@ -93,8 +95,9 @@ export class AuthService {
       evaluatePasswordPolicy(securityPasswordComplexity(this.security()), dto.password),
     );
 
+    const attempt = await this.throttle.reserveRegistration(meta.ip);
     const verificationRequired = isEmailVerificationRequired(this.settings);
-    const passwordHash = await this.passwords.hash(dto.password);
+    const passwordHash = await this.releaseOnFailure(attempt, this.passwords.hash(dto.password));
     const user = await this.prisma.user.create({
       data: {
         email,
@@ -114,18 +117,23 @@ export class AuthService {
 
   async login(dto: LoginDto, meta: SessionMeta): Promise<AuthSessionIssue> {
     const email = dto.email.toLowerCase();
+    const attempt = await this.throttle.reserveSignIn(email, meta.ip);
     const user = await this.prisma.user.findUnique({ where: { email } });
+    const verified =
+      user && user.role !== "BOT"
+        ? await this.releaseOnFailure(
+            attempt,
+            this.passwords.verify(user.passwordHash, dto.password),
+          )
+        : false;
 
-    if (
-      !user ||
-      user.role === "BOT" ||
-      !(await this.passwords.verify(user.passwordHash, dto.password))
-    ) {
+    if (!user || !verified) {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
         detail: "Invalid email or password.",
       });
     }
 
+    await attempt.succeed();
     const { rawToken } = await this.sessions.create(user.id, meta);
     return { session: { user: this.present(user) }, rawToken };
   }
@@ -186,12 +194,18 @@ export class AuthService {
     }
 
     const user = await this.requireUser(userId);
+    const attempt = await this.throttle.reservePasswordChange(userId);
+    const verified = await this.releaseOnFailure(
+      attempt,
+      this.passwords.verify(user.passwordHash, input.currentPassword),
+    );
 
-    if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
+    if (!verified) {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, {
         detail: "Invalid email or password.",
       });
     }
+    await attempt.succeed();
 
     await this.assertPasswordAllowed(userId, input.newPassword);
 
@@ -365,6 +379,16 @@ export class AuthService {
       throw new AppException(ErrorCode.JOIN_TOKEN_INACTIVE, {
         detail: "Join token is not active.",
       });
+    }
+  }
+
+  /** A hasher call that fails, on a full queue too, checked nothing, so it costs no attempt. */
+  private async releaseOnFailure<T>(attempt: AuthAttempt, hashing: Promise<T>): Promise<T> {
+    try {
+      return await hashing;
+    } catch (error) {
+      await attempt.release();
+      throw error;
     }
   }
 

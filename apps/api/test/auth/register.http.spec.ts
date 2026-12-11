@@ -27,6 +27,9 @@ import { ImageProcessService } from "../../src/image-process/image-process.servi
 import { MailService } from "../../src/mail/mail.service";
 import { PluginsService } from "../../src/plugins/plugins.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { AuthThrottle } from "../../src/rate-limit/auth-throttle.service";
+import { MemoryRateLimitStore } from "../../src/rate-limit/memory-rate-limit.store";
+import { RATE_LIMIT_STORE } from "../../src/rate-limit/rate-limit.constants";
 import { SystemAdminSeed } from "../../src/seed/system-admin.seed";
 import { STORAGE_SERVICE } from "../../src/storage/storage.constants";
 import { SystemSettingsController } from "../../src/system/system-settings.controller";
@@ -137,6 +140,8 @@ describe("registration HTTP", () => {
         SystemSettingsService,
         AuthService,
         PasswordHasher,
+        AuthThrottle,
+        { provide: RATE_LIMIT_STORE, useValue: new MemoryRateLimitStore() },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -161,6 +166,7 @@ describe("registration HTTP", () => {
       maxJoinLinkDuration: "unlimited",
     });
     await requireVerification(false);
+    await raiseRegistrationLimit();
     jest.clearAllMocks();
     sessions.authenticate.mockResolvedValue(null);
     sessions.create.mockResolvedValue({ rawToken: "raw-session" });
@@ -178,6 +184,13 @@ describe("registration HTTP", () => {
   async function access(patch: Record<string, unknown>): Promise<void> {
     sessions.authenticate.mockResolvedValue(ADMIN);
     await send("patch", "/system/settings/access", patch).expect(200);
+    sessions.authenticate.mockResolvedValue(null);
+  }
+
+  // One app serves every test here, so their registrations add up in the same counter.
+  async function raiseRegistrationLimit(): Promise<void> {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+    await send("patch", "/system/settings/security", { maxRegistrationsPerIp: 1000 }).expect(200);
     sessions.authenticate.mockResolvedValue(null);
   }
 

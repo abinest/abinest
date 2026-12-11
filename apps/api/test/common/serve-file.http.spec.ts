@@ -18,6 +18,7 @@ import { MessageFilesService } from "../../src/messages/message-files.service";
 import { MessagesController } from "../../src/messages/messages.controller";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { AuthThrottle } from "../../src/rate-limit/auth-throttle.service";
 import { STORAGE_SERVICE } from "../../src/storage/storage.constants";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
 import { UsersAvatarController } from "../../src/users/users-avatar.controller";
@@ -96,6 +97,7 @@ describe("stored byte responses", () => {
         MessageFilesService,
         AuthService,
         PasswordHasher,
+        { provide: AuthThrottle, useValue: {} },
         { provide: EmailCodeService, useValue: {} },
       ],
     }).compile();

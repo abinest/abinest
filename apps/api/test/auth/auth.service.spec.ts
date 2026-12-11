@@ -9,6 +9,7 @@ import { AppException } from "../../src/common/errors/app.exception";
 import { type ImageProcessService } from "../../src/image-process/image-process.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { testThrottle } from "../rate-limit/test-throttle";
 import { fakeAccessSettings } from "../system-settings/access-settings.fake";
 
 import type * as Argon2 from "argon2";
@@ -88,6 +89,7 @@ describe("AuthService profile", () => {
       fakeAccessSettings(),
       fakeEmailCodes(),
       new PasswordHasher(),
+      testThrottle(),
     );
     storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
@@ -147,6 +149,7 @@ describe("AuthService profile", () => {
       fakeAccessSettings(),
       fakeEmailCodes(),
       new PasswordHasher(),
+      testThrottle(),
       presence as never,
     );
     prisma.user.update.mockResolvedValue({ ...userRow, availability: "AWAY" });
@@ -292,6 +295,7 @@ describe("AuthService changePassword", () => {
       fakeAccessSettings({}, policy),
       fakeEmailCodes(),
       new PasswordHasher(),
+      testThrottle(),
     );
   }
 
@@ -355,6 +359,7 @@ describe("AuthService password policy", () => {
       fakeAccessSettings({}, policy),
       fakeEmailCodes(),
       new PasswordHasher(),
+      testThrottle(),
     );
   }
 
@@ -567,6 +572,7 @@ describe("AuthService avatar", () => {
       fakeAccessSettings(),
       fakeEmailCodes(),
       new PasswordHasher(),
+      testThrottle(),
     );
     storage.putObject.mockResolvedValue(undefined);
     storage.deleteObject.mockResolvedValue(undefined);
@@ -731,6 +737,7 @@ describe("AuthService email verification", () => {
       ),
       emailCodes as never,
       new PasswordHasher(),
+      testThrottle(),
     );
   }
 
@@ -845,6 +852,7 @@ describe("AuthService password reset", () => {
       fakeAccessSettings({}, options.policy, { enabled: options.mailEnabled ?? true }),
       emailCodes as never,
       new PasswordHasher(),
+      testThrottle(),
     );
   }
 

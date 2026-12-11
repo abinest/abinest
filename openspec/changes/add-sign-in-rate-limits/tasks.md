@@ -21,9 +21,9 @@
 
 ## 5. Auth flows
 
-- [ ] 5.1 Limit sign-in: reserve the pair, IP and account buckets before the user lookup, clear the pair and refund the IP and account on a verified password, refund all three on a hasher rejection. Verify: HTTP tests cover the `auth-rate-limits` sign-in scenarios, including parallel guesses, no argon2 call while blocked, and `Retry-After`.
-- [ ] 5.2 Limit registration: reserve after the access, email and policy checks and before hashing, refund on a hasher rejection. Verify: HTTP tests cover the over-limit, rejected-input and parallel scenarios and that no user is created on `429`.
-- [ ] 5.3 Limit password change: reserve the user and hourly cap buckets before verifying the current password, clear the user bucket and refund the cap on a verified one, refund both on a hasher rejection. Verify: tests cover the block, the hourly cap, clearing when the new password breaks the policy, and a second user being unaffected.
+- [x] 5.1 Limit sign-in: reserve the pair, IP and account buckets before the user lookup, clear the pair and refund the IP and account on a verified password, refund all three on a hasher rejection. Verify: HTTP tests cover the `auth-rate-limits` sign-in scenarios, including parallel guesses, no argon2 call while blocked, and `Retry-After`.
+- [x] 5.2 Limit registration: reserve after the access, email and policy checks and before hashing, refund on a hasher rejection. Verify: HTTP tests cover the over-limit, rejected-input and parallel scenarios and that no user is created on `429`.
+- [x] 5.3 Limit password change: reserve the user and hourly cap buckets before verifying the current password, clear the user bucket and refund the cap on a verified one, refund both on a hasher rejection. Verify: tests cover the block, the hourly cap, clearing when the new password breaks the policy, and a second user being unaffected.
 
 ## 6. Panel
 

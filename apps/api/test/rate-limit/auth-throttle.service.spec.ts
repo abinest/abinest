@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { systemSettingDefaults, type SystemSettingValues } from "@abinest/contracts";
+import { ErrorCode, systemSettingDefaults, type SystemSettingValues } from "@abinest/contracts";
 
 import { type AppConfigService } from "../../src/config/app-config.service";
-import { AuthThrottle, type AuthAttempt } from "../../src/rate-limit/auth-throttle.service";
+import { AuthThrottle } from "../../src/rate-limit/auth-throttle.service";
 import { MemoryRateLimitStore } from "../../src/rate-limit/memory-rate-limit.store";
 import { type SystemSettingsService } from "../../src/system-settings/system-settings.service";
 import { mockDeriveKey } from "../config/mock-derive-key";
@@ -11,6 +11,7 @@ import { mockDeriveKey } from "../config/mock-derive-key";
 const MINUTE_MS = 60_000;
 const EMAIL = "user@example.com";
 const IP = "192.0.2.1";
+const LIMITED = { code: ErrorCode.RATE_LIMITED };
 
 describe("AuthThrottle", () => {
   let time: number;
@@ -32,17 +33,9 @@ describe("AuthThrottle", () => {
   const signIn = (email = EMAIL, ip: string | null = IP) =>
     throttle.reserveSignIn(email, ip ?? undefined);
 
-  async function attempt(decision: ReturnType<typeof signIn>): Promise<AuthAttempt> {
-    const result = await decision;
-    if (!result.allowed) {
-      throw new Error(`rejected for ${result.retryAfterMs} ms`);
-    }
-    return result.attempt;
-  }
-
   async function failSignIns(count: number, ip: (index: number) => string | null = () => IP) {
     for (let index = 0; index < count; index += 1) {
-      await attempt(signIn(EMAIL, ip(index)));
+      await signIn(EMAIL, ip(index));
     }
   }
 
@@ -51,41 +44,40 @@ describe("AuthThrottle", () => {
   it("blocks a pair for the lockout duration and leaves other addresses alone", async () => {
     await failSignIns(5);
 
-    await expect(signIn()).resolves.toEqual({ allowed: false, retryAfterMs: 15 * MINUTE_MS });
-    await expect(signIn(EMAIL, "192.0.2.2")).resolves.toMatchObject({ allowed: true });
+    await expect(signIn()).rejects.toMatchObject({ ...LIMITED, retryAfterSeconds: 900 });
+    await expect(signIn(EMAIL, "192.0.2.2")).resolves.toBeDefined();
     time += 15 * MINUTE_MS;
-    await expect(signIn()).resolves.toMatchObject({ allowed: true });
+    await expect(signIn()).resolves.toBeDefined();
   });
 
   it("caps an account across addresses at 100 attempts per hour", async () => {
     await failSignIns(100, spread);
 
-    await expect(signIn()).resolves.toMatchObject({ allowed: false });
-    await expect(signIn("other@example.com")).resolves.toMatchObject({ allowed: true });
+    await expect(signIn()).rejects.toMatchObject(LIMITED);
+    await expect(signIn("other@example.com")).resolves.toBeDefined();
   });
 
   it("clears the pair on success but only gives back its own hourly attempt", async () => {
-    security.maxFailedLoginsPerIp = 20;
     await failSignIns(99, spread);
-    await (await attempt(signIn())).succeed();
+    await (await signIn()).succeed();
 
-    await attempt(signIn());
-    await expect(signIn()).resolves.toMatchObject({ allowed: false });
+    await signIn();
+    await expect(signIn()).rejects.toMatchObject(LIMITED);
   });
 
   it("counts every attempt per address across accounts", async () => {
     security.maxFailedLoginsPerIp = 20;
     for (let index = 0; index < 19; index += 1) {
-      await attempt(signIn(`user${index}@example.com`));
+      await signIn(`user${index}@example.com`);
     }
-    await (await attempt(signIn())).succeed();
-    await attempt(signIn("last@example.com"));
+    await (await signIn()).succeed();
+    await signIn("last@example.com");
 
-    await expect(signIn("next@example.com")).resolves.toMatchObject({ allowed: false });
+    await expect(signIn("next@example.com")).rejects.toMatchObject(LIMITED);
   });
 
   it("gives everything back when the password was never checked", async () => {
-    await (await attempt(signIn())).release();
+    await (await signIn()).release();
 
     expect(store.size).toBe(0);
   });
@@ -93,7 +85,7 @@ describe("AuthThrottle", () => {
   it("counts an email the same in any case", async () => {
     await failSignIns(5);
 
-    await expect(signIn("User@Example.COM")).resolves.toMatchObject({ allowed: false });
+    await expect(signIn("User@Example.COM")).rejects.toMatchObject(LIMITED);
   });
 
   it("keeps the email and its unkeyed hash out of the keys", async () => {
@@ -112,45 +104,39 @@ describe("AuthThrottle", () => {
   ])("shares counters for %s", async (_label, first, second) => {
     await failSignIns(5, () => first);
 
-    await expect(signIn(EMAIL, second)).resolves.toMatchObject({ allowed: false });
+    await expect(signIn(EMAIL, second)).rejects.toMatchObject(LIMITED);
   });
 
   it("applies a changed setting to the next attempt", async () => {
     await failSignIns(5);
     security.maxFailedLogins = 10;
 
-    await expect(signIn()).resolves.toMatchObject({ allowed: true });
+    await expect(signIn()).resolves.toBeDefined();
   });
 
   it("limits registrations per address per hour", async () => {
     for (let index = 0; index < 5; index += 1) {
-      await attempt(throttle.reserveRegistration(IP));
+      await throttle.reserveRegistration(IP);
     }
 
-    await expect(throttle.reserveRegistration(IP)).resolves.toEqual({
-      allowed: false,
-      retryAfterMs: 60 * MINUTE_MS,
+    await expect(throttle.reserveRegistration(IP)).rejects.toMatchObject({
+      ...LIMITED,
+      retryAfterSeconds: 3600,
     });
-    await expect(throttle.reserveRegistration("192.0.2.2")).resolves.toMatchObject({
-      allowed: true,
-    });
+    await expect(throttle.reserveRegistration("192.0.2.2")).resolves.toBeDefined();
   });
 
   it("blocks and then clears password changes per user", async () => {
     for (let index = 0; index < 4; index += 1) {
-      await attempt(throttle.reservePasswordChange("user-1"));
+      await throttle.reservePasswordChange("user-1");
     }
-    await (await attempt(throttle.reservePasswordChange("user-1"))).succeed();
+    await (await throttle.reservePasswordChange("user-1")).succeed();
 
     for (let index = 0; index < 5; index += 1) {
-      await attempt(throttle.reservePasswordChange("user-1"));
+      await throttle.reservePasswordChange("user-1");
     }
-    await expect(throttle.reservePasswordChange("user-1")).resolves.toMatchObject({
-      allowed: false,
-    });
-    await expect(throttle.reservePasswordChange("user-2")).resolves.toMatchObject({
-      allowed: true,
-    });
+    await expect(throttle.reservePasswordChange("user-1")).rejects.toMatchObject(LIMITED);
+    await expect(throttle.reservePasswordChange("user-2")).resolves.toBeDefined();
   });
 
   it("caps password changes per hour although each block has run out", async () => {
@@ -158,13 +144,11 @@ describe("AuthThrottle", () => {
     security.lockoutMinutes = 5;
     for (let block = 0; block < 10; block += 1) {
       for (let index = 0; index < 10; index += 1) {
-        await attempt(throttle.reservePasswordChange("user-1"));
+        await throttle.reservePasswordChange("user-1");
       }
       time += 5 * MINUTE_MS;
     }
 
-    await expect(throttle.reservePasswordChange("user-1")).resolves.toMatchObject({
-      allowed: false,
-    });
+    await expect(throttle.reservePasswordChange("user-1")).rejects.toMatchObject(LIMITED);
   });
 });

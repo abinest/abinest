@@ -11,6 +11,7 @@ import { SessionService } from "../../src/auth/session.service";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { mockDeriveKey } from "../config/mock-derive-key";
+import { testThrottle } from "../rate-limit/test-throttle";
 import { fakeAccessSettings } from "../system-settings/access-settings.fake";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
@@ -67,6 +68,7 @@ describeDb("password reset against PostgreSQL", () => {
       settings,
       emailCodes,
       new PasswordHasher(),
+      testThrottle(),
     );
 
     const passwordHash = await argon2.hash(OLD_PASSWORD);
