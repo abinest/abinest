@@ -8,6 +8,7 @@ import { type PrismaService } from "../../src/prisma/prisma.service";
 import { SettingsCipher } from "../../src/system-settings/settings-cipher";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
 import { SYSTEM_SETTINGS_CHANGED_EVENT } from "../../src/system-settings/system-settings.types";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const KEY_A = "a".repeat(32);
 const KEY_B = "b".repeat(32);
@@ -27,7 +28,7 @@ function setup(options: {
   callsConfigured?: boolean;
 }) {
   const config = {
-    settingsEncryptionKey: options.key,
+    deriveKey: mockDeriveKey(options.key ?? KEY_A),
     nodeEnv: "production",
     storageDriver: options.storageDriver ?? "fs",
     redisUrl: options.redisUrl,
@@ -80,7 +81,7 @@ describe("SystemSettingsService", () => {
     expect(body.settings.security).toEqual(systemSettingDefaults("security"));
     expect(body.settings.mail.password).toEqual({ state: "unset" });
     expect(body.settings.plugins.registryToken).toEqual({ state: "unset" });
-    expect(body.secretsWritable).toBe(false);
+    expect(body).not.toHaveProperty("secretsWritable");
     expect(body.runtime).toEqual({
       version: "1.2.3",
       nodeEnv: "production",
@@ -238,10 +239,10 @@ describe("SystemSettingsService", () => {
     expect(JSON.stringify(lastValue)).not.toContain("hunter2-long");
   });
 
-  it("clears a secret with null, even without a key", async () => {
-    const stored = new SettingsCipher({ settingsEncryptionKey: KEY_A } as AppConfigService).encrypt(
-      "token-value",
-    );
+  it("clears a secret with null", async () => {
+    const stored = new SettingsCipher({
+      deriveKey: mockDeriveKey(KEY_A),
+    } as AppConfigService).encrypt("token-value");
     const { service } = await loaded({
       rows: [{ key: "plugins", value: { registryToken: stored } }],
     });
@@ -252,21 +253,19 @@ describe("SystemSettingsService", () => {
     expect(service.get("plugins").registryToken).toBeUndefined();
   });
 
-  it("refuses to set a secret without a key", async () => {
+  it("saves a secret on a fresh install", async () => {
     const { service, upsert } = await loaded({});
 
-    await expectAppError(
-      service.patch("mail", { password: "hunter2-long" }, admin),
-      ErrorCode.SETTINGS_SECRET_KEY_MISSING,
-      422,
-    );
-    expect(upsert).not.toHaveBeenCalled();
+    const result = await service.patch("mail", { password: "hunter2-long" }, admin);
+
+    expect(result.password).toEqual({ state: "set" });
+    expect(upsert).toHaveBeenCalledTimes(1);
   });
 
   it("reports a secret stored under another key as unreadable and treats it as unset", async () => {
-    const stored = new SettingsCipher({ settingsEncryptionKey: KEY_A } as AppConfigService).encrypt(
-      "hunter2-long",
-    );
+    const stored = new SettingsCipher({
+      deriveKey: mockDeriveKey(KEY_A),
+    } as AppConfigService).encrypt("hunter2-long");
     const { service } = await loaded({
       key: KEY_B,
       rows: [{ key: "mail", value: { password: stored } }],

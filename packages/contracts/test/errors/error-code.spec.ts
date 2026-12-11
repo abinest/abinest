@@ -70,9 +70,8 @@ describe("defaultStatusForCode", () => {
     assert.equal(defaultStatusForCode(ErrorCode.EMBED_INVALID), 422);
   });
 
-  it("maps mail and settings configuration codes to 422", () => {
+  it("maps the disabled mail code to 422", () => {
     assert.equal(defaultStatusForCode(ErrorCode.MAIL_DISABLED), 422);
-    assert.equal(defaultStatusForCode(ErrorCode.SETTINGS_SECRET_KEY_MISSING), 422);
   });
 
   it("maps a missing plugin embed to 404", () => {

@@ -112,7 +112,7 @@ When a stored row cannot be parsed by its group schema, the API MUST resolve tha
 - **THEN** `GET /system/settings` succeeds and `security` shows the defaults
 
 ### Requirement: Admins read all settings
-`GET /system/settings` MUST be available only to `ADMIN` callers. It MUST return every group's resolved values with secrets redacted, a `secretsWritable` boolean that is `true` only when `SETTINGS_ENCRYPTION_KEY` is configured, and a read-only `runtime` block with the core version, `NODE_ENV`, the active storage driver as `storageDriver` (`fs` or `s3`), whether realtime Redis is enabled, and the notification delivery backend (`redis` when `REDIS_URL` is set, otherwise `in-process`). The `runtime` block MUST NOT include `storageEnabled`.
+`GET /system/settings` MUST be available only to `ADMIN` callers. It MUST return every group's resolved values with secrets redacted, and a read-only `runtime` block with the core version, `NODE_ENV`, the active storage driver as `storageDriver` (`fs` or `s3`), whether realtime Redis is enabled, and the notification delivery backend (`redis` when `REDIS_URL` is set, otherwise `in-process`). The `runtime` block MUST NOT include `storageEnabled`. The response MUST NOT include `secretsWritable`.
 
 #### Scenario: Non-admin
 - **WHEN** a signed-in `USER` requests `GET /system/settings`
@@ -133,6 +133,10 @@ When a stored row cannot be parsed by its group schema, the API MUST resolve tha
 #### Scenario: Delivery backend without Redis
 - **WHEN** an admin requests `GET /system/settings` on an instance with no `REDIS_URL`
 - **THEN** `runtime.notificationBackend` is `in-process`
+
+#### Scenario: No writability flag
+- **WHEN** an admin requests `GET /system/settings`
+- **THEN** the response has no `secretsWritable` field
 
 ### Requirement: Admins patch one group at a time
 `PATCH /system/settings/:group` MUST be available only to `ADMIN` callers. The body MUST be a non-empty partial of the group's fields and MUST NOT contain unknown fields. The system MUST merge the body over the resolved group, validate the result, store it, record the caller as `updatedById`, and return the resolved group with secrets redacted. Omitted fields MUST stay unchanged.
@@ -171,26 +175,26 @@ After a successful write, every later read of that group in the same API process
 - **WHEN** an admin patches `plugins` with `{ "registryToken": null }`
 - **THEN** registry requests are sent without credentials and the response shows `registryToken.state` `unset`
 
-### Requirement: Secrets are encrypted with SETTINGS_ENCRYPTION_KEY
-The environment MUST accept an optional `SETTINGS_ENCRYPTION_KEY` of at least 32 characters, and a shorter value MUST fail boot validation. Secrets MUST be stored only in encrypted form, tagged with an identifier of the key. Setting a secret while the key is unset MUST be rejected with `422` and `SETTINGS_SECRET_KEY_MISSING`. Clearing a secret MUST work without the key.
-
-#### Scenario: Key missing
-- **WHEN** `SETTINGS_ENCRYPTION_KEY` is unset and an admin patches `mail` with a `password` string
-- **THEN** the system responds with `422` and `SETTINGS_SECRET_KEY_MISSING` and the row is unchanged
+### Requirement: Secrets are encrypted with a key derived from APP_SECRET
+Secrets MUST be stored only in encrypted form, under the `system-settings` key derived from `APP_SECRET`, and tagged with an identifier of that key. Setting and clearing a secret MUST always be possible. The `SETTINGS_SECRET_KEY_MISSING` error code MUST NOT exist.
 
 #### Scenario: Stored form
 - **WHEN** an admin sets `mail.password` to `hunter2-long`
 - **THEN** the `mail` row's JSON does not contain `hunter2-long`
 
-#### Scenario: Short key
-- **WHEN** the API starts with a 16-character `SETTINGS_ENCRYPTION_KEY`
-- **THEN** boot fails env validation
+#### Scenario: Saving a secret on a fresh install
+- **WHEN** an admin patches `mail` with a `password` string on an instance that sets only the required environment variables
+- **THEN** the system stores the password and the response shows `password.state` `set`
+
+#### Scenario: Stored under SETTINGS_ENCRYPTION_KEY
+- **WHEN** `mail.password` was stored under `SETTINGS_ENCRYPTION_KEY` before the upgrade
+- **THEN** `GET /system/settings` reports `password.state` `unreadable` and succeeds
 
 ### Requirement: A secret under another key is unreadable, not fatal
-When a stored secret was encrypted with a different key, or the key is unset, reads MUST report its state as `unreadable` and consumers MUST treat it as unset. The request MUST NOT fail.
+When a stored secret was encrypted with a different key, reads MUST report its state as `unreadable` and consumers MUST treat it as unset. The request MUST NOT fail.
 
 #### Scenario: Key rotated
-- **WHEN** `mail.password` was stored under one key and the API restarts with another key
+- **WHEN** `mail.password` was stored under one `APP_SECRET` and the API restarts with another `APP_SECRET`
 - **THEN** `GET /system/settings` reports `password.state` `unreadable` and succeeds
 
 #### Scenario: Re-entering fixes it

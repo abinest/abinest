@@ -124,12 +124,12 @@ export class AuthController {
     const secure = this.secure(req);
     const maxAgeMs = this.sessions.absoluteMaxAgeMs();
     setSidCookie(res, rawToken, { secure, maxAgeMs });
-    setCsrfCookie(res, createCsrfToken(this.config.jwtAccessSecret), { secure, maxAgeMs });
+    setCsrfCookie(res, createCsrfToken(this.config.deriveKey("csrf")), { secure, maxAgeMs });
   }
 
   private writeCsrfCookie(req: Request, res: Response): void {
     const secure = this.secure(req);
-    setCsrfCookie(res, createCsrfToken(this.config.jwtAccessSecret), {
+    setCsrfCookie(res, createCsrfToken(this.config.deriveKey("csrf")), {
       secure,
       maxAgeMs: this.sessions.absoluteMaxAgeMs(),
     });

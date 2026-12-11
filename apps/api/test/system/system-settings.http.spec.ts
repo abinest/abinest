@@ -15,12 +15,14 @@ import { SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { MailService } from "../../src/mail/mail.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { SystemSettingsController } from "../../src/system/system-settings.controller";
 import { SYSTEM_CORE_VERSION } from "../../src/system/update-check.service";
 import { SettingsCipher } from "../../src/system-settings/settings-cipher";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const SECRET = "x".repeat(32);
 const ADMIN = { userId: "admin", email: "admin@example.com", role: "ADMIN", sessionId: "s1" };
@@ -32,9 +34,8 @@ describe("system settings HTTP", () => {
   const sessions = { authenticate: jest.fn() };
   const appConfig: Record<string, unknown> = {
     isProduction: false,
-    jwtAccessSecret: SECRET,
+    deriveKey: mockDeriveKey(SECRET),
     corsOrigins: [],
-    settingsEncryptionKey: undefined,
     nodeEnv: "production",
     storageDriver: "fs",
     redisUrl: undefined,
@@ -86,12 +87,12 @@ describe("system settings HTTP", () => {
   }
 
   function post(path: string) {
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     return server().post(path).set("Cookie", `sid=raw; csrf=${csrf}`).set("X-CSRF-Token", csrf);
   }
 
   function patch(path: string) {
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     return server().patch(path).set("Cookie", `sid=raw; csrf=${csrf}`).set("X-CSRF-Token", csrf);
   }
 
@@ -120,16 +121,24 @@ describe("system settings HTTP", () => {
     expect(res.status).toBe(200);
     const body = res.body as {
       settings: { mail: { password: unknown } };
-      secretsWritable: boolean;
       runtime: { version: string; notificationBackend: string; storageDriver: string };
     };
     expect(body.settings.mail.password).toEqual({ state: "unset" });
-    expect(body.secretsWritable).toBe(false);
+    expect(body).not.toHaveProperty("secretsWritable");
     expect(body.runtime.version).toBe("1.2.3");
     expect(body.runtime.notificationBackend).toBe("in-process");
     expect(body.runtime).not.toHaveProperty("notificationsEnabled");
     expect(body.runtime.storageDriver).toBe("fs");
     expect(body.runtime).not.toHaveProperty("storageEnabled");
+  });
+
+  it("saves a secret with only the required environment", async () => {
+    sessions.authenticate.mockResolvedValue(ADMIN);
+
+    const res = await patch("/api/v1/system/settings/mail").send({ password: "hunter2-long" });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ password: { state: "set" } });
   });
 
   it("reports the s3 storage driver", async () => {

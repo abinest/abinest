@@ -85,10 +85,6 @@ export class SystemSettingsService implements OnModuleInit {
     return { ...entry.values, ...entry.plaintext } as RuntimeSystemSettings<G>;
   }
 
-  get secretsWritable(): boolean {
-    return this.cipher.writable;
-  }
-
   read(version: string): SystemSettingsResponse {
     const settings = Object.fromEntries(
       SYSTEM_SETTING_GROUPS.map((group) => [group, this.redacted(group)]),
@@ -96,7 +92,6 @@ export class SystemSettingsService implements OnModuleInit {
     return {
       // Safe: one redacted entry per group of the closed set.
       settings: settings as unknown as SystemSettings,
-      secretsWritable: this.cipher.writable,
       runtime: {
         version,
         nodeEnv: this.config.nodeEnv,

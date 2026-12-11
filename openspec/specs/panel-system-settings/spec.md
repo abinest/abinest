@@ -56,7 +56,7 @@ Each settings group MUST have one Save action, disabled until a field of that gr
 - **THEN** the translated error is shown and the edited values stay in the form
 
 ### Requirement: Secret fields never show their value
-Secret inputs MUST show their state (not set, set, or needs to be entered again) and MUST NOT be prefilled. Leaving a secret input empty MUST keep the stored value. A separate Remove action MUST clear it. When `secretsWritable` is `false`, the secret inputs MUST be disabled and MUST explain in plain language that the person who manages the server has to allow storing these values.
+Secret inputs MUST show their state (not set, set, or needs to be entered again) and MUST NOT be prefilled. Leaving a secret input empty MUST keep the stored value. A separate Remove action MUST clear it. Secret inputs MUST always accept a new value; they MUST NOT have a disabled state for a missing encryption key.
 
 #### Scenario: Stored password
 - **WHEN** an admin opens the Email tab and a password is stored
@@ -67,8 +67,8 @@ Secret inputs MUST show their state (not set, set, or needs to be entered again)
 - **THEN** the input asks the admin to enter the password again
 
 #### Scenario: Key not configured
-- **WHEN** `secretsWritable` is `false`
-- **THEN** the password and registry token inputs are disabled with the encryption key hint
+- **WHEN** an admin opens the Email or Plugins tab on an instance that sets only the required environment variables
+- **THEN** the password and registry token inputs accept a new value and show no encryption key hint
 
 ### Requirement: Email tab can send a test message
 The Email tab MUST offer a Send test email action that is enabled only when the stored `mail.enabled` is `true` and the mail group has no unsaved changes. It MUST report success with the recipient address and failure with the translated error code.

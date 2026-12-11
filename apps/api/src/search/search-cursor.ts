@@ -33,14 +33,14 @@ export type SearchCursor =
   PeopleSearchCursor | RoomsSearchCursor | MessagesSearchCursor | FilesSearchCursor;
 
 /** Signs a seek cursor as `base64url(payload).hmac`. */
-export function encodeSearchCursor(secret: string, cursor: SearchCursor): string {
+export function encodeSearchCursor(key: Buffer, cursor: SearchCursor): string {
   const payload = Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
-  return `${payload}.${sign(secret, payload)}`;
+  return `${payload}.${sign(key, payload)}`;
 }
 
 /** Validates HMAC and payload shape; returns null when tampered or malformed. */
 export function decodeSearchCursor(
-  secret: string,
+  key: Buffer,
   raw: string | undefined,
   expectedKind: SearchCursor["kind"],
   q: string,
@@ -53,7 +53,7 @@ export function decodeSearchCursor(
     return null;
   }
   const [payload, signature] = parts;
-  if (!safeEqual(signature, sign(secret, payload))) {
+  if (!safeEqual(signature, sign(key, payload))) {
     return null;
   }
   let parsed: unknown;
@@ -68,8 +68,8 @@ export function decodeSearchCursor(
   return parsed;
 }
 
-function sign(secret: string, payload: string): string {
-  return createHmac("sha256", secret).update(payload).digest("base64url");
+function sign(key: Buffer, payload: string): string {
+  return createHmac("sha256", key).update(payload).digest("base64url");
 }
 
 function safeEqual(a: string, b: string): boolean {

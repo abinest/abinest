@@ -4,6 +4,9 @@ import { Reflector } from "@nestjs/core";
 import { createCsrfToken } from "../../../src/auth/csrf";
 import { SkipCsrf } from "../../../src/auth/decorators/skip-csrf.decorator";
 import { CsrfGuard } from "../../../src/auth/guards/csrf.guard";
+import { deriveSecretKey } from "../../../src/config/derive-key";
+import { encodeSearchCursor } from "../../../src/search/search-cursor";
+import { mockDeriveKey } from "../../config/mock-derive-key";
 
 class Routes {
   protected(): void {}
@@ -49,7 +52,7 @@ function createContext(partial: {
 describe("CsrfGuard", () => {
   const secret = "x".repeat(32);
   const config = {
-    jwtAccessSecret: secret,
+    deriveKey: mockDeriveKey(secret),
     corsOrigins: ["http://localhost:5173"],
     isProduction: false,
   };
@@ -102,7 +105,7 @@ describe("CsrfGuard", () => {
   });
 
   it("rejects POST from a foreign origin", () => {
-    const token = createCsrfToken(secret);
+    const token = createCsrfToken(deriveSecretKey(secret, "csrf"));
     try {
       guard.canActivate(
         createContext({
@@ -118,8 +121,28 @@ describe("CsrfGuard", () => {
     }
   });
 
+  it("rejects a search cursor sent as the CSRF pair", () => {
+    const cursor = encodeSearchCursor(deriveSecretKey(secret, "search-cursor"), {
+      kind: "people",
+      score: 1,
+      id: "user-1",
+      q: "ada",
+    });
+
+    expect(() =>
+      guard.canActivate(
+        createContext({
+          method: "POST",
+          origin: "http://localhost:5173",
+          csrfCookie: cursor,
+          csrfHeader: cursor,
+        }) as never,
+      ),
+    ).toThrow(expect.objectContaining({ code: ErrorCode.FORBIDDEN }) as Error);
+  });
+
   it("allows POST with a matching CSRF pair and allowed origin", () => {
-    const token = createCsrfToken(secret);
+    const token = createCsrfToken(deriveSecretKey(secret, "csrf"));
     expect(
       guard.canActivate(
         createContext({
@@ -133,9 +156,9 @@ describe("CsrfGuard", () => {
   });
 
   it("allows POST from the panel origin when the CORS allowlist is empty in non-prod", () => {
-    const token = createCsrfToken(secret);
+    const token = createCsrfToken(deriveSecretKey(secret, "csrf"));
     const openGuard = new CsrfGuard(
-      { jwtAccessSecret: secret, corsOrigins: [], isProduction: false } as never,
+      { deriveKey: mockDeriveKey(secret), corsOrigins: [], isProduction: false } as never,
       reflector,
     );
     expect(

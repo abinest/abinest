@@ -2,8 +2,41 @@ import { validateEnv } from "../../src/config/env.schema";
 
 const baseEnv = {
   DATABASE_URL: "postgresql://user:password@localhost:5432/dbname",
-  JWT_ACCESS_SECRET: "x".repeat(32),
+  APP_SECRET: "x".repeat(32),
 };
+
+describe("validateEnv APP_SECRET", () => {
+  const { APP_SECRET: _secret, ...withoutSecret } = baseEnv;
+
+  it("rejects a missing or empty secret", () => {
+    expect(() => validateEnv(withoutSecret)).toThrow(/APP_SECRET/);
+    expect(() => validateEnv({ ...baseEnv, APP_SECRET: "" })).toThrow(/APP_SECRET/);
+  });
+
+  it("rejects a 31-character secret", () => {
+    expect(() => validateEnv({ ...baseEnv, APP_SECRET: "x".repeat(31) })).toThrow(
+      /APP_SECRET must be at least 32 characters/,
+    );
+  });
+
+  it("does not accept the old name", () => {
+    expect(() => validateEnv({ ...withoutSecret, JWT_ACCESS_SECRET: "x".repeat(32) })).toThrow(
+      /APP_SECRET/,
+    );
+  });
+
+  it("accepts a 32-character secret and drops the removed variables", () => {
+    const env = validateEnv({
+      ...baseEnv,
+      JWT_ACCESS_SECRET: "y".repeat(32),
+      SETTINGS_ENCRYPTION_KEY: "k".repeat(32),
+    });
+
+    expect(env.APP_SECRET).toBe("x".repeat(32));
+    expect(env).not.toHaveProperty("JWT_ACCESS_SECRET");
+    expect(env).not.toHaveProperty("SETTINGS_ENCRYPTION_KEY");
+  });
+});
 
 describe("validateEnv admin bootstrap", () => {
   it("accepts both admin variables unset, including empty strings", () => {
@@ -175,27 +208,6 @@ describe("validateEnv update check", () => {
   it("ignores a leftover UPDATE_CHECK_ENABLED, which moved to system settings", () => {
     const env = validateEnv({ ...baseEnv, UPDATE_CHECK_ENABLED: "yes" });
     expect(env).not.toHaveProperty("UPDATE_CHECK_ENABLED");
-  });
-});
-
-describe("validateEnv SETTINGS_ENCRYPTION_KEY", () => {
-  it("is optional, and an empty string counts as unset", () => {
-    expect(validateEnv(baseEnv).SETTINGS_ENCRYPTION_KEY).toBeUndefined();
-    expect(
-      validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "" }).SETTINGS_ENCRYPTION_KEY,
-    ).toBeUndefined();
-  });
-
-  it("rejects a key shorter than 32 characters", () => {
-    expect(() => validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "k".repeat(16) })).toThrow(
-      /SETTINGS_ENCRYPTION_KEY must be at least 32 characters/,
-    );
-  });
-
-  it("accepts a 32-character key", () => {
-    expect(
-      validateEnv({ ...baseEnv, SETTINGS_ENCRYPTION_KEY: "k".repeat(32) }).SETTINGS_ENCRYPTION_KEY,
-    ).toBe("k".repeat(32));
   });
 });
 

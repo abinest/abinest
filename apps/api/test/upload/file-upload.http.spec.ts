@@ -26,6 +26,7 @@ import { STORAGE_SERVICE } from "../../src/storage/storage.constants";
 import { SystemSettingsModule } from "../../src/system-settings/system-settings.module";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
 import { UploadModule } from "../../src/upload/upload.module";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -76,7 +77,7 @@ const imageProcess = {
 @Global()
 @Module({
   providers: [
-    { provide: AppConfigService, useValue: {} },
+    { provide: AppConfigService, useValue: { deriveKey: mockDeriveKey("x".repeat(32)) } },
     { provide: PrismaService, useValue: prisma },
     { provide: STORAGE_SERVICE, useValue: storage },
   ],

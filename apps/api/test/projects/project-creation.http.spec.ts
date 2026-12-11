@@ -13,6 +13,7 @@ import { SessionGuard } from "../../src/auth/guards/session.guard";
 import { SessionService } from "../../src/auth/session.service";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { MailService } from "../../src/mail/mail.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { ProjectNotifier } from "../../src/projects/project-notifier";
@@ -22,6 +23,7 @@ import { SystemSettingsController } from "../../src/system/system-settings.contr
 import { SYSTEM_CORE_VERSION } from "../../src/system/update-check.service";
 import { SettingsCipher } from "../../src/system-settings/settings-cipher";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -84,9 +86,8 @@ describe("project creation setting HTTP", () => {
           provide: AppConfigService,
           useValue: {
             isProduction: false,
-            jwtAccessSecret: SECRET,
+            deriveKey: mockDeriveKey(SECRET),
             corsOrigins: [],
-            settingsEncryptionKey: SECRET,
           },
         },
         { provide: SessionService, useValue: sessions },
@@ -120,7 +121,7 @@ describe("project creation setting HTTP", () => {
 
   function send(caller: typeof USER, method: "post" | "patch", path: string, body: object) {
     sessions.authenticate.mockResolvedValue(caller);
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     return request(app.getHttpServer() as never)
       [method](`/api/v1${path}`)
       .set("Cookie", `sid=raw; csrf=${csrf}`)

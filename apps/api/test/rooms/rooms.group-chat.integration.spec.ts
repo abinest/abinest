@@ -27,6 +27,7 @@ import { RoomsGateway } from "../../src/realtime/rooms.gateway";
 import { RoomsService } from "../../src/rooms/rooms.service";
 import { SearchService } from "../../src/search/search.service";
 import { type StorageService } from "../../src/storage/storage.types";
+import { mockDeriveKey } from "../config/mock-derive-key";
 import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
@@ -712,7 +713,7 @@ describeDb("group chat PostgreSQL flows", () => {
     function search(callerId: string, q: string) {
       const service = new SearchService(
         prisma,
-        { jwtAccessSecret: "integration-search-secret" } as AppConfigService,
+        { deriveKey: mockDeriveKey("integration-search-secret") } as AppConfigService,
         new PluginEmbedsService(prisma),
       );
       return service.search(callerId, globalSearchQuerySchema.parse({ q }));
@@ -844,7 +845,7 @@ describeDb("group chat PostgreSQL flows", () => {
     function search(callerId: string, q: string) {
       const service = new SearchService(
         prisma,
-        { jwtAccessSecret: "integration-search-secret" } as AppConfigService,
+        { deriveKey: mockDeriveKey("integration-search-secret") } as AppConfigService,
         new PluginEmbedsService(prisma),
       );
       return service.search(callerId, globalSearchQuerySchema.parse({ q }));

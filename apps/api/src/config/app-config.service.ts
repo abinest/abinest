@@ -5,6 +5,7 @@ import { ConfigService } from "@nestjs/config";
 
 import { findPackageRoot } from "../plugins/host-versions";
 
+import { deriveSecretKey, type SecretPurpose } from "./derive-key";
 import { type Env } from "./env.schema";
 
 export interface FsStorageConfig {
@@ -50,6 +51,8 @@ export interface PluginWorkerConfig {
 /** Typed, discoverable accessor over the validated environment config. */
 @Injectable()
 export class AppConfigService {
+  private readonly derivedKeys = new Map<SecretPurpose, Buffer>();
+
   constructor(private readonly config: ConfigService<Env, true>) {}
 
   get nodeEnv(): Env["NODE_ENV"] {
@@ -73,14 +76,13 @@ export class AppConfigService {
     return this.config.get("DATABASE_URL", { infer: true });
   }
 
-  /** HMAC secret for signed CSRF cookies. */
-  get jwtAccessSecret(): string {
-    return this.config.get("JWT_ACCESS_SECRET", { infer: true });
-  }
-
-  /** Key material for secret system settings. Unset when secrets cannot be stored. */
-  get settingsEncryptionKey(): string | undefined {
-    return this.config.get("SETTINGS_ENCRYPTION_KEY", { infer: true });
+  deriveKey(purpose: SecretPurpose): Buffer {
+    let key = this.derivedKeys.get(purpose);
+    if (!key) {
+      key = deriveSecretKey(this.config.get("APP_SECRET", { infer: true }), purpose);
+      this.derivedKeys.set(purpose, key);
+    }
+    return key;
   }
 
   get corsOrigins(): string[] {

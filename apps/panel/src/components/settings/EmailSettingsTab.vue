@@ -17,7 +17,7 @@ import { useSettingsGroup } from "@/composables/useSettingsGroup";
 import { useSettingsSave } from "@/composables/useSettingsSave";
 import { useAuthStore } from "@/stores/auth.store";
 
-const props = defineProps<{ settings: SystemSettings; secretsWritable: boolean }>();
+const props = defineProps<{ settings: SystemSettings }>();
 
 const { t } = useI18n();
 const message = useMessage();
@@ -128,7 +128,6 @@ function sendTest(): void {
           class="field-mail-password"
           :label="t('systemSettings.email.password')"
           :state="settings.mail.password.state"
-          :writable="secretsWritable"
           :draft="mail.secrets.value.password"
           :invalid="mail.invalidFields.value.has('password')"
           @change="mail.setSecret('password', $event)"

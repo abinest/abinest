@@ -6,11 +6,13 @@ import {
   searchRoomItemSchema,
 } from "@abinest/contracts";
 
+import { createCsrfToken } from "../../src/auth/csrf";
 import { type AppConfigService } from "../../src/config/app-config.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { type PrismaService } from "../../src/prisma/prisma.service";
 import { encodeSearchCursor } from "../../src/search/search-cursor";
 import { SearchService } from "../../src/search/search.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -31,7 +33,7 @@ describe("SearchService", () => {
     messageMention: { findMany: mentionFindMany },
     pluginEmbed: { findMany: embedFindMany },
   } as unknown as PrismaService;
-  const config = { jwtAccessSecret: "unit-test-secret" } as unknown as AppConfigService;
+  const config = { deriveKey: mockDeriveKey("unit-test-secret") } as unknown as AppConfigService;
   const service = new SearchService(prisma, config, new PluginEmbedsService(prisma));
 
   beforeEach(() => {
@@ -62,9 +64,24 @@ describe("SearchService", () => {
     };
   }
 
+  it("treats a CSRF token sent as a people cursor as invalid", async () => {
+    const result = await service.search("caller", {
+      ...globalSearchQuerySchema.parse({
+        q: "release",
+        roomsLimit: 0,
+        messagesLimit: 0,
+        filesLimit: 0,
+      }),
+      peopleCursor: createCsrfToken(config.deriveKey("csrf")),
+    });
+
+    expect(result.people).toEqual({ items: [], nextCursor: null });
+    expect($queryRaw).not.toHaveBeenCalled();
+  });
+
   it("filters system messages out of the first and later message pages", async () => {
     $queryRaw.mockResolvedValue([]);
-    const cursor = encodeSearchCursor(config.jwtAccessSecret, {
+    const cursor = encodeSearchCursor(config.deriveKey("search-cursor"), {
       kind: "messages",
       score: 0.5,
       createdAt: "2026-03-01T00:00:00.000Z",
@@ -483,7 +500,7 @@ describe("SearchService", () => {
 
   it("excludes rooms of a disabled or uninstalled plugin on every room page", async () => {
     $queryRaw.mockResolvedValue([]);
-    const roomsCursor = encodeSearchCursor(config.jwtAccessSecret, {
+    const roomsCursor = encodeSearchCursor(config.deriveKey("search-cursor"), {
       kind: "rooms",
       score: 0.5,
       id: "room-1",
@@ -547,7 +564,7 @@ describe("SearchService", () => {
 
     expect(result.people.items).toHaveLength(1);
     expect(result.people.nextCursor).toEqual(
-      encodeSearchCursor(config.jwtAccessSecret, {
+      encodeSearchCursor(config.deriveKey("search-cursor"), {
         kind: "people",
         score: 0.9,
         id: "u-1",
@@ -556,7 +573,7 @@ describe("SearchService", () => {
     );
     expect(result.rooms.items).toHaveLength(1);
     expect(result.rooms.nextCursor).toEqual(
-      encodeSearchCursor(config.jwtAccessSecret, {
+      encodeSearchCursor(config.deriveKey("search-cursor"), {
         kind: "rooms",
         score: 0.95,
         id: "room-1",
@@ -767,7 +784,7 @@ describe("SearchService", () => {
     expect(first.messages.items).toEqual([]);
     expect(first.files.items.map((item) => item.id)).toEqual(["file-a", "file-b"]);
     expect(first.files.nextCursor).toEqual(
-      encodeSearchCursor(config.jwtAccessSecret, {
+      encodeSearchCursor(config.deriveKey("search-cursor"), {
         kind: "files",
         score: 0.8,
         id: "file-b",

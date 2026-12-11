@@ -7,8 +7,6 @@ import { useI18n } from "vue-i18n";
 const props = defineProps<{
   label: string;
   state: SecretState["state"];
-  /** False when the server has no `SETTINGS_ENCRYPTION_KEY`. */
-  writable: boolean;
   /** The typed replacement, `null` when marked for removal, `undefined` to keep. */
   draft: string | null | undefined;
   invalid?: boolean;
@@ -31,9 +29,6 @@ const note = computed(() => {
   if (props.invalid) {
     return t("systemSettings.validation.secret");
   }
-  if (!props.writable) {
-    return t("systemSettings.secret.keyMissing");
-  }
   if (removing.value) {
     return t("systemSettings.secret.willRemove");
   }
@@ -54,14 +49,12 @@ const note = computed(() => {
         type="password"
         placeholder=""
         :value="props.draft ?? ''"
-        :disabled="!props.writable"
         :input-props="{ autocomplete: 'new-password', 'aria-label': props.label }"
         @update:value="emit('change', $event)"
       />
       <NTag class="secret-field-state" size="small" :bordered="false" :type="stateType">
         {{ t(`systemSettings.secret.state.${props.state}`) }}
       </NTag>
-      <!-- Removing needs no encryption key, so it stays available without one. -->
       <NButton
         v-if="removing"
         class="secret-field-undo"

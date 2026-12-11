@@ -2,7 +2,9 @@ import { ErrorCode } from "@abinest/contracts";
 
 import { generateEmailCode, hashEmailCode } from "../../src/auth/email-code";
 import { EmailCodeService } from "../../src/auth/email-code.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { Prisma } from "../../src/generated/prisma/client";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -10,12 +12,14 @@ jest.mock("../../src/prisma/prisma.service", () => ({
 
 describe("hashEmailCode", () => {
   it("binds the hash to the user, the purpose and the secret", () => {
-    const base = hashEmailCode("secret", "u1", "EMAIL_VERIFICATION", "123456");
+    const key = deriveSecretKey("x".repeat(32), "email-code");
+    const other = deriveSecretKey("y".repeat(32), "email-code");
+    const base = hashEmailCode(key, "u1", "EMAIL_VERIFICATION", "123456");
 
-    expect(hashEmailCode("secret", "u1", "EMAIL_VERIFICATION", "123456")).toBe(base);
-    expect(hashEmailCode("secret", "u2", "EMAIL_VERIFICATION", "123456")).not.toBe(base);
-    expect(hashEmailCode("secret", "u1", "PASSWORD_RESET", "123456")).not.toBe(base);
-    expect(hashEmailCode("other", "u1", "EMAIL_VERIFICATION", "123456")).not.toBe(base);
+    expect(hashEmailCode(key, "u1", "EMAIL_VERIFICATION", "123456")).toBe(base);
+    expect(hashEmailCode(key, "u2", "EMAIL_VERIFICATION", "123456")).not.toBe(base);
+    expect(hashEmailCode(key, "u1", "PASSWORD_RESET", "123456")).not.toBe(base);
+    expect(hashEmailCode(other, "u1", "EMAIL_VERIFICATION", "123456")).not.toBe(base);
     expect(base).not.toContain("123456");
   });
 });
@@ -37,7 +41,7 @@ function setup(options: { user?: { email: string; role: string } | null; mailEna
   const mail = { enabled: options.mailEnabled ?? true, sendTemplate: jest.fn() };
   const service = new EmailCodeService(
     prisma as never,
-    { jwtAccessSecret: "secret" } as never,
+    { deriveKey: mockDeriveKey("x".repeat(32)) } as never,
     mail as never,
   );
   return { service, prisma, mail };
@@ -58,7 +62,14 @@ describe("EmailCodeService.issue", () => {
     const sent = mail.sendTemplate.mock.calls[0][0];
     expect(sent).toMatchObject({ to: "ali@acme.com", template: "password-reset" });
     expect(sent.vars.code).toMatch(/^\d{6}$/);
-    expect(created.codeHash).toBe(hashEmailCode("secret", "u1", "PASSWORD_RESET", sent.vars.code));
+    expect(created.codeHash).toBe(
+      hashEmailCode(
+        deriveSecretKey("x".repeat(32), "email-code"),
+        "u1",
+        "PASSWORD_RESET",
+        sent.vars.code,
+      ),
+    );
     expect(JSON.stringify(created)).not.toContain(sent.vars.code);
   });
 

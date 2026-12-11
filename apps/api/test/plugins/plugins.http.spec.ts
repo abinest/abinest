@@ -14,6 +14,7 @@ import { SessionService } from "../../src/auth/session.service";
 import { AppException } from "../../src/common/errors/app.exception";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter";
 import { AppConfigService } from "../../src/config/app-config.service";
+import { deriveSecretKey } from "../../src/config/derive-key";
 import { MessagesService } from "../../src/messages/messages.service";
 import { PluginChannelsService } from "../../src/plugin-channels/plugin-channels.service";
 import { PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
@@ -35,6 +36,7 @@ import { PluginRouteRegistry } from "../../src/plugins/plugin-route-registry";
 import { PluginsController } from "../../src/plugins/plugins.controller";
 import { PluginsService } from "../../src/plugins/plugins.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -122,7 +124,7 @@ describe("plugins HTTP", () => {
           provide: AppConfigService,
           useValue: {
             isProduction: false,
-            jwtAccessSecret: SECRET,
+            deriveKey: mockDeriveKey(SECRET),
             corsOrigins: [],
             pluginsDir: "/tmp/unused-plugins",
           },
@@ -325,7 +327,7 @@ describe("plugins HTTP", () => {
       sessionId: "s1",
     });
     prisma.pluginInstall.findUnique.mockResolvedValue(null);
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     const res = await http()
       .patch("/api/v1/plugins/missing")
       .set("Cookie", `sid=raw; csrf=${csrf}`)
@@ -422,7 +424,7 @@ describe("plugins HTTP", () => {
 
   describe("POST /plugins", () => {
     function post(payload: unknown) {
-      const csrf = createCsrfToken(SECRET);
+      const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
       return http()
         .post("/api/v1/plugins")
         .set("Cookie", `sid=raw; csrf=${csrf}`)
@@ -495,7 +497,7 @@ describe("plugins HTTP", () => {
 
   describe("POST /plugins/:pluginId/update", () => {
     function postUpdate(payload?: object) {
-      const csrf = createCsrfToken(SECRET);
+      const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
       const req = http()
         .post("/api/v1/plugins/hello-plugin/update")
         .set("Cookie", `sid=raw; csrf=${csrf}`)
@@ -559,7 +561,7 @@ describe("plugins HTTP", () => {
 
   describe("DELETE /plugins/:pluginId", () => {
     function del(query = "") {
-      const csrf = createCsrfToken(SECRET);
+      const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
       return http()
         .delete(`/api/v1/plugins/hello-plugin${query}`)
         .set("Cookie", `sid=raw; csrf=${csrf}`)
@@ -631,7 +633,7 @@ describe("plugins HTTP", () => {
       role: "USER",
       sessionId: "s1",
     });
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     const res = await http()
       .patch("/api/v1/plugins/hello")
       .set("Cookie", `sid=raw; csrf=${csrf}`)
@@ -651,7 +653,7 @@ describe("plugins HTTP", () => {
     });
     prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
     prisma.pluginInstall.update.mockResolvedValue({ pluginId: "hello", enabled: false });
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     const patch = await http()
       .patch("/api/v1/plugins/hello")
       .set("Cookie", `sid=raw; csrf=${csrf}`)
@@ -684,7 +686,7 @@ describe("plugins HTTP", () => {
       sessionId: "s1",
     });
     prisma.pluginInstall.findUnique.mockResolvedValue({ pluginId: "hello", enabled: true });
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     const patch = await http()
       .patch("/api/v1/plugins/hello")
       .set("Cookie", `sid=raw; csrf=${csrf}`)
@@ -725,7 +727,7 @@ describe("plugins HTTP", () => {
       personaUserId: null,
     });
     prisma.pluginInstall.update.mockResolvedValue({ pluginId: "newer", enabled: true });
-    const csrf = createCsrfToken(SECRET);
+    const csrf = createCsrfToken(deriveSecretKey(SECRET, "csrf"));
     const patch = await http()
       .patch("/api/v1/plugins/newer")
       .set("Cookie", `sid=raw; csrf=${csrf}`)

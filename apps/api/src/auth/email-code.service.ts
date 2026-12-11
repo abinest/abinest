@@ -133,7 +133,7 @@ export class EmailCodeService {
   }
 
   private hash(userId: string, purpose: EmailCodePurpose, code: string): string {
-    return hashEmailCode(this.config.jwtAccessSecret, userId, purpose, code);
+    return hashEmailCode(this.config.deriveKey("email-code"), userId, purpose, code);
   }
 }
 

@@ -890,8 +890,6 @@ export default {
         set: "Leave empty to keep the stored value.",
         unreadable: "The saved value can no longer be read. Enter it again.",
       },
-      keyMissing:
-        "This server cannot store passwords or tokens yet. Ask the person who manages the server to turn this on.",
       willRemove: "The stored value is removed when you save.",
       remove: "Remove",
       undo: "Undo",
@@ -1059,7 +1057,6 @@ export default {
     PLUGIN_REJECTED: "The plugin rejected this request.",
     PLUGIN_ROOM_TYPE_UNAVAILABLE: "This room type is not available right now.",
     MAIL_DISABLED: "Email sending is turned off.",
-    SETTINGS_SECRET_KEY_MISSING: "The server has no encryption key, so this value cannot be saved.",
     network: "Cannot reach the server. Check your connection.",
     unknown: "An unexpected error occurred.",
   },

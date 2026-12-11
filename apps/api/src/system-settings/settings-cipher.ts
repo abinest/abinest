@@ -1,18 +1,14 @@
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
-import { ErrorCode } from "@abinest/contracts";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
-import { AppException } from "../common/errors/app.exception";
 import { AppConfigService } from "../config/app-config.service";
 
 import { type DecryptedSecret, type EncryptedSecret } from "./system-settings.types";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_BYTES = 12;
-// Bumping the info string invalidates every stored secret; only change it with a codec version bump.
-const HKDF_INFO = "abinest/system-settings/v1";
 
 const encryptedSecretSchema = z.object({
   $enc: z.object({
@@ -24,30 +20,17 @@ const encryptedSecretSchema = z.object({
   }),
 });
 
-/** Encrypts secret settings with a key derived from `SETTINGS_ENCRYPTION_KEY` (design D6). */
 @Injectable()
 export class SettingsCipher {
-  private readonly key?: Buffer;
-  private readonly kid?: string;
+  private readonly key: Buffer;
+  private readonly kid: string;
 
   constructor(config: AppConfigService) {
-    const raw = config.settingsEncryptionKey;
-    if (raw) {
-      this.key = Buffer.from(hkdfSync("sha256", raw, Buffer.alloc(0), HKDF_INFO, 32));
-      this.kid = createHash("sha256").update(this.key).digest("hex").slice(0, 8);
-    }
-  }
-
-  get writable(): boolean {
-    return this.key !== undefined;
+    this.key = config.deriveKey("system-settings");
+    this.kid = createHash("sha256").update(this.key).digest("hex").slice(0, 8);
   }
 
   encrypt(plaintext: string): EncryptedSecret {
-    if (!this.key || !this.kid) {
-      throw new AppException(ErrorCode.SETTINGS_SECRET_KEY_MISSING, {
-        detail: "Set SETTINGS_ENCRYPTION_KEY on the server to store secret settings.",
-      });
-    }
     const iv = randomBytes(IV_BYTES);
     const cipher = createCipheriv(ALGORITHM, this.key, iv);
     const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
@@ -66,10 +49,10 @@ export class SettingsCipher {
     return encryptedSecretSchema.safeParse(value).success;
   }
 
-  /** Never throws: a missing key, another key, or a tampered value all read as `unreadable`. */
+  /** Never throws: another key or a tampered value reads as `unreadable`. */
   decrypt(value: unknown): DecryptedSecret {
     const parsed = encryptedSecretSchema.safeParse(value);
-    if (!parsed.success || !this.key || parsed.data.$enc.kid !== this.kid) {
+    if (!parsed.success || parsed.data.$enc.kid !== this.kid) {
       return { state: "unreadable" };
     }
     try {

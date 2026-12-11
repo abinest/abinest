@@ -36,13 +36,7 @@ export const envSchema = z
     // Database
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 
-    // Auth — HMAC secret for signed CSRF cookies (also historically named for JWT).
-    JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
-    // Encrypts secret system settings at rest. Unset: secret settings cannot be stored.
-    SETTINGS_ENCRYPTION_KEY: z.preprocess(
-      emptyToUndefined,
-      z.string().min(32, "SETTINGS_ENCRYPTION_KEY must be at least 32 characters").optional(),
-    ),
+    APP_SECRET: z.string().min(32, "APP_SECRET must be at least 32 characters"),
     // Bootstrap admin. Optional when users already exist; the seed step requires both on an empty table.
     ADMIN_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
     ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).max(128).optional()),

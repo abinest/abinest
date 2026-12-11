@@ -2,6 +2,8 @@ import { ErrorCode } from "@abinest/contracts";
 import { type INestApplication } from "@nestjs/common";
 import request from "supertest";
 
+import { mockDeriveKey } from "../config/mock-derive-key";
+
 import { createWebhookApp } from "./calls-webhook.app";
 import {
   participantJoined,
@@ -30,7 +32,7 @@ describe("LiveKit webhook HTTP", () => {
     callsConfigured: true,
     liveKit: { url: "http://livekit:7880", apiKey, apiSecret },
     isProduction: true,
-    jwtAccessSecret: "x".repeat(32),
+    deriveKey: mockDeriveKey("x".repeat(32)),
     corsOrigins: [],
   };
   const body = participantLeft("c1", "u1");

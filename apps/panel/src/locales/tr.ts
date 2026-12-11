@@ -894,8 +894,6 @@ const tr: MessageSchema = {
         set: "Kayıtlı değeri korumak için boş bırak.",
         unreadable: "Kayıtlı değer artık okunamıyor. Yeniden gir.",
       },
-      keyMissing:
-        "Bu sunucu henüz şifre veya belirteç saklayamıyor. Sunucuyu yöneten kişiden bunu açmasını iste.",
       willRemove: "Kaydettiğinde kayıtlı değer silinir.",
       remove: "Sil",
       undo: "Geri al",
@@ -1059,8 +1057,6 @@ const tr: MessageSchema = {
     PLUGIN_REJECTED: "Eklenti bu isteği reddetti.",
     PLUGIN_ROOM_TYPE_UNAVAILABLE: "Bu oda türü şu anda kullanılamıyor.",
     MAIL_DISABLED: "E-posta gönderimi kapalı.",
-    SETTINGS_SECRET_KEY_MISSING:
-      "Sunucuda şifreleme anahtarı olmadığı için bu değer kaydedilemiyor.",
     network: "Sunucuya ulaşılamıyor. Bağlantını kontrol et.",
     unknown: "Beklenmeyen bir hata oluştu.",
   },

@@ -29,6 +29,7 @@ import { RoomsService } from "../../src/rooms/rooms.service";
 import { SearchService } from "../../src/search/search.service";
 import { type StorageService } from "../../src/storage/storage.types";
 import { WorkspacesService } from "../../src/workspaces/workspaces.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 import { fakeFilesSettings } from "../system-settings/files-settings.fake";
 
 loadEnv({ path: resolve(__dirname, "../../.env"), quiet: true });
@@ -82,7 +83,11 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       new MessageCreateGuards(),
       embeds,
     );
-    search = new SearchService(prisma, { jwtAccessSecret: "it" } as AppConfigService, embeds);
+    search = new SearchService(
+      prisma,
+      { deriveKey: mockDeriveKey("it") } as AppConfigService,
+      embeds,
+    );
 
     const version = "0.1.0";
     const manifest = { id: pluginId, version, engines: { core: "^0.1.0", sdk: "^0.1.0" } };

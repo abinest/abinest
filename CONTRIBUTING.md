@@ -15,9 +15,9 @@ pnpm install
 cp apps/api/.env.example apps/api/.env
 ```
 
-In `apps/api/.env`, set a real `DATABASE_URL` and a `JWT_ACCESS_SECRET` of at least 32 characters. On an empty database the API also needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the first administrator.
+In `apps/api/.env`, set a real `DATABASE_URL` and a random `APP_SECRET` of at least 32 characters (`openssl rand -base64 48`). On an empty database the API also needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the first administrator.
 
-Uploaded files are stored in `apps/api/data/storage`. To test the S3 driver, use the `STORAGE_*` values listed at the top of [`infra/docker/dev/docker-compose.yml`](infra/docker/dev/docker-compose.yml). In-app notifications are always on, and `REDIS_URL` optionally puts their delivery on a queue. Mail starts off and has no environment variables: sign in as an administrator and set it up under Settings > Email, with host `localhost` and port `1025` for Mailpit. To save an SMTP password or a plugin registry token, set `SETTINGS_ENCRYPTION_KEY` in `apps/api/.env`.
+Uploaded files are stored in `apps/api/data/storage`. To test the S3 driver, use the `STORAGE_*` values listed at the top of [`infra/docker/dev/docker-compose.yml`](infra/docker/dev/docker-compose.yml). In-app notifications are always on, and `REDIS_URL` optionally puts their delivery on a queue. Mail starts off and has no environment variables: sign in as an administrator and set it up under Settings > Email, with host `localhost` and port `1025` for Mailpit.
 
 Prepare the database:
 

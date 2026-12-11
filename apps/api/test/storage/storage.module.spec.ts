@@ -13,7 +13,7 @@ describe("StorageModule", () => {
   async function resolveStorage(env: Record<string, string>): Promise<unknown> {
     const values = validateEnv({
       DATABASE_URL: "postgresql://user:password@localhost:5432/dbname",
-      JWT_ACCESS_SECRET: "x".repeat(32),
+      APP_SECRET: "x".repeat(32),
       ...env,
     });
     const config = new AppConfigService({

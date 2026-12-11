@@ -14,6 +14,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { AppConfigService } from "../../src/config/app-config.service";
 import { SystemController } from "../../src/system/system.controller";
 import { UpdateCheckService } from "../../src/system/update-check.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 const status = {
   status: "available",
@@ -38,7 +39,11 @@ describe("system HTTP", () => {
         { provide: APP_GUARD, useClass: RolesGuard },
         {
           provide: AppConfigService,
-          useValue: { isProduction: false, jwtAccessSecret: "x".repeat(32), corsOrigins: [] },
+          useValue: {
+            isProduction: false,
+            deriveKey: mockDeriveKey("x".repeat(32)),
+            corsOrigins: [],
+          },
         },
         { provide: SessionService, useValue: sessions },
         { provide: UpdateCheckService, useValue: updates },

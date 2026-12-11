@@ -18,6 +18,7 @@ import { NotificationService } from "../../src/notification/notification.service
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { RealtimePublisher } from "../../src/realtime/realtime.publisher";
 import { SystemSettingsService } from "../../src/system-settings/system-settings.service";
+import { mockDeriveKey } from "../config/mock-derive-key";
 
 jest.mock("../../src/prisma/prisma.service", () => ({
   PrismaService: class PrismaService {},
@@ -41,7 +42,7 @@ describe("calls HTTP", () => {
   const config = {
     callsConfigured: true,
     isProduction: false,
-    jwtAccessSecret: "x".repeat(32),
+    deriveKey: mockDeriveKey("x".repeat(32)),
     corsOrigins: [],
   };
 
