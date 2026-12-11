@@ -3,7 +3,12 @@ import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ErrorCode, pluginListItemSchema, updatePluginInstallSchema } from "@abinest/contracts";
+import {
+  ErrorCode,
+  pluginListItemSchema,
+  pluginListSchema,
+  updatePluginInstallSchema,
+} from "@abinest/contracts";
 
 import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { AppException } from "../../src/common/errors/app.exception";
@@ -36,6 +41,7 @@ describe("plugin contracts", () => {
         pluginId: "hello",
         install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
         registry: null,
+        listing: { name: null, description: null, category: null },
       }).pluginId,
     ).toBe("hello");
     expect(updatePluginInstallSchema.parse({ enabled: false })).toEqual({ enabled: false });
@@ -332,6 +338,7 @@ describe("PluginsService", () => {
           pluginId: "hello",
           install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
           registry: null,
+          listing: { name: null, description: null, category: null },
         },
       ],
     });
@@ -400,6 +407,99 @@ describe("PluginsService", () => {
       ]);
       const list = await service.list();
       expect(list.data[0]?.install?.source).toBe("REGISTRY");
+    });
+  });
+
+  describe("listing", () => {
+    const empty = { name: null, description: null, category: null };
+
+    function publishes(listing: object): RegistryIndex {
+      return {
+        formatVersion: 1,
+        plugins: {
+          hello: {
+            repository: "abinest/hello",
+            releases: [
+              {
+                version: "0.2.0",
+                prerelease: false,
+                publishedAt: "2026-11-18T09:00:00Z",
+                manifest: {
+                  id: "hello",
+                  version: "0.2.0",
+                  engines: { core: "^0.1.0", sdk: "^0.1.0" },
+                  ...listing,
+                },
+                assets: {
+                  archive: { name: "hello-0.2.0.tgz", url: "https://api.github.com/a" },
+                  checksum: { name: "hello-0.2.0.tgz.sha256", url: "https://api.github.com/c" },
+                },
+              },
+            ],
+          },
+        },
+      };
+    }
+
+    function installedFrom(source: "LOCAL" | "REGISTRY") {
+      prisma.pluginInstall.findMany.mockResolvedValue([
+        { pluginId: "hello", enabled: true, source },
+      ]);
+    }
+
+    async function listed() {
+      const list = pluginListSchema.parse(await service.list());
+      return list.data[0]?.listing;
+    }
+
+    it("comes from the registry before installation", async () => {
+      prisma.pluginInstall.findMany.mockResolvedValue([]);
+      registry.getIndex.mockResolvedValue(publishes({ name: "Published" }));
+      expect(await listed()).toEqual({ ...empty, name: "Published" });
+      expect(host.find).not.toHaveBeenCalled();
+    });
+
+    it("comes only from the manifest for a local plugin", async () => {
+      installedFrom("LOCAL");
+      registry.getIndex.mockResolvedValue(
+        publishes({ name: "Published", description: "Someone else's" }),
+      );
+      host.find.mockResolvedValue(hello({ name: "Local tool" }));
+      expect(await listed()).toEqual({ ...empty, name: "Local tool" });
+    });
+
+    it("prefers the registry and fills its gaps from the manifest", async () => {
+      installedFrom("REGISTRY");
+      registry.getIndex.mockResolvedValue(publishes({ name: "Published" }));
+      host.find.mockResolvedValue(hello({ name: "Installed", category: "hr" }));
+      expect(await listed()).toEqual({ ...empty, name: "Published", category: "hr" });
+      expect(host.find).toHaveBeenCalledTimes(1);
+    });
+
+    it("comes from the manifest when the registry cannot be read", async () => {
+      installedFrom("REGISTRY");
+      registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
+      host.find.mockResolvedValue(hello({ name: "Installed" }));
+      expect(await listed()).toEqual({ ...empty, name: "Installed" });
+    });
+
+    it("is empty when no source declares it", async () => {
+      installedFrom("REGISTRY");
+      registry.getIndex.mockResolvedValue(publishes({}));
+      host.find.mockResolvedValue(hello());
+      expect(await listed()).toEqual(empty);
+    });
+
+    it("is returned by enable and disable", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello",
+        enabled: true,
+        source: "LOCAL",
+      });
+      host.find.mockResolvedValue(hello({ name: "Local tool" }));
+      const item = await service.setEnabled("hello", false);
+      expect(item.listing).toEqual({ ...empty, name: "Local tool" });
+      expect(host.find).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -711,6 +811,7 @@ describe("PluginsService", () => {
                 },
               ],
             },
+            listing: { name: null, description: null, category: null },
           },
         ],
       });
@@ -743,6 +844,7 @@ describe("PluginsService", () => {
             pluginId: "hello",
             install: { enabled: true, running: false, version: null, source: "LOCAL" },
             registry: null,
+            listing: { name: null, description: null, category: null },
           },
         ],
       });
@@ -771,6 +873,7 @@ describe("PluginsService", () => {
         pluginId: "hello",
         install: { enabled: false, running: false, version: null, source: "LOCAL" },
         registry: null,
+        listing: { name: null, description: null, category: null },
       });
     });
 

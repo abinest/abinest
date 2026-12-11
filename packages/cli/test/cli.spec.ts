@@ -6,6 +6,16 @@ import { describe, it } from "node:test";
 
 import { ABINEST_USAGE, runAbinest } from "../src/cli.js";
 
+import { LISTED_MANIFEST, LISTING_FILES } from "./listing-fixture.js";
+
+async function writeListing(root: string): Promise<void> {
+  await mkdir(join(root, "screenshots"), { recursive: true });
+  await writeFile(join(root, "plugin.json"), JSON.stringify(LISTED_MANIFEST));
+  for (const [path, content] of Object.entries(LISTING_FILES)) {
+    await writeFile(join(root, path), content);
+  }
+}
+
 describe("runAbinest", () => {
   it("prints usage for an unknown command", async () => {
     let written = "";
@@ -118,14 +128,7 @@ describe("runAbinest", () => {
     const root = join(parent, "hello");
     try {
       await mkdir(join(root, "src"), { recursive: true });
-      await writeFile(
-        join(root, "plugin.json"),
-        JSON.stringify({
-          id: "hello",
-          version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
-        }),
-      );
+      await writeListing(root);
       await writeFile(join(root, "src/index.ts"), "export default { start() {} };\n");
       const code = await runAbinest("pack", root, {
         write() {
@@ -148,14 +151,7 @@ describe("runAbinest", () => {
     try {
       await mkdir(join(root, "src"), { recursive: true });
       await mkdir(join(root, "prisma"), { recursive: true });
-      await writeFile(
-        join(root, "plugin.json"),
-        JSON.stringify({
-          id: "hello",
-          version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
-        }),
-      );
+      await writeListing(root);
       await writeFile(join(root, "src/index.ts"), "export default { start() {} };\n");
       await writeFile(join(root, "prisma/schema.prisma"), "this is not a valid schema\n");
       const stderr = {
@@ -179,14 +175,7 @@ describe("runAbinest", () => {
     const root = join(parent, "hello");
     try {
       await mkdir(join(root, "src"), { recursive: true });
-      await writeFile(
-        join(root, "plugin.json"),
-        JSON.stringify({
-          id: "hello",
-          version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
-        }),
-      );
+      await writeListing(root);
       await writeFile(join(root, "src/index.ts"), "export default { start() {} };\n");
       const code = await runAbinest(
         "pack",
@@ -212,14 +201,7 @@ describe("runAbinest", () => {
     const root = join(parent, "hello");
     try {
       await mkdir(join(root, "src"), { recursive: true });
-      await writeFile(
-        join(root, "plugin.json"),
-        JSON.stringify({
-          id: "hello",
-          version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
-        }),
-      );
+      await writeListing(root);
       await writeFile(join(root, "src/index.ts"), "export default {{{\n");
       const code = await runAbinest("pack", root, {
         write() {

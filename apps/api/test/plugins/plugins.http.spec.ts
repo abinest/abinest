@@ -401,6 +401,7 @@ describe("plugins HTTP", () => {
           pluginId: "hello",
           install: expect.objectContaining({ enabled: true, running: true }) as unknown,
           registry: null,
+          listing: { name: null, description: null, category: null },
         },
       ],
     });
@@ -415,13 +416,39 @@ describe("plugins HTTP", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       registry: { available: true },
-      data: [{ pluginId: "hello-plugin", install: null, registry: { latestVersion: "0.1.0" } }],
+      data: [
+        {
+          pluginId: "hello-plugin",
+          install: null,
+          registry: { latestVersion: "0.1.0" },
+          listing: { name: null, description: null, category: null },
+        },
+      ],
     });
 
     registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
     const down = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
     expect(down.status).toBe(200);
     expect(down.body).toEqual({ registry: { available: false }, data: [] });
+  });
+
+  it("lists the listing of a registry release", async () => {
+    sessions.authenticate.mockResolvedValue(admin);
+    prisma.pluginInstall.findMany.mockResolvedValue([]);
+    const [release] = helloIndex.plugins["hello-plugin"].releases;
+    const listing = { name: "Hello", description: "Says hello", category: "developer-tools" };
+    registry.getIndex.mockResolvedValue({
+      ...helloIndex,
+      plugins: {
+        "hello-plugin": {
+          repository: "abinest/hello-plugin",
+          releases: [{ ...release, manifest: { ...release.manifest, ...listing } }],
+        },
+      },
+    });
+    const res = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ data: [{ pluginId: "hello-plugin", listing }] });
   });
 
   describe("POST /plugins", () => {
@@ -511,6 +538,7 @@ describe("plugins HTTP", () => {
       pluginId: "hello-plugin",
       install: { enabled: true, running: true, version: "0.2.0", source: "REGISTRY" },
       registry: null,
+      listing: { name: null, description: null, category: null },
     };
 
     it("returns 200 and the list item", async () => {

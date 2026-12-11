@@ -152,6 +152,71 @@ describe("buildCatalog", () => {
   });
 });
 
+describe("catalog listing", () => {
+  const empty = { name: null, description: null, category: null };
+
+  function manifest(version: string, fields: object) {
+    return { id: "hello-plugin", version, engines: okEngines, ...fields };
+  }
+
+  it("reads the newest stable release even when it is incompatible", () => {
+    const entry = entryOf(
+      indexOf(
+        release({
+          version: "0.2.0",
+          manifest: manifest("0.2.0", {
+            name: "New",
+            engines: { core: "^99.0.0", sdk: "^0.1.0" },
+          }),
+        }),
+        release({ version: "0.1.0", manifest: manifest("0.1.0", { name: "Old" }) }),
+      ),
+    );
+    expect(entry.latestVersion).toBe("0.1.0");
+    expect(entry.listing).toEqual({ ...empty, name: "New" });
+  });
+
+  it("reads the fields of a manifest this host cannot parse", () => {
+    const entry = entryOf(
+      indexOf(
+        release({
+          version: "0.1.0",
+          manifest: manifest("0.1.0", { name: "Hello", category: "hr", future: true }),
+        }),
+      ),
+    );
+    expect(entry.releases[0]?.compatible).toBe(false);
+    expect(entry.listing).toEqual({ ...empty, name: "Hello", category: "hr" });
+  });
+
+  it("ignores prereleases", () => {
+    const entry = entryOf(
+      indexOf(
+        release({
+          version: "0.3.0",
+          prerelease: true,
+          manifest: manifest("0.3.0", { name: "Next" }),
+        }),
+        release({ version: "0.2.0", manifest: manifest("0.2.0", { name: "Hello" }) }),
+      ),
+    );
+    expect(entry.listing).toEqual({ ...empty, name: "Hello" });
+  });
+
+  it("is empty without a stable release", () => {
+    const entry = entryOf(
+      indexOf(
+        release({
+          version: "0.3.0",
+          prerelease: true,
+          manifest: manifest("0.3.0", { name: "Next" }),
+        }),
+      ),
+    );
+    expect(entry.listing).toEqual(empty);
+  });
+});
+
 describe("selectRelease", () => {
   const entry = entryOf(
     indexOf(

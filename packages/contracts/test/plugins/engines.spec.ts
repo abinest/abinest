@@ -1,9 +1,31 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { checkPluginEngines, isUnversioned, releaseVersion } from "../../src/plugins/engines";
+import {
+  allowsCoreBelow,
+  checkPluginEngines,
+  isUnversioned,
+  PLUGIN_LISTING_MIN_CORE,
+  releaseVersion,
+} from "../../src/plugins/engines";
 
 const engines = { core: "^0.1.0", sdk: "^0.1.0" };
+
+describe("allowsCoreBelow", () => {
+  const allows = (range: string) => allowsCoreBelow(range, PLUGIN_LISTING_MIN_CORE);
+
+  it("is false for ranges that start at 0.2.0 or later", () => {
+    for (const range of ["^0.2.0", ">=0.2.0", "~0.2.1", ">=0.2.0-0", "^0.2.0 || ^1.0.0"]) {
+      assert.equal(allows(range), false, range);
+    }
+  });
+
+  it("is true for ranges that reach an older host", () => {
+    for (const range of ["^0.1.0", "*", ">=0.1.0", "<1.0.0", "^0.1.0 || ^0.2.0"]) {
+      assert.equal(allows(range), true, range);
+    }
+  });
+});
 
 describe("releaseVersion", () => {
   it("drops prerelease and build tags", () => {

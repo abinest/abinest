@@ -1,12 +1,14 @@
 import { type PluginListItem } from "@abinest/contracts";
 
+import { type PluginCategoryFilter, categoryOf } from "./plugin-listing.ts";
+
 export type PluginFilter = "all" | "installed" | "available";
 
-/** Combines the installation filter with a case-insensitive id search. */
 export function filterPluginItems(
   items: readonly PluginListItem[],
   filter: PluginFilter,
   search: string,
+  category: PluginCategoryFilter = "all",
 ): PluginListItem[] {
   const needle = search.trim().toLowerCase();
   return items.filter((item) => {
@@ -16,7 +18,15 @@ export function filterPluginItems(
     if (filter === "available" && (item.install !== null || item.registry === null)) {
       return false;
     }
-    return needle === "" || item.pluginId.toLowerCase().includes(needle);
+    if (category !== "all" && categoryOf(item) !== category) {
+      return false;
+    }
+    return (
+      needle === "" ||
+      [item.pluginId, item.listing.name, item.listing.description].some((text) =>
+        text?.toLowerCase().includes(needle),
+      )
+    );
   });
 }
 

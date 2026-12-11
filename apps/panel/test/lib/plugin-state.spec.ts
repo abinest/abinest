@@ -10,8 +10,10 @@ import {
   groupPluginItems,
 } from "../../src/lib/plugin-state.ts";
 
+const listing = { name: null, description: null, category: null };
+
 function item(overrides: Partial<PluginListItem> = {}): PluginListItem {
-  return { pluginId: "hello", install: null, registry: null, ...overrides };
+  return { pluginId: "hello", install: null, registry: null, listing, ...overrides };
 }
 
 function registry(latestVersion: string | null): NonNullable<PluginListItem["registry"]> {
@@ -178,10 +180,10 @@ describe("groupPluginItems", () => {
   it("splits attention, installed and available", () => {
     const groups = groupPluginItems(
       [
-        { pluginId: "failed", install: inst(false, "1.0.0"), registry: reg("1.0.0") },
-        { pluginId: "outdated", install: inst(true, "1.0.0"), registry: reg("1.1.0") },
-        { pluginId: "fine", install: inst(true, "1.0.0"), registry: reg("1.0.0") },
-        { pluginId: "new", install: null, registry: reg("1.0.0") },
+        { pluginId: "failed", install: inst(false, "1.0.0"), registry: reg("1.0.0"), listing },
+        { pluginId: "outdated", install: inst(true, "1.0.0"), registry: reg("1.1.0"), listing },
+        { pluginId: "fine", install: inst(true, "1.0.0"), registry: reg("1.0.0"), listing },
+        { pluginId: "new", install: null, registry: reg("1.0.0"), listing },
       ],
       true,
     );

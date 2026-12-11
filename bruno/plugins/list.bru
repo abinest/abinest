@@ -18,9 +18,10 @@ tests {
     expect(body).to.have.property("data");
     expect(body).to.not.have.property("nextCursor");
     for (const item of body.data) {
-      expect(item).to.have.all.keys("pluginId", "install", "registry");
+      expect(item).to.have.all.keys("pluginId", "install", "registry", "listing");
+      expect(item.listing).to.have.all.keys("name", "description", "category");
       if (item.install) {
-        expect(item.install).to.have.all.keys("enabled", "running", "version");
+        expect(item.install).to.have.all.keys("enabled", "running", "version", "source");
       }
       if (item.registry) {
         expect(item.registry).to.have.all.keys("repository", "latestVersion", "releases");

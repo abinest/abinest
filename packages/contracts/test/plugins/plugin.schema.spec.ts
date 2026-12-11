@@ -6,6 +6,7 @@ import {
   pluginListItemSchema,
   pluginListSchema,
   pluginRoomTypeListSchema,
+  readPluginListing,
   uninstallPluginQuerySchema,
 } from "../../src/plugins/plugin.schema";
 
@@ -24,6 +25,7 @@ const item = {
       },
     ],
   },
+  listing: { name: "Hello", description: null, category: "developer-tools" },
 };
 
 describe("pluginListItemSchema", () => {
@@ -32,8 +34,18 @@ describe("pluginListItemSchema", () => {
   });
 
   it("accepts null install and null registry", () => {
-    const input = { pluginId: "hello-plugin", install: null, registry: null };
+    const input = {
+      pluginId: "hello-plugin",
+      install: null,
+      registry: null,
+      listing: { name: null, description: null, category: null },
+    };
     assert.deepEqual(pluginListItemSchema.parse(input), input);
+  });
+
+  it("requires listing", () => {
+    const { listing: _listing, ...withoutListing } = item;
+    assert.equal(pluginListItemSchema.safeParse(withoutListing).success, false);
   });
 
   it("rejects extra keys", () => {
@@ -114,6 +126,28 @@ describe("uninstallPluginQuerySchema", () => {
     assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "maybe" }).success, false);
     assert.equal(uninstallPluginQuerySchema.safeParse({ purgeData: "1" }).success, false);
     assert.equal(uninstallPluginQuerySchema.safeParse({ extra: "x" }).success, false);
+  });
+});
+
+describe("readPluginListing", () => {
+  const empty = { name: null, description: null, category: null };
+  const listing = { name: "Polls", description: "Vote in rooms", category: "communication" };
+
+  it("reads the fields of a manifest with fields this host does not know", () => {
+    assert.deepEqual(readPluginListing({ ...listing, id: "poll-plugin", future: true }), listing);
+  });
+
+  it("drops only the invalid field", () => {
+    assert.deepEqual(readPluginListing({ ...listing, description: 5 }), {
+      ...listing,
+      description: null,
+    });
+  });
+
+  it("returns nulls for a manifest that is missing or not an object", () => {
+    for (const manifest of [undefined, null, "manifest", [], {}]) {
+      assert.deepEqual(readPluginListing(manifest), empty);
+    }
   });
 });
 

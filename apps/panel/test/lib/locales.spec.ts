@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { errorCodeSchema } from "@abinest/contracts";
+import { PLUGIN_CATEGORIES, errorCodeSchema } from "@abinest/contracts";
 
 import en from "../../src/locales/en.ts";
 import tr from "../../src/locales/tr.ts";
@@ -18,6 +18,13 @@ function keyPaths(value: unknown, prefix = ""): string[] {
 describe("locales", () => {
   it("English and Turkish have identical keys", () => {
     assert.deepEqual(keyPaths(tr).sort(), keyPaths(en).sort());
+  });
+
+  it("every plugin category has a label in both locales", () => {
+    for (const category of PLUGIN_CATEGORIES) {
+      assert.ok(category in en.plugins.categoryNames, `en.plugins.categoryNames.${category}`);
+      assert.ok(category in tr.plugins.categoryNames, `tr.plugins.categoryNames.${category}`);
+    }
   });
 
   it("every PLUGIN_* error code has a message in both locales", () => {
