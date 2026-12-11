@@ -24,7 +24,7 @@
 
 ## 5. CLI
 
-- [ ] 5.1 Add the listing checks and run them in `packPlugin` before the build. Verify: `pack.spec.ts` uses a fixture with a valid listing and covers each rejected item and the combined message.
+- [x] 5.1 Add the listing checks and run them in `packPlugin` before the build. Verify: `pack.spec.ts` uses a fixture with a valid listing and covers each rejected item and the combined message.
 
 ## 6. Integration, changeset and docs
 

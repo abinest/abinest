@@ -21,6 +21,8 @@ import * as tar from "tar";
 import { PluginBuildError } from "../src/errors.js";
 import { packPlugin, type PackOptions, type PluginBuilder } from "../src/pack.js";
 
+import { LISTED_MANIFEST, LISTING_FILES, PNG_BYTES, WEBP_BYTES } from "./listing-fixture.js";
+
 const noBuild: PluginBuilder = async () => {
   return;
 };
@@ -39,12 +41,13 @@ async function exists(path: string): Promise<boolean> {
 interface FixtureOptions {
   manifest?: Record<string, unknown>;
   folder?: string;
-  files?: Record<string, string>;
+  files?: Record<string, string | Uint8Array>;
 }
 
-const BASE_FILES: Record<string, string> = {
+const BASE_FILES: Record<string, string | Uint8Array> = {
   "dist/index.js": "export default {};\n",
   "dist/index.js.map": "{}",
+  ...LISTING_FILES,
 };
 
 async function withPlugin(
@@ -57,12 +60,7 @@ async function withPlugin(
     await mkdir(root, { recursive: true });
     await writeFile(
       join(root, "plugin.json"),
-      JSON.stringify({
-        id: "hello",
-        version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
-        ...options.manifest,
-      }),
+      JSON.stringify({ ...LISTED_MANIFEST, ...options.manifest }),
     );
     const files = { ...BASE_FILES, ...options.files };
     for (const [path, content] of Object.entries(files)) {
@@ -450,6 +448,155 @@ describe("packPlugin", () => {
         (await readdir(root)).filter((name) => name.endsWith(".tgz")),
         [],
       );
+    });
+  });
+});
+
+const KIB = 1024;
+
+function oversized(maxBytes: number): Uint8Array {
+  const bytes = new Uint8Array(maxBytes + 1);
+  bytes.set(PNG_BYTES);
+  return bytes;
+}
+
+interface Rejection extends FixtureOptions {
+  title: string;
+  setup?: (root: string) => Promise<void>;
+  problem: RegExp;
+}
+
+const remove = (path: string) => (root: string) =>
+  rm(join(root, path), { recursive: true, force: true });
+
+const REJECTIONS: Rejection[] = [
+  { title: "no name", manifest: { name: undefined }, problem: /name is missing/ },
+  {
+    title: "no description",
+    manifest: { description: undefined },
+    problem: /description is missing/,
+  },
+  { title: "no category", manifest: { category: undefined }, problem: /category is missing/ },
+  {
+    title: "a category outside the list",
+    manifest: { category: "security" },
+    problem: /category "security" is not one of/,
+  },
+  ...["^0.1.0", "*", ">=0.1.0"].map((core) => ({
+    title: `engines.core ${core}`,
+    manifest: { engines: { core, sdk: "^0.1.0" } },
+    problem: /engines\.core .* allows a host older than 0\.2\.0/,
+  })),
+  { title: "no icon", setup: remove("icon.png"), problem: /icon\.png is missing/ },
+  {
+    title: "SVG named icon.png",
+    files: { "icon.png": "<svg xmlns='http://www.w3.org/2000/svg'/>" },
+    problem: /icon\.png is not a PNG file/,
+  },
+  {
+    title: "an icon over 256 KiB",
+    files: { "icon.png": oversized(256 * KIB) },
+    problem: /icon\.png is larger than 256 KiB/,
+  },
+  {
+    title: "a linked icon",
+    setup: async (root) => {
+      await rm(join(root, "icon.png"));
+      await symlink(join(root, "screenshots/home.png"), join(root, "icon.png"));
+    },
+    problem: /icon\.png must be a regular file/,
+  },
+  {
+    title: "no screenshots folder",
+    setup: remove("screenshots"),
+    problem: /screenshots\/ is missing/,
+  },
+  {
+    title: "an empty screenshots folder",
+    setup: async (root) => {
+      await rm(join(root, "screenshots/home.png"));
+      await writeFile(join(root, "screenshots/.DS_Store"), "");
+    },
+    problem: /screenshots\/ must hold 1 to 8 files, found 0/,
+  },
+  {
+    title: "nine screenshots",
+    files: Object.fromEntries(
+      Array.from({ length: 8 }, (_, index) => [`screenshots/${index}.png`, PNG_BYTES]),
+    ),
+    problem: /screenshots\/ must hold 1 to 8 files, found 9/,
+  },
+  {
+    title: "a file that is not an image",
+    files: { "screenshots/notes.txt": "draft" },
+    problem: /screenshots\/notes\.txt is not a \.png or \.webp file/,
+  },
+  {
+    title: "a screenshot over 2 MiB",
+    files: { "screenshots/home.png": oversized(2048 * KIB) },
+    problem: /screenshots\/home\.png is larger than 2048 KiB/,
+  },
+  {
+    title: "PNG content named .webp",
+    files: { "screenshots/wide.webp": PNG_BYTES },
+    problem: /screenshots\/wide\.webp is not a WebP file/,
+  },
+  {
+    title: "a folder inside screenshots",
+    files: { "screenshots/old.png/a.png": PNG_BYTES },
+    problem: /screenshots\/old\.png must be a regular file/,
+  },
+];
+
+describe("packPlugin listing checks", () => {
+  it("accepts a complete listing and leaves the images out of the archive", async () => {
+    await withPlugin(
+      {
+        manifest: { engines: { core: ">=0.2.0", sdk: "^0.1.0" } },
+        files: { "screenshots/wide.webp": WEBP_BYTES, "screenshots/.DS_Store": "x" },
+      },
+      async (root) => {
+        const { file } = await pack(root);
+        assert.deepEqual(await archivePaths(file), [
+          "dist/index.js",
+          "dist/index.js.map",
+          "plugin.json",
+        ]);
+      },
+    );
+  });
+
+  for (const rejection of REJECTIONS) {
+    it(`rejects ${rejection.title} before building`, async () => {
+      await withPlugin(rejection, async (root) => {
+        await rejection.setup?.(root);
+        let built = false;
+        await assert.rejects(
+          () =>
+            pack(root, {}, async () => {
+              built = true;
+            }),
+          (error: unknown) =>
+            error instanceof PluginBuildError && rejection.problem.test(error.message),
+        );
+        assert.equal(built, false);
+        assert.equal(await exists(join(root, "out")), false);
+      });
+    });
+  }
+
+  it("names every problem in one message", async () => {
+    await withPlugin({ manifest: { description: undefined } }, async (root) => {
+      await remove("icon.png")(root);
+      await remove("screenshots")(root);
+      await assert.rejects(() => pack(root), {
+        message: [
+          "the plugin listing is incomplete:",
+          "  - description is missing in plugin.json",
+          "  - icon.png is missing",
+          "  - screenshots/ is missing or not a directory",
+        ].join("\n"),
+      });
     });
   });
 });
