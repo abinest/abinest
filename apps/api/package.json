@@ -53,7 +53,7 @@
     "@prisma/adapter-pg": "^7.9.0",
     "@prisma/client": "^7.9.0",
     "@socket.io/redis-adapter": "^8.3.0",
-    "argon2": "^0.45.1",
+    "argon2": "^0.45.2",
     "birpc": "^4.2.0",
     "bullmq": "^5.81.2",
     "cache-manager": "^7.2.9",
@@ -76,12 +76,12 @@
     "prisma": "^7.9.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "semver": "^7.8.5",
-    "sharp": "^0.35.5",
+    "semver": "^7.8.6",
+    "sharp": "^0.35.6",
     "sirv": "^3.0.2",
     "socket.io": "^4.8.4",
     "tar": "^7.5.23",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@abinest/eslint-config": "workspace:*",

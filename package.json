@@ -42,7 +42,7 @@
     "lint-staged": "^17.6.1",
     "prettier": "^3.9.6",
     "prettier-plugin-prisma": "^5.0.0",
-    "turbo": "^2.3.3",
+    "turbo": "^2.11.13",
     "typescript": "^5.9.3"
   },
   "pnpm": {
