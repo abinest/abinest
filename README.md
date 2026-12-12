@@ -2,7 +2,7 @@
 <h1 align="center">abinest</h1>
 <p align="center">Self-hosted project workspace with chat, notifications and a plugin system.</p>
 <p align="center">
-  <a href="https://github.com/abinest/abinest/actions/workflows/build.yml"><img src="https://github.com/abinest/abinest/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/abinest/abinest/actions/workflows/ci.yml"><img src="https://github.com/abinest/abinest/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/abinest/abinest/actions/workflows/release.yml"><img src="https://github.com/abinest/abinest/actions/workflows/release.yml/badge.svg" alt="Release"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
   &nbsp;·&nbsp;

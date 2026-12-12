@@ -23,6 +23,8 @@
     },
     "test": {
       "dependsOn": ["^build"],
+      "env": ["DATABASE_URL", "REDIS_URL"],
+      "passThroughEnv": ["APP_SECRET"],
       "outputs": ["dist-test/**"]
     },
     "clean": {

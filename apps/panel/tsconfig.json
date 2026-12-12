@@ -8,5 +8,13 @@
     "types": ["vite/client", "node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "test/**/*.ts", "scripts/**/*.ts", "env.d.ts", "vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "test/**/*.ts",
+    "scripts/**/*.ts",
+    "env.d.ts",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ]
 }
