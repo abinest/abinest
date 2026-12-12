@@ -126,6 +126,7 @@ describe("PluginDetailView", () => {
         source: "LOCAL",
         enabled: true,
         running: true,
+        present: true,
       } as PluginListItem["install"],
       listing: { ...item().listing, name: null, description: null, category: null },
     });
@@ -180,6 +181,7 @@ describe("PluginDetailView", () => {
           source: "REGISTRY",
           enabled: true,
           running: true,
+          present: true,
         } as PluginListItem["install"],
       }),
     );

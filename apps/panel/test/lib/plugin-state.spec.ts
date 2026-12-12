@@ -30,7 +30,14 @@ function registry(latestVersion: string | null): NonNullable<PluginListItem["reg
 function installed(
   overrides: Partial<NonNullable<PluginListItem["install"]>> = {},
 ): NonNullable<PluginListItem["install"]> {
-  return { enabled: true, running: true, version: "0.1.0", source: "REGISTRY", ...overrides };
+  return {
+    enabled: true,
+    running: true,
+    version: "0.1.0",
+    source: "REGISTRY",
+    present: true,
+    ...overrides,
+  };
 }
 
 describe("compareVersions", () => {
@@ -89,6 +96,69 @@ describe("derivePluginState", () => {
       true,
     );
     assert.equal(derived.actions.toggle, "enable");
+  });
+
+  it("missing: a local plugin whose folder is gone can only be uninstalled", () => {
+    const derived = derive(
+      item({
+        install: installed({ source: "LOCAL", running: false, version: null, present: false }),
+      }),
+      true,
+    );
+    assert.equal(derived.state, "missing");
+    assert.equal(derived.notice, "missing");
+    assert.deepEqual(derived.actions, {
+      install: false,
+      update: null,
+      toggle: null,
+      uninstall: true,
+    });
+  });
+
+  it("missing: offers install when the registry has a compatible release", () => {
+    const derived = derive(
+      item({
+        install: installed({ source: "LOCAL", running: false, version: null, present: false }),
+        registry: registry("0.1.0"),
+      }),
+      true,
+    );
+    assert.equal(derived.state, "missing");
+    assert.deepEqual(derived.actions, {
+      install: true,
+      update: null,
+      toggle: null,
+      uninstall: true,
+    });
+  });
+
+  it("missing: offers no install without a compatible release or a reachable registry", () => {
+    const missing = installed({ running: false, version: null, present: false });
+    assert.equal(
+      derive(item({ install: missing, registry: registry(null) }), true).actions.install,
+      false,
+    );
+    assert.equal(
+      derive(item({ install: missing, registry: registry("0.1.0") }), false).actions.install,
+      false,
+    );
+  });
+
+  it("missing: a registry install whose folder is gone is not a failed start", () => {
+    const derived = derive(
+      item({ install: installed({ running: false, version: null, present: false }) }),
+      true,
+    );
+    assert.equal(derived.state, "missing");
+  });
+
+  it("missing: a disabled plugin offers no enable", () => {
+    const derived = derive(
+      item({ install: installed({ enabled: false, running: false, present: false }) }),
+      true,
+    );
+    assert.equal(derived.state, "missing");
+    assert.equal(derived.actions.toggle, null);
   });
 
   it("failed start: enabled but not running", () => {
@@ -182,6 +252,25 @@ describe("groupPluginItems", () => {
     running,
     version,
     source: "REGISTRY" as const,
+    present: true,
+  });
+
+  it("puts a missing plugin in attention", () => {
+    const groups = groupPluginItems(
+      [
+        {
+          pluginId: "gone",
+          install: { ...inst(false, "1.0.0"), present: false },
+          registry: null,
+          listing,
+        },
+      ],
+      true,
+    );
+    assert.deepEqual(
+      groups.attention.map((i) => i.pluginId),
+      ["gone"],
+    );
   });
 
   it("splits attention, installed and available", () => {

@@ -10,7 +10,7 @@ import {
 export const pluginIdSchema = z.string().min(1).max(64).regex(PLUGIN_ID_PATTERN);
 const pluginVersionSchema = z.string().regex(PLUGIN_VERSION_PATTERN);
 
-/** Where a plugin came from. Only `REGISTRY` plugins can be updated or uninstalled by the host. */
+/** Where a plugin came from. A `LOCAL` plugin can be uninstalled only once its folder is gone. */
 export const pluginInstallSourceSchema = z.enum(["REGISTRY", "LOCAL"]);
 
 export type PluginInstallSource = z.infer<typeof pluginInstallSourceSchema>;
@@ -22,6 +22,7 @@ export const pluginInstallStateSchema = z
     running: z.boolean(),
     version: z.string().nullable(),
     source: pluginInstallSourceSchema,
+    present: z.boolean(),
   })
   .strict();
 

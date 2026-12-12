@@ -12,7 +12,7 @@ import {
 
 const item = {
   pluginId: "hello-plugin",
-  install: { enabled: true, running: false, version: "0.1.0", source: "REGISTRY" },
+  install: { enabled: true, running: false, version: "0.1.0", source: "REGISTRY", present: true },
   registry: {
     repository: "abinest/hello-plugin",
     latestVersion: "0.1.0",
@@ -130,6 +130,11 @@ describe("pluginInstallStateSchema source", () => {
 
   it("requires a source", () => {
     const { source: _source, ...install } = item.install;
+    assert.equal(pluginListItemSchema.safeParse({ ...item, install }).success, false);
+  });
+
+  it("requires present", () => {
+    const { present: _present, ...install } = item.install;
     assert.equal(pluginListItemSchema.safeParse({ ...item, install }).success, false);
   });
 });

@@ -42,7 +42,7 @@ describe("plugin contracts", () => {
     expect(
       pluginListItemSchema.parse({
         pluginId: "hello",
-        install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
+        install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL", present: true },
         registry: null,
         listing: {
           name: null,
@@ -307,6 +307,7 @@ describe("PluginsService", () => {
   });
 
   it("setEnabled true does not launch a plugin whose manifest is unreadable", async () => {
+    await mkdir(join(pluginsDir, "hello"));
     prisma.pluginInstall.findUnique.mockResolvedValue({
       pluginId: "hello",
       enabled: false,
@@ -324,7 +325,31 @@ describe("PluginsService", () => {
       running: false,
       version: null,
       source: "LOCAL",
+      present: true,
     });
+  });
+
+  it("lists a plugin whose folder is gone as not present", async () => {
+    prisma.pluginInstall.findMany.mockResolvedValue([
+      { pluginId: "hello", enabled: true, source: "LOCAL" },
+    ]);
+    const list = await service.list();
+    expect(list.data[0]?.install).toEqual({
+      enabled: true,
+      running: false,
+      version: null,
+      source: "LOCAL",
+      present: false,
+    });
+  });
+
+  it("lists a dangling symbolic link as present", async () => {
+    await symlink(join(pluginsDir, "nowhere"), join(pluginsDir, "hello"));
+    prisma.pluginInstall.findMany.mockResolvedValue([
+      { pluginId: "hello", enabled: true, source: "LOCAL" },
+    ]);
+    const list = await service.list();
+    expect(list.data[0]?.install).toMatchObject({ present: true, version: null });
   });
 
   it("throws PLUGIN_NOT_FOUND when the row is missing", async () => {
@@ -336,6 +361,7 @@ describe("PluginsService", () => {
   });
 
   it("lists running hello with the on-disk version", async () => {
+    await mkdir(join(pluginsDir, "hello"));
     host.find.mockResolvedValue(hello());
     prisma.pluginInstall.findMany.mockResolvedValue([
       { pluginId: "hello", enabled: true, source: "LOCAL" },
@@ -346,7 +372,13 @@ describe("PluginsService", () => {
       data: [
         {
           pluginId: "hello",
-          install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
+          install: {
+            enabled: true,
+            running: true,
+            version: "0.0.1",
+            source: "LOCAL",
+            present: true,
+          },
           registry: null,
           listing: {
             name: null,
@@ -940,6 +972,7 @@ describe("PluginsService", () => {
     });
 
     it("still lists installed plugins when the registry is unavailable", async () => {
+      await mkdir(join(pluginsDir, "hello"));
       registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
       prisma.pluginInstall.findMany.mockResolvedValue([
         { pluginId: "hello", enabled: true, source: "LOCAL" },
@@ -949,7 +982,13 @@ describe("PluginsService", () => {
         data: [
           {
             pluginId: "hello",
-            install: { enabled: true, running: false, version: null, source: "LOCAL" },
+            install: {
+              enabled: true,
+              running: false,
+              version: null,
+              source: "LOCAL",
+              present: true,
+            },
             registry: null,
             listing: {
               name: null,
@@ -971,6 +1010,7 @@ describe("PluginsService", () => {
     });
 
     it("returns registry null from PATCH when the registry is unavailable", async () => {
+      await mkdir(join(pluginsDir, "hello"));
       registry.getIndex.mockRejectedValue(new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE));
       prisma.pluginInstall.findUnique.mockResolvedValue({
         pluginId: "hello",
@@ -985,7 +1025,13 @@ describe("PluginsService", () => {
       const item = await service.setEnabled("hello", false);
       expect(item).toEqual({
         pluginId: "hello",
-        install: { enabled: false, running: false, version: null, source: "LOCAL" },
+        install: {
+          enabled: false,
+          running: false,
+          version: null,
+          source: "LOCAL",
+          present: true,
+        },
         registry: null,
         listing: {
           name: null,
@@ -1050,6 +1096,9 @@ describe("PluginsService", () => {
       });
 
       it("reports running false and keeps the row when launch fails", async () => {
+        installer.install.mockImplementation(async () => {
+          await mkdir(join(pluginsDir, "hello-plugin"));
+        });
         host.launch.mockResolvedValue(false);
         const item = await service.install({ pluginId: "hello-plugin" });
         expect(item.install).toEqual({
@@ -1057,6 +1106,7 @@ describe("PluginsService", () => {
           running: false,
           version: "0.1.0",
           source: "REGISTRY",
+          present: true,
         });
         expect(prisma.pluginInstall.update).not.toHaveBeenCalled();
       });
@@ -1268,6 +1318,14 @@ describe("PluginsService", () => {
       expect(host.stop).not.toHaveBeenCalled();
     });
 
+    it("refuses a local plugin whose folder is gone", async () => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ ...registryRow, source: "LOCAL" });
+      await rm(join(pluginsDir, "hello-plugin"), { recursive: true });
+      await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_NOT_MANAGED);
+      expect(installer.stage).not.toHaveBeenCalled();
+      expect(host.stop).not.toHaveBeenCalled();
+    });
+
     it("refuses a symlinked plugin folder", async () => {
       const real = join(pluginsDir, "..", "checkout");
       await writeVersion(real, "dev");
@@ -1397,6 +1455,39 @@ describe("PluginsService", () => {
       );
       expect(host.stop).not.toHaveBeenCalled();
       expect(existsSync(folder())).toBe(true);
+    });
+
+    describe("when the folder is gone", () => {
+      beforeEach(async () => {
+        await rm(folder(), { recursive: true });
+        prisma.pluginInstall.findUnique.mockResolvedValue({ ...row, source: "LOCAL" });
+      });
+
+      it("clears a local plugin and keeps its schema, persona and messages", async () => {
+        await service.uninstall("hello-plugin", { purgeData: false });
+        expect(calls).toEqual(["stop", "row"]);
+        expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+        expect(prisma.message.deleteMany).not.toHaveBeenCalled();
+        expect(prisma.file.deleteMany).not.toHaveBeenCalled();
+        expect(prisma.user.delete).not.toHaveBeenCalled();
+      });
+
+      it("drops the schema of a local plugin with purgeData", async () => {
+        await service.uninstall("hello-plugin", { purgeData: true });
+        expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
+          'DROP SCHEMA IF EXISTS "p_hello_plugin" CASCADE',
+        );
+      });
+
+      it("still refuses a dangling symbolic link", async () => {
+        await symlink(join(pluginsDir, "nowhere"), folder());
+        await expectCode(
+          service.uninstall("hello-plugin", { purgeData: true }),
+          ErrorCode.PLUGIN_NOT_MANAGED,
+        );
+        expect(host.stop).not.toHaveBeenCalled();
+        expect(prisma.pluginInstall.delete).not.toHaveBeenCalled();
+      });
     });
 
     it("refuses a symlinked folder and leaves its target alone", async () => {

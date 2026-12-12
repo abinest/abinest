@@ -242,23 +242,28 @@ export class PluginsService implements OnModuleInit {
     }
   }
 
+  /** `lstat`, so a symbolic link counts as present even when its target is gone. */
+  private folderOf(pluginId: string) {
+    return lstat(join(this.config.pluginsDir, pluginId)).catch(() => null);
+  }
+
   /**
    * Update and uninstall act only on registry installs whose folder is a real directory, so a
-   * developer's symlinked checkout or a hand-placed plugin is never changed or deleted.
+   * developer's checkout is never changed. Uninstall also clears a row whose folder is gone.
    */
   private async requireManaged(pluginId: string, options: { folderRequired: boolean }) {
     const row = await this.prisma.pluginInstall.findUnique({ where: { pluginId } });
     if (!row) {
       throw new AppException(ErrorCode.PLUGIN_NOT_FOUND);
     }
-    if (row.source !== PluginInstallSource.REGISTRY) {
+    const folder = await this.folderOf(pluginId);
+    if (!folder && !options.folderRequired) {
+      return row;
+    }
+    if (row.source !== PluginInstallSource.REGISTRY || folder?.isSymbolicLink()) {
       throw new AppException(ErrorCode.PLUGIN_NOT_MANAGED);
     }
-    const folder = await lstat(join(this.config.pluginsDir, pluginId)).catch(() => null);
-    if (folder?.isSymbolicLink()) {
-      throw new AppException(ErrorCode.PLUGIN_NOT_MANAGED);
-    }
-    if (!folder && options.folderRequired) {
+    if (!folder) {
       throw new AppException(ErrorCode.PLUGIN_NOT_FOUND);
     }
     return row;
@@ -398,12 +403,13 @@ export class PluginsService implements OnModuleInit {
     }
   }
 
-  private toListItem(
+  private async toListItem(
     pluginId: string,
     row: { enabled: boolean; source: PluginInstallSource } | undefined,
     plugin: DiscoveredPlugin | null,
     entry: CatalogEntry | undefined,
-  ): PluginListItem {
+  ): Promise<PluginListItem> {
+    const folder = row ? await this.folderOf(pluginId) : null;
     return {
       pluginId,
       install: row
@@ -412,6 +418,7 @@ export class PluginsService implements OnModuleInit {
             source: row.source,
             running: this.host.isRunning(pluginId),
             version: plugin?.manifest.version ?? null,
+            present: folder !== null,
           }
         : null,
       registry: entry ? toRegistryEntry(entry) : null,

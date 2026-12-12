@@ -17,7 +17,7 @@ const listing = {
 const items: PluginListItem[] = [
   {
     pluginId: "hello",
-    install: { enabled: true, running: true, version: "0.1.0", source: "REGISTRY" },
+    install: { enabled: true, running: true, version: "0.1.0", source: "REGISTRY", present: true },
     registry,
     listing,
   },
@@ -25,7 +25,7 @@ const items: PluginListItem[] = [
   { pluginId: "Other", install: null, registry, listing },
   {
     pluginId: "local",
-    install: { enabled: true, running: true, version: null, source: "LOCAL" },
+    install: { enabled: true, running: true, version: null, source: "LOCAL", present: true },
     registry: null,
     listing,
   },
