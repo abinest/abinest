@@ -49,7 +49,33 @@ out/
 *.tgz
 *.tgz.sha256
 
-**/hook.cache.json
-
 .vscode/launch.json
 .mcp.json
+
+# impeccable-ignore-start
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
+**/.impeccable/mocks/
+**/.impeccable/review/
+**/.impeccable/questions/
+**/.impeccable/shots/
+**/.impeccable/live/server.json
+**/.impeccable/live/roots.json
+**/.impeccable/live/app-root.json
+**/.impeccable/live/inject-journal.json
+**/.impeccable/live/sessions/
+**/.impeccable/live/previews/
+**/.impeccable/live/annotations/
+**/.impeccable/live/artifacts/
+**/.impeccable/live/accept-receipts/
+**/.impeccable/live/locks/
+**/.impeccable/live/cache/
+**/.impeccable/live/manual-edit-apply-transaction.json
+**/.impeccable/live/manual-edit-events.jsonl
+**/.impeccable/live/manual-edit-evidence/
+**/.impeccable/live/pending-manual-edits.json
+**/.impeccable/live/deferred-svelte-component-accepts.json
+**/.impeccable/live/*.png
+# impeccable-ignore-end
