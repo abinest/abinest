@@ -2,17 +2,15 @@
 node_modules/
 .pnpm-store/
 
-# Build outputs
+# Build output and caches
 dist/
 dist-test/
 build/
-.output/
-.nuxt/
-.nitro/
-.data/
 .turbo/
+.eslintcache
+*.tsbuildinfo
 
-# Env files (only .env.example is committed)
+# Environment (only .env.example is committed)
 .env
 .env.*
 !.env.example
@@ -22,26 +20,13 @@ build/
 npm-debug.log*
 pnpm-debug.log*
 
-# Coverage / test
+# Test output
 coverage/
 .nyc_output/
-
-# OS / editor
-.DS_Store
-Thumbs.db
-*.swp
-
-# IDE (keep shared settings, ignore user-specific)
-.idea/
-.vscode/*
-!.vscode/extensions.json
-!.vscode/launch.json
-!.vscode/settings.json
-
-# CLI test fixtures
 packages/cli/.fixture-*/
 
-# API runtime data (installed plugins, default PLUGINS_DIR)
+# Local runtime data
+/.data/
 apps/api/data/
 
 # Plugin archives (abinest pack)
@@ -49,7 +34,48 @@ out/
 *.tgz
 *.tgz.sha256
 
-**/hook.cache.json
+# OS
+.DS_Store
+Thumbs.db
 
-.vscode/launch.json
+# Editors (shared launch and extension settings stay tracked)
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+*.swp
+
+# Per-developer agent files
+.agents/
+.claude/settings.local.json
+CLAUDE.local.md
 .mcp.json
+
+# impeccable-ignore-start
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
+**/.impeccable/mocks/
+**/.impeccable/review/
+**/.impeccable/questions/
+**/.impeccable/shots/
+**/.impeccable/live/server.json
+**/.impeccable/live/roots.json
+**/.impeccable/live/app-root.json
+**/.impeccable/live/inject-journal.json
+**/.impeccable/live/sessions/
+**/.impeccable/live/previews/
+**/.impeccable/live/annotations/
+**/.impeccable/live/artifacts/
+**/.impeccable/live/accept-receipts/
+**/.impeccable/live/locks/
+**/.impeccable/live/cache/
+**/.impeccable/live/manual-edit-apply-transaction.json
+**/.impeccable/live/manual-edit-events.jsonl
+**/.impeccable/live/manual-edit-evidence/
+**/.impeccable/live/pending-manual-edits.json
+**/.impeccable/live/deferred-svelte-component-accepts.json
+**/.impeccable/live/*.png
+# impeccable-ignore-end

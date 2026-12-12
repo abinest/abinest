@@ -2,5 +2,4 @@ packages:
   - "apps/*"
   - "packages/*"
   - "plugins/*"
-  # Do not list ".". That makes the root a workspace package, so turbo run
-  # typecheck/test/build re-invokes itself via the root scripts and never ends.
+minimumReleaseAge: 1440

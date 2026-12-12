@@ -3,9 +3,6 @@
 **/.pnpm-store
 **/.turbo
 **/dist
-**/.output
-**/.nuxt
-**/.nitro
 **/.data
 coverage
 **/coverage

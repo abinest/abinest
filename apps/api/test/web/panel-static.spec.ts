@@ -55,6 +55,8 @@ describe("panel serving", () => {
 
   it.each([
     ["/favicon.svg", "image/svg+xml"],
+    ["/favicon.ico", "image/x-icon"],
+    ["/apple-touch-icon.png", "image/png"],
     ["/sounds/bell.mp3", "audio/mpeg"],
   ])("serves %s with its content type", async (path, contentType) => {
     const response = await http().get(path).expect(200);

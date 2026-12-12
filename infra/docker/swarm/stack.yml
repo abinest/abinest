@@ -34,7 +34,7 @@ x-deploy-defaults: &deploy_defaults
 
 services:
   api:
-    image: ${ABINEST_IMAGE:-abinest:latest}
+    image: ${ABINEST_IMAGE:-ghcr.io/abinest/abinest:latest}
     networks:
       - infra
     ports:
@@ -132,4 +132,4 @@ networks:
   # `livekit` reach each other by service name.
   infra:
     external: true
-    name: ${EXTERNAL_NETWORK:-dokploy-network}
+    name: ${EXTERNAL_NETWORK:-abinest-infra}

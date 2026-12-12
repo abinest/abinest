@@ -26,11 +26,9 @@ A published package version cannot be overwritten, so ship the fix as a new patc
 
 ## Workflows
 
-- [`build.yml`](./.github/workflows/build.yml): on `main`, builds the changed packages.
+- [`ci.yml`](./.github/workflows/ci.yml): on pull requests and `main`, lints, type-checks, tests and builds.
 - [`release.yml`](./.github/workflows/release.yml): the tag flow above.
-- [`snapshot.yml`](./.github/workflows/snapshot.yml): manual pre-release publish. It never creates tags or releases.
-- [`cleanup-snapshots.yml`](./.github/workflows/cleanup-snapshots.yml): deletes snapshot versions when a release tag is pushed. Stable versions are never touched.
 
 ## Images
 
-One image, defined in `infra/docker/api/Dockerfile`, serves both the API and the panel. Snapshot runs push it to `ghcr.io/abinest/abinest-snapshot`. The Compose and Swarm files used to run it are in `infra/docker/compose/` and `infra/docker/swarm/`.
+One image, defined in `infra/docker/api/Dockerfile`, serves both the API and the panel. The Compose and Swarm files used to run it are in `infra/docker/compose/` and `infra/docker/swarm/`.

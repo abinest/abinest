@@ -52,7 +52,13 @@ function createFileServer(
     etag: true,
     brotli: true,
     gzip: true,
-    setHeaders: (res) => res.setHeader("Cache-Control", cacheControl),
+    setHeaders: (res, pathname) => {
+      res.setHeader("Cache-Control", cacheControl);
+      // sirv's MIME table has no `.ico`, so it would send the file without a Content-Type.
+      if (pathname.endsWith(".ico")) {
+        res.setHeader("Content-Type", "image/x-icon");
+      }
+    },
   });
 }
 

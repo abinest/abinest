@@ -8,7 +8,7 @@ Shared TypeScript configurations for abinest projects.
 pnpm add -D @abinest/tsconfig
 ```
 
-The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.github.io/docs/reference/packages).
+The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.dev/reference/packages).
 
 ## Usage
 

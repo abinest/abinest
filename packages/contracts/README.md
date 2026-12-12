@@ -8,12 +8,12 @@ Zod schemas and shared types for abinest: the plugin manifest schema, error code
 pnpm add @abinest/contracts
 ```
 
-The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.github.io/docs/reference/packages).
+The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.dev/reference/packages).
 
 ## Documentation
 
-- [Manifest](https://abinest.github.io/docs/plugins/manifest)
-- [Packages](https://abinest.github.io/docs/reference/packages)
+- [Manifest](https://abinest.dev/plugins/manifest)
+- [Packages](https://abinest.dev/reference/packages)
 
 ## License
 
