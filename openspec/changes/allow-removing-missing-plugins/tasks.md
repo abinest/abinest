@@ -17,17 +17,17 @@
 
 ## 4. Panel
 
-- [ ] 4.1 Add the `missing` state and `missing` notice to `apps/panel/src/lib/plugin-state.ts`, checked before the `LOCAL` branch, with Uninstall, Install under the Available rule, and no toggle or Update; add Missing to the state tag, state key and notice key maps there, which both the list row and the detail page read; put Missing entries in the attention group; verify with `apps/panel/test/lib/plugin-state.spec.ts` cases for every Missing scenario in the `plugin-marketplace` delta spec
-- [ ] 4.2 Add `stateMissing` and `noticeMissing` to `apps/panel/src/locales/en.ts` and `tr.ts`; verify the locale parity test and the panel typecheck pass
+- [x] 4.1 Add the `missing` state and `missing` notice to `apps/panel/src/lib/plugin-state.ts`, checked before the `LOCAL` branch, with Uninstall, Install under the Available rule, and no toggle or Update; add Missing to the state tag, state key and notice key maps there, which both the list row and the detail page read; put Missing entries in the attention group; verify with `apps/panel/test/lib/plugin-state.spec.ts` cases for every Missing scenario in the `plugin-marketplace` delta spec
+- [x] 4.2 Add `stateMissing` and `noticeMissing` to `apps/panel/src/locales/en.ts` and `tr.ts`; verify the locale parity test and the panel typecheck pass
 
 ## 5. Verification
 
-- [ ] 5.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` and verify all pass for contracts, API and panel
+- [x] 5.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` and verify all pass for contracts, API and panel
 
 ## 6. Changeset and docs
 
-- [ ] 6.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` describing the Missing state, `install.present`, and uninstall of a plugin whose folder is gone; verify `pnpm changeset status` lists it
-- [ ] 6.2 Update `self-hosting/features/plugins.md` in `abinest/docs` (states table gets Missing; the managed-plugin paragraph says uninstall also works when the folder is gone), or, when the docs repository is not available, list that page in the PR description
+- [x] 6.1 Add a changeset in `.changeset/` for `@abinest/contracts`, `@abinest/api` and `@abinest/panel` describing the Missing state, `install.present`, and uninstall of a plugin whose folder is gone; verify `pnpm changeset status` lists it
+- [x] 6.2 Update `self-hosting/features/plugins.md` in `abinest/docs` (states table gets Missing; the managed-plugin paragraph says uninstall also works when the folder is gone), or, when the docs repository is not available, list that page in the PR description
 
 ## 7. Pull request
 

@@ -982,11 +982,14 @@ export default {
     latestVersion: "Latest {version}",
     stateAvailable: "Available",
     stateIncompatible: "Incompatible",
+    stateMissing: "Missing",
     stateLocal: "Local",
     stateFailed: "Failed to start",
     stateDisabled: "Disabled",
     stateRunning: "Running",
     noticeIncompatible: "No release of this plugin fits this host.",
+    noticeMissing:
+      "This plugin's folder is no longer in the plugins directory. Remove it from the list or install it again.",
     noticeLocal:
       "This plugin was not installed from the registry, so it cannot be updated or uninstalled here.",
     install: "Install",

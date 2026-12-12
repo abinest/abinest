@@ -1,11 +1,11 @@
 import { type PluginListItem } from "@abinest/contracts";
 
 export type PluginState =
-  "available" | "incompatible" | "local" | "failed" | "disabled" | "running";
+  "available" | "incompatible" | "missing" | "local" | "failed" | "disabled" | "running";
 
 export type PluginAction = "install" | "update" | "toggle" | "uninstall";
 
-export type PluginNotice = "incompatible" | "local";
+export type PluginNotice = "incompatible" | "missing" | "local";
 
 export interface PluginActions {
   install: boolean;
@@ -20,6 +20,7 @@ export const PLUGIN_STATE_TAG_TYPES: Record<
 > = {
   available: "info",
   incompatible: "warning",
+  missing: "warning",
   local: "default",
   failed: "error",
   disabled: "default",
@@ -29,6 +30,7 @@ export const PLUGIN_STATE_TAG_TYPES: Record<
 export const PLUGIN_STATE_KEYS: Record<PluginState, string> = {
   available: "plugins.stateAvailable",
   incompatible: "plugins.stateIncompatible",
+  missing: "plugins.stateMissing",
   local: "plugins.stateLocal",
   failed: "plugins.stateFailed",
   disabled: "plugins.stateDisabled",
@@ -37,6 +39,7 @@ export const PLUGIN_STATE_KEYS: Record<PluginState, string> = {
 
 export const PLUGIN_NOTICE_KEYS: Record<PluginNotice, string> = {
   incompatible: "plugins.noticeIncompatible",
+  missing: "plugins.noticeMissing",
   local: "plugins.noticeLocal",
 };
 
@@ -93,6 +96,19 @@ export function derivePluginState(
     };
   }
 
+  if (!install.present) {
+    return {
+      state: "missing",
+      actions: {
+        install: registryAvailable && registry !== null && registry.latestVersion !== null,
+        update: null,
+        toggle: null,
+        uninstall: true,
+      },
+      notice: "missing",
+    };
+  }
+
   const toggle = install.enabled ? "disable" : "enable";
 
   if (install.source === "LOCAL") {
@@ -125,13 +141,13 @@ export type PluginGroup = "attention" | "installed" | "available";
 
 export const PLUGIN_GROUP_ORDER: readonly PluginGroup[] = ["attention", "installed", "available"];
 
-/** A failed start or a pending update needs the admin; everything else installed is calm. */
+/** A failed start, a missing folder or a pending update needs the admin; the rest is calm. */
 export function pluginGroupOf(item: PluginListItem, registryAvailable: boolean): PluginGroup {
   const derived = derivePluginState(item, registryAvailable);
   if (item.install === null) {
     return "available";
   }
-  if (derived?.state === "failed" || derived?.actions.update) {
+  if (derived?.state === "failed" || derived?.state === "missing" || derived?.actions.update) {
     return "attention";
   }
   return "installed";
