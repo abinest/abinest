@@ -1,0 +1,85 @@
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    commit-message:
+      prefix: deps
+    ignore:
+      # The runtime is Node 22, so the typings must stay on 22.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    # A dependency joins the first group that matches it, so the order below is significant.
+    groups:
+      prisma:
+        patterns: ["prisma", "prisma-*", "@prisma/*"]
+      lint-and-format:
+        patterns:
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "typescript-eslint"
+          - "vue-eslint-parser"
+          - "globals"
+          - "prettier"
+          - "prettier-*"
+          - "lint-staged"
+          - "husky"
+      testing:
+        patterns: ["jest", "ts-jest", "supertest", "vitest", "happy-dom", "@vue/test-utils"]
+      nestjs:
+        patterns: ["@nestjs/*", "nestjs-*"]
+      vue:
+        patterns:
+          - "vue"
+          - "vue-*"
+          - "@vue/*"
+          - "@vueuse/*"
+          - "@vitejs/*"
+          - "@tanstack/vue-*"
+          - "@lucide/vue"
+          - "vite"
+          - "vite-*"
+          - "pinia"
+          - "naive-ui"
+      tiptap:
+        patterns: ["@tiptap/*", "lowlight"]
+      socket-io:
+        patterns: ["socket.io", "socket.io-client", "@socket.io/*"]
+      livekit:
+        patterns: ["livekit-client", "livekit-server-sdk"]
+      aws-sdk:
+        patterns: ["@aws-sdk/*"]
+      types:
+        patterns: ["@types/*"]
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "area: infra"
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
