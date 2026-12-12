@@ -6,9 +6,6 @@ node_modules/
 dist/
 dist-test/
 build/
-.output/
-.nuxt/
-.nitro/
 .turbo/
 .eslintcache
 *.tsbuildinfo

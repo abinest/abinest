@@ -16,8 +16,6 @@ export default tseslint.config(
     ignores: [
       "**/dist/**",
       "**/build/**",
-      "**/.output/**",
-      "**/.nuxt/**",
       "**/coverage/**",
       "**/node_modules/**",
       "**/generated/**",

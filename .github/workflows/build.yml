@@ -11,7 +11,7 @@ concurrency:
 
 env:
   NODE_VERSION: "22"
-  # Prisma generate / Nuxt site placeholders for CI builds (no real services).
+  # Placeholder so Prisma generate works in CI builds (no real services).
   DATABASE_URL: postgresql://build:build@127.0.0.1:5432/build?schema=public
   CI: "true"
 

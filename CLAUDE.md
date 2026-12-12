@@ -1,7 +1,7 @@
 
 # abinest — Project Overview
 
-SaaS boilerplate monorepo. See `ARCHITECTURE.md` for the full plan and decision log.
+Self-hosted project workspace with chat, notifications and a plugin system. See `README.md` for the overview and `CONTRIBUTING.md` for setup.
 
 ## Stack
 - **Monorepo:** pnpm workspaces + Turborepo. Node >= 22, pnpm >= 10.
@@ -11,7 +11,8 @@ SaaS boilerplate monorepo. See `ARCHITECTURE.md` for the full plan and decision 
 ## Layout
 - `apps/` — deployable apps (`api`, `panel`).
 - `packages/` — shared code (`contracts`, `logger`, `eslint-config`, `tsconfig`, `cli`, `plugin-sdk-server`, `plugin-sdk-panel`).
-- `plugins/` — plugins (e.g. `hello`).
+- `plugins/` — workspace slot for plugin packages (empty in this repo).
+- `openspec/` — behaviour specs and changes.
 - `bruno/`, `infra/docker/`, `.github/workflows/`.
 
 ## Conventions
