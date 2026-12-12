@@ -37,7 +37,7 @@ The page MUST load `GET /api/v1/plugins` and parse it with the shared `pluginLis
 - **THEN** the panel requests the list again
 
 ### Requirement: Page can filter by installation
-The page MUST offer the filters All, Installed and Available, defaulting to All. Installed MUST show entries whose `install` is not null; Available MUST show entries whose `install` is null and whose `registry` is not null. The page MUST also offer a text search that keeps entries whose id contains the typed text, ignoring case, combined with the active filter. Filtering MUST happen in the panel without a request.
+The page MUST offer the filters All, Installed and Available, defaulting to All. Installed MUST show entries whose `install` is not null; Available MUST show entries whose `install` is null and whose `registry` is not null. The page MUST also offer a text search that keeps entries whose id, `listing.name` or `listing.description` contains the typed text, ignoring case, combined with the active filter. Filtering MUST happen in the panel without a request.
 
 #### Scenario: Installed filter
 - **WHEN** the admin selects Installed
@@ -45,7 +45,11 @@ The page MUST offer the filters All, Installed and Available, defaulting to All.
 
 #### Scenario: Search combines with the filter
 - **WHEN** the admin selects Available and types `hel`
-- **THEN** only not-installed registry entries whose id contains `hel` are shown
+- **THEN** only not-installed registry entries whose id, name or description contains `hel` are shown
+
+#### Scenario: Search by description
+- **WHEN** the admin types `vote` and an entry's description contains `Vote`
+- **THEN** that entry is shown even though its id does not contain `vote`
 
 ### Requirement: Plugin state and available actions
 Each entry MUST derive one primary state and its actions from `install` and `registry`, in this priority order, and the derivation MUST be a pure function covered by tests:
@@ -158,3 +162,104 @@ Every visible string of the page, including state names, action labels, dialog t
 #### Scenario: Locale parity
 - **WHEN** the locale resources are compared
 - **THEN** every plugins key and every `errors.PLUGIN_*` key present in one locale is present in the other
+
+### Requirement: Entries show listing information
+Each entry MUST show `listing.name` as its title, or the plugin id when the name is null, and MUST keep the plugin id visible. It MUST show `listing.description` and the category label when present. It MUST show the icon when `listing.iconUrl` is set, and a letter avatar taken from the title when it is null or the image cannot be loaded. The title MUST open the plugin's detail page.
+
+#### Scenario: Registry plugin before installation
+- **WHEN** an available entry has name `Polls`, description `Vote in rooms` and category `communication`
+- **THEN** the entry shows the avatar letter `P`, `Polls`, `poll-plugin`, the description and the Communication label
+
+#### Scenario: Entry without listing information
+- **WHEN** all listing fields of `hello-plugin` are null
+- **THEN** the entry shows `hello-plugin` as its title with the letter `H`, no description or category label, and its Install action
+
+#### Scenario: Entry with an icon
+- **WHEN** an entry has a `listing.iconUrl` that loads
+- **THEN** the entry shows the icon instead of the letter
+
+#### Scenario: Icon fails to load
+- **WHEN** the icon request answers `502`
+- **THEN** the entry shows the letter avatar and its actions stay usable
+
+### Requirement: Page can filter by category
+The page MUST offer a category filter that combines with the installation filter and the search. Its choices MUST be All categories, which is the default, and only those categories that at least one listed plugin belongs to, in the order of the fixed list. When the selected category has no plugin after the list is re-read, the filter MUST return to All categories.
+
+#### Scenario: Only used categories are offered
+- **WHEN** the listed plugins are in `communication` and `other` only
+- **THEN** the filter offers All categories, Communication and Other
+
+#### Scenario: Unknown category
+- **WHEN** an entry has `listing.category` `security`
+- **THEN** it is labelled Other and the Other filter shows it
+
+#### Scenario: Entry without a category
+- **WHEN** the admin selects Communication and an entry has `listing.category` null
+- **THEN** that entry is hidden
+
+#### Scenario: No categories at all
+- **WHEN** no listed plugin has a category
+- **THEN** the page shows no category filter
+
+### Requirement: Category labels follow the locale
+Every category of the fixed list MUST have a label in the English and the Turkish locale, and the page MUST show the label of the active locale.
+
+#### Scenario: Turkish locale
+- **WHEN** the active locale is Turkish and an entry is in `communication`
+- **THEN** the entry shows the Turkish label for Communication
+
+### Requirement: Plugin detail page
+The panel MUST serve a plugin detail page at `/plugins/:pluginId` with `requiresRole` `ADMIN`, and the Plugins destination MUST show as selected on it. It MUST show the entry's icon or letter avatar, title, id, description, category and state, and offer a way back to the list. An id that is not in the plugin list MUST show a not-found message.
+
+#### Scenario: Opened from the list
+- **WHEN** an admin activates the title of `poll-plugin`
+- **THEN** the panel shows `/plugins/poll-plugin` with the Plugins destination selected
+
+#### Scenario: Direct visit by a user
+- **WHEN** a signed-in `USER` opens `/plugins/poll-plugin`
+- **THEN** the page is not shown, as for any other admin-only route
+
+#### Scenario: Unknown id
+- **WHEN** an admin opens `/plugins/nope`
+- **THEN** the page shows the not-found message and the way back to the list
+
+### Requirement: Detail page shows release information
+For an entry with a registry listing, the page MUST show the screenshots, with a way to view each at full size, and the changelog. For an entry with `registry` not null, it MUST show the version history with each version's publish date, marking prereleases, incompatible releases and the installed version, the publish date of the newest stable release, and a link to the repository. A section without data MUST be left out.
+
+#### Scenario: Newest stable release before installation
+- **WHEN** an admin opens an available plugin whose listing has two screenshots and a changelog
+- **THEN** the page shows both screenshots and the changelog
+
+#### Scenario: Plugin without listing files
+- **WHEN** a plugin has no listing files
+- **THEN** the page shows its id, letter avatar, version history and Install action, with no screenshot or changelog section
+
+#### Scenario: Local plugin
+- **WHEN** an admin opens a local plugin that is not in the registry
+- **THEN** the page shows its name, description, category and letter avatar and no registry sections
+
+#### Scenario: Changelog fails to load
+- **WHEN** the changelog request fails
+- **THEN** a translated message is shown in the changelog section and the rest of the page stays usable
+
+### Requirement: Changelog is rendered as safe Markdown
+The changelog MUST be rendered as Markdown. Raw HTML MUST appear as text, images MUST NOT be loaded, and only `http`, `https` and `mailto` links MUST be followable, opening in a new tab.
+
+#### Scenario: Raw HTML
+- **WHEN** the changelog holds `<img src=x onerror=alert(1)>`
+- **THEN** that text is shown and no request or script results
+
+#### Scenario: Markdown image
+- **WHEN** the changelog holds `![chart](https://example.com/a.png)`
+- **THEN** no request is made to `example.com`
+
+### Requirement: Detail page offers the list's actions
+The detail page MUST offer the actions of the entry's state with the same confirmation, busy state, error messages and acknowledgements as the list. The reload hint MUST stay visible on both pages until the page is reloaded.
+
+#### Scenario: Install from the detail page
+- **WHEN** an admin activates Install on the detail page of an available plugin
+- **THEN** the plugin is installed and the page shows its new state and the reload hint
+
+#### Scenario: Hint survives navigation
+- **WHEN** an admin installs on the detail page and goes back to the list
+- **THEN** the list shows the reload hint
