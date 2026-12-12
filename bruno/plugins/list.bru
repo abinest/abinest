@@ -21,7 +21,7 @@ tests {
       expect(item).to.have.all.keys("pluginId", "install", "registry", "listing");
       expect(item.listing).to.have.all.keys("name", "description", "category", "iconUrl", "screenshotUrls", "changelogUrl");
       if (item.install) {
-        expect(item.install).to.have.all.keys("enabled", "running", "version", "source");
+        expect(item.install).to.have.all.keys("enabled", "running", "version", "source", "present");
       }
       if (item.registry) {
         expect(item.registry).to.have.all.keys("repository", "latestVersion", "releases");

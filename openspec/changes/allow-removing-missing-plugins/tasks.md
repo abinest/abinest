@@ -10,10 +10,10 @@
 
 ## 3. API
 
-- [ ] 3.1 Compute `present` in `PluginsService.installState` with `lstat` of `PLUGINS_DIR/<pluginId>` (a symbolic link counts as present) and pass it through every caller; verify with `apps/api/test/plugins/plugins.service.spec.ts` cases for a present folder, a missing folder (`present` false, `version` null) and a dangling symbolic link (`present` true)
-- [ ] 3.2 In `requireManaged`, run `lstat` before the `source` check and return the row without checking `source` when no entry exists and `folderRequired` is false; verify with service tests that a missing `LOCAL` plugin uninstalls (row deleted, persona kept), that `purgeData` drops its schema, that a present `LOCAL` plugin still gets `PLUGIN_NOT_MANAGED`, and that update of a missing `LOCAL` plugin still gets `PLUGIN_NOT_MANAGED`
-- [ ] 3.3 Cover the list and uninstall responses in `apps/api/test/plugins/plugins.http.spec.ts` (`install.present` in the list body, `204` for a missing `LOCAL` plugin) and verify the API test suite passes
-- [ ] 3.4 Update the `install` key assertion in `bruno/plugins/list.bru` to `enabled`, `running`, `version`, `source`, `present` and verify the file matches the list response shape
+- [x] 3.1 Compute `present` in `PluginsService.installState` with `lstat` of `PLUGINS_DIR/<pluginId>` (a symbolic link counts as present) and pass it through every caller; verify with `apps/api/test/plugins/plugins.service.spec.ts` cases for a present folder, a missing folder (`present` false, `version` null) and a dangling symbolic link (`present` true)
+- [x] 3.2 In `requireManaged`, run `lstat` before the `source` check and return the row without checking `source` when no entry exists and `folderRequired` is false; verify with service tests that a missing `LOCAL` plugin uninstalls (row deleted, persona kept), that `purgeData` drops its schema, that a present `LOCAL` plugin still gets `PLUGIN_NOT_MANAGED`, and that update of a missing `LOCAL` plugin still gets `PLUGIN_NOT_MANAGED`
+- [x] 3.3 Cover the list and uninstall responses in `apps/api/test/plugins/plugins.http.spec.ts` (`install.present` in the list body, `204` for a missing `LOCAL` plugin) and verify the API test suite passes
+- [x] 3.4 Update the `install` key assertion in `bruno/plugins/list.bru` to `enabled`, `running`, `version`, `source`, `present` and verify the file matches the list response shape
 
 ## 4. Panel
 

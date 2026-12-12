@@ -60,6 +60,7 @@ describe("plugins HTTP", () => {
       findUnique: jest.fn(),
       update: jest.fn(),
       upsert: jest.fn(),
+      delete: jest.fn(),
     },
   };
   const registry = {
@@ -415,6 +416,23 @@ describe("plugins HTTP", () => {
     jest.restoreAllMocks();
   });
 
+  it("lists an install whose folder is gone as not present", async () => {
+    prisma.pluginInstall.findMany.mockResolvedValue([
+      { pluginId: "hello", enabled: true, source: "LOCAL" },
+    ]);
+    sessions.authenticate.mockResolvedValue(admin);
+    const res = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(res.status).toBe(200);
+    const [item] = (res.body as { data: { install: unknown }[] }).data;
+    expect(item.install).toEqual({
+      enabled: true,
+      running: false,
+      version: null,
+      source: "LOCAL",
+      present: false,
+    });
+  });
+
   it("lists a registry plugin next to installs and reports an unavailable registry", async () => {
     sessions.authenticate.mockResolvedValue(admin);
     prisma.pluginInstall.findMany.mockResolvedValue([]);
@@ -550,7 +568,13 @@ describe("plugins HTTP", () => {
 
     const item = {
       pluginId: "hello-plugin",
-      install: { enabled: true, running: true, version: "0.2.0", source: "REGISTRY" },
+      install: {
+        enabled: true,
+        running: true,
+        version: "0.2.0",
+        source: "REGISTRY",
+        present: true,
+      },
       registry: null,
       listing: {
         name: null,
@@ -626,6 +650,21 @@ describe("plugins HTTP", () => {
       expect(res.status).toBe(204);
       expect(uninstall).toHaveBeenCalledWith("hello-plugin", { purgeData: false });
       uninstall.mockRestore();
+    });
+
+    it("answers 204 for a local plugin whose folder is gone", async () => {
+      sessions.authenticate.mockResolvedValue(admin);
+      prisma.pluginInstall.findUnique.mockResolvedValue({
+        pluginId: "hello-plugin",
+        enabled: true,
+        source: "LOCAL",
+      });
+      prisma.pluginInstall.delete.mockResolvedValue({});
+      const res = await del();
+      expect(res.status).toBe(204);
+      expect(prisma.pluginInstall.delete).toHaveBeenCalledWith({
+        where: { pluginId: "hello-plugin" },
+      });
     });
 
     it("passes purgeData=true", async () => {
