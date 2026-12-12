@@ -27,6 +27,8 @@ export function createPanelDir(files: Record<string, string | Buffer> = {}): str
     "index.html": INDEX_HTML,
     [ASSET_PATH.slice(1)]: ASSET_JS,
     "favicon.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+    "favicon.ico": "not really an icon",
+    "apple-touch-icon.png": "not really a png",
     "sounds/bell.mp3": "not really audio",
     ...files,
   };
