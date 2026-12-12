@@ -50,6 +50,7 @@ Thumbs.db
 *.swp
 
 # Per-developer agent files
+.agents/
 .claude/settings.local.json
 CLAUDE.local.md
 .mcp.json

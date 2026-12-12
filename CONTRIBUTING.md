@@ -69,6 +69,13 @@ Path-scoped rules for coding agents live in `.claude/rules/`.
 
 Behaviour is specified with OpenSpec. Current specs are in `openspec/specs/`, one folder per capability. A change to behaviour goes through a change in `openspec/changes/`, which is archived when it is done.
 
+## Tools
+
+Install these on your own machine. Their skill files are not committed to this repository.
+
+- **OpenSpec** runs the spec workflow above. Install it from the [OpenSpec installation guide](https://openspec.dev/docs/installation). Project settings are in `openspec/config.yaml`.
+- **Impeccable** is used for panel design work. The product and visual context it reads is in `apps/panel/PRODUCT.md`, `apps/panel/DESIGN.md` and `apps/panel/.impeccable/`.
+
 ## Documentation
 
 User-facing documentation lives in the separate `abinest/docs` repository. When you change behaviour that affects self-hosters or plugin developers, update the matching page there, or open an issue.
