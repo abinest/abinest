@@ -54,12 +54,12 @@ export async function packPlugin(
         mtime: ARCHIVE_MTIME,
         noDirRecurse: true,
         follow: false,
+        // Otherwise a path that vanished after the checks is left out with only a warning.
+        strict: true,
         // `portable` only clears group/other write bits, so a 0600 and a 0664 file would
         // still hash differently.
         onWriteEntry: (entry) => {
-          if (entry.stat) {
-            entry.stat.mode = (entry.stat.mode & ~0o7777) | ARCHIVE_FILE_MODE;
-          }
+          entry.mode = ARCHIVE_FILE_MODE;
         },
       },
       entries,

@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
-import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { isAbsolute, join, posix } from "node:path";
 
 import { ErrorCode, pluginManifestSchema } from "@abinest/contracts";
 import { Injectable, Logger } from "@nestjs/common";
-import { Parser, type ReadEntry, x as extract } from "tar";
+import { entries, type ReadEntry, x as extract } from "tar";
 
 import { AppException } from "../common/errors/app.exception";
 
@@ -108,25 +107,25 @@ export class PluginInstaller {
 
 /** First pass: only regular files and directories, every path relative and inside the root. */
 async function assertEntriesSafe(bytes: Buffer): Promise<void> {
-  const seen: { manifest: boolean; rejected?: string } = { manifest: false };
-  const parser = new Parser({
-    strict: true,
-    onReadEntry: (entry: ReadEntry) => {
+  let hasManifest = false;
+  let rejected: string | undefined;
+  try {
+    for await (const entry of entries(bytes, { strict: true })) {
       const reason = entryProblem(entry);
       if (reason) {
-        seen.rejected ??= reason;
+        rejected ??= reason;
       } else if (entry.path === "plugin.json") {
-        seen.manifest = true;
+        hasManifest = true;
       }
-      entry.resume();
-    },
-  });
-  await runParser(parser, bytes);
-
-  if (seen.rejected) {
-    throw new ArchiveInvalidError(seen.rejected);
+    }
+  } catch (error) {
+    throw toArchiveInvalid(error);
   }
-  if (!seen.manifest) {
+
+  if (rejected) {
+    throw new ArchiveInvalidError(rejected);
+  }
+  if (!hasManifest) {
     throw new ArchiveInvalidError("archive has no plugin.json at its root");
   }
 }
@@ -156,29 +155,23 @@ function entryProblem(entry: ReadEntry): string | undefined {
 
 /** Second pass: unpack regular files only, without trusting stored paths, modes or owners. */
 async function unpack(bytes: Buffer, cwd: string): Promise<void> {
-  const unpacker = extract({
-    cwd,
-    strict: true,
-    preservePaths: false,
-    preserveOwner: false,
-    noChmod: true,
-    filter: (_path, entry) => "type" in entry && FILE_TYPES.has(entry.type),
-  });
-  await runParser(unpacker, bytes);
+  try {
+    await extract({
+      input: bytes,
+      cwd,
+      strict: true,
+      preservePaths: false,
+      preserveOwner: false,
+      filter: (_path, entry) => "type" in entry && FILE_TYPES.has(entry.type),
+    });
+  } catch (error) {
+    throw toArchiveInvalid(error);
+  }
 }
 
-/**
- * tar emits `finish` once every entry is processed (for an unpack, after files are written).
- * `once` rejects on `error`, which in strict mode carries every tar warning.
- */
-async function runParser(stream: NodeJS.WritableStream & NodeJS.EventEmitter, bytes: Buffer) {
-  try {
-    const done = once(stream, "finish");
-    stream.end(bytes);
-    await done;
-  } catch (error) {
-    throw new ArchiveInvalidError(error instanceof Error ? error.message : String(error));
-  }
+/** In strict mode tar rejects on every warning. */
+function toArchiveInvalid(error: unknown): ArchiveInvalidError {
+  return new ArchiveInvalidError(error instanceof Error ? error.message : String(error));
 }
 
 async function assertManifest(root: string, pluginId: string, version: string): Promise<void> {
