@@ -1,6 +1,3 @@
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-
 import * as tar from "tar";
 
 export const TEMPLATE_TARBALL_BASE = "https://codeload.github.com/abinest/plugin-template/tar.gz";
@@ -60,7 +57,5 @@ export async function fetchTemplateFromGitHub(
   if (!response.ok || !response.body) {
     throw new Error(refusedMessage(ref, response.status, Boolean(token)));
   }
-  // Both stream types describe the same web stream; the DOM and Node typings just disagree on the name.
-  const body = Readable.fromWeb(response.body);
-  await pipeline(body, tar.x({ cwd: destDir, strip: 1 }));
+  await tar.x({ input: response.body, cwd: destDir, strip: 1 });
 }
