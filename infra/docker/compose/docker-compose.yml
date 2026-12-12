@@ -37,7 +37,7 @@ services:
       retries: 10
 
   api:
-    image: ${ABINEST_IMAGE:-abinest:latest}
+    image: ${ABINEST_IMAGE:-ghcr.io/abinest/abinest:latest}
     restart: unless-stopped
     depends_on:
       postgres:
