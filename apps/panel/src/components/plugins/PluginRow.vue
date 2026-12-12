@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { type PluginListItem } from "@abinest/contracts";
-import { NAvatar, NButton, NFlex, NListItem, NTag, NText } from "naive-ui";
+import { NFlex, NListItem, NTag, NText } from "naive-ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 
-import { avatarLetter, categoryOf, entryTitle } from "@/lib/plugin-listing";
-import { type PluginAction, type PluginState, derivePluginState } from "@/lib/plugin-state";
+import PluginActionButtons from "@/components/plugins/PluginActionButtons.vue";
+import PluginIcon from "@/components/plugins/PluginIcon.vue";
+import { categoryOf, entryTitle } from "@/lib/plugin-listing";
+import {
+  PLUGIN_NOTICE_KEYS,
+  PLUGIN_STATE_KEYS,
+  PLUGIN_STATE_TAG_TYPES,
+  type PluginAction,
+  derivePluginState,
+} from "@/lib/plugin-state";
 
 const props = defineProps<{
   item: PluginListItem;
@@ -24,54 +33,33 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const derived = computed(() => derivePluginState(props.item, props.registryAvailable));
-const busy = computed(() => props.busyAction !== null);
-
-const TAG_TYPES: Record<PluginState, "default" | "success" | "error" | "warning" | "info"> = {
-  available: "info",
-  incompatible: "warning",
-  local: "default",
-  failed: "error",
-  disabled: "default",
-  running: "success",
-};
-
-const STATE_KEYS: Record<PluginState, string> = {
-  available: "plugins.stateAvailable",
-  incompatible: "plugins.stateIncompatible",
-  local: "plugins.stateLocal",
-  failed: "plugins.stateFailed",
-  disabled: "plugins.stateDisabled",
-  running: "plugins.stateRunning",
-};
 
 const title = computed(() => entryTitle(props.item));
-const initial = computed(() => avatarLetter(title.value));
 const category = computed(() => categoryOf(props.item));
 const installedVersion = computed(() => props.item.install?.version ?? null);
 const latestVersion = computed(() => props.item.registry?.latestVersion ?? null);
 const updateTo = computed(() => derived.value?.actions.update?.to ?? null);
-
 const note = computed(() => {
-  if (derived.value?.notice === "incompatible") {
-    return t("plugins.noticeIncompatible");
-  }
-  if (derived.value?.notice === "local") {
-    return t("plugins.noticeLocal");
-  }
-  return null;
+  const notice = derived.value?.notice ?? null;
+  return notice === null ? null : t(PLUGIN_NOTICE_KEYS[notice]);
 });
 </script>
 
 <template>
   <NListItem v-if="derived">
     <div class="plugin-row">
-      <NAvatar class="plugin-row-icon" :size="36" aria-hidden="true">{{ initial }}</NAvatar>
+      <PluginIcon :icon-url="item.listing.iconUrl" :title="title" />
 
       <div class="plugin-row-main">
         <NFlex align="center" :size="8" :wrap="true">
-          <NText strong class="plugin-row-name">{{ title }}</NText>
-          <NTag size="small" round :type="TAG_TYPES[derived.state]" :bordered="false">
-            {{ t(STATE_KEYS[derived.state]) }}
+          <RouterLink
+            class="plugin-row-name"
+            :to="{ name: 'plugin-detail', params: { pluginId: item.pluginId } }"
+          >
+            {{ title }}
+          </RouterLink>
+          <NTag size="small" round :type="PLUGIN_STATE_TAG_TYPES[derived.state]" :bordered="false">
+            {{ t(PLUGIN_STATE_KEYS[derived.state]) }}
           </NTag>
           <NTag v-if="category" size="small">{{ t(`plugins.categoryNames.${category}`) }}</NTag>
         </NFlex>
@@ -97,49 +85,16 @@ const note = computed(() => {
         <NText v-if="error" type="error" class="plugin-row-meta">{{ error }}</NText>
       </div>
 
-      <NFlex class="plugin-row-actions" align="center" :size="8" :wrap="true">
-        <NButton
-          v-if="derived.actions.install"
-          type="primary"
-          size="small"
-          :loading="busyAction === 'install'"
-          :disabled="busy"
-          @click="emit('install', item.pluginId)"
-        >
-          {{ t("plugins.install") }}
-        </NButton>
-        <NButton
-          v-if="derived.actions.update"
-          type="primary"
-          size="small"
-          :loading="busyAction === 'update'"
-          :disabled="busy"
-          @click="emit('update', item.pluginId)"
-        >
-          {{ t("plugins.update", { version: derived.actions.update.to }) }}
-        </NButton>
-        <NButton
-          v-if="derived.actions.toggle"
-          size="small"
-          quaternary
-          :loading="busyAction === 'toggle'"
-          :disabled="busy"
-          @click="emit('toggle', item.pluginId, derived.actions.toggle === 'enable')"
-        >
-          {{ t(derived.actions.toggle === "enable" ? "plugins.enable" : "plugins.disable") }}
-        </NButton>
-        <NButton
-          v-if="derived.actions.uninstall"
-          size="small"
-          quaternary
-          type="error"
-          :loading="busyAction === 'uninstall'"
-          :disabled="busy"
-          @click="emit('uninstall', item.pluginId)"
-        >
-          {{ t("plugins.uninstall") }}
-        </NButton>
-      </NFlex>
+      <PluginActionButtons
+        class="plugin-row-actions"
+        :plugin-id="item.pluginId"
+        :actions="derived.actions"
+        :busy-action="busyAction"
+        @install="emit('install', $event)"
+        @update="emit('update', $event)"
+        @toggle="(id, enabled) => emit('toggle', id, enabled)"
+        @uninstall="emit('uninstall', $event)"
+      />
     </div>
   </NListItem>
 </template>
@@ -159,6 +114,16 @@ const note = computed(() => {
   min-width: 0;
 }
 
+.plugin-row-name {
+  color: var(--text-color-1);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.plugin-row-name:hover {
+  text-decoration: underline;
+}
+
 .plugin-row-name,
 .plugin-row-id,
 .plugin-row-description {
@@ -173,10 +138,6 @@ const note = computed(() => {
   font-size: 12px;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
-}
-
-.plugin-row-actions {
-  justify-content: flex-end;
 }
 
 @media (max-width: 560px) {

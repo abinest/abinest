@@ -62,7 +62,36 @@ export class PluginRegistryClient {
   }
 
   /** Downloads a release asset into memory, aborting past `maxBytes`. */
-  async download(url: string, maxBytes: number): Promise<Buffer> {
+  download(url: string, maxBytes: number): Promise<Buffer> {
+    return this.fetchLimited(
+      url,
+      "application/octet-stream",
+      maxBytes,
+      "The plugin release could not be downloaded.",
+    );
+  }
+
+  /** Reads one file of the registry repository's default branch, aborting past `maxBytes`. */
+  readFile(path: string, maxBytes: number): Promise<Buffer> {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const url = new URL(
+      `/repos/${this.settings.get("plugins").registryRepo}/contents/${encoded}`,
+      GITHUB_API_ORIGIN,
+    );
+    return this.fetchLimited(
+      url,
+      "application/vnd.github.raw+json",
+      maxBytes,
+      "The plugin listing file could not be downloaded.",
+    );
+  }
+
+  private async fetchLimited(
+    url: string | URL,
+    accept: string,
+    maxBytes: number,
+    detail: string,
+  ): Promise<Buffer> {
     try {
       let target = new URL(url);
       if (target.origin !== GITHUB_API_ORIGIN) {
@@ -73,7 +102,7 @@ export class PluginRegistryClient {
       // answers asset requests with a redirect to a signed URL on another host.
       for (let hop = 0; ; hop++) {
         const response = await this.fetchFn(target, {
-          headers: this.headers("application/octet-stream", target),
+          headers: this.headers(accept, target),
           redirect: "manual",
         });
         if (!isRedirect(response.status)) {
@@ -94,10 +123,7 @@ export class PluginRegistryClient {
       }
     } catch (error) {
       this.logger.warn(`plugin asset download failed: ${errorMessage(error)}`);
-      throw new AppException(ErrorCode.PLUGIN_DOWNLOAD_FAILED, {
-        detail: "The plugin release could not be downloaded.",
-        cause: error,
-      });
+      throw new AppException(ErrorCode.PLUGIN_DOWNLOAD_FAILED, { detail, cause: error });
     }
   }
 

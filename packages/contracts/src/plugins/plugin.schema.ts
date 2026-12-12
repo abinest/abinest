@@ -50,11 +50,22 @@ export const pluginRegistryEntrySchema = z
 
 export type PluginRegistryEntry = z.infer<typeof pluginRegistryEntrySchema>;
 
-export const pluginListingSchema = z
+export const pluginListingTextSchema = z
   .object({
     name: z.string().nullable(),
     description: z.string().nullable(),
     category: z.string().nullable(),
+  })
+  .strict();
+
+export type PluginListingText = z.infer<typeof pluginListingTextSchema>;
+
+export const pluginListingSchema = z
+  .object({
+    ...pluginListingTextSchema.shape,
+    iconUrl: z.string().nullable(),
+    screenshotUrls: z.array(z.string()),
+    changelogUrl: z.string().nullable(),
   })
   .strict();
 
@@ -71,7 +82,7 @@ const manifestListingSchema = z.object({
  * Reads each field on its own, so a manifest this host cannot parse as a whole, such as one from a
  * later release, still yields its listing.
  */
-export function readPluginListing(manifest: unknown): PluginListing {
+export function readPluginListing(manifest: unknown): PluginListingText {
   const { data } = manifestListingSchema.safeParse(manifest);
   return {
     name: data?.name ?? null,

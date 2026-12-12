@@ -6,7 +6,14 @@ import { type PluginListItem } from "@abinest/contracts";
 import { canConfirmUninstall, filterPluginItems } from "../../src/lib/plugin-filter.ts";
 
 const registry = { repository: "abinest/x", latestVersion: "0.1.0", releases: [] };
-const listing = { name: null, description: null, category: null };
+const listing = {
+  name: null,
+  description: null,
+  category: null,
+  iconUrl: null,
+  screenshotUrls: [],
+  changelogUrl: null,
+};
 const items: PluginListItem[] = [
   {
     pluginId: "hello",

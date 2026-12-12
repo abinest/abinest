@@ -1,0 +1,24 @@
+meta {
+  name: Listing Screenshot
+  type: http
+  seq: 26
+}
+
+get {
+  url: {{baseUrl}}/plugins/hello-plugin/listing/screenshots/0
+  body: none
+  auth: none
+}
+
+tests {
+  test("serves the first screenshot or says the registry does not list one", function () {
+    if (res.getStatus() === 404) {
+      expect(res.getBody().code).to.equal("NOT_FOUND");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.match(/^image\/(png|webp)$/);
+    expect(res.getHeader("x-content-type-options")).to.equal("nosniff");
+    expect(res.getHeader("cache-control")).to.equal("private, max-age=86400");
+  });
+}

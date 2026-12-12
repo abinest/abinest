@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type PluginListItem } from "@abinest/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useQuery } from "@tanstack/vue-query";
 import {
   NAlert,
   NButton,
@@ -13,7 +13,6 @@ import {
   NSelect,
   NSkeleton,
   NText,
-  useMessage,
 } from "naive-ui";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -24,30 +23,30 @@ import PageTitle from "@/components/page-title/PageTitle.vue";
 import PluginRow from "@/components/plugins/PluginRow.vue";
 import PluginUninstallDialog from "@/components/plugins/PluginUninstallDialog.vue";
 import { useErrorMessage } from "@/composables/useErrorMessage";
+import { needsPluginReload, usePluginActions } from "@/composables/usePluginActions";
 import { type PluginFilter, filterPluginItems } from "@/lib/plugin-filter";
 import { type PluginCategoryFilter, offeredCategories } from "@/lib/plugin-listing";
-import {
-  PLUGIN_GROUP_ORDER,
-  type PluginAction,
-  type PluginGroup,
-  groupPluginItems,
-} from "@/lib/plugin-state";
+import { PLUGIN_GROUP_ORDER, type PluginGroup, groupPluginItems } from "@/lib/plugin-state";
 
 const { t } = useI18n();
 const { messageFor } = useErrorMessage();
-const message = useMessage();
-const queryClient = useQueryClient();
 
 const filter = ref<PluginFilter>("all");
 const search = ref("");
 const category = ref<PluginCategoryFilter>("all");
-const needsReload = ref(false);
-
-const busy = ref<Record<string, PluginAction | undefined>>({});
-const errors = ref<Record<string, string | undefined>>({});
-
-const uninstallTarget = ref<string | null>(null);
-const uninstallError = ref<string | null>(null);
+const {
+  busy,
+  errors,
+  uninstallTarget,
+  uninstallError,
+  uninstalling,
+  onInstall,
+  onUpdate,
+  onToggle,
+  onUninstall,
+  onConfirmUninstall,
+  onDialogVisibility,
+} = usePluginActions();
 
 const listQuery = useQuery({
   queryKey: queryKeys.plugins.list,
@@ -91,112 +90,6 @@ function clearSearch(): void {
   category.value = "all";
 }
 
-function begin(pluginId: string, action: PluginAction): void {
-  busy.value = { ...busy.value, [pluginId]: action };
-}
-
-function settle(pluginId: string): void {
-  busy.value = { ...busy.value, [pluginId]: undefined };
-}
-
-function succeed(pluginId: string): void {
-  errors.value = { ...errors.value, [pluginId]: undefined };
-  void queryClient.invalidateQueries({ queryKey: queryKeys.plugins.list });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.commands.all });
-}
-
-function fail(pluginId: string, error: unknown): void {
-  errors.value = { ...errors.value, [pluginId]: messageFor(error) };
-}
-
-const installMutation = useMutation({
-  mutationFn: (pluginId: string) => pluginsApi.install(pluginId),
-  onMutate: (pluginId) => begin(pluginId, "install"),
-  onSuccess: (data, pluginId) => {
-    succeed(pluginId);
-    needsReload.value = true;
-    // A plugin that failed to start is shown by its state, not by a success-only message.
-    if (data.install?.running !== false) {
-      message.success(t("plugins.installed"));
-    }
-  },
-  onError: (error, pluginId) => fail(pluginId, error),
-  onSettled: (_data, _error, pluginId) => settle(pluginId),
-});
-
-const updateMutation = useMutation({
-  mutationFn: (pluginId: string) => pluginsApi.update(pluginId),
-  onMutate: (pluginId) => begin(pluginId, "update"),
-  onSuccess: (data, pluginId) => {
-    succeed(pluginId);
-    needsReload.value = true;
-    if (data.install?.running !== false) {
-      message.success(t("plugins.updated"));
-    }
-  },
-  onError: (error, pluginId) => fail(pluginId, error),
-  onSettled: (_data, _error, pluginId) => settle(pluginId),
-});
-
-const toggleMutation = useMutation({
-  mutationFn: (input: { pluginId: string; enabled: boolean }) =>
-    pluginsApi.setEnabled(input.pluginId, input.enabled),
-  onMutate: (input) => begin(input.pluginId, "toggle"),
-  onSuccess: (_data, input) => {
-    succeed(input.pluginId);
-    message.success(t(input.enabled ? "plugins.enabled" : "plugins.disabled"));
-  },
-  onError: (error, input) => fail(input.pluginId, error),
-  onSettled: (_data, _error, input) => settle(input.pluginId),
-});
-
-const uninstallMutation = useMutation({
-  mutationFn: (input: { pluginId: string; purgeData: boolean }) =>
-    pluginsApi.uninstall(input.pluginId, { purgeData: input.purgeData }),
-  onMutate: (input) => {
-    uninstallError.value = null;
-    begin(input.pluginId, "uninstall");
-  },
-  onSuccess: (_data, input) => {
-    succeed(input.pluginId);
-    uninstallTarget.value = null;
-    message.success(t("plugins.uninstalled"));
-  },
-  onError: (error) => {
-    uninstallError.value = messageFor(error);
-  },
-  onSettled: (_data, _error, input) => settle(input.pluginId),
-});
-
-function onInstall(pluginId: string): void {
-  installMutation.mutate(pluginId);
-}
-
-function onUpdate(pluginId: string): void {
-  updateMutation.mutate(pluginId);
-}
-
-function onToggle(pluginId: string, enabled: boolean): void {
-  toggleMutation.mutate({ pluginId, enabled });
-}
-
-function onUninstall(pluginId: string): void {
-  uninstallError.value = null;
-  uninstallTarget.value = pluginId;
-}
-
-function onConfirmUninstall(purgeData: boolean): void {
-  if (uninstallTarget.value !== null) {
-    uninstallMutation.mutate({ pluginId: uninstallTarget.value, purgeData });
-  }
-}
-
-function onDialogVisibility(show: boolean): void {
-  if (!show) {
-    uninstallTarget.value = null;
-  }
-}
-
 function refresh(): void {
   void listQuery.refetch();
 }
@@ -218,7 +111,7 @@ function keyOf(item: PluginListItem): string {
     <NAlert v-if="listQuery.data.value && !registryAvailable" type="warning" :show-icon="false">
       {{ t("plugins.registryDown") }}
     </NAlert>
-    <NAlert v-if="needsReload" type="info" :show-icon="false">
+    <NAlert v-if="needsPluginReload" type="info" :show-icon="false">
       {{ t("plugins.reloadHint") }}
     </NAlert>
 
@@ -289,7 +182,7 @@ function keyOf(item: PluginListItem): string {
     <PluginUninstallDialog
       :show="uninstallTarget !== null"
       :plugin-id="uninstallTarget ?? ''"
-      :loading="uninstallMutation.isPending.value"
+      :loading="uninstalling"
       :error="uninstallError"
       @update:show="onDialogVisibility"
       @confirm="onConfirmUninstall"

@@ -34,7 +34,7 @@
 
 ## 7. Pull request
 
-- [ ] 7.1 Commit the remaining work, push the branch, and open a pull request against `main`. The description says "Part of #81"; the `add-plugin-listing-pages` folder stays out of it. Verify: the pull request exists.
+- [x] 7.1 Commit the remaining work, push the branch, and open a pull request against `main`. The description says "Part of #81"; the `add-plugin-listing-pages` folder stays out of it. Verify: the pull request exists.
 
 ## Workflow follow-up
 

@@ -17,7 +17,10 @@ import { type MessagesService } from "../../src/messages/messages.service";
 import { type PluginChannelsService } from "../../src/plugin-channels/plugin-channels.service";
 import { type PluginEmbedsService } from "../../src/plugin-embeds/plugin-embeds.service";
 import { type PluginLookupsService } from "../../src/plugin-lookups/plugin-lookups.service";
-import { type RegistryIndex } from "../../src/plugins/dto/registry-index.schema";
+import {
+  type RegistryIndex,
+  type RegistryListing,
+} from "../../src/plugins/dto/registry-index.schema";
 import { type PluginChannelGateway } from "../../src/plugins/plugin-channel-gateway";
 import { type PluginEmbedGateway } from "../../src/plugins/plugin-embed-gateway";
 import { type PluginHost } from "../../src/plugins/plugin-host";
@@ -41,7 +44,14 @@ describe("plugin contracts", () => {
         pluginId: "hello",
         install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
         registry: null,
-        listing: { name: null, description: null, category: null },
+        listing: {
+          name: null,
+          description: null,
+          category: null,
+          iconUrl: null,
+          screenshotUrls: [],
+          changelogUrl: null,
+        },
       }).pluginId,
     ).toBe("hello");
     expect(updatePluginInstallSchema.parse({ enabled: false })).toEqual({ enabled: false });
@@ -338,7 +348,14 @@ describe("PluginsService", () => {
           pluginId: "hello",
           install: { enabled: true, running: true, version: "0.0.1", source: "LOCAL" },
           registry: null,
-          listing: { name: null, description: null, category: null },
+          listing: {
+            name: null,
+            description: null,
+            category: null,
+            iconUrl: null,
+            screenshotUrls: [],
+            changelogUrl: null,
+          },
         },
       ],
     });
@@ -411,14 +428,23 @@ describe("PluginsService", () => {
   });
 
   describe("listing", () => {
-    const empty = { name: null, description: null, category: null };
+    const empty = {
+      name: null,
+      description: null,
+      category: null,
+      iconUrl: null,
+      screenshotUrls: [],
+      changelogUrl: null,
+    };
+    const folder = "listing/hello";
 
-    function publishes(listing: object): RegistryIndex {
+    function publishes(listing: object, files?: RegistryListing): RegistryIndex {
       return {
         formatVersion: 1,
         plugins: {
           hello: {
             repository: "abinest/hello",
+            listing: files,
             releases: [
               {
                 version: "0.2.0",
@@ -488,6 +514,80 @@ describe("PluginsService", () => {
       registry.getIndex.mockResolvedValue(publishes({}));
       host.find.mockResolvedValue(hello());
       expect(await listed()).toEqual(empty);
+    });
+
+    describe("files", () => {
+      const files = {
+        version: "0.2.0",
+        icon: `${folder}/icon.png`,
+        screenshots: [`${folder}/screenshots/01.png`, `${folder}/screenshots/02.webp`],
+        changelog: `${folder}/CHANGELOG.md`,
+      };
+      const urls = {
+        iconUrl: "/api/v1/plugins/hello/listing/icon?v=0.2.0",
+        screenshotUrls: [
+          "/api/v1/plugins/hello/listing/screenshots/0?v=0.2.0",
+          "/api/v1/plugins/hello/listing/screenshots/1?v=0.2.0",
+        ],
+        changelogUrl: "/api/v1/plugins/hello/listing/changelog?v=0.2.0",
+      };
+
+      it("are linked for a registry plugin that is not installed", async () => {
+        prisma.pluginInstall.findMany.mockResolvedValue([]);
+        registry.getIndex.mockResolvedValue(publishes({}, files));
+        expect(await listed()).toEqual({ ...empty, ...urls });
+      });
+
+      it("are linked for a plugin installed from the registry", async () => {
+        installedFrom("REGISTRY");
+        registry.getIndex.mockResolvedValue(publishes({}, files));
+        host.find.mockResolvedValue(hello());
+        expect(await listed()).toEqual({ ...empty, ...urls });
+      });
+
+      it("are not linked for a local plugin that shares the id", async () => {
+        installedFrom("LOCAL");
+        registry.getIndex.mockResolvedValue(publishes({}, files));
+        host.find.mockResolvedValue(hello());
+        expect(await listed()).toEqual(empty);
+      });
+
+      it("are not linked when the registry cannot be read", async () => {
+        installedFrom("REGISTRY");
+        registry.getIndex.mockRejectedValue(
+          new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE),
+        );
+        host.find.mockResolvedValue(hello());
+        expect(await listed()).toEqual(empty);
+      });
+
+      it("link only what a partial listing has", async () => {
+        prisma.pluginInstall.findMany.mockResolvedValue([]);
+        registry.getIndex.mockResolvedValue(
+          publishes({}, { version: "0.2.0", changelog: files.changelog }),
+        );
+        expect(await listed()).toEqual({ ...empty, changelogUrl: urls.changelogUrl });
+      });
+
+      it("number the screenshots that remain after an unsafe path is dropped", async () => {
+        prisma.pluginInstall.findMany.mockResolvedValue([]);
+        registry.getIndex.mockResolvedValue(
+          publishes(
+            {},
+            {
+              version: "0.2.0",
+              screenshots: [`${folder}/a.png`, "listing/other/b.png", `${folder}/c.png`],
+            },
+          ),
+        );
+        expect((await listed()).screenshotUrls).toEqual(urls.screenshotUrls);
+      });
+
+      it("change with the listing version", async () => {
+        prisma.pluginInstall.findMany.mockResolvedValue([]);
+        registry.getIndex.mockResolvedValue(publishes({}, { ...files, version: "0.3.0 beta" }));
+        expect((await listed()).iconUrl).toBe("/api/v1/plugins/hello/listing/icon?v=0.3.0%20beta");
+      });
     });
 
     it("is returned by enable and disable", async () => {
@@ -811,7 +911,14 @@ describe("PluginsService", () => {
                 },
               ],
             },
-            listing: { name: null, description: null, category: null },
+            listing: {
+              name: null,
+              description: null,
+              category: null,
+              iconUrl: null,
+              screenshotUrls: [],
+              changelogUrl: null,
+            },
           },
         ],
       });
@@ -844,7 +951,14 @@ describe("PluginsService", () => {
             pluginId: "hello",
             install: { enabled: true, running: false, version: null, source: "LOCAL" },
             registry: null,
-            listing: { name: null, description: null, category: null },
+            listing: {
+              name: null,
+              description: null,
+              category: null,
+              iconUrl: null,
+              screenshotUrls: [],
+              changelogUrl: null,
+            },
           },
         ],
       });
@@ -873,7 +987,14 @@ describe("PluginsService", () => {
         pluginId: "hello",
         install: { enabled: false, running: false, version: null, source: "LOCAL" },
         registry: null,
-        listing: { name: null, description: null, category: null },
+        listing: {
+          name: null,
+          description: null,
+          category: null,
+          iconUrl: null,
+          screenshotUrls: [],
+          changelogUrl: null,
+        },
       });
     });
 

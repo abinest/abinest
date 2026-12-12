@@ -12,6 +12,8 @@ import { PluginCommandGuard } from "./plugin-command.guard";
 import { PluginGatewayController } from "./plugin-gateway.controller";
 import { PluginHostModule } from "./plugin-host.module";
 import { PluginInstaller } from "./plugin-installer";
+import { PluginListingFiles } from "./plugin-listing-files";
+import { PluginListingController } from "./plugin-listing.controller";
 import { PLUGIN_REGISTRY_FETCH, PluginRegistryClient } from "./plugin-registry.client";
 import { PluginRouteAccess } from "./plugin-route-access";
 import { PluginUiController } from "./plugin-ui.controller";
@@ -33,12 +35,14 @@ import { type FetchFn } from "./plugins.types";
   ],
   controllers: [
     PluginsController,
+    PluginListingController,
     PluginUiController,
     PluginGatewayController,
     PluginCommandSearchController,
   ],
   providers: [
     PluginCommandGuard,
+    PluginListingFiles,
     PluginRouteAccess,
     PluginsService,
     PluginWatcher,

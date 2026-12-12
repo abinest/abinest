@@ -14,6 +14,32 @@ export interface PluginActions {
   uninstall: boolean;
 }
 
+export const PLUGIN_STATE_TAG_TYPES: Record<
+  PluginState,
+  "default" | "success" | "error" | "warning" | "info"
+> = {
+  available: "info",
+  incompatible: "warning",
+  local: "default",
+  failed: "error",
+  disabled: "default",
+  running: "success",
+};
+
+export const PLUGIN_STATE_KEYS: Record<PluginState, string> = {
+  available: "plugins.stateAvailable",
+  incompatible: "plugins.stateIncompatible",
+  local: "plugins.stateLocal",
+  failed: "plugins.stateFailed",
+  disabled: "plugins.stateDisabled",
+  running: "plugins.stateRunning",
+};
+
+export const PLUGIN_NOTICE_KEYS: Record<PluginNotice, string> = {
+  incompatible: "plugins.noticeIncompatible",
+  local: "plugins.noticeLocal",
+};
+
 export interface DerivedPluginState {
   state: PluginState;
   actions: PluginActions;

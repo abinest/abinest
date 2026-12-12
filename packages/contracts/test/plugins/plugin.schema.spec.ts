@@ -25,7 +25,17 @@ const item = {
       },
     ],
   },
-  listing: { name: "Hello", description: null, category: "developer-tools" },
+  listing: {
+    name: "Hello",
+    description: null,
+    category: "developer-tools",
+    iconUrl: "/api/v1/plugins/hello-plugin/listing/icon?v=0.1.0",
+    screenshotUrls: [
+      "/api/v1/plugins/hello-plugin/listing/screenshots/0?v=0.1.0",
+      "/api/v1/plugins/hello-plugin/listing/screenshots/1?v=0.1.0",
+    ],
+    changelogUrl: null,
+  },
 };
 
 describe("pluginListItemSchema", () => {
@@ -38,9 +48,23 @@ describe("pluginListItemSchema", () => {
       pluginId: "hello-plugin",
       install: null,
       registry: null,
-      listing: { name: null, description: null, category: null },
+      listing: {
+        name: null,
+        description: null,
+        category: null,
+        iconUrl: null,
+        screenshotUrls: [],
+        changelogUrl: null,
+      },
     };
     assert.deepEqual(pluginListItemSchema.parse(input), input);
+  });
+
+  it("requires every file URL field in listing", () => {
+    for (const key of ["iconUrl", "screenshotUrls", "changelogUrl"] as const) {
+      const { [key]: _removed, ...listing } = item.listing;
+      assert.equal(pluginListItemSchema.safeParse({ ...item, listing }).success, false, key);
+    }
   });
 
   it("requires listing", () => {

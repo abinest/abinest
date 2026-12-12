@@ -10,7 +10,14 @@ import {
   groupPluginItems,
 } from "../../src/lib/plugin-state.ts";
 
-const listing = { name: null, description: null, category: null };
+const listing = {
+  name: null,
+  description: null,
+  category: null,
+  iconUrl: null,
+  screenshotUrls: [],
+  changelogUrl: null,
+};
 
 function item(overrides: Partial<PluginListItem> = {}): PluginListItem {
   return { pluginId: "hello", install: null, registry: null, listing, ...overrides };

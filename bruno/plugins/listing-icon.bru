@@ -1,0 +1,24 @@
+meta {
+  name: Listing Icon
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/plugins/hello-plugin/listing/icon
+  body: none
+  auth: none
+}
+
+tests {
+  test("serves the icon or says the registry does not list one", function () {
+    if (res.getStatus() === 404) {
+      expect(res.getBody().code).to.equal("NOT_FOUND");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.match(/^image\/(png|webp)$/);
+    expect(res.getHeader("x-content-type-options")).to.equal("nosniff");
+    expect(res.getHeader("cache-control")).to.equal("private, max-age=86400");
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Listing Unauthorized
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/plugins/hello-plugin/listing/icon
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  bru.setCookie("{{baseUrl}}", "sid", "");
+}
+
+tests {
+  test("rejects unauthenticated listing files", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

@@ -122,6 +122,12 @@ export const router = createRouter({
           component: () => import("@/views/plugins/PluginsView.vue"),
         },
         {
+          path: "plugins/:pluginId",
+          name: "plugin-detail",
+          meta: { requiresRole: "ADMIN" },
+          component: () => import("@/views/plugins/PluginDetailView.vue"),
+        },
+        {
           path: "settings",
           name: "settings",
           meta: { requiresRole: "ADMIN" },

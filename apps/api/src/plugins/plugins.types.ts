@@ -1,4 +1,4 @@
-import { type PluginListing, type PluginManifest } from "@abinest/contracts";
+import { type PluginListingText, type PluginManifest } from "@abinest/contracts";
 
 import { type RegistryRelease } from "./dto/registry-index.schema";
 
@@ -43,13 +43,22 @@ export interface CatalogRelease {
   source: RegistryRelease;
 }
 
+/** Paths in the registry repository, already checked to lie inside the plugin's listing folder. */
+export interface ListingFiles {
+  version: string;
+  icon: string | null;
+  screenshots: string[];
+  changelog: string | null;
+}
+
 export interface CatalogEntry {
   pluginId: string;
   repository: string;
   latestVersion: string | null;
   releases: CatalogRelease[];
   /** From the newest non-prerelease release, compatible or not. */
-  listing: PluginListing;
+  listing: PluginListingText;
+  listingFiles: ListingFiles | null;
 }
 
 export type Catalog = Map<string, CatalogEntry>;

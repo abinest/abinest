@@ -52,6 +52,55 @@ describe("registryIndexSchema", () => {
     expect(index).toMatchObject({ generatedBy: "future" });
   });
 
+  describe("listing", () => {
+    const withListing = (listing: unknown) => ({
+      ...readmeSample,
+      plugins: { "hello-plugin": { ...readmeSample.plugins["hello-plugin"], listing } },
+    });
+    const parseListing = (listing: unknown) =>
+      registryIndexSchema.parse(withListing(listing)).plugins["hello-plugin"];
+
+    it("reads a full listing and keeps unknown keys", () => {
+      const listing = {
+        version: "0.2.0",
+        icon: "listing/hello-plugin/icon.png",
+        screenshots: ["listing/hello-plugin/screenshots/01.png"],
+        changelog: "listing/hello-plugin/CHANGELOG.md",
+        generatedAt: "later",
+      };
+      expect(parseListing(listing).listing).toEqual(listing);
+    });
+
+    it("reads a listing that has only a version and a changelog", () => {
+      const listing = { version: "0.2.0", changelog: "listing/hello-plugin/CHANGELOG.md" };
+      expect(parseListing(listing).listing).toEqual(listing);
+    });
+
+    it("leaves a plugin without a listing as it was", () => {
+      expect(
+        registryIndexSchema.parse(readmeSample).plugins["hello-plugin"].listing,
+      ).toBeUndefined();
+    });
+
+    it.each([
+      ["a string", "listing"],
+      ["a missing version", { icon: "listing/hello-plugin/icon.png" }],
+      ["an icon that is not a string", { version: "0.2.0", icon: 5 }],
+      ["screenshots that are not an array", { version: "0.2.0", screenshots: "a.png" }],
+      [
+        "nine screenshots",
+        {
+          version: "0.2.0",
+          screenshots: Array.from({ length: 9 }, (_, i) => `listing/x/${i}.png`),
+        },
+      ],
+    ])("drops a listing that is %s and keeps the releases", (_name, listing) => {
+      const plugin = parseListing(listing);
+      expect(plugin.listing).toBeUndefined();
+      expect(plugin.releases).toHaveLength(1);
+    });
+  });
+
   it("rejects another format version", () => {
     expect(registryIndexSchema.safeParse({ ...readmeSample, formatVersion: 2 }).success).toBe(
       false,

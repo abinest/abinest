@@ -401,7 +401,14 @@ describe("plugins HTTP", () => {
           pluginId: "hello",
           install: expect.objectContaining({ enabled: true, running: true }) as unknown,
           registry: null,
-          listing: { name: null, description: null, category: null },
+          listing: {
+            name: null,
+            description: null,
+            category: null,
+            iconUrl: null,
+            screenshotUrls: [],
+            changelogUrl: null,
+          },
         },
       ],
     });
@@ -421,7 +428,14 @@ describe("plugins HTTP", () => {
           pluginId: "hello-plugin",
           install: null,
           registry: { latestVersion: "0.1.0" },
-          listing: { name: null, description: null, category: null },
+          listing: {
+            name: null,
+            description: null,
+            category: null,
+            iconUrl: null,
+            screenshotUrls: [],
+            changelogUrl: null,
+          },
         },
       ],
     });
@@ -538,7 +552,14 @@ describe("plugins HTTP", () => {
       pluginId: "hello-plugin",
       install: { enabled: true, running: true, version: "0.2.0", source: "REGISTRY" },
       registry: null,
-      listing: { name: null, description: null, category: null },
+      listing: {
+        name: null,
+        description: null,
+        category: null,
+        iconUrl: null,
+        screenshotUrls: [],
+        changelogUrl: null,
+      },
     };
 
     it("returns 200 and the list item", async () => {

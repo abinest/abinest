@@ -30,6 +30,6 @@ tests {
     expect(body.install.version).to.equal("0.1.0");
     expect(body.install).to.have.property("running");
     expect(body.registry.repository).to.equal("abinest/hello-plugin");
-    expect(body.listing).to.have.all.keys("name", "description", "category");
+    expect(body.listing).to.have.all.keys("name", "description", "category", "iconUrl", "screenshotUrls", "changelogUrl");
   });
 }
