@@ -4,6 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { NMessageProvider, NSelect } from "naive-ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { h } from "vue";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 import { pluginsApi } from "@/api/plugins.api";
 import { queryKeys } from "@/api/query-keys";
@@ -17,7 +18,14 @@ function item(pluginId: string, category: string | null): PluginListItem {
     pluginId,
     install: null,
     registry: { repository: "abinest/x", latestVersion: "0.1.0", releases: [] },
-    listing: { name: null, description: null, category },
+    listing: {
+      name: null,
+      description: null,
+      category,
+      iconUrl: null,
+      screenshotUrls: [],
+      changelogUrl: null,
+    },
   };
 }
 
@@ -28,9 +36,15 @@ function response(data: PluginListItem[]): PluginList {
 async function mountView(data: PluginListItem[]) {
   vi.mocked(pluginsApi.list).mockResolvedValue(response(data));
   const queryClient = new QueryClient();
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/plugins/:pluginId", name: "plugin-detail", component: { render: () => null } },
+    ],
+  });
   const view = mount(NMessageProvider, {
     slots: { default: () => h(PluginsView) },
-    global: { plugins: [i18n, [VueQueryPlugin, { queryClient }]] as never },
+    global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }]] as never },
   });
   await flushPromises();
   return { view, queryClient };

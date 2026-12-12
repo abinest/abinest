@@ -16,7 +16,15 @@ function item(pluginId: string, listing: Partial<PluginListing> = {}): PluginLis
     pluginId,
     install: null,
     registry: { repository: "abinest/x", latestVersion: "0.1.0", releases: [] },
-    listing: { name: null, description: null, category: null, ...listing },
+    listing: {
+      name: null,
+      description: null,
+      category: null,
+      iconUrl: null,
+      screenshotUrls: [],
+      changelogUrl: null,
+      ...listing,
+    },
   };
 }
 

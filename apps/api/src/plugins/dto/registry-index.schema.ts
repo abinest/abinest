@@ -1,3 +1,4 @@
+import { PLUGIN_LISTING_LIMITS } from "@abinest/contracts";
 import { z } from "zod";
 
 // The registry is owned by another repository and may add fields at any time, so every object
@@ -22,9 +23,20 @@ export const registryReleaseSchema = z.looseObject({
 
 export type RegistryRelease = z.infer<typeof registryReleaseSchema>;
 
+const registryListingSchema = z.looseObject({
+  version: z.string().min(1),
+  icon: z.string().min(1).optional(),
+  screenshots: z.array(z.string().min(1)).max(PLUGIN_LISTING_LIMITS.screenshots).optional(),
+  changelog: z.string().min(1).optional(),
+});
+
+export type RegistryListing = z.infer<typeof registryListingSchema>;
+
 const registryPluginSchema = z.looseObject({
   repository: z.string().min(1),
   releases: z.array(registryReleaseSchema),
+  // A malformed listing costs the plugin its files, not its releases.
+  listing: registryListingSchema.optional().catch(undefined),
 });
 
 export const registryIndexSchema = z.looseObject({

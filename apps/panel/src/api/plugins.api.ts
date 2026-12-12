@@ -14,6 +14,12 @@ export const pluginsApi = {
     return pluginListSchema.parse(data);
   },
 
+  /** `url` is the absolute path the list gave out, so the client's `/api/v1` base is dropped. */
+  async changelog(url: string): Promise<string> {
+    const { data } = await http.get<string>(url, { baseURL: "", responseType: "text" });
+    return data;
+  },
+
   /** Sends no `version`: the host installs the newest compatible release. */
   async install(pluginId: string): Promise<PluginListItem> {
     const { data } = await http.post<unknown>("/plugins", { pluginId });

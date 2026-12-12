@@ -1,7 +1,10 @@
 import { ErrorCode } from "@abinest/contracts";
 
 import { type AppException } from "../../src/common/errors/app.exception";
-import { type RegistryIndex } from "../../src/plugins/dto/registry-index.schema";
+import {
+  registryIndexSchema,
+  type RegistryIndex,
+} from "../../src/plugins/dto/registry-index.schema";
 import {
   buildCatalog,
   selectRelease,
@@ -252,5 +255,93 @@ describe("selectRelease", () => {
       indexOf(release({ version: "0.1.0", engines: { core: "^99.0.0", sdk: "^0.1.0" } })),
     );
     expect(codeThrownBy(() => selectRelease(none, undefined))).toBe(ErrorCode.PLUGIN_INCOMPATIBLE);
+  });
+});
+
+describe("buildCatalog listing files", () => {
+  const folder = "listing/hello-plugin";
+
+  function filesOf(listing: unknown) {
+    const index = registryIndexSchema.parse({
+      formatVersion: 1,
+      plugins: {
+        "hello-plugin": {
+          repository: "abinest/hello-plugin",
+          releases: [release({ version: "0.1.0" })],
+          listing,
+        },
+      },
+    });
+    return entryOf(index).listingFiles;
+  }
+
+  it("has no files without a listing", () => {
+    expect(entryOf(indexOf(release({ version: "0.1.0" }))).listingFiles).toBeNull();
+  });
+
+  it("keeps the paths of a complete listing, screenshots in order", () => {
+    expect(
+      filesOf({
+        version: "0.1.0",
+        icon: `${folder}/icon.png`,
+        screenshots: [`${folder}/screenshots/02.png`, `${folder}/screenshots/01.webp`],
+        changelog: `${folder}/CHANGELOG.md`,
+      }),
+    ).toEqual({
+      version: "0.1.0",
+      icon: `${folder}/icon.png`,
+      screenshots: [`${folder}/screenshots/02.png`, `${folder}/screenshots/01.webp`],
+      changelog: `${folder}/CHANGELOG.md`,
+    });
+  });
+
+  it("offers only the changelog of a partial listing", () => {
+    expect(filesOf({ version: "0.1.0", changelog: `${folder}/CHANGELOG.md` })).toEqual({
+      version: "0.1.0",
+      icon: null,
+      screenshots: [],
+      changelog: `${folder}/CHANGELOG.md`,
+    });
+  });
+
+  it.each([
+    ["climbs out of the folder", `${folder}/../../secrets.png`],
+    ["ends in a dot segment", `${folder}/..`],
+    ["has a single dot segment", `${folder}/./icon.png`],
+    ["has an empty segment", `${folder}//icon.png`],
+    ["uses a backslash", `${folder}\\..\\icon.png`],
+    ["belongs to another plugin", "listing/other-plugin/icon.png"],
+    ["is outside the listing folder", "README.md"],
+    ["is absolute", `/${folder}/icon.png`],
+    ["only names the folder", `${folder}/`],
+  ])("ignores a path that %s", (_name, path) => {
+    expect(filesOf({ version: "0.1.0", icon: path, screenshots: [path], changelog: path })).toEqual(
+      { version: "0.1.0", icon: null, screenshots: [], changelog: null },
+    );
+  });
+
+  it("drops only the unsafe screenshot", () => {
+    expect(
+      filesOf({
+        version: "0.1.0",
+        screenshots: [`${folder}/a.png`, "listing/other-plugin/b.png", `${folder}/c.png`],
+      })?.screenshots,
+    ).toEqual([`${folder}/a.png`, `${folder}/c.png`]);
+  });
+
+  it("still lists the releases when the listing is malformed", () => {
+    const index = registryIndexSchema.parse({
+      formatVersion: 1,
+      plugins: {
+        "hello-plugin": {
+          repository: "abinest/hello-plugin",
+          releases: [release({ version: "0.1.0" })],
+          listing: "icon.png",
+        },
+      },
+    });
+    const entry = entryOf(index);
+    expect(entry.listingFiles).toBeNull();
+    expect(entry.latestVersion).toBe("0.1.0");
   });
 });

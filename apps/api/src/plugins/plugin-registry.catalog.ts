@@ -10,11 +10,16 @@ import { checkPluginEngines, isUnversioned } from "@abinest/contracts/plugin-eng
 
 import { AppException } from "../common/errors/app.exception";
 
-import { type RegistryIndex, type RegistryRelease } from "./dto/registry-index.schema";
+import {
+  type RegistryIndex,
+  type RegistryListing,
+  type RegistryRelease,
+} from "./dto/registry-index.schema";
 import {
   type Catalog,
   type CatalogEntry,
   type CatalogRelease,
+  type ListingFiles,
   type PluginHostVersions,
   type ReleaseSelection,
 } from "./plugins.types";
@@ -34,9 +39,53 @@ export function buildCatalog(index: RegistryIndex, versions: PluginHostVersions)
       latestVersion: latest?.version ?? null,
       releases,
       listing: readPluginListing(newestStable?.source.manifest),
+      listingFiles: toListingFiles(pluginId, plugin.listing),
     });
   }
   return catalog;
+}
+
+function toListingFiles(
+  pluginId: string,
+  listing: RegistryListing | undefined,
+): ListingFiles | null {
+  if (!listing) {
+    return null;
+  }
+  return {
+    version: listing.version,
+    icon: ownListingPath(pluginId, listing.icon),
+    screenshots: (listing.screenshots ?? [])
+      .map((path) => ownListingPath(pluginId, path))
+      .filter((path) => path !== null),
+    changelog: ownListingPath(pluginId, listing.changelog),
+  };
+}
+
+/** The index is written by another repository, so a path is trusted only inside the plugin's folder. */
+function ownListingPath(pluginId: string, path: string | undefined): string | null {
+  if (path === undefined || path.includes("\\") || !path.startsWith(`listing/${pluginId}/`)) {
+    return null;
+  }
+  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..")
+    ? path
+    : null;
+}
+
+/** Versioned so a browser asks again when the registry publishes a new listing. */
+export function toListingUrls(pluginId: string, files: ListingFiles | null) {
+  if (!files) {
+    return { iconUrl: null, screenshotUrls: [], changelogUrl: null };
+  }
+  const base = `/api/v1/plugins/${pluginId}/listing`;
+  const query = `?v=${encodeURIComponent(files.version)}`;
+  return {
+    iconUrl: files.icon === null ? null : `${base}/icon${query}`,
+    screenshotUrls: files.screenshots.map(
+      (_path, position) => `${base}/screenshots/${position}${query}`,
+    ),
+    changelogUrl: files.changelog === null ? null : `${base}/changelog${query}`,
+  };
 }
 
 export function toRegistryEntry(entry: CatalogEntry): PluginRegistryEntry {

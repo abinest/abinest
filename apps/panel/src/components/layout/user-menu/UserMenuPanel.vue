@@ -88,7 +88,7 @@ const SECTIONS: Section[] = [
     labelKey: "nav.admin",
     items: [
       destination("users", "nav.users", UsersIcon, ["users", "user-detail"]),
-      destination("plugins", "nav.plugins", PuzzleIcon),
+      destination("plugins", "nav.plugins", PuzzleIcon, ["plugins", "plugin-detail"]),
       destination("settings", "nav.settings", SlidersHorizontalIcon),
     ],
   },

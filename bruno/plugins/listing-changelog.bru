@@ -1,0 +1,23 @@
+meta {
+  name: Listing Changelog
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{baseUrl}}/plugins/hello-plugin/listing/changelog
+  body: none
+  auth: none
+}
+
+tests {
+  test("serves the changelog as plain text or says the registry does not list one", function () {
+    if (res.getStatus() === 404) {
+      expect(res.getBody().code).to.equal("NOT_FOUND");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.equal("text/plain; charset=utf-8");
+    expect(res.getHeader("x-content-type-options")).to.equal("nosniff");
+  });
+}

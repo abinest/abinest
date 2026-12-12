@@ -29,6 +29,6 @@ tests {
     expect(body.install).to.have.property("running");
     expect(body.install).to.have.property("version");
     expect(body).to.have.property("registry");
-    expect(body.listing).to.have.all.keys("name", "description", "category");
+    expect(body.listing).to.have.all.keys("name", "description", "category", "iconUrl", "screenshotUrls", "changelogUrl");
   });
 }

@@ -34,6 +34,7 @@ import {
   buildCatalog,
   compareVersions,
   selectRelease,
+  toListingUrls,
   toRegistryEntry,
 } from "./plugin-registry.catalog";
 import { PluginRegistryClient } from "./plugin-registry.client";
@@ -414,7 +415,7 @@ export class PluginsService implements OnModuleInit {
           }
         : null,
       registry: entry ? toRegistryEntry(entry) : null,
-      listing: resolveListing(row?.source, plugin, entry),
+      listing: resolveListing(pluginId, row?.source, plugin, entry),
     };
   }
 
@@ -505,16 +506,18 @@ export class PluginsService implements OnModuleInit {
 
 /** A local plugin's id may belong to someone else's plugin in the registry. */
 function resolveListing(
+  pluginId: string,
   source: PluginInstallSource | undefined,
   plugin: DiscoveredPlugin | null,
   entry: CatalogEntry | undefined,
 ): PluginListing {
   const installed = readPluginListing(plugin?.manifest);
-  const published = source === PluginInstallSource.LOCAL ? undefined : entry?.listing;
+  const published = source === PluginInstallSource.LOCAL ? undefined : entry;
   return {
-    name: published?.name ?? installed.name,
-    description: published?.description ?? installed.description,
-    category: published?.category ?? installed.category,
+    name: published?.listing.name ?? installed.name,
+    description: published?.listing.description ?? installed.description,
+    category: published?.listing.category ?? installed.category,
+    ...toListingUrls(pluginId, published?.listingFiles ?? null),
   };
 }
 

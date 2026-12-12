@@ -287,3 +287,82 @@ describe("PluginRegistryClient.download", () => {
     );
   });
 });
+
+describe("PluginRegistryClient.readFile", () => {
+  const FILE_URL =
+    "https://api.github.com/repos/abinest/plugin-registry/contents/listing/hello-plugin/icon.png";
+
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("reads the file through the contents API with the token", async () => {
+    const { client, fetchFn } = createClient({ token: TOKEN });
+    fetchFn.mockResolvedValueOnce(new Response("icon-bytes"));
+    const body = await client.readFile("listing/hello-plugin/icon.png", 1024);
+    expect(body.toString()).toBe("icon-bytes");
+    const [call] = fetchFn.mock.calls;
+    expect(String(call[0])).toBe(FILE_URL);
+    expect(headersOf(call)).toMatchObject({
+      Accept: "application/vnd.github.raw+json",
+      Authorization: `Bearer ${TOKEN}`,
+    });
+  });
+
+  it("reads the configured repository", async () => {
+    const { client, fetchFn } = createClient({ repository: "acme/registry" });
+    fetchFn.mockResolvedValueOnce(new Response("x"));
+    await client.readFile("listing/hello-plugin/CHANGELOG.md", 1024);
+    expect(String(fetchFn.mock.calls[0][0])).toBe(
+      "https://api.github.com/repos/acme/registry/contents/listing/hello-plugin/CHANGELOG.md",
+    );
+  });
+
+  it("encodes each path segment, so a path cannot add a query or climb", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValueOnce(new Response("x"));
+    await client.readFile("listing/hello-plugin/a b?ref=other#x%2e%2e.png", 1024);
+    expect(String(fetchFn.mock.calls[0][0])).toBe(
+      "https://api.github.com/repos/abinest/plugin-registry/contents/listing/hello-plugin/a%20b%3Fref%3Dother%23x%252e%252e.png",
+    );
+  });
+
+  it("follows the GitHub redirect without forwarding the token", async () => {
+    const { client, fetchFn } = createClient({ token: TOKEN });
+    fetchFn
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: SIGNED_URL } }))
+      .mockResolvedValueOnce(new Response("icon-bytes"));
+    await expect(client.readFile("listing/hello-plugin/icon.png", 1024)).resolves.toEqual(
+      Buffer.from("icon-bytes"),
+    );
+    const [first, second] = fetchFn.mock.calls;
+    expect(first[1].redirect).toBe("manual");
+    expect(String(second[0])).toBe(SIGNED_URL);
+    expect(headersOf(second)).not.toHaveProperty("Authorization");
+  });
+
+  it("aborts past the limit", async () => {
+    const { client, fetchFn } = createClient();
+    fetchFn.mockResolvedValue(
+      new Response("x".repeat(10), { headers: { "content-length": "10" } }),
+    );
+    await expect(client.readFile("listing/hello-plugin/icon.png", 5)).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED),
+    );
+  });
+
+  it("maps a missing file to PLUGIN_DOWNLOAD_FAILED without leaking the token", async () => {
+    const { client, fetchFn } = createClient({ token: TOKEN });
+    fetchFn.mockResolvedValue(new Response("Not Found", { status: 404 }));
+    await expect(client.readFile("listing/hello-plugin/icon.png", 1024)).rejects.toMatchObject(
+      expectCode(ErrorCode.PLUGIN_DOWNLOAD_FAILED),
+    );
+    for (const [message] of (Logger.prototype.warn as jest.Mock).mock.calls as unknown[][]) {
+      expect(String(message)).not.toContain(TOKEN);
+    }
+  });
+});
