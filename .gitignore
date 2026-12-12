@@ -2,17 +2,18 @@
 node_modules/
 .pnpm-store/
 
-# Build outputs
+# Build output and caches
 dist/
 dist-test/
 build/
 .output/
 .nuxt/
 .nitro/
-.data/
 .turbo/
+.eslintcache
+*.tsbuildinfo
 
-# Env files (only .env.example is committed)
+# Environment (only .env.example is committed)
 .env
 .env.*
 !.env.example
@@ -22,26 +23,13 @@ build/
 npm-debug.log*
 pnpm-debug.log*
 
-# Coverage / test
+# Test output
 coverage/
 .nyc_output/
-
-# OS / editor
-.DS_Store
-Thumbs.db
-*.swp
-
-# IDE (keep shared settings, ignore user-specific)
-.idea/
-.vscode/*
-!.vscode/extensions.json
-!.vscode/launch.json
-!.vscode/settings.json
-
-# CLI test fixtures
 packages/cli/.fixture-*/
 
-# API runtime data (installed plugins, default PLUGINS_DIR)
+# Local runtime data
+/.data/
 apps/api/data/
 
 # Plugin archives (abinest pack)
@@ -49,7 +37,21 @@ out/
 *.tgz
 *.tgz.sha256
 
-.vscode/launch.json
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors (shared launch and extension settings stay tracked)
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+*.swp
+
+# Per-developer agent files
+.claude/settings.local.json
+CLAUDE.local.md
 .mcp.json
 
 # impeccable-ignore-start
