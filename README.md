@@ -6,7 +6,7 @@
   <a href="https://github.com/abinest/abinest/actions/workflows/release.yml"><img src="https://github.com/abinest/abinest/actions/workflows/release.yml/badge.svg" alt="Release"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
   &nbsp;·&nbsp;
-  <a href="#">Documentation</a>
+  <a href="https://abinest.dev/">Documentation</a>
 </p>
 
 A signed-in user opens a project, invites others with a link, and the work happens inside that project. Only members can see its content. You run abinest on your own infrastructure.
@@ -22,7 +22,7 @@ A signed-in user opens a project, invites others with a link, and the work happe
 
 ## Quick start
 
-To run abinest, follow the [self-hosting guide](#). To work on this repository:
+To run abinest, follow the [self-hosting guide](https://abinest.dev/self-hosting/requirements). To work on this repository:
 
 ```bash
 pnpm install

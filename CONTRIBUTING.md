@@ -1,6 +1,6 @@
 # Contributing
 
-This guide covers working on the abinest monorepo. For using abinest, see the [documentation](https://abinest.github.io/docs/).
+This guide covers working on the abinest monorepo. For using abinest, see the [documentation](https://abinest.dev/).
 
 ## Requirements
 

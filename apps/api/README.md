@@ -24,7 +24,7 @@ Set up the environment and database first, see [CONTRIBUTING.md](../../CONTRIBUT
 
 ## Configuration
 
-Copy [`.env.example`](./.env.example) to `.env`. The schema is `src/config/env.schema.ts`: the API validates every variable when it starts and stops with a list of the problems. The [environment variable reference](https://abinest.github.io/docs/reference/environment-variables) describes each one.
+Copy [`.env.example`](./.env.example) to `.env`. The schema is `src/config/env.schema.ts`: the API validates every variable when it starts and stops with a list of the problems. The [environment variable reference](https://abinest.dev/reference/environment-variables) describes each one.
 
 ## Layout
 

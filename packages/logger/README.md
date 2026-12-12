@@ -8,7 +8,7 @@ Shared Pino logger configuration for abinest: structured JSON in production, pre
 pnpm add @abinest/logger
 ```
 
-The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.github.io/docs/reference/packages).
+The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.dev/reference/packages).
 
 ## Usage
 

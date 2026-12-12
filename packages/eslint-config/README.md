@@ -8,7 +8,7 @@ Shared ESLint flat config for abinest projects (TypeScript and Prettier).
 pnpm add -D @abinest/eslint-config
 ```
 
-The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.github.io/docs/reference/packages).
+The `@abinest` scope is served by GitHub Packages and needs a token. See [Packages](https://abinest.dev/reference/packages).
 
 ## Usage
 
