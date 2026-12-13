@@ -1,5 +1,277 @@
 # @abinest/contracts
 
+## 0.2.0
+
+### Minor Changes
+
+- 59965a7: Admins can control who can sign up, who can create projects and how long join links work, under Settings > Access. Changes apply without a restart, and the defaults keep the previous behaviour. There is no database migration and no new environment variable.
+
+  - A new `access` settings group, which `PATCH /api/v1/system/settings/access` accepts:
+    - `registration`: `open` (default), `invitation`, where a new account needs an active join link, or `closed`.
+    - `allowedEmailDomains`: the email domains that can sign up. `null` (default) allows every domain. Email addresses are not verified.
+    - `projectCreation`: `everyone` (default) or `admins`.
+    - `maxJoinLinkDuration`: `unlimited` (default), `30d`, `7d`, `1d` or `1h`.
+  - With `invitation`, every project admin can create links that let new people sign up. With `closed`, existing users can still join projects through join links.
+  - `POST /api/v1/auth/register` accepts an optional `joinToken`, which is checked only with `invitation`. Signing up does not add the user to the project.
+  - The join link limit also applies to existing links. A link's effective expiry is the earlier of its own expiry and its creation time plus the limit. Join token responses return that date, and nothing stored changes, so relaxing the limit restores links that only the limit had expired.
+  - `GET /api/v1/system/public` adds `access` with `registration`, `projectCreation` and `maxJoinLinkDuration`. The domain list is not included.
+  - New error codes: `REGISTRATION_CLOSED`, `REGISTRATION_INVITE_REQUIRED`, `EMAIL_DOMAIN_NOT_ALLOWED`, `PROJECT_CREATION_RESTRICTED` and `JOIN_LINK_DURATION_NOT_ALLOWED`.
+  - The panel hides sign-up, project creation and join link durations that the settings do not allow.
+
+- da02162: Admins see a banner in the panel when a newer stable abinest release is available. It links to the release notes, and each admin can dismiss it for that version. The API checks the GitHub releases of `abinest/abinest` only when an admin opens the panel, at most once a day, and sends no token or instance data. The new admin-only endpoint is `GET /system/update`, and the preferences document gains the admin-only `system.dismissedUpdateVersion` key.
+- 8858baa: **Breaking:** `JWT_ACCESS_SECRET` is now `APP_SECRET`, and it is the only server secret.
+
+  - Rename the variable in your environment and download the new Compose or stack file. It must be at least 32 random characters, for example from `openssl rand -base64 48`. The old name is not read, and the API does not start without `APP_SECRET`.
+  - The API derives a separate key from `APP_SECRET` for each use: CSRF cookies, search cursors, email codes and the encryption of the SMTP password and the plugin registry token. If you change `APP_SECRET`, enter those two secrets again.
+  - Reload panel tabs that were open during the upgrade; saving fails until you do. Users stay signed in.
+  - If you ran a build from `main`: `SETTINGS_ENCRYPTION_KEY` is no longer used, so enter a saved SMTP password and registry token again, and request a new code if one was pending. `secretsWritable` is removed from `GET /system/settings`, as is the `SETTINGS_SECRET_KEY_MISSING` error code. None of this is in 0.1.0.
+  - The unused `@nestjs/jwt`, `@nestjs/passport`, `passport` and `passport-jwt` dependencies are removed from the API.
+
+- e92eab0: **Breaking:** the change-password endpoint moved, and the Passwords settings tab is now Security. People can confirm their email with a code and reset a forgotten password with one. There is no new environment variable.
+
+  - **Breaking:** `POST /api/v1/auth/change-password` is now `POST /api/v1/auth/password/change`. The old path is gone. The panel is updated; other API clients must switch.
+  - **Breaking:** the Passwords tab under Settings is now **Security**. It also holds the session lifetime, which moved from General, and the new email verification switch. `?tab=passwords` no longer selects a tab.
+  - **Email verification** is off by default. An admin turns on `security.emailVerificationRequired` under Settings > Security, and only while mail is enabled (`PATCH /api/v1/system/settings/security` answers `422` otherwise). It applies only while mail is on, without a restart.
+    - With it on, a new person is signed in and emailed a 6-digit code. Until they enter it, every API request except `GET /api/v1/auth/me`, `POST /api/v1/verification/email/confirm` and `POST /api/v1/verification/email/resend` answers `403` with `EMAIL_NOT_VERIFIED`, real-time connections are refused, and the panel shows only a verification screen. This comes before the expired password check.
+    - With it off, a new person is created as verified.
+    - Turning it off, or turning mail off, lifts the restriction. People who never verified stay unverified.
+  - **Codes** are 6 digits, valid for 15 minutes, work once and stop working after 5 attempts. A new code replaces the old one and can be asked for once every 60 seconds. Only a keyed hash is stored. The emails are in English.
+    - A person gets at most 10 attempts in 24 hours across all codes, counted separately for verification and for password reset; a new code does not give attempts back. After that, `POST /api/v1/verification/email/confirm` and `POST /api/v1/auth/password/reset/confirm` answer `429` with `RATE_LIMITED` and a `Retry-After` header, even for the correct code. Reset attempts are counted per address, so an address without an account is refused the same way.
+  - **Password reset:** the sign-in page offers Forgot password while mail is on. `POST /api/v1/auth/password/reset/request` answers `204` for every address, and `POST /api/v1/auth/password/reset/confirm` sets the new password. The password policy applies. A reset signs out every session of the person, ends an expired password, records the password in the history and marks the email as verified.
+  - **Admins** can mark a user as verified with `POST /api/v1/users/:id/verify-email`, from the user screen. There is no way to mark a user as unverified. `PATCH /api/v1/users/:id` now rejects unknown fields instead of ignoring them.
+  - `GET /api/v1/system/public` adds `passwordResetEnabled`. The signed-in user, in `GET /api/v1/auth/me` and in the sign-in and sign-up responses, has `emailVerificationPending`.
+  - New error codes: `EMAIL_NOT_VERIFIED`, `EMAIL_CODE_INVALID` and `EMAIL_VERIFICATION_NOT_REQUIRED`.
+  - `@abinest/contracts` adds `confirmEmailVerificationSchema`, `requestPasswordResetSchema`, `confirmPasswordResetSchema`, `emailCodeSchema` and `EMAIL_CODE_LENGTH`.
+  - Database migration: adds the `email_codes` table and **marks every existing user as verified**, so nobody is asked for a code after the upgrade. It runs automatically on start.
+
+- 0cb50b8: **Breaking:** admins set the file upload limits in the panel, and by default every file type can be uploaded.
+
+  - Before, only JPEG, PNG, GIF, WebP, PDF, plain text, `.docx` and `.xlsx` files were accepted. After the upgrade every type is accepted, including programs. To restrict them, list the allowed extensions under Settings > Files.
+  - Settings > Files has three limits that apply without a restart: the maximum file size (default 10 MB, up to 2047 MB), the allowed file extensions (default: every type) and the number of files per message (default: no limit). The list is matched against file names and does not inspect content. Lowering a limit never removes or hides existing files.
+  - The API holds each upload in memory. Before you raise the size limit, give the API enough memory, and let your reverse proxy accept requests a little larger than the limit. An upload that takes longer than 5 minutes to arrive fails. The Swarm stack limits the API to 512 MB.
+  - An attachment's type now comes from its file extension, not from what the client declares. Every file response sends `nosniff`. Only JPEG, PNG, GIF and WebP are shown in the browser; everything else, now including other image types and PDF, is downloaded, and HTML and JavaScript are sent as plain text. Before you roll back, note that the previous version shows any file with an image type, SVG included, in the browser.
+  - The public settings, `GET /api/v1/system/public`, now include `uploadLimits` and can be read without signing in. The admin settings have a new `files` group.
+  - Fix: an upload that is too large is answered with `422` as documented, not `413`. The new error codes are `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED` and `TOO_MANY_ATTACHMENTS`. A rejected avatar upload uses the first two.
+  - The panel checks files against the limits when they are added and again before sending, and says which limit was broken.
+  - The settings page is rewritten in plain language. It no longer shows environment variable names; the documentation lists them.
+  - `@abinest/contracts` adds `uploadLimitsSchema`, `UploadLimits`, `UPLOAD_PRESETS`, `INLINE_MIME_TYPES`, `fileExtensionOf` and related constants, and adds `uploadLimits` to the public settings schema. It removes `FILE_ALLOWED_MIME_TYPES`, `fileAllowedMimeTypeSchema`, `FileAllowedMimeType` and `FILE_MAX_BYTE_SIZE`.
+  - No database migration.
+
+- a4898a1: **Breaking:** file storage is always on, and it uses the local filesystem unless you choose a bucket. Uploads, message attachments and avatars now work on every install.
+
+  - **If you use a bucket, set `STORAGE_DRIVER=s3` before you upgrade.** Without it the API still starts, saves new files to the local filesystem and reports the files in your bucket as not found. It logs a warning that names the S3 variables it ignores.
+  - New optional env: `STORAGE_DRIVER` (`fs`, the default, or `s3`) and `STORAGE_DIR` (the `fs` directory, `/app/data/storage` in the image). More than one API replica needs `s3` or a shared volume. Back up the directory together with the database.
+  - `STORAGE_ENABLED` and `STORAGE_PUBLIC_URL` are no longer read. The bucket does not need public access.
+  - Update your Compose or stack file, so that `STORAGE_DRIVER` reaches the API.
+  - Changing the driver does not move existing files.
+  - `@abinest/contracts` replaces `runtime.storageEnabled` in the system settings response with `runtime.storageDriver` (`fs` or `s3`).
+
+- d6925bc: Group chats can now hold voice calls.
+
+  - Call from the header of a group. Everyone else in the group is rung for 30 seconds, and several people can answer.
+  - While a call is live, anyone in the group can join it from the header, including people who missed or declined the ring, left the call, or were added to the group during it. The group's row in the sidebar shows that a call is live.
+  - Declining, hanging up or closing the tab affects only that person. The call ends when the last person leaves it, when everyone declines, or when nobody answers.
+  - Leaving the group, or being removed from it, also removes you from its call.
+  - Camera and screen sharing work in group calls. Only one person shares at a time: starting a share while someone else is sharing asks you to confirm, and then stops their share. In 1:1 calls both people can still share at once.
+  - Each call leaves one entry in the group. Anyone who misses the ring gets a `call.missed` notification that names the group.
+  - New endpoint `POST /api/v1/calls/:id/join`. `GET /calls/live` and `call.updated` also reach group participants who are not in the call.
+  - `@abinest/contracts` adds `roomKind` and `updatedAt` to the call view, the join input, optional `roomKind` and `roomName` to the `call.missed` notification data, and the `CALL_ENDED` error code.
+  - There is no database migration and no new environment variable.
+
+- 66938e1: **Breaking:** group chats, with changes to the room API.
+
+  - Create a group from the Direct section. The name is optional.
+  - Groups have no owner. Any participant can add, remove, rename, and leave.
+  - Leaving or being removed keeps the group as read-only history, which can be archived. Groups are never deleted by leaving.
+  - Groups show system messages. They count as unread and create no notification.
+  - `GET /directory` returns `directRooms` instead of `privateRooms` and `groupRooms`, and omits hidden rooms. `includeHidden=true` adds hidden groups.
+  - `GET /rooms/private?search=` is replaced by `GET /people?search=`. New `PATCH /rooms/:id` renames a group.
+  - Room roster items have no `role`. `ROOM_LAST_OWNER` and `ROOM_INSUFFICIENT_ROLE` are removed; `ROOM_PARTICIPANT_NOT_FOUND`, `ROOM_LEFT`, and `ROOM_NOT_LEFT` are added.
+  - Messages carry `kind`, `systemEvent`, and `subject`.
+  - Plugins: former group members can call `GET` embed routes for cards in their history; other methods get `ROOM_LEFT`.
+  - Upgrading runs two database migrations. The first drops `room_participants.role`, so back up the database first.
+
+- 761ecc8: Admins can turn voice calls off and change the API log level in the panel, and the panel shows the configured application name. Upgrading without changing a setting keeps calls and logging as before. There is no database migration and no new environment variable.
+
+  - The application name from Settings > General now appears on the sign-in, registration and join pages, at the top of the sidebar and as the browser tab title, not only in email. Anyone who can reach the instance can read it.
+  - New voice calls setting, on by default. Calls need both the `LIVEKIT_*` variables and this setting. Turning it off blocks new calls only: a call that is ringing or in progress can be answered, declined, reconnected and hung up. Without LiveKit the switch is disabled.
+  - New log level setting, empty by default. A selected level replaces `LOG_LEVEL` without a restart, and clearing it restores `LOG_LEVEL`. `silent` can only be set through `LOG_LEVEL`.
+  - New endpoint `GET /api/v1/system/public`, readable without a session, returns `{ appName, callsEnabled }`.
+  - `GET /api/v1/system/settings` adds the `calls` and `diagnostics` groups, which `PATCH /api/v1/system/settings/:group` accepts, and `runtime.callsConfigured`.
+  - `@abinest/contracts` adds `publicSettingsSchema`, `settingLogLevelSchema` and the two settings groups.
+
+- a7d659a: Notifications and mentions now show up right away.
+
+  - A new notification or mention reaches the Notifications and Mentions badges and views as soon as it is stored, in every open tab and device.
+  - Marking a notification read in one tab or device marks it read in the others.
+  - After the connection drops and comes back, the panel catches up on what it missed.
+  - The panel no longer refreshes notifications every 60 seconds.
+  - `@abinest/contracts` adds the `notification.created` and `notification.read` realtime events.
+  - There is no database migration and no new environment variable.
+
+- dd8a040: An admin can remove a plugin whose folder is gone from the plugins page, instead of deleting its row in the database.
+
+  - A `plugin_installs` row outlives its folder, for example when `PLUGINS_DIR` points at a local checkout and is later switched back. Such a plugin was shown as Local, with no way to remove it.
+  - `GET /api/v1/plugins`, and the install, update, enable and disable responses, add `install.present`: `true` when `PLUGINS_DIR` has an entry for the plugin, `false` when it has none. A symbolic link counts as present.
+  - `DELETE /api/v1/plugins/:pluginId` now works on a plugin whose folder is gone, whatever its `source`, with or without `purgeData`. The bot user, its messages and its files are kept, as with any uninstall. A plugin whose folder exists keeps the earlier rule, and update still answers `409` with `PLUGIN_NOT_MANAGED` for a plugin that is not from the registry.
+  - The plugins page shows such a plugin as Missing, in the group that needs attention, with Uninstall and, when the registry has a compatible release, Install. A registry plugin whose folder was deleted is Missing too, not Failed to start.
+  - No database migration.
+
+- a4661b8: **Breaking:** admins set a password policy under Settings > Security, and passwords expire after 90 days by default.
+
+  - **Every existing user must change their password on the same day.** Counting starts at the upgrade, so 90 days after it, each user who has not changed their password is limited to changing it. To avoid this, set the expiry to Never in Settings > Security before that day, or right after the upgrade.
+  - The password fields of the `security` settings group apply without a restart:
+    - `passwordMinLength` (8 to 128, default 8) and `passwordRequireUppercase`, `passwordRequireLowercase`, `passwordRequireDigit`, `passwordRequireSymbol` (default off).
+    - `passwordHistoryCount` (0 to 24, default 5): a new password cannot match any of the user's last N passwords. 0 turns the check off.
+    - `passwordExpiryDays` (1 to 3650, default 90), or `null` for passwords that never expire.
+  - The rules apply to sign-up and password changes, and only to passwords chosen from now on. Stricter rules never force a change. The first admin from `ADMIN_PASSWORD` keeps the fixed 8 to 128 limit.
+  - Every password a user chooses is remembered, also while the history check is off. Passwords set before this version are not compared until their owner changes them.
+  - A user whose password expired can still sign in, but every API request except `GET /api/v1/auth/me`, `GET /api/v1/auth/csrf`, `POST /api/v1/auth/logout` and `POST /api/v1/auth/password/change` answers `403` with `AUTH_PASSWORD_EXPIRED`. Real-time connections are refused, and open ones end within a minute. The panel sends the user to a screen that asks for a new password, and warns during the last 7 days. Changing the password still needs the current one and signs out the other sessions.
+  - Expiry is computed from the last change, so lowering `passwordExpiryDays` expires some passwords at once, and `null` lifts the limit for everyone.
+  - `POST /api/v1/auth/register` and `POST /api/v1/auth/password/change` answer `422` with `PASSWORD_POLICY_VIOLATION` when a rule is broken. `errors` lists one entry per failed rule: `minLength`, `uppercase`, `lowercase`, `digit`, `symbol` or `history`.
+  - `GET /api/v1/system/public` adds `passwordPolicy` with the five complexity fields. History and expiry are not included. The user in `GET /api/v1/auth/me` and in the sign-in and sign-up responses has `passwordExpiresAt`, for the signed-in user only.
+  - `@abinest/contracts` adds `evaluatePasswordPolicy`, `passwordComplexitySchema`, `passwordViolationSchema`, `PASSWORD_HISTORY_MAX` and the related types, and adds `passwordExpiresAt` to the public user.
+  - Database migration: adds `users.passwordChangedAt`, set to the migration time for every existing user, and the `password_histories` table. It runs automatically on start.
+
+- c892d9c: Plugins can read users, projects, rooms and the people in them through the host.
+
+  - New lookups on the plugin context: `app.users.get` and `app.users.search`, `app.projects.get` and `app.projects.members`, `app.rooms.get` and `app.rooms.participants`. They only read.
+  - The lookups read as the plugin, not as the signed-in user: a plugin sees every user, including email addresses, and every project and its members. Check an id taken from a request before returning the result to a caller.
+  - Private rooms and the rooms of disabled or uninstalled plugins are out of reach.
+  - `members` and `participants` return cursor pages, 50 items by default and 100 at most.
+  - Plugin routes receive `req.room.projectId`, which is `null` for a room that belongs to no project.
+  - New `PluginUser`, `PluginMember`, `PluginProject`, `PluginRoom`, `PluginUserPage` and `PluginMemberPage` types.
+  - No database migration.
+
+- 2efd3fc: Plugins have a name, a description and a category, and the plugins page shows them.
+
+  - `plugin.json` accepts optional `name` (up to 80 characters), `description` (up to 200) and `category`.
+  - `GET /api/v1/plugins`, and the install, update, enable and disable responses, add `listing` with those three fields. They come from the newest stable registry release or from the installed `plugin.json`.
+  - The plugins page shows the name, description and category with a letter avatar, filters by category, and searches names and descriptions as well as ids.
+  - **Breaking:** `abinest pack` requires `name`, `description`, a category from the list below, `icon.png` (PNG, up to 256 KiB), one to eight PNG or WebP screenshots of up to 2 MiB each under `screenshots/`, and an `engines.core` range that excludes hosts older than `0.2.0`. `abinest build` and `abinest watch` require none of these.
+  - Categories: `communication`, `meetings`, `project-management`, `time-tracking`, `productivity`, `knowledge`, `developer-tools`, `devops`, `hr`, `finance`, `customer-support`, `culture`, `other`.
+  - A `0.1.0` host treats a release that declares the new fields as incompatible.
+  - No database migration.
+
+- 65677af: The plugins page shows plugin icons, and each plugin has a detail page with screenshots, a changelog and its version history.
+
+  - The registry index may give each plugin a `listing` with the `version` it belongs to, an `icon`, up to eight `screenshots` and a `changelog`, all as paths under `listing/<pluginId>/` in the registry repository. A malformed `listing` is ignored; the plugin stays installable.
+  - `GET /api/v1/plugins`, and the install, update, enable and disable responses, add `iconUrl`, `screenshotUrls` and `changelogUrl` to `listing`. They are `null` or empty when the registry has no file.
+  - New admin-only routes `GET /api/v1/plugins/:pluginId/listing/icon`, `.../listing/screenshots/:position` and `.../listing/changelog` serve the files from the registry repository, so the registry can stay private. The API checks the image type and size first.
+  - The plugins page shows the icon, with the name's first letter as a fallback, and links each plugin to `/plugins/:pluginId`. The detail page shows the header with the same actions as the list, screenshots, the changelog, every release with its publish date, and a link to the repository.
+  - The changelog is Markdown. Raw HTML and images are shown as text, and only `http`, `https` and `mailto` links work.
+  - No database migration.
+
+- 610425f: Plugins send live events through channels, each with its own rule for who may subscribe.
+
+  - A plugin declares a channel during `start` with `app.realtime.registerChannel({ name, scope?, roomKinds?, authorize? })`. With `scope: "room"` only users who can see the room may subscribe, and `authorize` may narrow that further. A channel without a scope requires `authorize`.
+  - `app.realtime.publish({ channel, roomId?, key?, event, data })` reaches the current subscribers of one channel instance. `data` is a JSON object of at most 65536 bytes. The host neither stores nor replays it.
+  - `app.realtime.kick({ channel, roomId?, key?, userId })` and `app.realtime.close({ channel, roomId?, key? })` end subscriptions. The host also ends them when a user is removed from the room and when the plugin stops.
+  - Panel code opens a channel with `usePluginContext().realtime.channel(name, { roomId?, key? })`. The handle has `status`, `on`, `onReconnect` and `release`; handles with the same name and target share one subscription.
+  - To send to a single user, pass the user id as `key` and register `authorize: ({ user, key }) => key === user.userId`.
+  - `@abinest/contracts` adds the `plugin.channel.event` and `plugin.channel.ended` realtime events and the channel subscribe, unsubscribe and acknowledgement schemas.
+  - No database migration.
+
+  **Breaking:** `app.embeds.publish(kind, ref, data)`, the `data` prop of embed renderers and the `plugin.embed.updated` event (with `PluginEmbedUpdatedEvent`, `embedDataSchema`, `EmbedData` and `EMBED_DATA_MAX_BYTES`) are removed. To keep cards live, publish to a room-scoped channel and open it from the card. Publishing now needs the `roomId` of the card, which the plugin receives when it calls `embeds.create`.
+
+  ```ts
+  // server, in start
+  app.realtime.registerChannel({ name: "cards", scope: "room", roomKinds: ["CHAT", "GROUP"] });
+  // instead of app.embeds.publish("poll", ref, data)
+  await app.realtime.publish({
+    channel: "cards",
+    roomId,
+    event: "poll.updated",
+    data: { ref, ...data },
+  });
+
+  // card component, in setup
+  const cards = usePluginContext().realtime.channel("cards", { roomId: props.roomId });
+  cards.on("poll.updated", (data) => {
+    if (data.ref === props.embedRef) apply(data);
+  });
+  // Events are not replayed, so load the state again after every acknowledgement. Load it once up
+  // front too: a refused subscription, such as a former group member's, is never acknowledged.
+  cards.onReconnect(() => refetch());
+  void refetch();
+  ```
+
+- 352414c: Plugins can add their own kind of room to workspaces.
+
+  - **Breaking:** `PanelRoomKind` in `@abinest/plugin-sdk-panel` gains `PLUGIN`. A plugin that handles every kind must handle it.
+  - A plugin declares a room type with `app.rooms.registerType` and draws it with `ctx.rooms.registerRenderer`. Project admins create these rooms while the plugin is running.
+  - Plugin rooms have no messages or calls. They are hidden while the plugin is disabled or uninstalled, and come back when it is installed and enabled again.
+  - New `GET /api/v1/plugins/room-types`, and a new `PLUGIN_ROOM_TYPE_UNAVAILABLE` error code.
+  - Room, directory and search room items carry `plugin`.
+  - Plugin routes receive `req.room.plugin`. A `room` route without `roomKinds` also receives plugin rooms.
+  - Upgrading runs one database migration. It adds a room kind and two columns, and changes no existing rows.
+
+- fcdb906: **Breaking:** the `auth` and `passwordPolicy` settings groups are now one `security` group. This affects builds from `main`; neither group is in 0.1.0.
+
+  - **Values stored under `auth` and `passwordPolicy` are not carried over.** Session lifetime, email verification and the password policy start from their defaults (email verification off, passwords expire after 90 days). Set them again under Settings > Security.
+  - `PATCH /api/v1/system/settings/security` replaces `PATCH /api/v1/system/settings/auth` and `PATCH /api/v1/system/settings/passwordPolicy`, and `GET /api/v1/system/settings` returns `security`.
+  - `sessionTtlDays`, `sessionIdleHours` and `emailVerificationRequired` keep their names. The password policy fields get a `password` prefix, for example `passwordMinLength` and `passwordExpiryDays`.
+  - The `passwordPolicy` object in `GET /api/v1/system/public` does not change.
+  - `@abinest/contracts` adds `securityPasswordComplexity`.
+  - The panel tab Authentication is now Security (`?tab=security`).
+
+- c69f555: The API now serves the panel, so abinest runs as one image and one service. nginx and the separate panel image are gone.
+
+  - **Breaking:** one image, `ghcr.io/abinest/abinest`, replaces `ghcr.io/abinest/abinest/api` and `ghcr.io/abinest/abinest/panel`. `ABINEST_IMAGE` replaces `API_IMAGE` and `PANEL_IMAGE`.
+  - **Breaking:** the application is reached on port `3000` instead of `8080`. Compose publishes `3000:3000`, and the Swarm stack no longer publishes `8080`.
+  - **Breaking:** the Compose and Swarm files have no `panel` service. `PANEL_PORT`, `PANEL_API_BASE_URL`, `PANEL_API_PROXY_TARGET`, `API_BASE_URL`, `API_PROXY_TARGET` and `APP_ENV` are no longer used.
+  - **Breaking:** the panel cannot be hosted apart from the API. It always calls the address that served it, and the `env.js` runtime configuration is removed.
+  - With voice calls on, the API proxies LiveKit signaling under `/livekit/` to `LIVEKIT_URL`. It forwards only the signaling paths under `/livekit/rtc`, and passes no cookies in either direction. Call audio still goes straight to LiveKit.
+  - Updating or restarting the application can now interrupt calls in progress, because their signaling goes through the API.
+  - A panel tab left open across an upgrade now loads the new version when it can no longer load a part of the old one.
+  - The panel's files are served precompressed with Brotli and gzip.
+
+  To upgrade an existing installation:
+
+  1. Take the new Compose or Swarm file and its env example. Set `ABINEST_IMAGE`, and remove the variables listed above.
+  2. Point your reverse proxy or domain at port `3000` of the `api` service. It must forward WebSocket upgrades. Without a reverse proxy, users open port `3000`. Change `CORS_ORIGINS` if it names the old address.
+  3. Redeploy and remove the old `panel` service: `docker compose up -d --remove-orphans` with your usual `--env-file` and `-f` options, or `docker stack deploy --prune`.
+
+- 88ce914: Failed sign-ins, registrations and password changes are limited. The limits are on after the upgrade, with their defaults.
+
+  - Admins change them under Settings > Security > Sign-in protection. They are fields of the `security` settings group and apply without a restart:
+    - `maxFailedLogins` (3 to 10, default 5): failed sign-ins for one account from one IP address before a block.
+    - `lockoutMinutes` (5 to 30, default 15): how long that block and the password change block last.
+    - `maxFailedLoginsPerIp` (20 to 1000, default 50): failed sign-ins per IP address per hour.
+    - `maxRegistrationsPerIp` (1 to 1000, default 5): new accounts per IP address per hour.
+    - `maxFailedPasswordChanges` (3 to 10, default 5): wrong current passwords before a block.
+  - Two limits are fixed at 100 per hour: failed sign-ins for one account from all addresses together, and failed password changes by one user.
+  - `POST /api/v1/auth/login`, `POST /api/v1/auth/register` and `POST /api/v1/auth/password/change` answer `429` with `RATE_LIMITED` and a `Retry-After` header in seconds. A blocked sign-in is refused even with the correct password.
+  - At most two passwords are hashed at once and twenty more wait for up to five seconds. A request beyond that also gets `429`.
+  - The IP limits count the address that one trusted proxy reports. Without a reverse proxy a client can forge it, and behind two proxies or Swarm's ingress network many people share one address.
+  - The counters are kept in Redis when `REDIS_URL` is set, and in the API's memory otherwise.
+
+- da02162: **Breaking:** admins manage instance settings in the panel, under Settings, and changes apply without a restart.
+
+  - These variables are no longer read: `SESSION_TTL_DAYS`, `SESSION_IDLE_HOURS`, `MAIL_ENABLED`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_APP_NAME`, `NOTIFICATION_ENABLED`, `NOTIFICATION_EMAIL_ENABLED`, `PLUGIN_REGISTRY_REPO`, `PLUGIN_REGISTRY_TOKEN`, `PLUGIN_REGISTRY_CACHE_TTL_SECONDS`, `UPDATE_CHECK_ENABLED` and `STORAGE_PRESIGN_EXPIRES_SECONDS`. Their values are not imported and no warning is logged. After the upgrade, mail is off and the plugin registry has no token until an admin sets them. The update check is on, even if it was turned off before. The SMTP port now defaults to `587` instead of `1025`.
+  - The SMTP password and the plugin registry token are stored encrypted and are never returned by the API.
+  - The database migration adds the `system_settings` table.
+  - Notifications are always on. Each one is shown in the app, and is also emailed when mail and notification email are both enabled. `REDIS_URL` is now optional for notifications: with it they are delivered through a queue with retries, without it the API delivers them itself, once. If `REDIS_URL` was set only for the realtime adapter, notifications now use the queue too.
+  - Presigned URL support is removed from the storage service. The app did not use it.
+  - New admin-only endpoints: `GET /api/v1/system/settings`, `PATCH /api/v1/system/settings/:group` and `POST /api/v1/system/settings/mail/test`.
+  - `@abinest/contracts` removes `channels` from `notifyInputSchema` and `NotifyInput`. It adds the system settings schemas and the `MAIL_DISABLED` and `SETTINGS_SECRET_KEY_MISSING` error codes.
+
+- 7ea45ab: 1:1 voice calls in private rooms, with LiveKit as a self-hosted media server. Calls are off by default.
+
+  - Call from the header of a private room. There is no recording.
+  - Every tab and device of the person called rings, and the first to answer takes the call. The caller sees "Calling…" until the call is answered or declined, or for 30 seconds, whatever the other person's availability. Do not disturb rings without sound, and room mute has no effect.
+  - The incoming call appears as a card that does not block the page. During a call the panel shows it above the account menu, or in a call bar on narrow screens, with mute and hang up. A second caller can be declined, or answered by ending the current call.
+  - Reloading or closing the tab that holds a call ends it, after the browser asks for confirmation where it supports that.
+  - Each call leaves an entry in the room. It counts as unread and reveals a hidden room. A missed or cancelled call also creates a `call.missed` notification for the person called.
+  - New optional env: `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Set all three or none; the API does not start with only some of them.
+  - Calls need the panel on HTTPS (or `http://localhost`), and TCP `7881` and UDP `7882` open to users, because call audio goes straight to LiveKit. TURN is not enabled, so networks that allow only port `443` cannot connect audio.
+  - Docker Compose has a new `livekit` service in the `calls` profile, with its `livekit.yaml`. Update your Compose file, so that the `LIVEKIT_*` variables reach the API. The API proxies LiveKit signaling under `/livekit/`, so browsers need no separate address for LiveKit.
+  - **Docker Swarm:** the new `stack.yml` always contains a `livekit` service and reads `livekit.yaml` from the same directory. If you do not use calls, delete the `livekit` service and the `configs` block before you deploy.
+  - **Docker Swarm:** deploy with `set -a; . ./.env; set +a` and then `docker stack deploy -c stack.yml abinest`. The earlier `docker compose config` pipeline fails on recent Docker versions.
+  - The database migration adds the `calls` and `call_participants` tables, `messages.callId` and the `CALL` system event. Existing data is not changed.
+  - New endpoints under `/api/v1`: `GET /calls/live`, `POST /rooms/:roomId/calls`, `POST /calls/:id/accept`, `POST /calls/:id/decline`, `POST /calls/:id/hangup`, and `POST /calls/livekit/webhook` for LiveKit, which verifies its signature.
+  - `@abinest/contracts` adds the call schemas, the `call.updated` realtime event, the `call.missed` notification data and the `CALLS_DISABLED`, `CALL_NOT_FOUND`, `CALL_IN_PROGRESS`, `CALL_BUSY`, `CALL_NOT_RINGING` and `CALL_NOT_JOINED` error codes. `MessageSystemEvent` gains `CALL`, and every message payload carries `call`, which is null unless it is a `CALL` system message.
+
 ## 0.1.0
 
 - Initial release.

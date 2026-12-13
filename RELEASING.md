@@ -12,8 +12,8 @@ Changesets bumps every `@abinest/*` package together, because they are one `fixe
 2. **Add a changeset.** Run `pnpm changeset`, select the changed packages and the bump type (patch, minor or major), and write the summary. Commit the resulting `.changeset/*.md` file.
 3. **Bump the version.** Run `pnpm changeset:version`. It updates the `packages/*` and `apps/*` versions and the `CHANGELOG.md` files.
 4. **Sync the root version.** Set the root `package.json` `version` to the same `X.Y.Z`. The release workflow fails if the package versions do not match the tag.
-5. **Commit.** `git commit -am "Release X.Y.Z"`. The working tree must be clean.
-6. **Tag and push.** Run `pnpm release`. It creates the `X.Y.Z` tag and pushes `HEAD` and the tag to `origin`.
+5. **Open a pull request.** Commit as `Release X.Y.Z` on a `release/X.Y.Z` branch and squash-merge the pull request once the checks pass. `main` does not accept direct pushes.
+6. **Tag and push.** On an up-to-date `main` with a clean working tree, run `pnpm release`. It creates the `X.Y.Z` tag and pushes it to `origin`. Release tags cannot be moved or deleted.
 7. **Watch the workflow** (GitHub → Actions → Release):
    - `publish-packages` compares the versions with the tag and publishes the `packages/*` packages to GitHub Packages.
    - `github-release` runs after the packages are published and creates the GitHub Release with the `CHANGELOG.md` notes. It does not wait for image approval.

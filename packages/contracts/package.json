@@ -1,6 +1,6 @@
 {
   "name": "@abinest/contracts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Framework-agnostic API contracts: Zod schemas, shared error codes and types",
   "license": "Apache-2.0",
   "main": "./dist/index.js",
