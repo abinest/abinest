@@ -1,7 +1,12 @@
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 
-import { ErrorCode, PLUGIN_LISTING_LIMITS, detectPluginImageType } from "@abinest/contracts";
+import {
+  ErrorCode,
+  PLUGIN_ID_PATTERN,
+  PLUGIN_LISTING_LIMITS,
+  detectPluginImageType,
+} from "@abinest/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
@@ -96,7 +101,11 @@ export class PluginListingFiles {
     pick: (files: ListingFiles) => string | null | undefined,
     maxBytes: number,
   ): Promise<ListingBytes> {
-    const folder = join(this.config.pluginsDir, pluginId);
+    const root = resolve(this.config.pluginsDir);
+    const folder = resolve(root, pluginId);
+    if (!PLUGIN_ID_PATTERN.test(pluginId) || !folder.startsWith(root + sep)) {
+      throw new AppException(ErrorCode.NOT_FOUND);
+    }
     const path = pick(await scanLocalListing(folder));
     if (!path) {
       throw new AppException(ErrorCode.NOT_FOUND);

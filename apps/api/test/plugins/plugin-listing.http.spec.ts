@@ -319,6 +319,13 @@ describe("plugin listing files HTTP", () => {
       expect(res.body.toString()).not.toContain("PNG");
       expect(registry.readFile).not.toHaveBeenCalled();
     });
+
+    it.each(["..%2Fsecrets", ".."])("does not read outside the folder for %s", async (pluginId) => {
+      prisma.pluginInstall.findUnique.mockResolvedValue({ source: "LOCAL" });
+      const res = await get("icon", pluginId);
+      expect(res.status).toBe(404);
+      expect(res.body.toString()).not.toContain("PNG");
+    });
   });
 
   it("forbids a USER", async () => {
