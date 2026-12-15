@@ -11,7 +11,7 @@ get {
 }
 
 tests {
-  test("serves the first screenshot or says the registry does not list one", function () {
+  test("serves the first screenshot or says there is none", function () {
     if (res.getStatus() === 404) {
       expect(res.getBody().code).to.equal("NOT_FOUND");
       return;
@@ -19,6 +19,6 @@ tests {
     expect(res.getStatus()).to.equal(200);
     expect(res.getHeader("content-type")).to.match(/^image\/(png|webp)$/);
     expect(res.getHeader("x-content-type-options")).to.equal("nosniff");
-    expect(res.getHeader("cache-control")).to.equal("private, max-age=86400");
+    expect(res.getHeader("cache-control")).to.be.oneOf(["private, max-age=86400", "private, no-cache"]);
   });
 }

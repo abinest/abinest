@@ -1,3 +1,7 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { ErrorCode, defaultStatusForCode } from "@abinest/contracts";
 import { type INestApplication, VersioningType } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
@@ -50,6 +54,7 @@ describe("plugins HTTP", () => {
   let host: PluginHost;
   let routes: PluginRouteRegistry;
   let service: PluginsService;
+  let pluginsDir: string;
 
   const sessions = {
     authenticate: jest.fn(),
@@ -97,6 +102,7 @@ describe("plugins HTTP", () => {
   const user = { userId: "u1", email: "ada@example.com", role: "USER", sessionId: "s1" };
 
   beforeAll(async () => {
+    pluginsDir = await mkdtemp(join(tmpdir(), "plugins-http-"));
     routes = new PluginRouteRegistry();
     const commands = new PluginCommandRegistry();
     const messageGateway = new PluginMessageGateway();
@@ -128,7 +134,7 @@ describe("plugins HTTP", () => {
             isProduction: false,
             deriveKey: mockDeriveKey(SECRET),
             corsOrigins: [],
-            pluginsDir: "/tmp/unused-plugins",
+            pluginsDir,
           },
         },
         { provide: SessionService, useValue: sessions },
@@ -173,6 +179,7 @@ describe("plugins HTTP", () => {
 
   afterAll(async () => {
     await app.close();
+    await rm(pluginsDir, { recursive: true, force: true });
   });
 
   function http() {
@@ -430,6 +437,23 @@ describe("plugins HTTP", () => {
       version: null,
       source: "LOCAL",
       present: false,
+    });
+  });
+
+  it("lists the listing files of a local plugin from its folder", async () => {
+    prisma.pluginInstall.findMany.mockResolvedValue([
+      { pluginId: "hello", enabled: true, source: "LOCAL" },
+    ]);
+    sessions.authenticate.mockResolvedValue(admin);
+    await mkdir(join(pluginsDir, "hello"), { recursive: true });
+    await writeFile(join(pluginsDir, "hello", "icon.png"), "x");
+    const res = await http().get("/api/v1/plugins").set("Cookie", "sid=raw");
+    expect(res.status).toBe(200);
+    const [item] = (res.body as { data: { listing: unknown }[] }).data;
+    expect(item.listing).toMatchObject({
+      iconUrl: "/api/v1/plugins/hello/listing/icon?v=local",
+      screenshotUrls: [],
+      changelogUrl: null,
     });
   });
 
