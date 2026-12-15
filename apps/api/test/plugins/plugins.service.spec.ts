@@ -584,6 +584,37 @@ describe("PluginsService", () => {
         expect(await listed()).toEqual(empty);
       });
 
+      it("are linked from the folder of a local plugin", async () => {
+        installedFrom("LOCAL");
+        registry.getIndex.mockResolvedValue(publishes({}, files));
+        host.find.mockResolvedValue(hello());
+        await mkdir(join(pluginsDir, "hello", "screenshots"), { recursive: true });
+        await writeFile(join(pluginsDir, "hello", "icon.png"), "x");
+        await writeFile(join(pluginsDir, "hello", "screenshots", "01.png"), "x");
+        await writeFile(join(pluginsDir, "hello", "screenshots", "02.webp"), "x");
+        expect(await listed()).toEqual({
+          ...empty,
+          iconUrl: "/api/v1/plugins/hello/listing/icon?v=local",
+          screenshotUrls: [
+            "/api/v1/plugins/hello/listing/screenshots/0?v=local",
+            "/api/v1/plugins/hello/listing/screenshots/1?v=local",
+          ],
+        });
+      });
+
+      it("are linked for a local plugin while the registry cannot be read", async () => {
+        installedFrom("LOCAL");
+        registry.getIndex.mockRejectedValue(
+          new AppException(ErrorCode.PLUGIN_REGISTRY_UNAVAILABLE),
+        );
+        host.find.mockResolvedValue(hello());
+        await mkdir(join(pluginsDir, "hello"), { recursive: true });
+        await writeFile(join(pluginsDir, "hello", "CHANGELOG.md"), "x");
+        expect((await listed()).changelogUrl).toBe(
+          "/api/v1/plugins/hello/listing/changelog?v=local",
+        );
+      });
+
       it("are not linked when the registry cannot be read", async () => {
         installedFrom("REGISTRY");
         registry.getIndex.mockRejectedValue(

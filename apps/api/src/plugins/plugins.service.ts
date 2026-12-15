@@ -28,6 +28,7 @@ import { PluginChannelGateway } from "./plugin-channel-gateway";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginHost } from "./plugin-host";
 import { PluginInstaller } from "./plugin-installer";
+import { scanLocalListing } from "./plugin-local-listing";
 import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import {
@@ -45,6 +46,7 @@ import {
   type CatalogEntry,
   type DiscoveredPlugin,
   type GetIndexOptions,
+  type ListingFiles,
   type PluginHostVersions,
 } from "./plugins.types";
 
@@ -410,6 +412,10 @@ export class PluginsService implements OnModuleInit {
     entry: CatalogEntry | undefined,
   ): Promise<PluginListItem> {
     const folder = row ? await this.folderOf(pluginId) : null;
+    const localFiles =
+      row?.source === PluginInstallSource.LOCAL
+        ? await scanLocalListing(join(this.config.pluginsDir, pluginId))
+        : null;
     return {
       pluginId,
       install: row
@@ -422,7 +428,7 @@ export class PluginsService implements OnModuleInit {
           }
         : null,
       registry: entry ? toRegistryEntry(entry) : null,
-      listing: resolveListing(pluginId, row?.source, plugin, entry),
+      listing: resolveListing(pluginId, row?.source, plugin, entry, localFiles),
     };
   }
 
@@ -517,14 +523,16 @@ function resolveListing(
   source: PluginInstallSource | undefined,
   plugin: DiscoveredPlugin | null,
   entry: CatalogEntry | undefined,
+  localFiles: ListingFiles | null,
 ): PluginListing {
   const installed = readPluginListing(plugin?.manifest);
-  const published = source === PluginInstallSource.LOCAL ? undefined : entry;
+  const isLocal = source === PluginInstallSource.LOCAL;
+  const published = isLocal ? undefined : entry;
   return {
     name: published?.listing.name ?? installed.name,
     description: published?.listing.description ?? installed.description,
     category: published?.listing.category ?? installed.category,
-    ...toListingUrls(pluginId, published?.listingFiles ?? null),
+    ...toListingUrls(pluginId, isLocal ? localFiles : (published?.listingFiles ?? null)),
   };
 }
 

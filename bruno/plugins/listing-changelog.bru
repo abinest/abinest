@@ -11,7 +11,7 @@ get {
 }
 
 tests {
-  test("serves the changelog as plain text or says the registry does not list one", function () {
+  test("serves the changelog as plain text or says there is none", function () {
     if (res.getStatus() === 404) {
       expect(res.getBody().code).to.equal("NOT_FOUND");
       return;
