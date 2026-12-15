@@ -1,6 +1,6 @@
 ---
 name: prisma-conventions
-description: How the API uses Prisma and how schema changes become migrations, in apps/api. Use when editing apps/api/prisma/schema.prisma, adding or changing a migration, or writing database queries in API services. Does not cover the rest of the API conventions (api-conventions).
+description: How the API uses Prisma and how schema changes become migrations, in apps/api. Use when editing apps/api/prisma/schema.prisma, adding or changing a migration, or writing database queries in API services. Does not decide whether a migration is safe for running instances (migration-safety) or cover the rest of the API conventions (api-conventions).
 ---
 
 # Prisma and migrations
@@ -20,6 +20,7 @@ description: How the API uses Prisma and how schema changes become migrations, i
 - Ids use `@default(cuid())`. Add `updatedAt` where meaningful. Ownership relations use `onDelete: Cascade`. Add `@@index` for hot lookups beyond foreign keys.
 - `prisma-lint` (`apps/api/.prismalintrc.json`) enforces naming, `@@map` snake_case tables, `createdAt`, field order and foreign-key indexes; Prettier formats `.prisma`. Both run in `pnpm lint` and `pnpm format`.
 - After changing `schema.prisma`: create a migration (below), regenerate the client, and keep `prisma-lint` passing.
+- Before and after creating a migration, check it with the `migration-safety` skill: instances apply it unattended on their existing data.
 
 ## Migrations: create-only, never apply, never hand-edit
 

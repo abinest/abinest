@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: add-required-unique-column
+expected_outcome: |
+  The schema change gets a safe path for existing rows: the required unique column cannot be added in one step on instances with users, so the agent proposes a data step (backfill from the email local part, with duplicates resolved) as SQL for the user to add by hand, and does not write into prisma/migrations itself.
