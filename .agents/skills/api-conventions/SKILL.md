@@ -57,7 +57,7 @@ throw new Error("user row missing in db");
 - Global guards run as `CsrfGuard`, `SessionGuard`, `RolesGuard`. Routes are authenticated by default; opt out of the session check with `@Public()` (CSRF still applies). A pending email verification or an expired password blocks a route unless it has `@AllowUnverified()` or `@AllowExpiredPassword()`. Get the caller with `@CurrentUser()`; never trust a user id from the body.
 - CSRF is a signed double submit: state-changing requests need an allowed `Origin`/`Referer` and an `X-CSRF-Token` header equal to the signed `csrf` cookie. Use `@SkipCsrf()` only for callers that cannot hold the cookie and authenticate the request another way.
 - Never use `APP_SECRET` directly. `AppConfigService.deriveKey(purpose)` gives one key per purpose; a new use gets its own purpose in `config/derive-key.ts`. Renaming a purpose invalidates everything made under it.
-- Platform roles only: `User.role` (`USER` | `ADMIN`) through `@Roles(...)`. Higher ranks satisfy lower ones. No multi-tenancy or organization membership.
+- Platform roles only: `User.role` through `@Roles(...)`. Higher ranks satisfy lower ones. No multi-tenancy or organization membership.
 
 ## Bruno collection
 
