@@ -9,6 +9,50 @@ Read `docs/README.md` inside that installed package first, then read the relevan
 This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
 <!-- END:turborepo-agent-rules -->
 
+# abinest
+
+Self-hosted project workspace with chat, notifications and a plugin system. See `README.md` for the overview and `CONTRIBUTING.md` for setup.
+
+## Stack
+
+- **Monorepo:** pnpm workspaces + Turborepo. Node >= 22, pnpm >= 10.
+- **API:** NestJS + Prisma (PostgreSQL). **Panel:** Vue 3 SPA (Vite + Naive UI).
+- **Contracts:** Zod-first shared types in `@abinest/contracts` (single source of truth).
+
+## Layout
+
+- `apps/`: deployable apps (`api`, `panel`).
+- `packages/`: shared code (`contracts`, `logger`, `eslint-config`, `tsconfig`, `cli`, `plugin-sdk-server`, `plugin-sdk-panel`).
+- `plugins/`: workspace slot for plugin packages (empty in this repo).
+- `openspec/`: behaviour specs and changes.
+- `bruno/`, `infra/docker/`, `.github/workflows/`.
+
+## Conventions
+
+- Mechanical rules live in ESLint, prisma-lint and Prettier; rely on them.
+- Cross-package deps use `workspace:*`. Add new deps with the package manager, never hand-edit versions.
+- Run tasks through Turbo/pnpm scripts (`pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`), not per-app ad-hoc commands.
+- Never commit secrets; only `.env.example` is tracked.
+- Comments are in English and explain only why; the `code-comments` skill has the full rules.
+
+### Skills
+
+Before writing or reviewing code in an area, load its skill from `.agents/skills/` (`.claude/skills` links there):
+
+| Area | Skill |
+| --- | --- |
+| `apps/api/src`, `apps/api/test` | `api-conventions` |
+| `apps/api/prisma`, database queries | `prisma-conventions` |
+| API endpoints, `bruno/` | `bruno-collection` |
+| `apps/panel` | `panel-conventions` |
+| Types, schemas and DTOs in any package | `typescript-conventions` |
+
+Organization-wide skills come from the `abinest` plugin in `abinest/ai-marketplace`: `code-comments` for every change, `check-docs-impact` before every pull request, `review-conventions` to check a diff against these rules.
+
+### Hooks
+
+Claude Code runs the scripts in `scripts/agent-hooks/`. They block commands that apply migrations or reset the database and edits to `apps/api/prisma/migrations/` and `apps/api/src/generated/prisma/`, format and lint every edited file, and log which skills load to `.claude/skill-usage.jsonl`.
+
 ## Cloud Agent
 
 The saved environment already has Node (satisfies `engines.node` `>=22.19`), pnpm `10.32.1` from the root `packageManager` field, and PostgreSQL 16.

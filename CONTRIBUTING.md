@@ -63,7 +63,17 @@ A pre-commit hook runs ESLint on staged files.
 - **Endpoints and the API collection.** The Bruno collection in `bruno/` mirrors the API. Add or update the matching request when you change an endpoint.
 - **Migrations.** Create them with `pnpm --filter @abinest/api db:create-migration -- --name <name>` and never edit a generated migration.
 
-Path-scoped rules for coding agents live in `.claude/rules/`.
+## Coding agents
+
+Instructions for coding agents are in `AGENTS.md`; `CLAUDE.md` imports it. Area conventions are skills in `.agents/skills/`, and `AGENTS.md` lists which one covers which part of the code.
+
+With Claude Code, install the organization's plugin once. The repository settings already enable it, and it adds the comment rules, the docs check and a convention review:
+
+```bash
+claude plugin install abinest@abinest --scope project
+```
+
+The repository settings also register hooks from `scripts/agent-hooks/`. They block commands that apply migrations, and they format and lint every file the agent edits.
 
 ## Specs
 
