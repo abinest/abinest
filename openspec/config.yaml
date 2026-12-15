@@ -78,7 +78,7 @@ rules:
     - If the change alters behaviour that self-hosters or plugin developers rely
       on (env vars, images, Compose/Swarm files, `plugin.json`, plugin SDKs, the
       `abinest` CLI, plugin admin API), add a final task that names the
-      `abinest/docs` pages to update. See `.claude/rules/docs.md`.
+      `abinest/docs` pages to update. Use the `check-docs-impact` skill.
     - BEFORE writing tasks.md, stop and ask the user whether to create a git
       branch for this change (default `feat/<change-name>`; accept a custom
       name). This question is mandatory, not a minor detail. Do not create the
@@ -165,5 +165,5 @@ operations:
       - If the change alters behaviour that self-hosters or plugin developers
         rely on, confirm the matching `abinest/docs` pages were updated, or that
         an issue exists in `abinest/docs`, before archiving. Say which in the
-        archive summary. See `.claude/rules/docs.md`.
+        archive summary. Use the `check-docs-impact` skill.
 skillsScope: project

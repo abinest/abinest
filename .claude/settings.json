@@ -1,6 +1,52 @@
 {
+  "extraKnownMarketplaces": {
+    "abinest": {
+      "source": {
+        "source": "github",
+        "repo": "abinest/ai-marketplace"
+      }
+    }
+  },
   "enabledPlugins": {
+    "abinest@abinest": true,
     "claude-security@claude-plugins-official": true
   },
-  "enableWorkflows": true
+  "enableWorkflows": true,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-hooks/guard-prisma.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-hooks/lint-changed.mjs\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-hooks/track-skill-usage.mjs\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
 }
