@@ -1,6 +1,6 @@
 ---
 name: api-conventions
-description: Conventions for the NestJS API in apps/api: module structure, dependency injection, Zod validation, configuration, errors and auth. Use when writing, changing or reviewing code under apps/api/src or apps/api/test. Does not cover Prisma schema, queries or migrations (prisma-conventions) or the Bruno collection (bruno-collection).
+description: Conventions for the NestJS API in apps/api and its Bruno collection in bruno/: module structure, dependency injection, Zod validation, configuration, errors, auth, and keeping a .bru request for every endpoint. Use when writing, changing or reviewing code under apps/api/src or apps/api/test, when adding, changing, renaming or removing an API endpoint (route, method, path, request or response shape, auth requirement), or when editing files under bruno/. Does not cover Prisma schema, queries or migrations (prisma-conventions).
 ---
 
 # API conventions (NestJS)
@@ -58,3 +58,12 @@ throw new Error("user row missing in db");
 - CSRF is a signed double submit: state-changing requests need an allowed `Origin`/`Referer` and an `X-CSRF-Token` header equal to the signed `csrf` cookie. Use `@SkipCsrf()` only for callers that cannot hold the cookie and authenticate the request another way.
 - Never use `APP_SECRET` directly. `AppConfigService.deriveKey(purpose)` gives one key per purpose; a new use gets its own purpose in `config/derive-key.ts`. Renaming a purpose invalidates everything made under it.
 - Platform roles only: `User.role` (`USER` | `ADMIN`) through `@Roles(...)`. Higher ranks satisfy lower ones. No multi-tenancy or organization membership.
+
+## Bruno collection
+
+`bruno/` is the source of truth for calling the API. An endpoint change is not done until its request is.
+
+- Adding or changing an endpoint (route, method, path, request or response shape, auth requirement) adds or updates its `.bru` request in the same change. Removing or renaming an endpoint removes or renames its file.
+- One folder per feature with a `folder.bru`, one file per operation, named after it (`login.bru`, `password-change.bru`). A failure case worth keeping gets its own file with a suffix (`update-me-status-invalid.bru`).
+- Use `{{baseUrl}}` and the variables in `bruno/environments/Local.bru`; never hardcode a host, id or secret. Requests run on the session cookie from `auth/login.bru`. State-changing requests send `X-CSRF-Token: {{csrfToken}}`, which `auth/csrf.bru` and `auth/login.bru` set.
+- Keep the example body in step with the Zod schema. Assert the status in `tests`, and the `code` on error cases. Put caller-visible behaviour (limits, side effects) in a `docs` block.

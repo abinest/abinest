@@ -41,10 +41,9 @@ Before writing or reviewing code in an area, load its skill from `.agents/skills
 
 | Area | Skill |
 | --- | --- |
-| `apps/api/src`, `apps/api/test` | `api-conventions` |
+| `apps/api/src`, `apps/api/test`, API endpoints, `bruno/` | `api-conventions` |
 | `apps/api/prisma`, database queries | `prisma-conventions` |
 | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations` | `migration-safety` |
-| API endpoints, `bruno/` | `bruno-collection` |
 | `apps/panel` | `panel-conventions` |
 | Types, schemas and DTOs in any package | `typescript-conventions` |
 
