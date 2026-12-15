@@ -1,7 +1,7 @@
 import { readFile, lstat, readdir } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 
-import { ErrorCode, PLUGIN_LISTING_LIMITS } from "@abinest/contracts";
+import { ErrorCode, PLUGIN_ID_PATTERN, PLUGIN_LISTING_LIMITS } from "@abinest/contracts";
 
 import { AppException } from "../common/errors/app.exception";
 
@@ -10,6 +10,16 @@ import { type ListingFiles } from "./plugins.types";
 const LOCAL_LISTING_VERSION = "local";
 const SCREENSHOT_DIR = "screenshots";
 const SCREENSHOT_EXTENSIONS = new Set([".png", ".webp"]);
+
+/** The one place a plugin id becomes a path, so no caller can leave the plugins directory. */
+export function localPluginFolder(pluginsDir: string, pluginId: string): string | null {
+  const root = resolve(pluginsDir);
+  const folder = resolve(root, pluginId);
+  if (!PLUGIN_ID_PATTERN.test(pluginId) || !folder.startsWith(root + sep)) {
+    return null;
+  }
+  return folder;
+}
 
 /** Same layout the registry collects and `abinest pack` checks, read from the plugin's own folder. */
 export async function scanLocalListing(folder: string): Promise<ListingFiles> {

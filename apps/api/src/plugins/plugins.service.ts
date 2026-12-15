@@ -28,7 +28,7 @@ import { PluginChannelGateway } from "./plugin-channel-gateway";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
 import { PluginHost } from "./plugin-host";
 import { PluginInstaller } from "./plugin-installer";
-import { scanLocalListing } from "./plugin-local-listing";
+import { localPluginFolder, scanLocalListing } from "./plugin-local-listing";
 import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import {
@@ -412,10 +412,11 @@ export class PluginsService implements OnModuleInit {
     entry: CatalogEntry | undefined,
   ): Promise<PluginListItem> {
     const folder = row ? await this.folderOf(pluginId) : null;
-    const localFiles =
+    const localFolder =
       row?.source === PluginInstallSource.LOCAL
-        ? await scanLocalListing(join(this.config.pluginsDir, pluginId))
+        ? localPluginFolder(this.config.pluginsDir, pluginId)
         : null;
+    const localFiles = localFolder ? await scanLocalListing(localFolder) : null;
     return {
       pluginId,
       install: row

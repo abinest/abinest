@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { ErrorCode } from "@abinest/contracts";
 
 import { AppException } from "../../src/common/errors/app.exception";
-import { readLocalListingFile, scanLocalListing } from "../../src/plugins/plugin-local-listing";
+import {
+  localPluginFolder,
+  readLocalListingFile,
+  scanLocalListing,
+} from "../../src/plugins/plugin-local-listing";
 
 describe("local plugin listing files", () => {
   let root: string;
@@ -117,5 +121,18 @@ describe("local plugin listing files", () => {
         AppException,
       );
     });
+  });
+
+  describe("localPluginFolder", () => {
+    it("resolves a plugin id inside the plugins directory", () => {
+      expect(localPluginFolder(root, "hello-plugin")).toBe(join(root, "hello-plugin"));
+    });
+
+    it.each(["..", "../secrets", "a/b", "a\\b", "", ".hidden", "/etc"])(
+      "refuses %j",
+      (pluginId) => {
+        expect(localPluginFolder(root, pluginId)).toBeNull();
+      },
+    );
   });
 });

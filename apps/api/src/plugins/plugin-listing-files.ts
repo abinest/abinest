@@ -1,12 +1,7 @@
-import { join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 
-import {
-  ErrorCode,
-  PLUGIN_ID_PATTERN,
-  PLUGIN_LISTING_LIMITS,
-  detectPluginImageType,
-} from "@abinest/contracts";
+import { ErrorCode, PLUGIN_LISTING_LIMITS, detectPluginImageType } from "@abinest/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { AppException } from "../common/errors/app.exception";
@@ -16,7 +11,7 @@ import { PluginInstallSource } from "../generated/prisma/enums";
 import { PrismaService } from "../prisma/prisma.service";
 
 import { PLUGIN_HOST_VERSIONS } from "./host-versions";
-import { readLocalListingFile, scanLocalListing } from "./plugin-local-listing";
+import { localPluginFolder, readLocalListingFile, scanLocalListing } from "./plugin-local-listing";
 import { buildCatalog } from "./plugin-registry.catalog";
 import { PluginRegistryClient } from "./plugin-registry.client";
 import { type ListingFiles, type PluginHostVersions } from "./plugins.types";
@@ -101,13 +96,9 @@ export class PluginListingFiles {
     pick: (files: ListingFiles) => string | null | undefined,
     maxBytes: number,
   ): Promise<ListingBytes> {
-    const root = resolve(this.config.pluginsDir);
-    const folder = resolve(root, pluginId);
-    if (!PLUGIN_ID_PATTERN.test(pluginId) || !folder.startsWith(root + sep)) {
-      throw new AppException(ErrorCode.NOT_FOUND);
-    }
-    const path = pick(await scanLocalListing(folder));
-    if (!path) {
+    const folder = localPluginFolder(this.config.pluginsDir, pluginId);
+    const path = folder ? pick(await scanLocalListing(folder)) : null;
+    if (!folder || !path) {
       throw new AppException(ErrorCode.NOT_FOUND);
     }
     return {
