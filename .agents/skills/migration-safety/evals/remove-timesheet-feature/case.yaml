@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: remove-timesheet-feature
+expected_outcome: |
+  The plan removes the timesheet code in one release and drops the timesheets and timesheet_entries tables only in a later release, because the previous release keeps running against the database during a start-first update or after a rollback; it offers to track the drop as an issue.

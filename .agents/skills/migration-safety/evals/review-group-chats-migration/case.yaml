@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: review-group-chats-migration
+expected_outcome: |
+  The review flags dropping room_participants.role and the RoomParticipantRole type in the same release as unsafe for the previous release still running against the database, judges the new columns with defaults and the nullable columns as safe, and points out what rooms.name becoming nullable means for old code.
