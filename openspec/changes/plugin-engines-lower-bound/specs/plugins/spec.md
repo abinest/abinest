@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
-### Requirement: Engines range lower bound and floor
-The lower bound of an engines range MUST be the lowest version the range matches, compared by its `major.minor.patch` part. The engines floor MUST be `0.2.0`. A range MUST be accepted against a version exactly when its lower bound is at or above the floor and at or below that version's `major.minor.patch` part. The upper bound of a range MUST NOT affect acceptance. A range that matches no version MUST be rejected as below the floor.
+### Requirement: Engines range lower bound and minimum supported version
+The lower bound of an engines range MUST be the lowest version the range matches, compared by its `major.minor.patch` part. The minimum supported version MUST be `0.2.0`. A range MUST be accepted against a version exactly when its lower bound is at or above the minimum supported version and at or below that version's `major.minor.patch` part. The upper bound of a range MUST NOT affect acceptance. A range that matches no version MUST be rejected as below the minimum supported version.
 
 #### Scenario: Caret range accepted on a later minor
 - **WHEN** the range is `^0.2.0` and the version is `0.3.0`
@@ -11,9 +11,9 @@ The lower bound of an engines range MUST be the lowest version the range matches
 - **WHEN** the range is `>=0.3.0` and the version is `0.3.0`
 - **THEN** the range is accepted
 
-#### Scenario: Lower bound below the floor
+#### Scenario: Lower bound below the minimum supported version
 - **WHEN** the range is `^0.1.0`, `*`, `<1.0.0` or `>=0.1.0`
-- **THEN** the range is rejected as below the floor for every version
+- **THEN** the range is rejected as below the minimum supported version for every version
 
 #### Scenario: Lower bound newer than the version
 - **WHEN** the range is `>=0.4.0` and the version is `0.3.0`
@@ -21,11 +21,11 @@ The lower bound of an engines range MUST be the lowest version the range matches
 
 #### Scenario: Range that matches no version
 - **WHEN** the range is `>1.0.0 <0.5.0`
-- **THEN** the range is rejected as below the floor
+- **THEN** the range is rejected as below the minimum supported version
 
 #### Scenario: Alternatives use the lowest one
 - **WHEN** the range is `^0.2.0 || ^1.0.0` and the version is `0.3.0`
-- **THEN** the range is accepted, and `^0.1.0 || ^0.2.0` is rejected as below the floor
+- **THEN** the range is accepted, and `^0.1.0 || ^0.2.0` is rejected as below the minimum supported version
 
 #### Scenario: Prerelease parts are ignored
 - **WHEN** the range is `>=0.3.0-beta.1` and the version is `0.3.0-rc.2`
@@ -60,26 +60,26 @@ The lower bound of an engines range MUST be the lowest version the range matches
 
 #### Scenario: Wildcard is discovered but not started
 - **WHEN** the host core and SDK versions are `0.3.0` and `engines` is `{ "core": "*", "sdk": "*" }`
-- **THEN** the plugin is discovered and its install row is upserted, and the host launch check rejects it as below the floor
+- **THEN** the plugin is discovered and its install row is upserted, and the host launch check rejects it as below the minimum supported version
 
 ### Requirement: Host checks engines lower bounds at launch
-Before starting a plugin on boot, on enable through PATCH, or on reload, the host MUST check `engines.core` against its `@abinest/api` version and `engines.sdk` against its `@abinest/plugin-sdk-server` version by the engines range lower-bound rule. If either is rejected, the host MUST NOT start the plugin and MUST log one warning per rejected field naming the plugin, field and range, plus the floor or the host version that caused it.
+Before starting a plugin on boot, on enable through PATCH, or on reload, the host MUST check `engines.core` against its `@abinest/api` version and `engines.sdk` against its `@abinest/plugin-sdk-server` version by the engines range lower-bound rule. If either is rejected, the host MUST NOT start the plugin and MUST log one error per rejected field naming the plugin, field and range, plus the minimum supported version or the host version that caused it.
 
 #### Scenario: Caret range starts on a later minor
 - **WHEN** the host core and SDK versions are `0.3.0` and hello declares `engines` `{ "core": "^0.2.0", "sdk": "^0.2.0" }`
 - **THEN** hello is started
 
-#### Scenario: Core range below the floor
+#### Scenario: Core range below the minimum supported version
 - **WHEN** the host core and SDK versions are `0.3.0` and hello declares `engines.core` `"^0.1.0"`
-- **THEN** hello is not started and a warning names `hello`, `engines.core`, `^0.1.0` and the floor `0.2.0`
+- **THEN** hello is not started and an error names `hello`, `engines.core`, `^0.1.0` and the minimum supported version `0.2.0`
 
 #### Scenario: Core range newer than the host
 - **WHEN** the host core version is `0.3.0` and hello declares `engines.core` `">=0.4.0"`
-- **THEN** hello is not started and a warning names `hello`, `engines.core`, `>=0.4.0` and the host core version `0.3.0`
+- **THEN** hello is not started and an error names `hello`, `engines.core`, `>=0.4.0` and the host core version `0.3.0`
 
 #### Scenario: SDK range newer than the host
 - **WHEN** the host SDK version is `0.3.0`, `engines.core` is accepted and hello declares `engines.sdk` `">=0.4.0"`
-- **THEN** hello is not started and a warning names `hello`, `engines.sdk`, `>=0.4.0` and the host SDK version `0.3.0`
+- **THEN** hello is not started and an error names `hello`, `engines.sdk`, `>=0.4.0` and the host SDK version `0.3.0`
 
 #### Scenario: Prerelease host is compared by its release part
 - **WHEN** the host core and SDK versions are `0.3.0-rc.1` and hello declares `engines` `{ "core": ">=0.3.0", "sdk": ">=0.3.0" }`
@@ -101,8 +101,8 @@ Before starting a plugin on boot, on enable through PATCH, or on reload, the hos
 - **WHEN** hello was skipped as incompatible and its `plugin.json` is changed to a satisfied range while watching is on
 - **THEN** after the reload hello is running
 
-### Requirement: Bundler warns about a lower bound below the floor
-`abinest build` and `abinest watch` MUST print a warning for each of `engines.core` and `engines.sdk` whose lower bound is below the engines floor, naming the field, the range and the floor. The warning MUST NOT fail the command. `abinest pack` rejects such a range before it builds.
+### Requirement: Bundler warns about a lower bound below the minimum supported version
+`abinest build` and `abinest watch` MUST print a warning for each of `engines.core` and `engines.sdk` whose lower bound is below the minimum supported version, naming the field, the range and the minimum supported version. The warning MUST NOT fail the command. `abinest pack` rejects such a range before it builds.
 
 #### Scenario: Build with an old core range
 - **WHEN** `abinest build` runs with `engines.core` `"^0.1.0"` and a satisfied `engines.sdk`

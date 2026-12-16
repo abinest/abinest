@@ -45,7 +45,7 @@
 - **THEN** a warning is printed, the SDK check is skipped, and the archive and checksum are written
 
 ### Requirement: Pack requires listing information
-`abinest pack` MUST require `name`, `description` and `category` in `plugin.json`, with `category` taken from the fixed category list. It MUST require `engines.core` and `engines.sdk` ranges whose lower bounds are at or above the engines floor, and MUST name the field, the range and the floor for each one that is not. `abinest build` and `abinest watch` MUST NOT require any of these.
+`abinest pack` MUST require `name`, `description` and `category` in `plugin.json`, with `category` taken from the fixed category list. It MUST require `engines.core` and `engines.sdk` ranges whose lower bounds are at or above the minimum supported version, and MUST name the field, the range and the minimum supported version for each one that is not. `abinest build` and `abinest watch` MUST NOT require any of these.
 
 #### Scenario: Category outside the list
 - **WHEN** `plugin.json` has `category` `security`
@@ -55,7 +55,7 @@
 - **WHEN** `engines.core` is `^0.1.0`, `*` or `>=0.1.0`
 - **THEN** pack exits non-zero and names `engines.core` and `0.2.0`
 
-#### Scenario: SDK range starts below the floor
+#### Scenario: SDK range starts below the minimum supported version
 - **WHEN** `engines.core` is `>=0.2.0` and `engines.sdk` is `^0.1.0`
 - **THEN** pack exits non-zero and names `engines.sdk` and `0.2.0`
 

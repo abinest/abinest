@@ -91,7 +91,7 @@ describe("buildCatalog", () => {
     expect(entry.latestVersion).toBeNull();
   });
 
-  it("marks a release incompatible when engines.core starts below the floor", () => {
+  it("marks a release incompatible when engines.core starts below the minimum supported version", () => {
     const entry = entryOf(
       indexOf(release({ version: "0.1.0", engines: { core: "^0.1.0", sdk: "^0.2.0" } })),
     );

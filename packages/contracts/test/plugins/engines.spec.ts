@@ -5,11 +5,13 @@ import {
   checkEngineRange,
   engineLowerBound,
   engineRangeHasUpperBound,
-  PLUGIN_ENGINES_FLOOR,
+  lowerBoundNewerThan,
+  PLUGIN_MIN_SUPPORTED_VERSION,
   releaseVersion,
+  startsBelowMinSupportedVersion,
 } from "../../src/plugins/engines";
 
-const belowFloor = { reason: "below-floor", floor: "0.2.0" };
+const belowMinSupported = { reason: "below-min-supported", minVersion: "0.2.0" };
 
 describe("releaseVersion", () => {
   it("drops prerelease and build tags", () => {
@@ -36,9 +38,32 @@ describe("engineLowerBound", () => {
   });
 });
 
+describe("startsBelowMinSupportedVersion", () => {
+  it("is true for a lower bound below the minimum supported version or a range that matches no version", () => {
+    for (const range of ["^0.1.0", "*", ">1.0.0 <0.5.0"]) {
+      assert.equal(startsBelowMinSupportedVersion(range), true, range);
+    }
+  });
+
+  it("is false from the minimum supported version on", () => {
+    for (const range of ["^0.2.0", ">=0.3.0"]) {
+      assert.equal(startsBelowMinSupportedVersion(range), false, range);
+    }
+  });
+});
+
+describe("lowerBoundNewerThan", () => {
+  it("returns the lower bound only when it is newer than the release part", () => {
+    assert.equal(lowerBoundNewerThan(">=0.3.0", "0.2.0"), "0.3.0");
+    assert.equal(lowerBoundNewerThan(">=0.3.0", "0.3.0-rc.1"), null);
+    assert.equal(lowerBoundNewerThan("^0.2.0", "0.3.0"), null);
+    assert.equal(lowerBoundNewerThan(">1.0.0 <0.5.0", "0.3.0"), null);
+  });
+});
+
 describe("checkEngineRange", () => {
-  it("uses 0.2.0 as the floor", () => {
-    assert.equal(PLUGIN_ENGINES_FLOOR, "0.2.0");
+  it("uses 0.2.0 as the minimum supported version", () => {
+    assert.equal(PLUGIN_MIN_SUPPORTED_VERSION, "0.2.0");
   });
 
   it("accepts a caret range on a later minor", () => {
@@ -49,10 +74,14 @@ describe("checkEngineRange", () => {
     assert.equal(checkEngineRange(">=0.3.0", "0.3.0"), null);
   });
 
-  it("rejects a lower bound below the floor for every version", () => {
+  it("rejects a lower bound below the minimum supported version for every version", () => {
     for (const range of ["^0.1.0", "*", "<1.0.0", ">=0.1.0"]) {
       for (const version of ["0.2.0", "0.3.0", "9.0.0"]) {
-        assert.deepEqual(checkEngineRange(range, version), belowFloor, `${range} on ${version}`);
+        assert.deepEqual(
+          checkEngineRange(range, version),
+          belowMinSupported,
+          `${range} on ${version}`,
+        );
       }
     }
   });
@@ -65,13 +94,13 @@ describe("checkEngineRange", () => {
     });
   });
 
-  it("rejects a range that matches no version as below the floor", () => {
-    assert.deepEqual(checkEngineRange(">1.0.0 <0.5.0", "0.3.0"), belowFloor);
+  it("rejects a range that matches no version as below the minimum supported version", () => {
+    assert.deepEqual(checkEngineRange(">1.0.0 <0.5.0", "0.3.0"), belowMinSupported);
   });
 
   it("takes the lowest alternative", () => {
     assert.equal(checkEngineRange("^0.2.0 || ^1.0.0", "0.3.0"), null);
-    assert.deepEqual(checkEngineRange("^0.1.0 || ^0.2.0", "0.3.0"), belowFloor);
+    assert.deepEqual(checkEngineRange("^0.1.0 || ^0.2.0", "0.3.0"), belowMinSupported);
   });
 
   it("ignores prerelease parts of the range and the version", () => {

@@ -30,7 +30,7 @@ export function engineRejections(
 }
 
 export function describeEngineRejection({ field, range, rejection }: EngineRejection): string {
-  return rejection.reason === "below-floor"
-    ? `engines.${field} ${range} starts below the engines floor ${rejection.floor}`
+  return rejection.reason === "below-min-supported"
+    ? `engines.${field} ${range} is below the minimum supported version ${rejection.minVersion}`
     : `engines.${field} ${range} needs ${field} ${rejection.lowerBound} or newer, host ${field} is ${rejection.version}`;
 }

@@ -292,7 +292,7 @@ describe("packPlugin", () => {
 
   it("writes nothing when an engines range is invalid", async () => {
     await withPlugin(
-      { manifest: { engines: { core: "^0.1.0", sdk: "not a range" } } },
+      { manifest: { engines: { core: ">=0.2.0", sdk: "not a range" } } },
       async (root) => {
         await assert.rejects(() => pack(root));
         assert.equal(await exists(join(root, "out")), false);
@@ -318,12 +318,16 @@ describe("packPlugin", () => {
       };
     }
 
-    it("writes nothing when the resolved SDK does not satisfy engines.sdk", async () => {
-      await withPlugin({ files: { ...SOURCE, ...sdkFiles("0.3.0") } }, async (root, parent) => {
+    it("writes nothing when the resolved SDK is older than the lower bound of engines.sdk", async () => {
+      const options = {
+        manifest: { engines: { core: ">=0.2.0", sdk: ">=0.3.0" } },
+        files: { ...SOURCE, ...sdkFiles("0.2.0") },
+      };
+      await withPlugin(options, async (root, parent) => {
         const outDir = join(parent, "artifacts");
         await assert.rejects(
           () => packPlugin(root, { outDir }),
-          /engines\.sdk \^0\.1\.0 is not satisfied by @abinest\/plugin-sdk-server 0\.3\.0/,
+          /engines\.sdk >=0\.3\.0 needs @abinest\/plugin-sdk-server 0\.3\.0 or newer, resolved 0\.2\.0/,
         );
         assert.equal(await exists(outDir), false);
         assert.equal(await exists(join(root, "out")), false);
@@ -482,11 +486,16 @@ const REJECTIONS: Rejection[] = [
     manifest: { category: "security" },
     problem: /category "security" is not one of/,
   },
-  ...["^0.1.0", "*", ">=0.1.0"].map((core) => ({
+  ...["^0.1.0", "*", ">=0.1.0", ">1.0.0 <0.5.0"].map((core) => ({
     title: `engines.core ${core}`,
-    manifest: { engines: { core, sdk: "^0.1.0" } },
-    problem: /engines\.core .* allows a host older than 0\.2\.0/,
+    manifest: { engines: { core, sdk: ">=0.2.0" } },
+    problem: /engines\.core .* is below the minimum supported version 0\.2\.0/,
   })),
+  {
+    title: "engines.sdk ^0.1.0",
+    manifest: { engines: { core: ">=0.2.0", sdk: "^0.1.0" } },
+    problem: /engines\.sdk "\^0\.1\.0" is below the minimum supported version 0\.2\.0/,
+  },
   { title: "no icon", setup: remove("icon.png"), problem: /icon\.png is missing/ },
   {
     title: "SVG named icon.png",
@@ -552,7 +561,6 @@ describe("packPlugin listing checks", () => {
   it("accepts a complete listing and leaves the images out of the archive", async () => {
     await withPlugin(
       {
-        manifest: { engines: { core: ">=0.2.0", sdk: "^0.1.0" } },
         files: { "screenshots/wide.webp": WEBP_BYTES, "screenshots/.DS_Store": "x" },
       },
       async (root) => {
@@ -565,6 +573,38 @@ describe("packPlugin listing checks", () => {
       },
     );
   });
+
+  const upperBounds = [
+    {
+      engines: { core: "^0.2.0", sdk: ">=0.2.0" },
+      warnings: ['engines.core "^0.2.0" has an upper bound, which hosts ignore; use ">=0.2.0"'],
+    },
+    {
+      engines: { core: ">=0.2.0", sdk: "~0.3.1" },
+      warnings: ['engines.sdk "~0.3.1" has an upper bound, which hosts ignore; use ">=0.3.1"'],
+    },
+    { engines: { core: ">=0.2.0", sdk: ">=0.2.0" }, warnings: [] },
+    { engines: { core: ">=0.2.0", sdk: "^0.2.0 || >=1.0.0" }, warnings: [] },
+  ];
+
+  for (const { engines, warnings } of upperBounds) {
+    it(`warns ${warnings.length} time(s) for core ${engines.core}, sdk ${engines.sdk}`, async () => {
+      await withPlugin({ manifest: { engines } }, async (root) => {
+        const logged: string[] = [];
+        const log = {
+          info: () => undefined,
+          warn: (message: string) => {
+            logged.push(message);
+          },
+          error: () => undefined,
+        };
+        const { file } = await packPlugin(root, {}, log, noBuild);
+        assert.deepEqual(logged, warnings);
+        assert.equal(await exists(file), true);
+        assert.equal(await exists(`${file}.sha256`), true);
+      });
+    });
+  }
 
   for (const rejection of REJECTIONS) {
     it(`rejects ${rejection.title} before building`, async () => {

@@ -24,7 +24,7 @@ async function writeBundleFixture(pluginRoot: string): Promise<void> {
   await mkdir(join(pluginRoot, "node_modules/@abinest/plugin-sdk-server"), { recursive: true });
   await writeFile(
     join(pluginRoot, "plugin.json"),
-    JSON.stringify({ id: "hello", version: "0.0.1", engines: { core: "^0.1.0", sdk: "^0.1.0" } }),
+    JSON.stringify({ id: "hello", version: "0.0.1", engines: { core: "^0.2.0", sdk: "^0.2.0" } }),
   );
   await writeFile(
     join(pluginRoot, "node_modules/cjs-dep/index.js"),
@@ -32,7 +32,7 @@ async function writeBundleFixture(pluginRoot: string): Promise<void> {
 module.exports = () => "cjs-dep:" + (path.isAbsolute(__dirname) ? "dirname-ok" : "bad");
 `,
   );
-  await writeSdk(pluginRoot, "0.1.0");
+  await writeSdk(pluginRoot, "0.3.0");
   await writeFile(
     join(pluginRoot, "src/index.ts"),
     `import { definePlugin } from "@abinest/plugin-sdk-server";
@@ -88,7 +88,7 @@ describe("buildPlugin", () => {
         JSON.stringify({
           id: "hello",
           version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+          engines: { core: "^0.2.0", sdk: "^0.2.0" },
         }),
       );
       await writeFile(
@@ -161,7 +161,7 @@ describe("buildPlugin", () => {
         JSON.stringify({
           id: "hello",
           version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+          engines: { core: "^0.2.0", sdk: "^0.2.0" },
         }),
       );
       await writeFile(join(pluginRoot, "src/index.ts"), `export default { start() {} };\n`);
@@ -173,7 +173,7 @@ describe("buildPlugin", () => {
   });
 });
 
-describe("SDK engines check", () => {
+describe("engines check", () => {
   async function withFixture(
     setup: { sdk: string | null; engines?: { core: string; sdk: string }; importSdk?: boolean },
     run: (pluginRoot: string) => Promise<void>,
@@ -187,7 +187,7 @@ describe("SDK engines check", () => {
         JSON.stringify({
           id: "hello",
           version: "0.0.1",
-          engines: setup.engines ?? { core: "^0.1.0", sdk: "^0.1.0" },
+          engines: setup.engines ?? { core: "^0.2.0", sdk: "^0.2.0" },
         }),
       );
       if (setup.sdk !== null) {
@@ -205,8 +205,8 @@ describe("SDK engines check", () => {
     }
   }
 
-  it("builds when the resolved SDK satisfies engines.sdk", async () => {
-    await withFixture({ sdk: "0.1.0" }, async (pluginRoot) => {
+  it("builds when the resolved SDK reaches the lower bound of engines.sdk", async () => {
+    await withFixture({ sdk: "0.3.0" }, async (pluginRoot) => {
       const log = recordingLogger();
       await buildPlugin(pluginRoot, log);
       await access(join(pluginRoot, "dist/index.js"));
@@ -214,31 +214,40 @@ describe("SDK engines check", () => {
     });
   });
 
-  it("fails before writing dist when the resolved SDK does not satisfy engines.sdk", async () => {
-    await withFixture({ sdk: "0.3.0" }, async (pluginRoot) => {
-      await assert.rejects(
-        () => buildPlugin(pluginRoot),
-        (error: Error) =>
-          error.name === "PluginBuildError" &&
-          error.message ===
-            "engines.sdk ^0.1.0 is not satisfied by @abinest/plugin-sdk-server 0.3.0",
-      );
-      await assert.rejects(() => access(join(pluginRoot, "dist")));
-    });
+  it("fails before writing dist when the resolved SDK is older than the lower bound", async () => {
+    await withFixture(
+      { sdk: "0.2.0", engines: { core: "^0.2.0", sdk: ">=0.3.0" } },
+      async (pluginRoot) => {
+        await assert.rejects(
+          () => buildPlugin(pluginRoot),
+          (error: Error) =>
+            error.name === "PluginBuildError" &&
+            error.message ===
+              "engines.sdk >=0.3.0 needs @abinest/plugin-sdk-server 0.3.0 or newer, resolved 0.2.0",
+        );
+        await assert.rejects(() => access(join(pluginRoot, "dist")));
+      },
+    );
   });
 
-  it("compares a snapshot SDK by its release part", async () => {
-    await withFixture({ sdk: "0.1.0-snapshot-20261117" }, async (pluginRoot) => {
-      await buildPlugin(pluginRoot);
-      await access(join(pluginRoot, "dist/index.js"));
-    });
+  it("compares a prerelease SDK by its release part", async () => {
+    await withFixture(
+      { sdk: "0.3.0-rc.1", engines: { core: "^0.2.0", sdk: ">=0.3.0" } },
+      async (pluginRoot) => {
+        await buildPlugin(pluginRoot);
+        await access(join(pluginRoot, "dist/index.js"));
+      },
+    );
   });
 
-  it("watch rejects a mismatched SDK before watching", async () => {
-    await withFixture({ sdk: "0.3.0" }, async (pluginRoot) => {
-      await assert.rejects(() => watchPlugin(pluginRoot), /engines\.sdk \^0\.1\.0/);
-      await assert.rejects(() => access(join(pluginRoot, "dist")));
-    });
+  it("watch rejects an SDK older than the lower bound before watching", async () => {
+    await withFixture(
+      { sdk: "0.2.0", engines: { core: "^0.2.0", sdk: ">=0.3.0" } },
+      async (pluginRoot) => {
+        await assert.rejects(() => watchPlugin(pluginRoot), /engines\.sdk >=0\.3\.0/);
+        await assert.rejects(() => access(join(pluginRoot, "dist")));
+      },
+    );
   });
 
   it("warns and builds when the SDK cannot be resolved", async () => {
@@ -251,22 +260,49 @@ describe("SDK engines check", () => {
     });
   });
 
-  it("warns and builds when the SDK is an unversioned workspace link", async () => {
+  it("checks a workspace-linked SDK that reports 0.0.0", async () => {
     await withFixture({ sdk: "0.0.0" }, async (pluginRoot) => {
-      const log = recordingLogger();
-      await buildPlugin(pluginRoot, log);
-      await access(join(pluginRoot, "dist/index.js"));
-      assert.equal(log.warnings.length, 1);
-      assert.match(log.warnings[0] ?? "", /unversioned \(0\.0\.0\)/);
+      await assert.rejects(
+        () => buildPlugin(pluginRoot),
+        /engines\.sdk \^0\.2\.0 needs @abinest\/plugin-sdk-server 0\.2\.0 or newer, resolved 0\.0\.0/,
+      );
     });
   });
 
-  it("does not check engines.core", async () => {
+  it("does not compare engines.core with a version", async () => {
     await withFixture(
-      { sdk: "0.1.0", engines: { core: "^99.0.0", sdk: "^0.1.0" } },
+      { sdk: "0.3.0", engines: { core: ">=99.0.0", sdk: "^0.2.0" } },
       async (pluginRoot) => {
         await buildPlugin(pluginRoot);
         await access(join(pluginRoot, "dist/index.js"));
+      },
+    );
+  });
+
+  it("warns and builds when engines.core starts below the minimum supported version", async () => {
+    await withFixture(
+      { sdk: "0.3.0", engines: { core: "^0.1.0", sdk: "^0.2.0" } },
+      async (pluginRoot) => {
+        const log = recordingLogger();
+        await buildPlugin(pluginRoot, log);
+        await access(join(pluginRoot, "dist/index.js"));
+        assert.deepEqual(log.warnings, [
+          "engines.core ^0.1.0 is below the minimum supported version 0.2.0; the host will not start this plugin",
+        ]);
+      },
+    );
+  });
+
+  it("warns and builds when engines.sdk is a wildcard", async () => {
+    await withFixture(
+      { sdk: "0.3.0", engines: { core: "^0.2.0", sdk: "*" } },
+      async (pluginRoot) => {
+        const log = recordingLogger();
+        await buildPlugin(pluginRoot, log);
+        await access(join(pluginRoot, "dist/index.js"));
+        assert.deepEqual(log.warnings, [
+          "engines.sdk * is below the minimum supported version 0.2.0; the host will not start this plugin",
+        ]);
       },
     );
   });
@@ -317,7 +353,7 @@ describe("watchPlugin", () => {
         JSON.stringify({
           id: "hello",
           version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+          engines: { core: "^0.2.0", sdk: "^0.2.0" },
         }),
       );
       await writeFile(
@@ -377,7 +413,7 @@ describe("watchPlugin", () => {
         JSON.stringify({
           id: "hello",
           version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+          engines: { core: "^0.2.0", sdk: "^0.2.0" },
         }),
       );
       await writeFile(join(pluginRoot, "src/index.ts"), `export default { start() {} };\n`);
@@ -456,7 +492,7 @@ async function panelFixture(
     JSON.stringify({
       id: "hello",
       version: "0.0.1",
-      engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      engines: { core: "^0.2.0", sdk: "^0.2.0" },
       ...(options.ui === false ? {} : { ui: true }),
     }),
   );

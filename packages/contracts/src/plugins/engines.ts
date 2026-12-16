@@ -11,10 +11,10 @@ import { type PluginEngines } from "./manifest.schema";
 export type PluginEngineField = keyof PluginEngines;
 
 /** Raised only in a release that removes plugin API, to the version that introduced its replacement. */
-export const PLUGIN_ENGINES_FLOOR = "0.2.0";
+export const PLUGIN_MIN_SUPPORTED_VERSION = "0.2.0";
 
 export type EngineRangeRejection =
-  | { reason: "below-floor"; floor: string }
+  | { reason: "below-min-supported"; minVersion: string }
   | { reason: "newer-than-host"; lowerBound: string; version: string };
 
 /**
@@ -36,16 +36,25 @@ export function engineLowerBound(range: string): string | null {
   return lowest === null ? null : releaseVersion(lowest.version);
 }
 
-/** The upper bound is ignored: a plugin keeps running until the floor passes its lower bound. */
-export function checkEngineRange(range: string, version: string): EngineRangeRejection | null {
+/** A range that matches no version counts as below the minimum supported version. */
+export function startsBelowMinSupportedVersion(range: string): boolean {
   const lowerBound = engineLowerBound(range);
-  if (lowerBound === null || lt(lowerBound, PLUGIN_ENGINES_FLOOR)) {
-    return { reason: "below-floor", floor: PLUGIN_ENGINES_FLOOR };
+  return lowerBound === null || lt(lowerBound, PLUGIN_MIN_SUPPORTED_VERSION);
+}
+
+/** The lower bound when it is newer than the release part of `version`, otherwise null. */
+export function lowerBoundNewerThan(range: string, version: string): string | null {
+  const lowerBound = engineLowerBound(range);
+  return lowerBound !== null && gt(lowerBound, releaseVersion(version)) ? lowerBound : null;
+}
+
+/** Ignores the upper bound, so a plugin keeps running on hosts newer than its range. */
+export function checkEngineRange(range: string, version: string): EngineRangeRejection | null {
+  if (startsBelowMinSupportedVersion(range)) {
+    return { reason: "below-min-supported", minVersion: PLUGIN_MIN_SUPPORTED_VERSION };
   }
-  if (gt(lowerBound, releaseVersion(version))) {
-    return { reason: "newer-than-host", lowerBound, version };
-  }
-  return null;
+  const lowerBound = lowerBoundNewerThan(range, version);
+  return lowerBound === null ? null : { reason: "newer-than-host", lowerBound, version };
 }
 
 /** True when no alternative of the range is open-ended; `^0.2.0` counts, as it ends below `0.3.0`. */

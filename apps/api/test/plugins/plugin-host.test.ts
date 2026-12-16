@@ -1514,7 +1514,7 @@ describe("PluginHost discovery and launch", () => {
         options.entry ?? true,
       );
       const created = createHost({ pluginsDir: dir, versions });
-      const warnings = captureWarnings(created.host);
+      const errors = captureErrors(created.host);
       const found = await created.host.find("hello");
       assert.ok(found);
       const started = await created.host.launch(found, { beforeStart: options.beforeStart });
@@ -1522,7 +1522,7 @@ describe("PluginHost discovery and launch", () => {
         ...created,
         found,
         started,
-        warnings,
+        errors,
         cleanup: async () => {
           await created.host.stop("hello");
           await rm(dir, { recursive: true, force: true });
@@ -1530,13 +1530,13 @@ describe("PluginHost discovery and launch", () => {
       };
     }
 
-    function captureWarnings(host: PluginHost): string[] {
-      const warnings: string[] = [];
-      const logger = (host as unknown as { logger: { warn: (message: string) => void } }).logger;
-      logger.warn = (message: string) => {
-        warnings.push(message);
+    function captureErrors(host: PluginHost): string[] {
+      const errors: string[] = [];
+      const logger = (host as unknown as { logger: { error: (message: string) => void } }).logger;
+      logger.error = (message: string) => {
+        errors.push(message);
       };
-      return warnings;
+      return errors;
     }
 
     const RELEASE = { core: "0.3.0", sdk: "0.3.0" };
@@ -1547,19 +1547,19 @@ describe("PluginHost discovery and launch", () => {
       const run = await launchWith(CARET, RELEASE);
       try {
         assert.equal(run.started, true);
-        assert.deepEqual(run.warnings, []);
+        assert.deepEqual(run.errors, []);
       } finally {
         await run.cleanup();
       }
     });
 
-    it("rejects a core range below the floor and names the floor", async () => {
+    it("rejects a core range below the minimum supported version and names the minimum supported version", async () => {
       const run = await launchWith({ core: "^0.1.0", sdk: "^0.2.0" }, RELEASE);
       try {
         assert.equal(run.started, false);
         assert.equal(run.host.isRunning("hello"), false);
-        assert.deepEqual(run.warnings, [
-          "plugin hello not started: engines.core ^0.1.0 starts below the engines floor 0.2.0",
+        assert.deepEqual(run.errors, [
+          "plugin hello not started: engines.core ^0.1.0 is below the minimum supported version 0.2.0",
         ]);
       } finally {
         await run.cleanup();
@@ -1570,7 +1570,7 @@ describe("PluginHost discovery and launch", () => {
       const run = await launchWith(NEWER_CORE, RELEASE);
       try {
         assert.equal(run.started, false);
-        assert.deepEqual(run.warnings, [
+        assert.deepEqual(run.errors, [
           "plugin hello not started: engines.core >=0.4.0 needs core 0.4.0 or newer, host core is 0.3.0",
         ]);
       } finally {
@@ -1582,7 +1582,7 @@ describe("PluginHost discovery and launch", () => {
       const run = await launchWith({ core: "^0.2.0", sdk: ">=0.4.0" }, RELEASE);
       try {
         assert.equal(run.started, false);
-        assert.deepEqual(run.warnings, [
+        assert.deepEqual(run.errors, [
           "plugin hello not started: engines.sdk >=0.4.0 needs sdk 0.4.0 or newer, host sdk is 0.3.0",
         ]);
       } finally {
@@ -1590,11 +1590,11 @@ describe("PluginHost discovery and launch", () => {
       }
     });
 
-    it("warns once per rejected field", async () => {
+    it("logs one error per rejected field", async () => {
       const run = await launchWith({ core: "*", sdk: ">=0.4.0" }, RELEASE);
       try {
         assert.equal(run.started, false);
-        assert.equal(run.warnings.length, 2);
+        assert.equal(run.errors.length, 2);
       } finally {
         await run.cleanup();
       }
@@ -1617,10 +1617,10 @@ describe("PluginHost discovery and launch", () => {
       const run = await launchWith(CARET, { core: "0.0.0", sdk: "0.0.0" });
       try {
         assert.equal(run.started, false);
-        assert.equal(
-          run.warnings.some((warning) => warning.includes("engines check disabled")),
-          false,
-        );
+        assert.deepEqual(run.errors, [
+          "plugin hello not started: engines.core ^0.2.0 needs core 0.2.0 or newer, host core is 0.0.0",
+          "plugin hello not started: engines.sdk ^0.2.0 needs sdk 0.2.0 or newer, host sdk is 0.0.0",
+        ]);
       } finally {
         await run.cleanup();
       }
@@ -1631,9 +1631,9 @@ describe("PluginHost discovery and launch", () => {
       try {
         assert.equal(run.found.pluginId, "hello");
         assert.equal(run.started, false);
-        assert.deepEqual(run.warnings, [
-          "plugin hello not started: engines.core * starts below the engines floor 0.2.0",
-          "plugin hello not started: engines.sdk * starts below the engines floor 0.2.0",
+        assert.deepEqual(run.errors, [
+          "plugin hello not started: engines.core * is below the minimum supported version 0.2.0",
+          "plugin hello not started: engines.sdk * is below the minimum supported version 0.2.0",
         ]);
       } finally {
         await run.cleanup();
@@ -1680,7 +1680,7 @@ describe("PluginHost discovery and launch", () => {
         assert.equal(run.started, false);
         assert.equal(called, true);
         assert.deepEqual(run.sql, []);
-        assert.deepEqual(run.warnings, []);
+        assert.deepEqual(run.errors, []);
       } finally {
         await run.cleanup();
       }
