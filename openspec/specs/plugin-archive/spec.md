@@ -18,7 +18,7 @@ Defines the `abinest pack` command and the plugin archive it produces. The archi
 - **THEN** the command exits 0 and the file holds the new archive
 
 ### Requirement: Pack validates the manifest
-`abinest pack` MUST parse `plugin.json` with the same manifest rules as `abinest build`, including the required `engines.core` and `engines.sdk` semver ranges, and MUST apply the same SDK range check as `abinest build`. It MUST NOT compare the manifest `id` with the plugin folder name, so the plugin root may have any name. A missing or invalid manifest, or an `engines.sdk` range that the SDK resolved from the plugin root does not satisfy, MUST exit non-zero and MUST NOT write an archive or checksum file.
+`abinest pack` MUST parse `plugin.json` with the same manifest rules as `abinest build`, including the required `engines.core` and `engines.sdk` semver ranges, and MUST apply the same SDK lower-bound check as `abinest build`. It MUST NOT compare the manifest `id` with the plugin folder name, so the plugin root may have any name. A missing or invalid manifest, or a resolved SDK older than the lower bound of `engines.sdk`, MUST exit non-zero and MUST NOT write an archive or checksum file.
 
 #### Scenario: Folder name mismatch
 - **WHEN** `abinest pack` runs in folder `hello-copy` whose `plugin.json` id is `hello`
@@ -37,7 +37,7 @@ Defines the `abinest pack` command and the plugin archive it produces. The archi
 - **THEN** the command exits non-zero and no `.tgz` or `.tgz.sha256` file is written
 
 #### Scenario: SDK range not satisfied
-- **WHEN** `abinest pack` runs in a plugin root whose resolved `@abinest/plugin-sdk-server` version is `0.3.0` and `engines.sdk` is `"^0.1.0"`
+- **WHEN** `abinest pack` runs in a plugin root whose resolved `@abinest/plugin-sdk-server` version is `0.2.0` and `engines.sdk` is `">=0.3.0"`
 - **THEN** the command exits non-zero and no `.tgz` or `.tgz.sha256` file is written
 
 #### Scenario: Unknown SDK does not block pack
@@ -135,7 +135,7 @@ The CLI usage text MUST list `pack` with its `--out <dir>` option. An unknown co
 - **THEN** the printed usage text includes `pack` and the command exits non-zero
 
 ### Requirement: Pack requires listing information
-`abinest pack` MUST require `name`, `description` and `category` in `plugin.json`, with `category` taken from the fixed category list. It MUST require an `engines.core` range that no version below `0.2.0` satisfies. `abinest build` and `abinest watch` MUST NOT require any of these.
+`abinest pack` MUST require `name`, `description` and `category` in `plugin.json`, with `category` taken from the fixed category list. It MUST require `engines.core` and `engines.sdk` ranges whose lower bounds are at or above the minimum supported version, and MUST name the field, the range and the minimum supported version for each one that is not. `abinest build` and `abinest watch` MUST NOT require any of these.
 
 #### Scenario: Category outside the list
 - **WHEN** `plugin.json` has `category` `security`
@@ -143,11 +143,34 @@ The CLI usage text MUST list `pack` with its `--out <dir>` option. An unknown co
 
 #### Scenario: Core range allows an old host
 - **WHEN** `engines.core` is `^0.1.0`, `*` or `>=0.1.0`
+- **THEN** pack exits non-zero and names `engines.core` and `0.2.0`
+
+#### Scenario: SDK range starts below the minimum supported version
+- **WHEN** `engines.core` is `>=0.2.0` and `engines.sdk` is `^0.1.0`
+- **THEN** pack exits non-zero and names `engines.sdk` and `0.2.0`
+
+#### Scenario: Range that matches no version
+- **WHEN** `engines.core` is `>1.0.0 <0.5.0`
 - **THEN** pack exits non-zero and names `engines.core`
 
 #### Scenario: Build without listing information
 - **WHEN** `abinest build` runs on a plugin with no `name`
 - **THEN** the build succeeds
+
+### Requirement: Pack warns about an engines upper bound
+`abinest pack` MUST print a warning for each of `engines.core` and `engines.sdk` whose range excludes every version above some version, naming the field and the range and suggesting a `>=` range that starts at the range's lower bound. A range with at least one alternative that has no upper limit MUST NOT be warned about. The warning MUST NOT fail the command.
+
+#### Scenario: Caret range
+- **WHEN** `abinest pack` runs on a valid plugin whose `engines.core` is `"^0.2.0"`
+- **THEN** a warning names `engines.core` and `^0.2.0` and suggests `>=0.2.0`, and the archive and checksum are written
+
+#### Scenario: Open range
+- **WHEN** `abinest pack` runs on a valid plugin whose `engines` is `{ "core": ">=0.2.0", "sdk": ">=0.2.0" }`
+- **THEN** no upper-bound warning is printed
+
+#### Scenario: Alternative without an upper limit
+- **WHEN** `abinest pack` runs on a valid plugin whose `engines.sdk` is `"^0.2.0 || >=1.0.0"`
+- **THEN** no upper-bound warning is printed for `engines.sdk`
 
 ### Requirement: Pack requires listing images
 `abinest pack` MUST require `icon.png` in the plugin root, a regular PNG file of at most 256 KiB, and a `screenshots/` folder with 1 to 8 non-hidden files. Each screenshot MUST be a regular file named `.png` or `.webp`, hold that format, and be at most 2 MiB. These files MUST NOT be added to the archive.
