@@ -3,11 +3,23 @@ import { describe, it } from "node:test";
 
 import { pluginManifestSchema } from "../../src/plugins/manifest.schema";
 
-const engines = { core: "^0.1.0", sdk: "^0.1.0" };
+const engines = { abinest: ">=0.3.0" };
+const deprecatedEngines = { core: "^0.2.0", sdk: "^0.2.0" };
 const base = { id: "hello", version: "0.0.1", engines };
+
+const combinationMessage =
+  "Declare either engines.abinest, or the deprecated engines.core with engines.sdk";
 
 function accepts(input: unknown): boolean {
   return pluginManifestSchema.safeParse(input).success;
+}
+
+function issuesFor(input: unknown): { path: string; message: string }[] {
+  const result = pluginManifestSchema.safeParse({ ...base, engines: input });
+  return (result.error?.issues ?? []).map(({ path, message }) => ({
+    path: path.join("."),
+    message,
+  }));
 }
 
 describe("pluginManifestSchema", () => {
@@ -92,34 +104,88 @@ describe("pluginManifestSchema", () => {
       assert.equal(accepts({ id: "hello", version: "0.0.1" }), false);
     });
 
+    it("accepts the abinest form", () => {
+      assert.deepEqual(pluginManifestSchema.parse(base), base);
+    });
+
+    it("accepts the deprecated core and sdk form", () => {
+      const input = { ...base, engines: deprecatedEngines };
+      assert.deepEqual(pluginManifestSchema.parse(input), input);
+    });
+
     it("accepts caret and compound ranges", () => {
-      assert.equal(accepts({ ...base, engines: { core: ">=0.1.0 <1.0.0", sdk: "^0.1.0" } }), true);
-      assert.equal(accepts({ ...base, engines: { core: "^0.1.0 || ^1.0.0", sdk: "1.x" } }), true);
+      for (const abinest of ["^0.3.0", ">=0.2.0 <1.0.0", "^0.2.0 || ^1.0.0"]) {
+        assert.equal(accepts({ ...base, engines: { abinest } }), true, abinest);
+      }
     });
 
     it("accepts the wildcard range", () => {
+      assert.equal(accepts({ ...base, engines: { abinest: "*" } }), true);
       assert.equal(accepts({ ...base, engines: { core: "*", sdk: "*" } }), true);
     });
 
     it("accepts a valid range that no real version satisfies", () => {
-      assert.equal(accepts({ ...base, engines: { core: "^99.0.0", sdk: "^99.0.0" } }), true);
+      assert.equal(accepts({ ...base, engines: { abinest: "^99.0.0" } }), true);
     });
 
-    it("rejects invalid, empty and non-string ranges", () => {
-      for (const bad of ["not a range", "", 1, null]) {
-        assert.equal(accepts({ ...base, engines: { ...engines, core: bad } }), false);
-        assert.equal(accepts({ ...base, engines: { ...engines, sdk: bad } }), false);
+    for (const bad of ["not a range", "", 1, null]) {
+      it(`rejects ${JSON.stringify(bad)} as engines.abinest`, () => {
+        const issues = issuesFor({ abinest: bad });
+        assert.deepEqual(
+          issues.map(({ path }) => path),
+          ["engines.abinest"],
+        );
+      });
+
+      it(`rejects ${JSON.stringify(bad)} as a deprecated range`, () => {
+        for (const field of ["core", "sdk"]) {
+          const issues = issuesFor({ ...deprecatedEngines, [field]: bad });
+          assert.deepEqual(
+            issues.map(({ path }) => path),
+            [`engines.${field}`],
+          );
+        }
+      });
+    }
+
+    const wrongCombinations = [
+      { title: "both forms", input: { ...engines, ...deprecatedEngines } },
+      { title: "abinest with core", input: { ...engines, core: "^0.2.0" } },
+      { title: "abinest with sdk", input: { ...engines, sdk: "^0.2.0" } },
+      { title: "core alone", input: { core: "^0.2.0" } },
+      { title: "sdk alone", input: { sdk: "^0.2.0" } },
+      { title: "no keys", input: {} },
+    ];
+
+    for (const { title, input } of wrongCombinations) {
+      it(`rejects ${title} with a message that names both forms`, () => {
+        assert.deepEqual(issuesFor(input), [{ path: "engines", message: combinationMessage }]);
+      });
+    }
+
+    it("names both forms when a wrong combination also has a value of the wrong type", () => {
+      const issues = issuesFor({ ...deprecatedEngines, abinest: 1 });
+      assert.deepEqual(
+        issues.map(({ path }) => path),
+        ["engines.abinest", "engines"],
+      );
+      assert.equal(issues.at(-1)?.message, combinationMessage);
+    });
+
+    it("rejects an unknown key in either form", () => {
+      for (const form of [engines, deprecatedEngines]) {
+        assert.deepEqual(issuesFor({ ...form, node: ">=22" }), [
+          { path: "engines", message: 'Unrecognized key: "node"' },
+        ]);
       }
     });
 
-    it("rejects a missing core or sdk key", () => {
-      assert.equal(accepts({ ...base, engines: { core: "^0.1.0" } }), false);
-      assert.equal(accepts({ ...base, engines: { sdk: "^0.1.0" } }), false);
-      assert.equal(accepts({ ...base, engines: {} }), false);
-    });
-
-    it("rejects unknown engines keys", () => {
-      assert.equal(accepts({ ...base, engines: { ...engines, node: ">=22" } }), false);
+    it("rejects engines that is not an object without a combination message", () => {
+      for (const input of ["^0.3.0", null, []]) {
+        const issues = issuesFor(input);
+        assert.equal(issues.length, 1);
+        assert.notEqual(issues[0]?.message, combinationMessage);
+      }
     });
   });
 });

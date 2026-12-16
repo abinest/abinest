@@ -40,12 +40,41 @@ const semverRangeSchema = z
   .min(1)
   .refine((range) => validRange(range) !== null, { message: "Invalid semver range" });
 
-export const pluginEnginesSchema = z
+const optionalSemverRangeSchema = semverRangeSchema.optional();
+
+// An interface would not satisfy Zod's shape constraint, which needs an implicit index signature.
+type PluginEnginesShape = Readonly<{
+  abinest: typeof optionalSemverRangeSchema;
+  /** @deprecated 0.3.0 Declare `abinest` instead. */
+  core: typeof optionalSemverRangeSchema;
+  /** @deprecated 0.3.0 Declare `abinest` instead. */
+  sdk: typeof optionalSemverRangeSchema;
+}>;
+
+// Annotated with a named shape: declaration emit drops JSDoc from an inferred one, and with it
+// the `@deprecated` tags that consumers of the built types need.
+export const pluginEnginesSchema: z.ZodObject<PluginEnginesShape, z.core.$strict> = z
   .object({
-    core: semverRangeSchema,
-    sdk: semverRangeSchema,
+    abinest: optionalSemverRangeSchema,
+    core: optionalSemverRangeSchema,
+    sdk: optionalSemverRangeSchema,
   })
-  .strict();
+  .strict()
+  .superRefine(
+    ({ abinest, core, sdk }, ctx) => {
+      const valid =
+        abinest === undefined
+          ? core !== undefined && sdk !== undefined
+          : core === undefined && sdk === undefined;
+      if (!valid) {
+        ctx.addIssue(
+          "Declare either engines.abinest, or the deprecated engines.core with engines.sdk",
+        );
+      }
+    },
+    // Zod skips refinements after a type error, which would hide a wrong key combination.
+    { when: ({ value }) => typeof value === "object" && value !== null && !Array.isArray(value) },
+  );
 
 export const pluginManifestSchema = z
   .object({

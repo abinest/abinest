@@ -9,7 +9,7 @@
 `@abinest/api` and `@abinest/cli` do not typecheck between 2.1 and the end of their own groups, because `engines.core` and `engines.sdk` become optional here.
 
 - [x] 2.1 Change `pluginEnginesSchema` to accept exactly `{ abinest }` or `{ core, sdk }`, with `core` and `sdk` marked `@deprecated 0.3.0` (design: Schema). Cover in `manifest.schema.spec.ts` both accepted forms, both forms together, mixed keys, missing keys, an unknown key, an invalid range per form, and that a wrong combination's message names both accepted forms; verify `pnpm exec turbo run lint typecheck test --filter=@abinest/contracts` passes
-- [ ] 2.2 Add `declaredEngineRange`, `PLUGIN_ENGINES_ABINEST_SINCE` and the lower-bound comparison against it to `@abinest/contracts/plugin-engines` (design: One helper resolves the form). Cover in `engines.spec.ts` both forms, that `sdk` is ignored, and ranges below, at and above `0.3.0`; verify `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts` passes
+- [x] 2.2 Add `declaredEngineRange`, `PLUGIN_ENGINES_ABINEST_SINCE` and the lower-bound comparison against it to `@abinest/contracts/plugin-engines` (design: One helper resolves the form). Cover in `engines.spec.ts` both forms, that `sdk` is ignored, and ranges below, at and above `0.3.0`; verify `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts` passes
 
 ## 3. API
 

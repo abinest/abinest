@@ -3,15 +3,69 @@ import { describe, it } from "node:test";
 
 import {
   checkEngineRange,
+  declaredEngineRange,
   engineLowerBound,
   engineRangeHasUpperBound,
   lowerBoundNewerThan,
+  PLUGIN_ENGINES_ABINEST_SINCE,
   PLUGIN_MIN_SUPPORTED_VERSION,
   releaseVersion,
+  startsBelowAbinestKeyVersion,
   startsBelowMinSupportedVersion,
 } from "../../src/plugins/engines";
 
 const belowMinSupported = { reason: "below-min-supported", minVersion: "0.2.0" };
+
+describe("declaredEngineRange", () => {
+  it("reads engines.abinest", () => {
+    assert.deepEqual(declaredEngineRange({ abinest: ">=0.3.0" }), {
+      field: "abinest",
+      range: ">=0.3.0",
+    });
+  });
+
+  it("reads engines.core in the deprecated form", () => {
+    assert.deepEqual(declaredEngineRange({ core: "^0.2.0", sdk: "^0.2.0" }), {
+      field: "core",
+      range: "^0.2.0",
+    });
+  });
+
+  it("ignores engines.sdk", () => {
+    assert.deepEqual(declaredEngineRange({ core: "^0.2.0", sdk: ">=99.0.0" }), {
+      field: "core",
+      range: "^0.2.0",
+    });
+  });
+
+  it("throws without abinest and core", () => {
+    assert.throws(() => declaredEngineRange({ sdk: "^0.2.0" }));
+  });
+});
+
+describe("startsBelowAbinestKeyVersion", () => {
+  it("compares with 0.3.0", () => {
+    assert.equal(PLUGIN_ENGINES_ABINEST_SINCE, "0.3.0");
+  });
+
+  it("is true for a lower bound below 0.3.0 or a range that matches no version", () => {
+    for (const range of ["^0.2.0", ">=0.2.9", ">=0.2.0 <1.0.0", "*", ">1.0.0 <0.5.0"]) {
+      assert.equal(startsBelowAbinestKeyVersion(range), true, range);
+    }
+  });
+
+  it("is false for a lower bound at 0.3.0, including a prerelease of it", () => {
+    for (const range of [">=0.3.0", "^0.3.0", ">=0.3.0-beta.1"]) {
+      assert.equal(startsBelowAbinestKeyVersion(range), false, range);
+    }
+  });
+
+  it("is false for a lower bound above 0.3.0", () => {
+    for (const range of [">0.3.0", "^0.4.0", ">=1.0.0"]) {
+      assert.equal(startsBelowAbinestKeyVersion(range), false, range);
+    }
+  });
+});
 
 describe("releaseVersion", () => {
   it("drops prerelease and build tags", () => {
