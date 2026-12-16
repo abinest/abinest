@@ -2,30 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  allowsCoreBelow,
-  checkPluginEngines,
-  isUnversioned,
-  PLUGIN_LISTING_MIN_CORE,
+  checkEngineRange,
+  engineLowerBound,
+  engineRangeHasUpperBound,
+  PLUGIN_ENGINES_FLOOR,
   releaseVersion,
 } from "../../src/plugins/engines";
 
-const engines = { core: "^0.1.0", sdk: "^0.1.0" };
-
-describe("allowsCoreBelow", () => {
-  const allows = (range: string) => allowsCoreBelow(range, PLUGIN_LISTING_MIN_CORE);
-
-  it("is false for ranges that start at 0.2.0 or later", () => {
-    for (const range of ["^0.2.0", ">=0.2.0", "~0.2.1", ">=0.2.0-0", "^0.2.0 || ^1.0.0"]) {
-      assert.equal(allows(range), false, range);
-    }
-  });
-
-  it("is true for ranges that reach an older host", () => {
-    for (const range of ["^0.1.0", "*", ">=0.1.0", "<1.0.0", "^0.1.0 || ^0.2.0"]) {
-      assert.equal(allows(range), true, range);
-    }
-  });
-});
+const belowFloor = { reason: "below-floor", floor: "0.2.0" };
 
 describe("releaseVersion", () => {
   it("drops prerelease and build tags", () => {
@@ -39,51 +23,72 @@ describe("releaseVersion", () => {
   });
 });
 
-describe("isUnversioned", () => {
-  it("is true only for the exact 0.0.0", () => {
-    assert.equal(isUnversioned("0.0.0"), true);
-    assert.equal(isUnversioned("0.0.0-snapshot-1"), false);
-    assert.equal(isUnversioned("0.1.0"), false);
+describe("engineLowerBound", () => {
+  it("is the release part of the lowest matching version", () => {
+    assert.equal(engineLowerBound("^0.2.0"), "0.2.0");
+    assert.equal(engineLowerBound(">0.2.0"), "0.2.1");
+    assert.equal(engineLowerBound(">=0.3.0-beta.1"), "0.3.0");
+    assert.equal(engineLowerBound("*"), "0.0.0");
+  });
+
+  it("is null for a range that matches no version", () => {
+    assert.equal(engineLowerBound(">1.0.0 <0.5.0"), null);
   });
 });
 
-describe("checkPluginEngines", () => {
-  it("accepts matching releases and snapshots of them", () => {
-    assert.deepEqual(checkPluginEngines(engines, { core: "0.1.0", sdk: "0.1.0" }), []);
-    assert.deepEqual(
-      checkPluginEngines(engines, { core: "0.1.0-snapshot-x", sdk: "0.1.5-snapshot-y" }),
-      [],
-    );
+describe("checkEngineRange", () => {
+  it("uses 0.2.0 as the floor", () => {
+    assert.equal(PLUGIN_ENGINES_FLOOR, "0.2.0");
   });
 
-  it("rejects a snapshot of the next minor and a 0.0.0 prerelease", () => {
-    assert.deepEqual(checkPluginEngines(engines, { core: "0.2.0-snapshot-x" }), [
-      { field: "core", range: "^0.1.0", version: "0.2.0-snapshot-x" },
-    ]);
-    assert.deepEqual(checkPluginEngines(engines, { core: "0.0.0-snapshot-x" }), [
-      { field: "core", range: "^0.1.0", version: "0.0.0-snapshot-x" },
-    ]);
+  it("accepts a caret range on a later minor", () => {
+    assert.equal(checkEngineRange("^0.2.0", "0.3.0"), null);
   });
 
-  it("lets the wildcard match any version, including a snapshot", () => {
-    assert.deepEqual(
-      checkPluginEngines({ core: "*", sdk: "*" }, { core: "0.2.0-snapshot-x", sdk: "9.0.0" }),
-      [],
-    );
+  it("accepts a lower bound equal to the version", () => {
+    assert.equal(checkEngineRange(">=0.3.0", "0.3.0"), null);
   });
 
-  it("reports each mismatched field with its range and version", () => {
-    assert.deepEqual(
-      checkPluginEngines({ core: "^0.2.0", sdk: ">=0.3.0" }, { core: "0.1.0", sdk: "0.1.0" }),
-      [
-        { field: "core", range: "^0.2.0", version: "0.1.0" },
-        { field: "sdk", range: ">=0.3.0", version: "0.1.0" },
-      ],
-    );
+  it("rejects a lower bound below the floor for every version", () => {
+    for (const range of ["^0.1.0", "*", "<1.0.0", ">=0.1.0"]) {
+      for (const version of ["0.2.0", "0.3.0", "9.0.0"]) {
+        assert.deepEqual(checkEngineRange(range, version), belowFloor, `${range} on ${version}`);
+      }
+    }
   });
 
-  it("checks only the fields it is given a version for", () => {
-    assert.deepEqual(checkPluginEngines({ core: "^99.0.0", sdk: "^0.1.0" }, { sdk: "0.1.0" }), []);
-    assert.deepEqual(checkPluginEngines({ core: "^0.1.0", sdk: "^99.0.0" }, { core: "0.1.0" }), []);
+  it("rejects a lower bound newer than the version", () => {
+    assert.deepEqual(checkEngineRange(">=0.4.0", "0.3.0"), {
+      reason: "newer-than-host",
+      lowerBound: "0.4.0",
+      version: "0.3.0",
+    });
+  });
+
+  it("rejects a range that matches no version as below the floor", () => {
+    assert.deepEqual(checkEngineRange(">1.0.0 <0.5.0", "0.3.0"), belowFloor);
+  });
+
+  it("takes the lowest alternative", () => {
+    assert.equal(checkEngineRange("^0.2.0 || ^1.0.0", "0.3.0"), null);
+    assert.deepEqual(checkEngineRange("^0.1.0 || ^0.2.0", "0.3.0"), belowFloor);
+  });
+
+  it("ignores prerelease parts of the range and the version", () => {
+    assert.equal(checkEngineRange(">=0.3.0-beta.1", "0.3.0-rc.2"), null);
+  });
+});
+
+describe("engineRangeHasUpperBound", () => {
+  it("is true when every alternative is bounded", () => {
+    for (const range of ["^0.2.0", ">=0.2.0 <1.0.0"]) {
+      assert.equal(engineRangeHasUpperBound(range), true, range);
+    }
+  });
+
+  it("is false when an alternative is open-ended", () => {
+    for (const range of ["*", ">=0.2.0", "^0.2.0 || >=1.0.0"]) {
+      assert.equal(engineRangeHasUpperBound(range), false, range);
+    }
   });
 });

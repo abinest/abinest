@@ -1,21 +1,21 @@
-// Published as `@abinest/contracts/plugin-engines` and kept out of the root index:
-// `satisfies` pulls in semver's Range classes, which the panel bundle must not carry.
-import gte from "semver/functions/gte";
+// Published as `@abinest/contracts/plugin-engines` and kept out of the root index: range parsing
+// pulls in semver's Range classes, which the panel bundle must not carry.
+import Range from "semver/classes/range";
+import gt from "semver/functions/gt";
+import lt from "semver/functions/lt";
 import parse from "semver/functions/parse";
-import satisfies from "semver/functions/satisfies";
 import minVersion from "semver/ranges/min-version";
 
 import { type PluginEngines } from "./manifest.schema";
 
 export type PluginEngineField = keyof PluginEngines;
 
-export interface PluginEngineMismatch {
-  field: PluginEngineField;
-  range: string;
-  version: string;
-}
+/** Raised only in a release that removes plugin API, to the version that introduced its replacement. */
+export const PLUGIN_ENGINES_FLOOR = "0.2.0";
 
-export type PluginEngineVersions = Partial<Record<PluginEngineField, string>>;
+export type EngineRangeRejection =
+  | { reason: "below-floor"; floor: string }
+  | { reason: "newer-than-host"; lowerBound: string; version: string };
 
 /**
  * `major.minor.patch` without prerelease or build tags. A snapshot such as `0.1.0-snapshot-x`
@@ -30,35 +30,27 @@ export function releaseVersion(version: string): string {
   return `${parsed.major}.${parsed.minor}.${parsed.patch}`;
 }
 
-/** Workspace builds are never bumped; only the exact `0.0.0` counts, not a `0.0.0-*` prerelease. */
-export function isUnversioned(version: string): boolean {
-  return version === "0.0.0";
-}
-
-/** The manifest is strict, so every older host rejects one that carries listing fields. */
-export const PLUGIN_LISTING_MIN_CORE = "0.2.0";
-
-/** Compares by release part, like the launch check. */
-export function allowsCoreBelow(range: string, version: string): boolean {
+/** Null when the range matches no version. */
+export function engineLowerBound(range: string): string | null {
   const lowest = minVersion(range);
-  return lowest !== null && !gte(releaseVersion(lowest.version), version);
+  return lowest === null ? null : releaseVersion(lowest.version);
 }
 
-/** Checks only the fields a version is given for; each one is compared by its release part. */
-export function checkPluginEngines(
-  engines: PluginEngines,
-  versions: PluginEngineVersions,
-): PluginEngineMismatch[] {
-  const mismatches: PluginEngineMismatch[] = [];
-  for (const field of ["core", "sdk"] as const) {
-    const version = versions[field];
-    if (version === undefined) {
-      continue;
-    }
-    const range = engines[field];
-    if (!satisfies(releaseVersion(version), range)) {
-      mismatches.push({ field, range, version });
-    }
+/** The upper bound is ignored: a plugin keeps running until the floor passes its lower bound. */
+export function checkEngineRange(range: string, version: string): EngineRangeRejection | null {
+  const lowerBound = engineLowerBound(range);
+  if (lowerBound === null || lt(lowerBound, PLUGIN_ENGINES_FLOOR)) {
+    return { reason: "below-floor", floor: PLUGIN_ENGINES_FLOOR };
   }
-  return mismatches;
+  if (gt(lowerBound, releaseVersion(version))) {
+    return { reason: "newer-than-host", lowerBound, version };
+  }
+  return null;
+}
+
+/** True when no alternative of the range is open-ended; `^0.2.0` counts, as it ends below `0.3.0`. */
+export function engineRangeHasUpperBound(range: string): boolean {
+  return new Range(range).set.every((comparators) =>
+    comparators.some(({ operator }) => operator === "<" || operator === "<="),
+  );
 }
