@@ -7,11 +7,18 @@ import {
   detectPluginImageType,
   type PluginManifest,
 } from "@abinest/contracts";
-import { PLUGIN_LISTING_MIN_CORE, allowsCoreBelow } from "@abinest/contracts/plugin-engines";
+import {
+  engineLowerBound,
+  engineRangeHasUpperBound,
+  PLUGIN_MIN_SUPPORTED_VERSION,
+  startsBelowMinSupportedVersion,
+} from "@abinest/contracts/plugin-engines";
 
 import { PluginBuildError } from "./errors.js";
 
 const SCREENSHOT_DIR = "screenshots";
+
+const ENGINE_FIELDS = ["core", "sdk"] as const;
 
 const IMAGE_NAMES = { "image/png": "PNG", "image/webp": "WebP" } as const;
 
@@ -49,13 +56,23 @@ function manifestProblems({ name, description, category, engines }: PluginManife
   } else if (!PLUGIN_CATEGORIES.some((known) => known === category)) {
     problems.push(`category "${category}" is not one of ${categories}`);
   }
-  if (allowsCoreBelow(engines.core, PLUGIN_LISTING_MIN_CORE)) {
-    problems.push(
-      `engines.core "${engines.core}" allows a host older than ${PLUGIN_LISTING_MIN_CORE}; ` +
-        `use a range such as "^${PLUGIN_LISTING_MIN_CORE}"`,
-    );
+  for (const field of ENGINE_FIELDS) {
+    if (startsBelowMinSupportedVersion(engines[field])) {
+      problems.push(
+        `engines.${field} "${engines[field]}" is below the minimum supported version ` +
+          `${PLUGIN_MIN_SUPPORTED_VERSION}; use a range such as ">=${PLUGIN_MIN_SUPPORTED_VERSION}"`,
+      );
+    }
   }
   return problems;
+}
+
+export function engineUpperBoundWarnings({ engines }: PluginManifest): string[] {
+  return ENGINE_FIELDS.filter((field) => engineRangeHasUpperBound(engines[field])).map(
+    (field) =>
+      `engines.${field} "${engines[field]}" has an upper bound, which hosts ignore; ` +
+      `use ">=${engineLowerBound(engines[field]) ?? PLUGIN_MIN_SUPPORTED_VERSION}"`,
+  );
 }
 
 async function screenshotProblems(root: string): Promise<string[]> {

@@ -2,7 +2,6 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { PLUGIN_ENTRY, pluginManifestSchema } from "@abinest/contracts";
-import { checkPluginEngines, isUnversioned } from "@abinest/contracts/plugin-engines";
 import { type PluginDb } from "@abinest/plugin-sdk-server";
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
@@ -13,6 +12,7 @@ import { PluginChannelGateway } from "./plugin-channel-gateway";
 import { PluginChannelRegistry } from "./plugin-channel-registry";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
+import { describeEngineRejection, engineRejections } from "./plugin-engines";
 import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRoomTypeRegistry } from "./plugin-room-type-registry";
@@ -33,7 +33,6 @@ export const PLUGIN_DDL = Symbol("PLUGIN_DDL");
 export class PluginHost implements OnModuleDestroy {
   private readonly logger = new Logger(PluginHost.name);
   private readonly supervisors = new Map<string, PluginSupervisor>();
-  private uncheckedWarned = false;
 
   constructor(
     private readonly routes: PluginRouteRegistry,
@@ -195,23 +194,11 @@ export class PluginHost implements OnModuleDestroy {
   }
 
   private enginesSatisfied({ pluginId, manifest }: DiscoveredPlugin): boolean {
-    if (isUnversioned(this.versions.core)) {
-      if (!this.uncheckedWarned) {
-        this.uncheckedWarned = true;
-        this.logger.warn(
-          `plugin engines check disabled: host is an unversioned build (${this.versions.core})`,
-        );
-      }
-      return true;
+    const rejections = engineRejections(manifest.engines, this.versions);
+    for (const rejection of rejections) {
+      this.logger.error(`plugin ${pluginId} not started: ${describeEngineRejection(rejection)}`);
     }
-
-    const mismatches = checkPluginEngines(manifest.engines, this.versions);
-    for (const { field, range, version } of mismatches) {
-      this.logger.warn(
-        `plugin ${pluginId} not started: engines.${field} ${range} is not satisfied by host ${field} ${version}`,
-      );
-    }
-    return mismatches.length === 0;
+    return rejections.length === 0;
   }
 
   private async load(folder: string): Promise<DiscoveredPlugin | null> {

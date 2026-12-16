@@ -91,7 +91,7 @@ describeDb("plugin rooms PostgreSQL flows", () => {
     );
 
     const version = "0.1.0";
-    const manifest = { id: pluginId, version, engines: { core: "^0.1.0", sdk: "^0.1.0" } };
+    const manifest = { id: pluginId, version, engines: { core: "^0.2.0", sdk: "^0.2.0" } };
     // Stands in for the worker: a launch registers the room type and a stop drops it.
     const host = {
       find: async () => ({ pluginId, manifest }) as unknown as DiscoveredPlugin,
@@ -135,7 +135,7 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       { pluginsDir } as AppConfigService,
       { getIndex: async () => index } as unknown as PluginRegistryClient,
       { install: async () => undefined } as unknown as PluginInstaller,
-      { core: version, sdk: version },
+      { core: "0.3.0", sdk: "0.3.0" },
       new PasswordHasher(),
     );
 

@@ -9,7 +9,7 @@ export const LISTED_MANIFEST = {
   name: "Hello",
   description: "Says hello",
   category: "other",
-  engines: { core: "^0.2.0", sdk: "^0.1.0" },
+  engines: { core: ">=0.2.0", sdk: ">=0.2.0" },
 };
 
 export const LISTING_FILES: Record<string, Buffer> = {

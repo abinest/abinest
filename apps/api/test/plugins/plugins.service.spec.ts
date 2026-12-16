@@ -124,7 +124,7 @@ describe("PluginsService", () => {
     install: jest.fn(),
     stage: jest.fn(),
   };
-  const versions = { core: "0.1.0", sdk: "0.1.0" };
+  const versions = { core: "0.3.0", sdk: "0.3.0" };
   let pluginsDir: string;
   let service: PluginsService;
 
@@ -155,7 +155,7 @@ describe("PluginsService", () => {
       manifest: {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
         ...manifest,
       },
     };
@@ -485,7 +485,7 @@ describe("PluginsService", () => {
                 manifest: {
                   id: "hello",
                   version: "0.2.0",
-                  engines: { core: "^0.1.0", sdk: "^0.1.0" },
+                  engines: { core: "^0.2.0", sdk: "^0.2.0" },
                   ...listing,
                 },
                 assets: {
@@ -938,7 +938,7 @@ describe("PluginsService", () => {
               manifest: {
                 id: "hello-plugin",
                 version,
-                engines: { core: "^0.1.0", sdk: "^0.1.0" },
+                engines: { core: "^0.2.0", sdk: "^0.2.0" },
               },
               assets: {
                 archive: { name: `hello-plugin-${version}.tgz`, url: "https://api.github.com/a" },
@@ -1083,7 +1083,7 @@ describe("PluginsService", () => {
           manifest: {
             id: "hello-plugin",
             version,
-            engines: { core: "^0.1.0", sdk: "^0.1.0" },
+            engines: { core: "^0.2.0", sdk: "^0.2.0" },
             persona: { name: "Hello" },
           },
         };
@@ -1243,7 +1243,7 @@ describe("PluginsService", () => {
               manifest: {
                 id: "hello-plugin",
                 version,
-                engines: { core: "^0.1.0", sdk: "^0.1.0" },
+                engines: { core: "^0.2.0", sdk: "^0.2.0" },
               },
               assets: {
                 archive: { name: `hello-plugin-${version}.tgz`, url: "https://api.github.com/a" },
@@ -1265,7 +1265,7 @@ describe("PluginsService", () => {
         manifest: {
           id: "hello-plugin",
           version,
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+          engines: { core: "^0.2.0", sdk: "^0.2.0" },
         },
       };
     }
@@ -1386,7 +1386,7 @@ describe("PluginsService", () => {
       release.manifest = {
         id: "hello-plugin",
         version: "0.2.0",
-        engines: { core: "^99.0.0", sdk: "^0.1.0" },
+        engines: { core: "^99.0.0", sdk: "^0.2.0" },
       };
       registry.getIndex.mockResolvedValue(incompatible);
       await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_INCOMPATIBLE);

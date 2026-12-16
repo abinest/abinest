@@ -413,7 +413,7 @@ describe("registration HTTP", () => {
       const manifest = {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
         persona: { name: "Hello" },
       };
       const plugin = { pluginId: "hello", root: "/plugins/hello", manifest };
@@ -443,7 +443,7 @@ describe("registration HTTP", () => {
         { pluginsDir } as never,
         {} as never,
         {} as never,
-        { core: "0.1.0", sdk: "0.1.0" },
+        { core: "0.3.0", sdk: "0.3.0" },
         new PasswordHasher(),
       );
 

@@ -3,10 +3,8 @@ import {
   PLUGIN_VERSION_PATTERN,
   pluginManifestSchema,
   readPluginListing,
-  type PluginManifest,
   type PluginRegistryEntry,
 } from "@abinest/contracts";
-import { checkPluginEngines, isUnversioned } from "@abinest/contracts/plugin-engines";
 
 import { AppException } from "../common/errors/app.exception";
 
@@ -15,6 +13,7 @@ import {
   type RegistryListing,
   type RegistryRelease,
 } from "./dto/registry-index.schema";
+import { engineRejections } from "./plugin-engines";
 import {
   type Catalog,
   type CatalogEntry,
@@ -146,18 +145,10 @@ function toCatalogRelease(
     version: release.version,
     prerelease: release.prerelease,
     publishedAt: release.publishedAt,
-    compatible: manifest !== null && enginesSatisfied(manifest, versions),
+    compatible: manifest !== null && engineRejections(manifest.engines, versions).length === 0,
     manifest,
     source: release,
   };
-}
-
-/** Same rule as the launch check, so a listed compatible release is always launchable. */
-function enginesSatisfied(manifest: PluginManifest, versions: PluginHostVersions): boolean {
-  if (isUnversioned(versions.core)) {
-    return true;
-  }
-  return checkPluginEngines(manifest.engines, versions).length === 0;
 }
 
 /** Numeric `major.minor.patch` compare: negative when `a` is older than `b`. Unparsable sorts oldest. */

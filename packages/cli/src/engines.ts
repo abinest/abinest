@@ -3,18 +3,30 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
 import { type PluginManifest } from "@abinest/contracts";
-import { checkPluginEngines, isUnversioned } from "@abinest/contracts/plugin-engines";
+import {
+  lowerBoundNewerThan,
+  PLUGIN_MIN_SUPPORTED_VERSION,
+  startsBelowMinSupportedVersion,
+} from "@abinest/contracts/plugin-engines";
 
 import { PluginBuildError } from "./errors.js";
 import { type BundlerLogger } from "./log.js";
 
 const SDK_PACKAGE = "@abinest/plugin-sdk-server";
 
-/**
- * Checks `engines.sdk` against the SDK the bundle will embed. An SDK that cannot be resolved or is
- * an unversioned workspace link (`0.0.0`) only warns: the host still enforces the range at launch.
- */
-export function checkSdkEngine(root: string, manifest: PluginManifest, log: BundlerLogger): void {
+/** A range below the minimum supported version and an unresolvable SDK only warn: the host checks both at launch. */
+export function checkEngines(root: string, manifest: PluginManifest, log: BundlerLogger): void {
+  for (const field of ["core", "sdk"] as const) {
+    const range = manifest.engines[field];
+    if (startsBelowMinSupportedVersion(range)) {
+      log.warn(
+        `engines.${field} ${range} is below the minimum supported version ${PLUGIN_MIN_SUPPORTED_VERSION}; ` +
+          "the host will not start this plugin",
+        { pluginId: manifest.id },
+      );
+    }
+  }
+
   const version = resolveSdkVersion(root);
   if (version === null) {
     log.warn(`cannot resolve ${SDK_PACKAGE} from ${root}; engines.sdk not checked`, {
@@ -22,17 +34,12 @@ export function checkSdkEngine(root: string, manifest: PluginManifest, log: Bund
     });
     return;
   }
-  if (isUnversioned(version)) {
-    log.warn(`${SDK_PACKAGE} is unversioned (${version}); engines.sdk not checked`, {
-      pluginId: manifest.id,
-    });
-    return;
-  }
 
-  const [mismatch] = checkPluginEngines(manifest.engines, { sdk: version });
-  if (mismatch) {
+  const lowerBound = lowerBoundNewerThan(manifest.engines.sdk, version);
+  if (lowerBound !== null) {
     throw new PluginBuildError(
-      `engines.sdk ${mismatch.range} is not satisfied by ${SDK_PACKAGE} ${mismatch.version}`,
+      `engines.sdk ${manifest.engines.sdk} needs ${SDK_PACKAGE} ${lowerBound} or newer, ` +
+        `resolved ${version}`,
     );
   }
 }

@@ -45,7 +45,7 @@ async function writePlugin(
     JSON.stringify({
       id,
       version: "0.0.1",
-      engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      engines: { core: "^0.2.0", sdk: "^0.2.0" },
       ...manifest,
     }),
   );
@@ -90,7 +90,7 @@ describe("plugin panel entries HTTP", () => {
       new PluginLookupGateway(),
       config,
       async () => undefined,
-      { core: "0.1.0", sdk: "0.1.0" },
+      { core: "0.3.0", sdk: "0.3.0" },
     );
     jest.spyOn(host, "isRunning").mockImplementation((id) => running.has(id));
 

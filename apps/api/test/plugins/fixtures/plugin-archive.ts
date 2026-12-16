@@ -70,7 +70,7 @@ export function checksumLine(bytes: Buffer, archiveName: string): string {
 }
 
 export function manifestJson(id: string, version: string): string {
-  return JSON.stringify({ id, version, engines: { core: "^0.1.0", sdk: "^0.1.0" } });
+  return JSON.stringify({ id, version, engines: { core: "^0.2.0", sdk: "^0.2.0" } });
 }
 
 /** A valid plugin archive in the layout `abinest pack` produces. */
