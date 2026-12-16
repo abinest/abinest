@@ -27,13 +27,13 @@
 
 ## 5. Integration checks
 
-- [ ] 5.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/api --filter=@abinest/cli` and verify every task passes
-- [ ] 5.2 Verify no references remain: `grep -rn "checkPluginEngines\|isUnversioned\|allowsCoreBelow\|PLUGIN_LISTING_MIN_CORE" apps packages --include=*.ts` returns nothing outside `node_modules` and `dist`
+- [x] 5.1 Run `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/api --filter=@abinest/cli` and verify every task passes
+- [x] 5.2 Verify no references remain: `grep -rn "checkPluginEngines\|isUnversioned\|allowsCoreBelow\|PLUGIN_LISTING_MIN_CORE" apps packages --include=*.ts` returns nothing outside `node_modules` and `dist`
 
 ## 6. Changeset and docs
 
-- [ ] 6.1 Add `.changeset/plugin-engines-lower-bound.md` with `@abinest/contracts`, `@abinest/api` and `@abinest/cli` as `minor`. Add **Breaking** notes for: ranges whose lower bound is below `0.2.0` (including `*`) no longer start, the `0.0.0` bypass is removed, and the `@abinest/contracts/plugin-engines` exports are replaced. Verify with `pnpm changeset status`
-- [ ] 6.2 Record the docs impact for `abinest/docs` in abinest/docs#32 or the PR description. Pages: `plugins/manifest.md` (lower-bound rule, minimum supported version, `>=` ranges instead of `^`), `reference/cli.md` (pack minimum-version rejection and upper-bound warning, build/watch minimum-version warning, SDK lower-bound failure), and `self-hosting/features/plugins.md` (log lines that name the minimum supported version or the host version for a stopped plugin)
+- [x] 6.1 Add `.changeset/plugin-engines-lower-bound.md` with `@abinest/contracts`, `@abinest/api` and `@abinest/cli` as `minor`. Add **Breaking** notes for: ranges whose lower bound is below `0.2.0` (including `*`) no longer start, the `0.0.0` bypass is removed, and the `@abinest/contracts/plugin-engines` exports are replaced. Verify with `pnpm changeset status`
+- [x] 6.2 Record the docs impact for `abinest/docs` in abinest/docs#32 or the PR description. Pages: `plugins/manifest.md` (lower-bound rule, minimum supported version, `>=` ranges instead of `^`), `reference/cli.md` (pack minimum-version rejection and upper-bound warning, build/watch minimum-version warning, SDK lower-bound failure), and `self-hosting/features/plugins.md` (log lines that name the minimum supported version or the host version for a stopped plugin)
 
 ## 7. Pull request
 

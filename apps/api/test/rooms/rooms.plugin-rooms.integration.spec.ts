@@ -135,7 +135,7 @@ describeDb("plugin rooms PostgreSQL flows", () => {
       { pluginsDir } as AppConfigService,
       { getIndex: async () => index } as unknown as PluginRegistryClient,
       { install: async () => undefined } as unknown as PluginInstaller,
-      { core: version, sdk: version },
+      { core: "0.3.0", sdk: "0.3.0" },
       new PasswordHasher(),
     );
 
