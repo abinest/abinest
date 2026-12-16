@@ -91,7 +91,7 @@ describeDb("plugin rooms PostgreSQL flows", () => {
     );
 
     const version = "0.1.0";
-    const manifest = { id: pluginId, version, engines: { core: "^0.1.0", sdk: "^0.1.0" } };
+    const manifest = { id: pluginId, version, engines: { core: "^0.2.0", sdk: "^0.2.0" } };
     // Stands in for the worker: a launch registers the room type and a stop drops it.
     const host = {
       find: async () => ({ pluginId, manifest }) as unknown as DiscoveredPlugin,

@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { type PluginManifest, pluginManifestSchema } from "@abinest/contracts";
 import * as esbuild from "esbuild";
 
-import { checkSdkEngine } from "./engines.js";
+import { checkEngines } from "./engines.js";
 import { PluginBuildError } from "./errors.js";
 import { silentBundlerLogger, type BundlerLogger } from "./log.js";
 import { buildPanelEntry, watchPanelEntry } from "./panel-build.js";
@@ -130,7 +130,7 @@ async function preparePluginRoot(
   log: BundlerLogger,
 ): Promise<{ root: string; id: string; ui: boolean }> {
   const { root, manifest } = await loadPluginManifest(pluginRoot);
-  checkSdkEngine(root, manifest, log);
+  checkEngines(root, manifest, log);
   await mkdir(join(root, "dist"), { recursive: true });
   return { root, id: manifest.id, ui: manifest.ui === true };
 }

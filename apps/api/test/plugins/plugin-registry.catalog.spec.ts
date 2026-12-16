@@ -12,8 +12,8 @@ import {
 } from "../../src/plugins/plugin-registry.catalog";
 import { type CatalogEntry } from "../../src/plugins/plugins.types";
 
-const host = { core: "0.1.0", sdk: "0.1.0" };
-const okEngines = { core: "^0.1.0", sdk: "^0.1.0" };
+const host = { core: "0.3.0", sdk: "0.3.0" };
+const okEngines = { core: "^0.2.0", sdk: "^0.2.0" };
 
 interface ReleaseInput {
   version: string;
@@ -83,12 +83,19 @@ describe("buildCatalog", () => {
     });
   });
 
-  it("marks a release incompatible when engines.core is not satisfied", () => {
+  it("marks a release incompatible when engines.core is newer than the host", () => {
     const entry = entryOf(
-      indexOf(release({ version: "0.1.0", engines: { core: "^99.0.0", sdk: "^0.1.0" } })),
+      indexOf(release({ version: "0.1.0", engines: { core: ">=99.0.0", sdk: "^0.2.0" } })),
     );
     expect(entry.releases[0]?.compatible).toBe(false);
     expect(entry.latestVersion).toBeNull();
+  });
+
+  it("marks a release incompatible when engines.core starts below the floor", () => {
+    const entry = entryOf(
+      indexOf(release({ version: "0.1.0", engines: { core: "^0.1.0", sdk: "^0.2.0" } })),
+    );
+    expect(entry.releases[0]?.compatible).toBe(false);
   });
 
   it("skips a prerelease for latestVersion but lists it first", () => {
@@ -100,7 +107,7 @@ describe("buildCatalog", () => {
   });
 
   it("has no latestVersion when nothing is compatible", () => {
-    const engines = { core: "^99.0.0", sdk: "^0.1.0" };
+    const engines = { core: "^99.0.0", sdk: "^0.2.0" };
     const entry = entryOf(
       indexOf(release({ version: "0.2.0", engines }), release({ version: "0.1.0", engines })),
     );
@@ -134,12 +141,12 @@ describe("buildCatalog", () => {
     expect(entry.releases.map((r) => r.compatible)).toEqual([false, false]);
   });
 
-  it("accepts every range on an unversioned host", () => {
-    const entry = entryOf(
-      indexOf(release({ version: "0.1.0", engines: { core: "^99.0.0", sdk: "^99.0.0" } })),
-      { core: "0.0.0", sdk: "0.0.0" },
-    );
-    expect(entry.releases[0]?.compatible).toBe(true);
+  it("makes no exception for a host that reports 0.0.0", () => {
+    const entry = entryOf(indexOf(release({ version: "0.1.0", engines: okEngines })), {
+      core: "0.0.0",
+      sdk: "0.0.0",
+    });
+    expect(entry.releases[0]?.compatible).toBe(false);
   });
 
   it("orders by version even when publish order differs", () => {
@@ -169,7 +176,7 @@ describe("catalog listing", () => {
           version: "0.2.0",
           manifest: manifest("0.2.0", {
             name: "New",
-            engines: { core: "^99.0.0", sdk: "^0.1.0" },
+            engines: { core: "^99.0.0", sdk: "^0.2.0" },
           }),
         }),
         release({ version: "0.1.0", manifest: manifest("0.1.0", { name: "Old" }) }),
@@ -223,7 +230,7 @@ describe("catalog listing", () => {
 describe("selectRelease", () => {
   const entry = entryOf(
     indexOf(
-      release({ version: "0.3.0", engines: { core: "^99.0.0", sdk: "^0.1.0" } }),
+      release({ version: "0.3.0", engines: { core: "^99.0.0", sdk: "^0.2.0" } }),
       release({ version: "0.2.0", prerelease: true }),
       release({ version: "0.1.0" }),
     ),
@@ -252,7 +259,7 @@ describe("selectRelease", () => {
 
   it("rejects when there is no latest version", () => {
     const none = entryOf(
-      indexOf(release({ version: "0.1.0", engines: { core: "^99.0.0", sdk: "^0.1.0" } })),
+      indexOf(release({ version: "0.1.0", engines: { core: "^99.0.0", sdk: "^0.2.0" } })),
     );
     expect(codeThrownBy(() => selectRelease(none, undefined))).toBe(ErrorCode.PLUGIN_INCOMPATIBLE);
   });

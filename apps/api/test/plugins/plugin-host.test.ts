@@ -98,7 +98,7 @@ function createHost(options: HostOptions = {}) {
     lookups,
     config,
     ddl,
-    options.versions ?? { core: "0.1.0", sdk: "0.1.0" },
+    options.versions ?? { core: "0.3.0", sdk: "0.3.0" },
   );
   return { host, routes, commands, roomTypes, channels, channelGateway, sql };
 }
@@ -141,7 +141,7 @@ function launchPlugin(
     manifest: {
       id: pluginId,
       version: options.version ?? "0.0.1",
-      engines: { core: "^0.1.0", sdk: "^0.1.0" },
+      engines: { core: "^0.2.0", sdk: "^0.2.0" },
       storage: options.storage,
     },
   });
@@ -1278,12 +1278,12 @@ describe("PluginHost discovery and launch", () => {
       await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
       });
       await writeFolder(dir, "mismatch", {
         id: "other",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
       });
       await writeFolder(dir, "broken", { id: "broken" });
       await writeFolder(dir, "nomanifest", null);
@@ -1304,7 +1304,7 @@ describe("PluginHost discovery and launch", () => {
       const manifest = {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
       };
       await writeFolder(dir, ".staging", manifest);
       await writeFolder(dir, join(".staging", "hello"), manifest);
@@ -1319,7 +1319,7 @@ describe("PluginHost discovery and launch", () => {
       await writeFolder(dir, "badrange", {
         id: "badrange",
         version: "0.0.1",
-        engines: { core: "not a range", sdk: "^0.1.0" },
+        engines: { core: "not a range", sdk: "^0.2.0" },
       });
       const { host } = createHost({ pluginsDir: dir });
       assert.deepEqual(await host.discover(), []);
@@ -1356,12 +1356,12 @@ describe("PluginHost discovery and launch", () => {
       await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.2",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
       });
       await writeFolder(dir, "mismatch", {
         id: "other",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
       });
       const { host } = createHost({ pluginsDir: dir });
       assert.equal((await host.find("hello"))?.manifest.version, "0.0.2");
@@ -1375,7 +1375,7 @@ describe("PluginHost discovery and launch", () => {
       await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
       });
       const { host, routes, sql } = createHost({ pluginsDir: dir });
       const found = await host.discover();
@@ -1394,7 +1394,7 @@ describe("PluginHost discovery and launch", () => {
       const root = await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
         storage: true,
       });
       await writeFile(
@@ -1424,7 +1424,7 @@ describe("PluginHost discovery and launch", () => {
       const root = await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
         storage: true,
       });
       await writeFile(
@@ -1454,7 +1454,7 @@ describe("PluginHost discovery and launch", () => {
       await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
         storage: true,
       });
       const { host } = createHost({ pluginsDir: dir, failSchema: true });
@@ -1472,7 +1472,7 @@ describe("PluginHost discovery and launch", () => {
         {
           id: "hello",
           version: "0.0.1",
-          engines: { core: "^0.1.0", sdk: "^0.1.0" },
+          engines: { core: "^0.2.0", sdk: "^0.2.0" },
           storage: true,
         },
         false,
@@ -1490,7 +1490,7 @@ describe("PluginHost discovery and launch", () => {
       const root = await writeFolder(dir, "hello", {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.1.0", sdk: "^0.1.0" },
+        engines: { core: "^0.2.0", sdk: "^0.2.0" },
       });
       await writeFile(join(root, "dist/index.js"), plugin(`throw new Error("boom");`));
       const { host } = createHost({ pluginsDir: dir });
@@ -1539,10 +1539,11 @@ describe("PluginHost discovery and launch", () => {
       return warnings;
     }
 
-    const RELEASE = { core: "0.1.0", sdk: "0.1.0" };
-    const CARET = { core: "^0.1.0", sdk: "^0.1.0" };
+    const RELEASE = { core: "0.3.0", sdk: "0.3.0" };
+    const CARET = { core: "^0.2.0", sdk: "^0.2.0" };
+    const NEWER_CORE = { core: ">=0.4.0", sdk: "^0.2.0" };
 
-    it("starts a plugin whose ranges match", async () => {
+    it("starts a caret range on a later minor", async () => {
       const run = await launchWith(CARET, RELEASE);
       try {
         assert.equal(run.started, true);
@@ -1552,34 +1553,59 @@ describe("PluginHost discovery and launch", () => {
       }
     });
 
-    it("rejects an unsatisfied core range and names field, range and version", async () => {
-      const run = await launchWith({ core: "^0.2.0", sdk: "^0.1.0" }, RELEASE);
+    it("rejects a core range below the floor and names the floor", async () => {
+      const run = await launchWith({ core: "^0.1.0", sdk: "^0.2.0" }, RELEASE);
       try {
         assert.equal(run.started, false);
         assert.equal(run.host.isRunning("hello"), false);
         assert.deepEqual(run.warnings, [
-          "plugin hello not started: engines.core ^0.2.0 is not satisfied by host core 0.1.0",
+          "plugin hello not started: engines.core ^0.1.0 starts below the engines floor 0.2.0",
         ]);
       } finally {
         await run.cleanup();
       }
     });
 
-    it("rejects an unsatisfied sdk range and names field, range and version", async () => {
-      const run = await launchWith({ core: "^0.1.0", sdk: ">=0.3.0" }, RELEASE);
+    it("rejects a core range newer than the host and names the host version", async () => {
+      const run = await launchWith(NEWER_CORE, RELEASE);
       try {
         assert.equal(run.started, false);
         assert.deepEqual(run.warnings, [
-          "plugin hello not started: engines.sdk >=0.3.0 is not satisfied by host sdk 0.1.0",
+          "plugin hello not started: engines.core >=0.4.0 needs core 0.4.0 or newer, host core is 0.3.0",
         ]);
       } finally {
         await run.cleanup();
       }
     });
 
-    it("compares a snapshot host by its release part", async () => {
-      const snapshot = "0.1.0-snapshot-20261117";
-      const run = await launchWith(CARET, { core: snapshot, sdk: snapshot });
+    it("rejects an sdk range newer than the host and names the host version", async () => {
+      const run = await launchWith({ core: "^0.2.0", sdk: ">=0.4.0" }, RELEASE);
+      try {
+        assert.equal(run.started, false);
+        assert.deepEqual(run.warnings, [
+          "plugin hello not started: engines.sdk >=0.4.0 needs sdk 0.4.0 or newer, host sdk is 0.3.0",
+        ]);
+      } finally {
+        await run.cleanup();
+      }
+    });
+
+    it("warns once per rejected field", async () => {
+      const run = await launchWith({ core: "*", sdk: ">=0.4.0" }, RELEASE);
+      try {
+        assert.equal(run.started, false);
+        assert.equal(run.warnings.length, 2);
+      } finally {
+        await run.cleanup();
+      }
+    });
+
+    it("compares a prerelease host by its release part", async () => {
+      const prerelease = "0.3.0-rc.1";
+      const run = await launchWith(
+        { core: ">=0.3.0", sdk: ">=0.3.0" },
+        { core: prerelease, sdk: prerelease },
+      );
       try {
         assert.equal(run.started, true);
       } finally {
@@ -1587,48 +1613,35 @@ describe("PluginHost discovery and launch", () => {
       }
     });
 
-    it("rejects a previous-minor range on a snapshot of the next minor", async () => {
-      const run = await launchWith(CARET, { core: "0.2.0-snapshot-20261117", sdk: "0.1.0" });
+    it("checks a host that reports 0.0.0", async () => {
+      const run = await launchWith(CARET, { core: "0.0.0", sdk: "0.0.0" });
       try {
         assert.equal(run.started, false);
+        assert.equal(
+          run.warnings.some((warning) => warning.includes("engines check disabled")),
+          false,
+        );
       } finally {
         await run.cleanup();
       }
     });
 
-    it("skips the check on an unversioned 0.0.0 host and warns once", async () => {
-      const dir = await mkdtemp(join(tmpdir(), "plugins-"));
+    it("discovers a wildcard manifest but does not start it", async () => {
+      const run = await launchWith({ core: "*", sdk: "*" }, RELEASE);
       try {
-        await writeFolder(dir, "hello", { id: "hello", version: "0.0.1", engines: CARET });
-        await writeFolder(dir, "other", { id: "other", version: "0.0.1", engines: CARET });
-        const { host } = createHost({ pluginsDir: dir, versions: { core: "0.0.0", sdk: "0.0.0" } });
-        const warnings = captureWarnings(host);
-        try {
-          for (const found of await host.discover()) {
-            assert.equal(await host.launch(found), true);
-          }
-          assert.equal(warnings.length, 1);
-          assert.match(warnings[0] ?? "", /engines check disabled/);
-        } finally {
-          await host.stop("hello");
-          await host.stop("other");
-        }
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    });
-
-    it("checks a 0.0.0 prerelease host", async () => {
-      const run = await launchWith(CARET, { core: "0.0.0-snapshot-20261117", sdk: "0.1.0" });
-      try {
+        assert.equal(run.found.pluginId, "hello");
         assert.equal(run.started, false);
+        assert.deepEqual(run.warnings, [
+          "plugin hello not started: engines.core * starts below the engines floor 0.2.0",
+          "plugin hello not started: engines.sdk * starts below the engines floor 0.2.0",
+        ]);
       } finally {
         await run.cleanup();
       }
     });
 
     it("creates no schema for an incompatible storage plugin", async () => {
-      const run = await launchWith({ core: "^0.2.0", sdk: "^0.1.0" }, RELEASE, { storage: true });
+      const run = await launchWith(NEWER_CORE, RELEASE, { storage: true });
       try {
         assert.equal(run.started, false);
         assert.deepEqual(run.sql, []);
@@ -1639,7 +1652,7 @@ describe("PluginHost discovery and launch", () => {
 
     it("does not call beforeStart when engines are unsatisfied", async () => {
       let called = false;
-      const run = await launchWith({ core: "^0.2.0", sdk: "^0.1.0" }, RELEASE, {
+      const run = await launchWith(NEWER_CORE, RELEASE, {
         beforeStart: async () => {
           called = true;
           return true;
