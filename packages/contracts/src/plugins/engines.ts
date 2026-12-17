@@ -64,6 +64,7 @@ export function startsBelowMinSupportedVersion(range: string): boolean {
   return lowerBound === null || lt(lowerBound, PLUGIN_MIN_SUPPORTED_VERSION);
 }
 
+/** @deprecated 0.3.0 Remove with `PLUGIN_ENGINES_ABINEST_SINCE`. */
 export function startsBelowAbinestKeyVersion(range: string): boolean {
   const lowerBound = engineLowerBound(range);
   return lowerBound === null || lt(lowerBound, PLUGIN_ENGINES_ABINEST_SINCE);

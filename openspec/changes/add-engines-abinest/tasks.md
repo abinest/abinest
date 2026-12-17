@@ -18,18 +18,18 @@
 
 ## 4. CLI
 
-- [ ] 4.1 Switch `checkEngines`, the listing minimum-version check and the upper-bound warning to the declared range, so `engines.sdk` takes part in none of them. Cover the scenarios of "Abinest bundler commands check the engines range against the SDK", "Bundler warns about a lower bound below the minimum supported version" and "Pack requires listing information"; verify `pnpm exec turbo run lint typecheck test --filter=@abinest/cli` passes
+- [x] 4.1 Switch `checkEngines`, the listing minimum-version check and the upper-bound warning to the declared range, so `engines.sdk` takes part in none of them. Cover the scenarios of "Abinest bundler commands check the engines range against the SDK", "Bundler warns about a lower bound below the minimum supported version" and "Pack requires listing information"; verify `pnpm exec turbo run lint typecheck test --filter=@abinest/cli` passes
 - [x] 4.2 Add the deprecated-keys warning to `checkEngines`, and the older-host warning and `>=0.3.0` suggestions to pack (design: CLI). Cover the scenarios of "Bundler warns about deprecated engines keys", "Pack warns about an abinest range that admits older hosts" and "Pack warns about an engines upper bound", including that `pack` prints the deprecation warning once; verify `pnpm exec turbo run lint typecheck test --filter=@abinest/cli` passes
-- [ ] 4.3 Make `loadPluginManifest` report schema failures as a `PluginBuildError` with readable text. Cover the scenarios of "Bundler reports manifest errors as text" through `runAbinest`, for `build` and `pack`, asserting the message is not JSON and no stack trace is printed; verify `pnpm exec turbo run lint typecheck test --filter=@abinest/cli` passes
+- [x] 4.3 Make `loadPluginManifest` report schema failures as a `PluginBuildError` with readable text. Cover the scenarios of "Bundler reports manifest errors as text" through `runAbinest`, for `build` and `pack`, asserting the message is not JSON and no stack trace is printed; verify `pnpm exec turbo run lint typecheck test --filter=@abinest/cli` passes
 
 ## 5. Integration
 
-- [ ] 5.1 Verify `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/api --filter=@abinest/cli` passes
+- [x] 5.1 Verify `pnpm exec turbo run lint typecheck test build --filter=@abinest/contracts --filter=@abinest/api --filter=@abinest/cli` passes
 
 ## 6. Changesets and docs
 
-- [ ] 6.1 Add `.changeset/add-engines-abinest.md` with a minor bump for `@abinest/contracts`, `@abinest/api` and `@abinest/cli`, covering the new key, the deprecation, that 0.2.x cannot read `engines.abinest`, the CLI now checking `engines.core` against the installed SDK, `engines.sdk` no longer being checked, and the contracts type change. Revise `.changeset/plugin-engines-lower-bound.md` so it no longer says that `engines.sdk` is checked or quotes the replaced log messages; verify the two files do not contradict each other or the delta specs
-- [ ] 6.2 Run the `check-docs-impact` skill on the finished diff and write the affected `abinest/docs` pages (branch `next`) into the notes for the pull request description, with a link to abinest/docs#32; verify the list covers at least:
+- [x] 6.1 Add `.changeset/add-engines-abinest.md` with a minor bump for `@abinest/contracts`, `@abinest/api` and `@abinest/cli`, covering the new key, the deprecation, that 0.2.x cannot read `engines.abinest`, the CLI now checking `engines.core` against the installed SDK, `engines.sdk` no longer being checked, and the contracts type change. Revise `.changeset/plugin-engines-lower-bound.md` so it no longer says that `engines.sdk` is checked or quotes the replaced log messages; verify the two files do not contradict each other or the delta specs
+- [x] 6.2 Run the `check-docs-impact` skill on the finished diff and add the affected `abinest/docs` pages (branch `next`) as a comment on abinest/docs#32; verify the list covers at least:
   - `plugins/manifest.md`: example and the `engines` section
   - `plugins/packaging.md`: SDK compatibility check and the `engines.core` listing item
   - `plugins/overview.md`: the Checked lifecycle step

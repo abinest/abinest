@@ -4,7 +4,9 @@ import { dirname, join } from "node:path";
 
 import { type PluginManifest } from "@abinest/contracts";
 import {
+  declaredEngineRange,
   lowerBoundNewerThan,
+  PLUGIN_ENGINES_ABINEST_SINCE,
   PLUGIN_MIN_SUPPORTED_VERSION,
   startsBelowMinSupportedVersion,
 } from "@abinest/contracts/plugin-engines";
@@ -14,32 +16,39 @@ import { type BundlerLogger } from "./log.js";
 
 const SDK_PACKAGE = "@abinest/plugin-sdk-server";
 
-/** A range below the minimum supported version and an unresolvable SDK only warn: the host checks both at launch. */
+/** A range below the minimum supported version only warns: the host rejects it at launch. */
 export function checkEngines(root: string, manifest: PluginManifest, log: BundlerLogger): void {
-  for (const field of ["core", "sdk"] as const) {
-    const range = manifest.engines[field];
-    if (startsBelowMinSupportedVersion(range)) {
-      log.warn(
-        `engines.${field} ${range} is below the minimum supported version ${PLUGIN_MIN_SUPPORTED_VERSION}; ` +
-          "the host will not start this plugin",
-        { pluginId: manifest.id },
-      );
-    }
+  const { field, range } = declaredEngineRange(manifest.engines);
+  if (field === "core") {
+    log.warn(
+      "engines.core and engines.sdk are deprecated; replace them with engines.abinest. " +
+        `Hosts older than ${PLUGIN_ENGINES_ABINEST_SINCE} cannot read engines.abinest`,
+      { pluginId: manifest.id },
+    );
+  }
+  if (startsBelowMinSupportedVersion(range)) {
+    log.warn(
+      `engines.${field} ${range} is below the minimum supported version ${PLUGIN_MIN_SUPPORTED_VERSION}; ` +
+        "the host will not start this plugin",
+      { pluginId: manifest.id },
+    );
   }
 
   const version = resolveSdkVersion(root);
   if (version === null) {
-    log.warn(`cannot resolve ${SDK_PACKAGE} from ${root}; engines.sdk not checked`, {
-      pluginId: manifest.id,
-    });
+    log.warn(
+      `cannot resolve ${SDK_PACKAGE} from ${root}; engines.${field} not checked against it`,
+      {
+        pluginId: manifest.id,
+      },
+    );
     return;
   }
 
-  const lowerBound = lowerBoundNewerThan(manifest.engines.sdk, version);
+  const lowerBound = lowerBoundNewerThan(range, version);
   if (lowerBound !== null) {
     throw new PluginBuildError(
-      `engines.sdk ${manifest.engines.sdk} needs ${SDK_PACKAGE} ${lowerBound} or newer, ` +
-        `resolved ${version}`,
+      `engines.${field} ${range} needs ${SDK_PACKAGE} ${lowerBound} or newer, resolved ${version}`,
     );
   }
 }
