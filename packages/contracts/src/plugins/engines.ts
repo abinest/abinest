@@ -13,6 +13,28 @@ export type PluginEngineField = keyof PluginEngines;
 /** Raised only in a release that removes plugin API, to the version that introduced its replacement. */
 export const PLUGIN_MIN_SUPPORTED_VERSION = "0.2.0";
 
+/**
+ * Does not move with later releases: hosts older than this reject a manifest with `engines.abinest`.
+ *
+ * @deprecated 0.3.0 Remove with `engines.core` and `engines.sdk`, when the minimum supported version reaches this one.
+ */
+export const PLUGIN_ENGINES_ABINEST_SINCE = "0.3.0";
+
+export interface DeclaredEngineRange {
+  field: "abinest" | "core";
+  range: string;
+}
+
+export function declaredEngineRange({ abinest, core }: PluginEngines): DeclaredEngineRange {
+  if (abinest !== undefined) {
+    return { field: "abinest", range: abinest };
+  }
+  if (core !== undefined) {
+    return { field: "core", range: core };
+  }
+  throw new Error("engines declares neither abinest nor core");
+}
+
 export type EngineRangeRejection =
   | { reason: "below-min-supported"; minVersion: string }
   | { reason: "newer-than-host"; lowerBound: string; version: string };
@@ -40,6 +62,12 @@ export function engineLowerBound(range: string): string | null {
 export function startsBelowMinSupportedVersion(range: string): boolean {
   const lowerBound = engineLowerBound(range);
   return lowerBound === null || lt(lowerBound, PLUGIN_MIN_SUPPORTED_VERSION);
+}
+
+/** @deprecated 0.3.0 Remove with `PLUGIN_ENGINES_ABINEST_SINCE`. */
+export function startsBelowAbinestKeyVersion(range: string): boolean {
+  const lowerBound = engineLowerBound(range);
+  return lowerBound === null || lt(lowerBound, PLUGIN_ENGINES_ABINEST_SINCE);
 }
 
 /** The lower bound when it is newer than the release part of `version`, otherwise null. */

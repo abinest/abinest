@@ -40,7 +40,7 @@ describe("PluginFileWatcher with chokidar", () => {
         {
           pluginId: "hello",
           root,
-          manifest: { id: "hello", version: "0.0.1", engines: { core: "^0.2.0", sdk: "^0.2.0" } },
+          manifest: { id: "hello", version: "0.0.1", engines: { abinest: "^0.2.0" } },
         },
       ]);
       await new Promise((resolve) => setTimeout(resolve, 300));

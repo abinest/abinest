@@ -12,11 +12,9 @@ function versionOf(path: string): string {
 }
 
 describe("readHostVersions", () => {
-  it("reads the api and installed SDK versions", () => {
-    const root = join(__dirname, "../../../..");
+  it("reads only the api version", () => {
     expect(readHostVersions()).toEqual({
-      core: versionOf(join(root, "apps/api/package.json")),
-      sdk: versionOf(join(root, "packages/plugin-sdk-server/package.json")),
+      abinest: versionOf(join(__dirname, "../../package.json")),
     });
   });
 

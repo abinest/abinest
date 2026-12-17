@@ -13,7 +13,7 @@ import {
   type RegistryListing,
   type RegistryRelease,
 } from "./dto/registry-index.schema";
-import { engineRejections } from "./plugin-engines";
+import { engineRejection } from "./plugin-engines";
 import {
   type Catalog,
   type CatalogEntry,
@@ -145,7 +145,7 @@ function toCatalogRelease(
     version: release.version,
     prerelease: release.prerelease,
     publishedAt: release.publishedAt,
-    compatible: manifest !== null && engineRejections(manifest.engines, versions).length === 0,
+    compatible: manifest !== null && engineRejection(manifest.engines, versions) === null,
     manifest,
     source: release,
   };

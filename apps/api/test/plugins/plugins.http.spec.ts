@@ -87,7 +87,7 @@ describe("plugins HTTP", () => {
             manifest: {
               id: "hello-plugin",
               version: "0.1.0",
-              engines: { core: "^0.2.0", sdk: "^0.2.0" },
+              engines: { abinest: "^0.2.0" },
             },
             assets: {
               archive: { name: "hello-plugin-0.1.0.tgz", url: "https://api.github.com/a" },
@@ -120,7 +120,7 @@ describe("plugins HTTP", () => {
       lookupGateway,
       { pluginWorker: {}, pluginsDir: "/tmp/unused-plugins" } as unknown as AppConfigService,
       async () => undefined,
-      { core: "0.3.0", sdk: "0.3.0" },
+      { abinest: "0.3.0" },
     );
     const moduleRef = await Test.createTestingModule({
       controllers: [PluginsController, PluginGatewayController],
@@ -155,7 +155,7 @@ describe("plugins HTTP", () => {
         { provide: PluginLookupGateway, useValue: lookupGateway },
         { provide: PluginRegistryClient, useValue: registry },
         { provide: PluginInstaller, useValue: installer },
-        { provide: PLUGIN_HOST_VERSIONS, useValue: { core: "0.3.0", sdk: "0.3.0" } },
+        { provide: PLUGIN_HOST_VERSIONS, useValue: { abinest: "0.3.0" } },
         {
           provide: MessagesService,
           useValue: {
@@ -531,7 +531,7 @@ describe("plugins HTTP", () => {
         manifest: {
           id: "hello-plugin",
           version: "0.1.0",
-          engines: { core: "^0.2.0", sdk: "^0.2.0" },
+          engines: { abinest: "^0.2.0" },
         },
       });
       jest.spyOn(host, "launch").mockResolvedValue(true);
@@ -825,7 +825,7 @@ describe("plugins HTTP", () => {
     const incompatible = {
       pluginId: "newer",
       root: "/tmp/unused-plugins/newer",
-      manifest: { id: "newer", version: "1.0.0", engines: { core: ">=0.4.0", sdk: "^0.2.0" } },
+      manifest: { id: "newer", version: "1.0.0", engines: { abinest: ">=0.4.0" } },
     };
     jest.spyOn(host, "find").mockResolvedValue(incompatible);
     const launch = jest.spyOn(host, "launch");

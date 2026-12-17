@@ -1,36 +1,29 @@
 import { type PluginEngines } from "@abinest/contracts";
 import {
   checkEngineRange,
+  declaredEngineRange,
+  type DeclaredEngineRange,
   type EngineRangeRejection,
-  type PluginEngineField,
 } from "@abinest/contracts/plugin-engines";
 
 import { type PluginHostVersions } from "./plugins.types";
 
-export interface EngineRejection {
-  field: PluginEngineField;
-  range: string;
+export interface EngineRejection extends DeclaredEngineRange {
   rejection: EngineRangeRejection;
 }
 
 /** Shared by launch and the registry catalog, so a release listed as compatible always starts. */
-export function engineRejections(
+export function engineRejection(
   engines: PluginEngines,
   versions: PluginHostVersions,
-): EngineRejection[] {
-  const rejections: EngineRejection[] = [];
-  for (const field of ["core", "sdk"] as const) {
-    const range = engines[field];
-    const rejection = checkEngineRange(range, versions[field]);
-    if (rejection) {
-      rejections.push({ field, range, rejection });
-    }
-  }
-  return rejections;
+): EngineRejection | null {
+  const declared = declaredEngineRange(engines);
+  const rejection = checkEngineRange(declared.range, versions.abinest);
+  return rejection ? { ...declared, rejection } : null;
 }
 
 export function describeEngineRejection({ field, range, rejection }: EngineRejection): string {
   return rejection.reason === "below-min-supported"
     ? `engines.${field} ${range} is below the minimum supported version ${rejection.minVersion}`
-    : `engines.${field} ${range} needs ${field} ${rejection.lowerBound} or newer, host ${field} is ${rejection.version}`;
+    : `engines.${field} ${range} needs abinest ${rejection.lowerBound} or newer, host is ${rejection.version}`;
 }

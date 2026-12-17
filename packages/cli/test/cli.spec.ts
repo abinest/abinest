@@ -196,6 +196,78 @@ describe("runAbinest", () => {
     }
   });
 
+  const invalidManifests = [
+    {
+      title: "both engines forms",
+      manifest: { engines: { abinest: ">=0.3.0", core: ">=0.3.0", sdk: ">=0.3.0" } },
+      message:
+        "plugin.json is invalid:\n" +
+        "✖ Declare either engines.abinest, or the deprecated engines.core with engines.sdk\n" +
+        "  → at engines",
+    },
+    {
+      title: "an invalid id",
+      manifest: { id: "Hello" },
+      message:
+        "plugin.json is invalid:\n" +
+        "✖ Invalid string: must match pattern /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/\n" +
+        "  → at id",
+    },
+    {
+      title: "several problems at once",
+      manifest: { id: "Hello", engines: { abinest: "not a range" } },
+      message:
+        "plugin.json is invalid:\n" +
+        "✖ Invalid string: must match pattern /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/\n" +
+        "  → at id\n" +
+        "✖ Invalid semver range\n" +
+        "  → at engines.abinest",
+    },
+  ];
+
+  for (const command of ["build", "watch", "pack"]) {
+    for (const { title, manifest, message } of invalidManifests) {
+      it(`${command} reports ${title} as text without a stack trace`, async () => {
+        const parent = await mkdtemp(join(tmpdir(), "cli-manifest-"));
+        const root = join(parent, "hello");
+        try {
+          await mkdir(join(root, "src"), { recursive: true });
+          await writeListing(root);
+          await writeFile(
+            join(root, "plugin.json"),
+            JSON.stringify({ ...LISTED_MANIFEST, ...manifest }),
+          );
+          await writeFile(join(root, "src/index.ts"), "export default { start() {} };\n");
+          const errors: string[] = [];
+          let written = "";
+          const code = await runAbinest(
+            command,
+            root,
+            {
+              write(chunk: string) {
+                written += chunk;
+              },
+            },
+            {
+              info: () => undefined,
+              warn: () => undefined,
+              error: (text) => {
+                errors.push(text);
+              },
+            },
+          );
+          assert.equal(code, 1);
+          assert.deepEqual(errors, [message]);
+          assert.equal(written, "");
+          await assert.rejects(() => access(join(root, "dist")));
+          await assert.rejects(() => access(join(root, "out")));
+        } finally {
+          await rm(parent, { recursive: true, force: true });
+        }
+      });
+    }
+  }
+
   it("exits 1 and writes no archive when the build fails", async () => {
     const parent = await mkdtemp(join(tmpdir(), "cli-pack-"));
     const root = join(parent, "hello");

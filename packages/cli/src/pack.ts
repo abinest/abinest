@@ -6,7 +6,7 @@ import * as tar from "tar";
 
 import { buildPlugin, loadPluginManifest } from "./build.js";
 import { PluginBuildError } from "./errors.js";
-import { checkListing, engineUpperBoundWarnings } from "./listing.js";
+import { checkListing, enginePackWarnings } from "./listing.js";
 import { silentBundlerLogger, type BundlerLogger } from "./log.js";
 
 // Same constant npm uses, so archives never depend on file timestamps.
@@ -34,7 +34,7 @@ export async function packPlugin(
 ): Promise<PackResult> {
   const { root, manifest } = await loadPluginManifest(pluginRoot);
   await checkListing(root, manifest);
-  for (const warning of engineUpperBoundWarnings(manifest)) {
+  for (const warning of enginePackWarnings(manifest)) {
     log.warn(warning, { pluginId: manifest.id });
   }
   await build(root, log);

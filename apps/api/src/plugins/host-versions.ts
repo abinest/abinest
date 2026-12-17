@@ -5,19 +5,11 @@ import { type PluginHostVersions } from "./plugins.types";
 
 export const PLUGIN_HOST_VERSIONS = Symbol("PLUGIN_HOST_VERSIONS");
 
-const CORE_PACKAGE = "@abinest/api";
-const SDK_PACKAGE = "@abinest/plugin-sdk-server";
+const API_PACKAGE = "@abinest/api";
 
-/**
- * Throws when a version cannot be found: the API ships both packages, so a miss is a broken
- * deployment rather than a plugin problem.
- */
+/** Throws when the version cannot be found: that is a broken deployment, not a plugin problem. */
 export function readHostVersions(): PluginHostVersions {
-  return {
-    core: findPackageVersion(__dirname, CORE_PACKAGE),
-    // The SDK only exports ".", so its package.json is found from the resolved entry, not by subpath.
-    sdk: findPackageVersion(dirname(require.resolve(SDK_PACKAGE)), SDK_PACKAGE),
-  };
+  return { abinest: findPackageVersion(__dirname, API_PACKAGE) };
 }
 
 export function findPackageVersion(fromDir: string, name: string): string {

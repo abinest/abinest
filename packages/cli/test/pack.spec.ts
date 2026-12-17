@@ -290,19 +290,26 @@ describe("packPlugin", () => {
     });
   });
 
-  it("writes nothing when an engines range is invalid", async () => {
-    await withPlugin(
-      { manifest: { engines: { core: ">=0.2.0", sdk: "not a range" } } },
-      async (root) => {
+  const invalidEngines = [
+    { title: "an engines range is invalid", engines: { abinest: "not a range" } },
+    {
+      title: "engines declares both forms",
+      engines: { abinest: ">=0.3.0", core: ">=0.3.0", sdk: ">=0.3.0" },
+    },
+  ];
+
+  for (const { title, engines } of invalidEngines) {
+    it(`writes nothing when ${title}`, async () => {
+      await withPlugin({ manifest: { engines } }, async (root) => {
         await assert.rejects(() => pack(root));
         assert.equal(await exists(join(root, "out")), false);
         assert.deepEqual(
           (await readdir(root)).filter((name) => name.includes(".tgz")),
           [],
         );
-      },
-    );
-  });
+      });
+    });
+  }
 
   describe("SDK engines check", () => {
     const SOURCE = { "src/index.ts": "export default { start() {} };\n" };
@@ -318,19 +325,64 @@ describe("packPlugin", () => {
       };
     }
 
-    it("writes nothing when the resolved SDK is older than the lower bound of engines.sdk", async () => {
+    it("writes nothing when the resolved SDK is older than the lower bound of the engines range", async () => {
       const options = {
-        manifest: { engines: { core: ">=0.2.0", sdk: ">=0.3.0" } },
+        manifest: { engines: { abinest: ">=0.3.0" } },
         files: { ...SOURCE, ...sdkFiles("0.2.0") },
       };
       await withPlugin(options, async (root, parent) => {
         const outDir = join(parent, "artifacts");
         await assert.rejects(
           () => packPlugin(root, { outDir }),
-          /engines\.sdk >=0\.3\.0 needs @abinest\/plugin-sdk-server 0\.3\.0 or newer, resolved 0\.2\.0/,
+          /engines\.abinest >=0\.3\.0 needs @abinest\/plugin-sdk-server 0\.3\.0 or newer, resolved 0\.2\.0/,
         );
         assert.equal(await exists(outDir), false);
         assert.equal(await exists(join(root, "out")), false);
+      });
+    });
+
+    it("packs when only the deprecated engines.sdk starts below the minimum supported version", async () => {
+      const options = {
+        manifest: { engines: { core: ">=0.2.0", sdk: "^0.1.0" } },
+        files: { ...SOURCE, ...sdkFiles("0.3.0") },
+      };
+      await withPlugin(options, async (root) => {
+        const warnings: string[] = [];
+        const log = {
+          info: () => undefined,
+          warn: (message: string) => {
+            warnings.push(message);
+          },
+          error: () => undefined,
+        };
+        const result = await packPlugin(root, {}, log);
+        assert.ok(await exists(result.file));
+        assert.deepEqual(
+          warnings.filter((message) => message.includes("minimum supported version")),
+          [],
+        );
+      });
+    });
+
+    it("prints the deprecation warning once when it builds a plugin with the old keys", async () => {
+      const options = {
+        manifest: { engines: { core: ">=0.2.0", sdk: ">=0.2.0" } },
+        files: { ...SOURCE, ...sdkFiles("0.3.0") },
+      };
+      await withPlugin(options, async (root) => {
+        const warnings: string[] = [];
+        const log = {
+          info: () => undefined,
+          warn: (message: string) => {
+            warnings.push(message);
+          },
+          error: () => undefined,
+        };
+        await packPlugin(root, {}, log);
+        assert.deepEqual(warnings, [
+          "engines.core and engines.sdk are deprecated; replace them with engines.abinest. " +
+            "Hosts older than 0.3.0 cannot read engines.abinest",
+        ]);
       });
     });
 
@@ -486,15 +538,17 @@ const REJECTIONS: Rejection[] = [
     manifest: { category: "security" },
     problem: /category "security" is not one of/,
   },
-  ...["^0.1.0", "*", ">=0.1.0", ">1.0.0 <0.5.0"].map((core) => ({
-    title: `engines.core ${core}`,
-    manifest: { engines: { core, sdk: ">=0.2.0" } },
-    problem: /engines\.core .* is below the minimum supported version 0\.2\.0/,
+  ...["^0.1.0", "*", ">=0.1.0", ">1.0.0 <0.5.0"].map((abinest) => ({
+    title: `engines.abinest ${abinest}`,
+    manifest: { engines: { abinest } },
+    problem:
+      /engines\.abinest .* is below the minimum supported version 0\.2\.0; use a range such as ">=0\.3\.0"/,
   })),
   {
-    title: "engines.sdk ^0.1.0",
-    manifest: { engines: { core: ">=0.2.0", sdk: "^0.1.0" } },
-    problem: /engines\.sdk "\^0\.1\.0" is below the minimum supported version 0\.2\.0/,
+    title: "engines.core ^0.1.0",
+    manifest: { engines: { core: "^0.1.0", sdk: "^0.2.0" } },
+    problem:
+      /engines\.core "\^0\.1\.0" is below the minimum supported version 0\.2\.0; use a range such as ">=0\.2\.0"/,
   },
   { title: "no icon", setup: remove("icon.png"), problem: /icon\.png is missing/ },
   {
@@ -574,21 +628,34 @@ describe("packPlugin listing checks", () => {
     );
   });
 
-  const upperBounds = [
+  const olderHosts = (range: string) =>
+    `engines.abinest "${range}" admits hosts older than 0.3.0, which cannot read engines.abinest; use ">=0.3.0"`;
+
+  const packWarnings = [
     {
-      engines: { core: "^0.2.0", sdk: ">=0.2.0" },
+      engines: { core: "^0.2.0", sdk: "^0.2.0" },
       warnings: ['engines.core "^0.2.0" has an upper bound, which hosts ignore; use ">=0.2.0"'],
     },
+    { engines: { core: ">=0.2.0", sdk: "~0.3.1" }, warnings: [] },
     {
-      engines: { core: ">=0.2.0", sdk: "~0.3.1" },
-      warnings: ['engines.sdk "~0.3.1" has an upper bound, which hosts ignore; use ">=0.3.1"'],
+      engines: { abinest: "^0.4.0" },
+      warnings: ['engines.abinest "^0.4.0" has an upper bound, which hosts ignore; use ">=0.4.0"'],
     },
+    { engines: { abinest: ">=0.3.0" }, warnings: [] },
+    { engines: { abinest: "^0.3.0 || >=1.0.0" }, warnings: [] },
+    {
+      engines: { abinest: "^0.2.0" },
+      warnings: [
+        'engines.abinest "^0.2.0" has an upper bound, which hosts ignore; use ">=0.3.0"',
+        olderHosts("^0.2.0"),
+      ],
+    },
+    { engines: { abinest: ">=0.2.0" }, warnings: [olderHosts(">=0.2.0")] },
     { engines: { core: ">=0.2.0", sdk: ">=0.2.0" }, warnings: [] },
-    { engines: { core: ">=0.2.0", sdk: "^0.2.0 || >=1.0.0" }, warnings: [] },
   ];
 
-  for (const { engines, warnings } of upperBounds) {
-    it(`warns ${warnings.length} time(s) for core ${engines.core}, sdk ${engines.sdk}`, async () => {
+  for (const { engines, warnings } of packWarnings) {
+    it(`warns ${warnings.length} time(s) for ${JSON.stringify(engines)}`, async () => {
       await withPlugin({ manifest: { engines } }, async (root) => {
         const logged: string[] = [];
         const log = {

@@ -79,7 +79,7 @@ describe("plugin listing files HTTP", () => {
         { provide: SessionService, useValue: sessions },
         { provide: PrismaService, useValue: prisma },
         { provide: PluginRegistryClient, useValue: registry },
-        { provide: PLUGIN_HOST_VERSIONS, useValue: { core: "0.3.0", sdk: "0.3.0" } },
+        { provide: PLUGIN_HOST_VERSIONS, useValue: { abinest: "0.3.0" } },
       ],
     }).compile();
 

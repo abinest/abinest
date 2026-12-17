@@ -8,17 +8,19 @@ import {
   type PluginManifest,
 } from "@abinest/contracts";
 import {
+  declaredEngineRange,
   engineLowerBound,
   engineRangeHasUpperBound,
+  PLUGIN_ENGINES_ABINEST_SINCE,
   PLUGIN_MIN_SUPPORTED_VERSION,
+  startsBelowAbinestKeyVersion,
   startsBelowMinSupportedVersion,
+  type DeclaredEngineRange,
 } from "@abinest/contracts/plugin-engines";
 
 import { PluginBuildError } from "./errors.js";
 
 const SCREENSHOT_DIR = "screenshots";
-
-const ENGINE_FIELDS = ["core", "sdk"] as const;
 
 const IMAGE_NAMES = { "image/png": "PNG", "image/webp": "WebP" } as const;
 
@@ -56,23 +58,45 @@ function manifestProblems({ name, description, category, engines }: PluginManife
   } else if (!PLUGIN_CATEGORIES.some((known) => known === category)) {
     problems.push(`category "${category}" is not one of ${categories}`);
   }
-  for (const field of ENGINE_FIELDS) {
-    if (startsBelowMinSupportedVersion(engines[field])) {
-      problems.push(
-        `engines.${field} "${engines[field]}" is below the minimum supported version ` +
-          `${PLUGIN_MIN_SUPPORTED_VERSION}; use a range such as ">=${PLUGIN_MIN_SUPPORTED_VERSION}"`,
-      );
-    }
+  const { field, range } = declaredEngineRange(engines);
+  if (startsBelowMinSupportedVersion(range)) {
+    problems.push(
+      `engines.${field} "${range}" is below the minimum supported version ` +
+        `${PLUGIN_MIN_SUPPORTED_VERSION}; use a range such as ">=${oldestSuggestion(field)}"`,
+    );
   }
   return problems;
 }
 
-export function engineUpperBoundWarnings({ engines }: PluginManifest): string[] {
-  return ENGINE_FIELDS.filter((field) => engineRangeHasUpperBound(engines[field])).map(
-    (field) =>
-      `engines.${field} "${engines[field]}" has an upper bound, which hosts ignore; ` +
-      `use ">=${engineLowerBound(engines[field]) ?? PLUGIN_MIN_SUPPORTED_VERSION}"`,
-  );
+export function enginePackWarnings({ engines }: PluginManifest): string[] {
+  const declared = declaredEngineRange(engines);
+  const { field, range } = declared;
+  const warnings: string[] = [];
+  if (engineRangeHasUpperBound(range)) {
+    warnings.push(
+      `engines.${field} "${range}" has an upper bound, which hosts ignore; ` +
+        `use ">=${suggestedLowerBound(declared)}"`,
+    );
+  }
+  if (field === "abinest" && startsBelowAbinestKeyVersion(range)) {
+    warnings.push(
+      `engines.abinest "${range}" admits hosts older than ${PLUGIN_ENGINES_ABINEST_SINCE}, ` +
+        `which cannot read engines.abinest; use ">=${PLUGIN_ENGINES_ABINEST_SINCE}"`,
+    );
+  }
+  return warnings;
+}
+
+/** @deprecated 0.3.0 Remove with `PLUGIN_ENGINES_ABINEST_SINCE` and suggest `PLUGIN_MIN_SUPPORTED_VERSION`. */
+function oldestSuggestion(field: DeclaredEngineRange["field"]): string {
+  return field === "abinest" ? PLUGIN_ENGINES_ABINEST_SINCE : PLUGIN_MIN_SUPPORTED_VERSION;
+}
+
+function suggestedLowerBound({ field, range }: DeclaredEngineRange): string {
+  if (field === "abinest" && startsBelowAbinestKeyVersion(range)) {
+    return PLUGIN_ENGINES_ABINEST_SINCE;
+  }
+  return engineLowerBound(range) ?? oldestSuggestion(field);
 }
 
 async function screenshotProblems(root: string): Promise<string[]> {
