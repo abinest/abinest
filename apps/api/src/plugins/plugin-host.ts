@@ -2,6 +2,7 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { PLUGIN_ENTRY, pluginManifestSchema } from "@abinest/contracts";
+import { declaredEngineRange } from "@abinest/contracts/plugin-engines";
 import { type PluginDb } from "@abinest/plugin-sdk-server";
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 
@@ -12,7 +13,7 @@ import { PluginChannelGateway } from "./plugin-channel-gateway";
 import { PluginChannelRegistry } from "./plugin-channel-registry";
 import { PluginCommandRegistry } from "./plugin-command-registry";
 import { PluginEmbedGateway } from "./plugin-embed-gateway";
-import { describeEngineRejection, engineRejections } from "./plugin-engines";
+import { describeEngineRejection, engineRejection } from "./plugin-engines";
 import { PluginLookupGateway } from "./plugin-lookup-gateway";
 import { PluginMessageGateway } from "./plugin-message-gateway";
 import { PluginRoomTypeRegistry } from "./plugin-room-type-registry";
@@ -33,6 +34,7 @@ export const PLUGIN_DDL = Symbol("PLUGIN_DDL");
 export class PluginHost implements OnModuleDestroy {
   private readonly logger = new Logger(PluginHost.name);
   private readonly supervisors = new Map<string, PluginSupervisor>();
+  private readonly warnedDeprecatedEngines = new Set<string>();
 
   constructor(
     private readonly routes: PluginRouteRegistry,
@@ -99,6 +101,8 @@ export class PluginHost implements OnModuleDestroy {
     if (this.isRunning(pluginId)) {
       return true;
     }
+
+    this.warnOnDeprecatedEngines(plugin);
 
     if (!this.enginesSatisfied(plugin)) {
       return false;
@@ -193,12 +197,25 @@ export class PluginHost implements OnModuleDestroy {
     await Promise.all([...this.supervisors.keys()].map((pluginId) => this.stop(pluginId)));
   }
 
+  private warnOnDeprecatedEngines({ pluginId, manifest }: DiscoveredPlugin): void {
+    if (
+      declaredEngineRange(manifest.engines).field !== "core" ||
+      this.warnedDeprecatedEngines.has(pluginId)
+    ) {
+      return;
+    }
+    this.warnedDeprecatedEngines.add(pluginId);
+    this.logger.warn(
+      `plugin ${pluginId} declares the deprecated engines.core and engines.sdk: replace them with engines.abinest`,
+    );
+  }
+
   private enginesSatisfied({ pluginId, manifest }: DiscoveredPlugin): boolean {
-    const rejections = engineRejections(manifest.engines, this.versions);
-    for (const rejection of rejections) {
+    const rejection = engineRejection(manifest.engines, this.versions);
+    if (rejection) {
       this.logger.error(`plugin ${pluginId} not started: ${describeEngineRejection(rejection)}`);
     }
-    return rejections.length === 0;
+    return rejection === null;
   }
 
   private async load(folder: string): Promise<DiscoveredPlugin | null> {

@@ -9,6 +9,7 @@ import {
   pluginListSchema,
   updatePluginInstallSchema,
 } from "@abinest/contracts";
+import { Logger } from "@nestjs/common";
 
 import { PasswordHasher } from "../../src/auth/password-hasher.service";
 import { AppException } from "../../src/common/errors/app.exception";
@@ -124,7 +125,7 @@ describe("PluginsService", () => {
     install: jest.fn(),
     stage: jest.fn(),
   };
-  const versions = { core: "0.3.0", sdk: "0.3.0" };
+  const versions = { abinest: "0.3.0" };
   let pluginsDir: string;
   let service: PluginsService;
 
@@ -155,7 +156,7 @@ describe("PluginsService", () => {
       manifest: {
         id: "hello",
         version: "0.0.1",
-        engines: { core: "^0.2.0", sdk: "^0.2.0" },
+        engines: { abinest: "^0.2.0" },
         ...manifest,
       },
     };
@@ -242,6 +243,13 @@ describe("PluginsService", () => {
 
   it("keeps enabled false and does not launch", async () => {
     givenInstalled(hello(), { enabled: false });
+    await service.onModuleInit();
+    expect(host.launch).not.toHaveBeenCalled();
+  });
+
+  // The host warns about deprecated engines keys on launch, so no launch means no warning.
+  it("does not launch a disabled plugin with the deprecated engines keys", async () => {
+    givenInstalled(hello({ engines: { core: "^0.2.0", sdk: "^0.2.0" } }), { enabled: false });
     await service.onModuleInit();
     expect(host.launch).not.toHaveBeenCalled();
   });
@@ -485,7 +493,7 @@ describe("PluginsService", () => {
                 manifest: {
                   id: "hello",
                   version: "0.2.0",
-                  engines: { core: "^0.2.0", sdk: "^0.2.0" },
+                  engines: { abinest: "^0.2.0" },
                   ...listing,
                 },
                 assets: {
@@ -515,6 +523,20 @@ describe("PluginsService", () => {
       registry.getIndex.mockResolvedValue(publishes({ name: "Published" }));
       expect(await listed()).toEqual({ ...empty, name: "Published" });
       expect(host.find).not.toHaveBeenCalled();
+    });
+
+    it("logs no deprecation warning for a release with the deprecated engines keys", async () => {
+      const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      try {
+        prisma.pluginInstall.findMany.mockResolvedValue([]);
+        registry.getIndex.mockResolvedValue(
+          publishes({ name: "Published", engines: { core: "^0.2.0", sdk: "^0.2.0" } }),
+        );
+        expect(await listed()).toEqual({ ...empty, name: "Published" });
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it("comes only from the manifest for a local plugin", async () => {
@@ -938,7 +960,7 @@ describe("PluginsService", () => {
               manifest: {
                 id: "hello-plugin",
                 version,
-                engines: { core: "^0.2.0", sdk: "^0.2.0" },
+                engines: { abinest: "^0.2.0" },
               },
               assets: {
                 archive: { name: `hello-plugin-${version}.tgz`, url: "https://api.github.com/a" },
@@ -1083,7 +1105,7 @@ describe("PluginsService", () => {
           manifest: {
             id: "hello-plugin",
             version,
-            engines: { core: "^0.2.0", sdk: "^0.2.0" },
+            engines: { abinest: "^0.2.0" },
             persona: { name: "Hello" },
           },
         };
@@ -1243,7 +1265,7 @@ describe("PluginsService", () => {
               manifest: {
                 id: "hello-plugin",
                 version,
-                engines: { core: "^0.2.0", sdk: "^0.2.0" },
+                engines: { abinest: "^0.2.0" },
               },
               assets: {
                 archive: { name: `hello-plugin-${version}.tgz`, url: "https://api.github.com/a" },
@@ -1265,7 +1287,7 @@ describe("PluginsService", () => {
         manifest: {
           id: "hello-plugin",
           version,
-          engines: { core: "^0.2.0", sdk: "^0.2.0" },
+          engines: { abinest: "^0.2.0" },
         },
       };
     }
@@ -1386,7 +1408,7 @@ describe("PluginsService", () => {
       release.manifest = {
         id: "hello-plugin",
         version: "0.2.0",
-        engines: { core: "^99.0.0", sdk: "^0.2.0" },
+        engines: { abinest: "^99.0.0" },
       };
       registry.getIndex.mockResolvedValue(incompatible);
       await expectCode(service.update("hello-plugin"), ErrorCode.PLUGIN_INCOMPATIBLE);

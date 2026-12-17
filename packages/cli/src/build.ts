@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 
 import { type PluginManifest, pluginManifestSchema } from "@abinest/contracts";
 import * as esbuild from "esbuild";
+import { z } from "zod";
 
 import { checkEngines } from "./engines.js";
 import { PluginBuildError } from "./errors.js";
@@ -121,8 +122,11 @@ export async function loadPluginManifest(
 ): Promise<{ root: string; manifest: PluginManifest }> {
   const root = pluginRoot.replace(/\/$/, "");
   const raw = await readFile(join(root, "plugin.json"), "utf8");
-  const manifest = pluginManifestSchema.parse(JSON.parse(raw) as unknown);
-  return { root, manifest };
+  const result = pluginManifestSchema.safeParse(JSON.parse(raw) as unknown);
+  if (!result.success) {
+    throw new PluginBuildError(`plugin.json is invalid:\n${z.prettifyError(result.error)}`);
+  }
+  return { root, manifest: result.data };
 }
 
 async function preparePluginRoot(

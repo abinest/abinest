@@ -2,10 +2,9 @@ import { type PluginListingText, type PluginManifest } from "@abinest/contracts"
 
 import { type RegistryRelease } from "./dto/registry-index.schema";
 
-/** Versions of the host packages a plugin's `engines` ranges are checked against. */
+/** `abinest` is the `@abinest/api` version: every `@abinest/*` package is released in lockstep. */
 export interface PluginHostVersions {
-  core: string;
-  sdk: string;
+  abinest: string;
 }
 
 /** Executes a DDL statement. Bound to Prisma in `PluginHostModule`; the host itself stays Prisma-free. */

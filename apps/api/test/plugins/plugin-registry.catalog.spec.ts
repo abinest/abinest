@@ -12,8 +12,8 @@ import {
 } from "../../src/plugins/plugin-registry.catalog";
 import { type CatalogEntry } from "../../src/plugins/plugins.types";
 
-const host = { core: "0.3.0", sdk: "0.3.0" };
-const okEngines = { core: "^0.2.0", sdk: "^0.2.0" };
+const host = { abinest: "0.3.0" };
+const okEngines = { abinest: "^0.2.0" };
 
 interface ReleaseInput {
   version: string;
@@ -83,19 +83,19 @@ describe("buildCatalog", () => {
     });
   });
 
-  it("marks a release incompatible when engines.core is newer than the host", () => {
-    const entry = entryOf(
-      indexOf(release({ version: "0.1.0", engines: { core: ">=99.0.0", sdk: "^0.2.0" } })),
-    );
-    expect(entry.releases[0]?.compatible).toBe(false);
-    expect(entry.latestVersion).toBeNull();
-  });
-
-  it("marks a release incompatible when engines.core starts below the minimum supported version", () => {
-    const entry = entryOf(
-      indexOf(release({ version: "0.1.0", engines: { core: "^0.1.0", sdk: "^0.2.0" } })),
-    );
-    expect(entry.releases[0]?.compatible).toBe(false);
+  it.each([
+    ["engines.abinest at the host version", { abinest: ">=0.3.0" }, true],
+    ["the deprecated keys", { core: "^0.2.0", sdk: "^0.2.0" }, true],
+    ["a deprecated engines.sdk newer than the host", { core: "^0.2.0", sdk: ">=99.0.0" }, true],
+    ["engines.abinest newer than the host", { abinest: ">=99.0.0" }, false],
+    ["engines.core newer than the host", { core: ">=99.0.0", sdk: "^0.2.0" }, false],
+    ["engines.abinest below the minimum supported version", { abinest: "^0.1.0" }, false],
+    ["engines.core below the minimum supported version", { core: "^0.1.0", sdk: "^0.2.0" }, false],
+    ["both forms", { abinest: ">=0.3.0", core: ">=0.3.0", sdk: ">=0.3.0" }, false],
+  ])("judges a release with %s as compatible: %s", (_name, engines, compatible) => {
+    const entry = entryOf(indexOf(release({ version: "0.1.0", engines })));
+    expect(entry.releases[0]?.compatible).toBe(compatible);
+    expect(entry.latestVersion).toBe(compatible ? "0.1.0" : null);
   });
 
   it("skips a prerelease for latestVersion but lists it first", () => {
@@ -107,7 +107,7 @@ describe("buildCatalog", () => {
   });
 
   it("has no latestVersion when nothing is compatible", () => {
-    const engines = { core: "^99.0.0", sdk: "^0.2.0" };
+    const engines = { abinest: "^99.0.0" };
     const entry = entryOf(
       indexOf(release({ version: "0.2.0", engines }), release({ version: "0.1.0", engines })),
     );
@@ -143,8 +143,7 @@ describe("buildCatalog", () => {
 
   it("makes no exception for a host that reports 0.0.0", () => {
     const entry = entryOf(indexOf(release({ version: "0.1.0", engines: okEngines })), {
-      core: "0.0.0",
-      sdk: "0.0.0",
+      abinest: "0.0.0",
     });
     expect(entry.releases[0]?.compatible).toBe(false);
   });
@@ -176,7 +175,7 @@ describe("catalog listing", () => {
           version: "0.2.0",
           manifest: manifest("0.2.0", {
             name: "New",
-            engines: { core: "^99.0.0", sdk: "^0.2.0" },
+            engines: { abinest: "^99.0.0" },
           }),
         }),
         release({ version: "0.1.0", manifest: manifest("0.1.0", { name: "Old" }) }),
@@ -230,7 +229,7 @@ describe("catalog listing", () => {
 describe("selectRelease", () => {
   const entry = entryOf(
     indexOf(
-      release({ version: "0.3.0", engines: { core: "^99.0.0", sdk: "^0.2.0" } }),
+      release({ version: "0.3.0", engines: { abinest: "^99.0.0" } }),
       release({ version: "0.2.0", prerelease: true }),
       release({ version: "0.1.0" }),
     ),
@@ -258,9 +257,7 @@ describe("selectRelease", () => {
   });
 
   it("rejects when there is no latest version", () => {
-    const none = entryOf(
-      indexOf(release({ version: "0.1.0", engines: { core: "^99.0.0", sdk: "^0.2.0" } })),
-    );
+    const none = entryOf(indexOf(release({ version: "0.1.0", engines: { abinest: "^99.0.0" } })));
     expect(codeThrownBy(() => selectRelease(none, undefined))).toBe(ErrorCode.PLUGIN_INCOMPATIBLE);
   });
 });
