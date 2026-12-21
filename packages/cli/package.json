@@ -24,7 +24,7 @@
     "@abinest/contracts": "workspace:*",
     "@abinest/logger": "workspace:*",
     "@clack/prompts": "^1.9.0",
-    "@vitejs/plugin-vue": "^6.0.9",
+    "@vitejs/plugin-vue": "^6.1.1",
     "esbuild": "^0.28.2",
     "tar": "^8.1.5",
     "vite": "^8.4.2",
@@ -37,7 +37,7 @@
     "eslint": "^10.7.0",
     "naive-ui": "^2.45.3",
     "typescript": "^5.9.3",
-    "vue": "^3.5.45"
+    "vue": "^3.5.47"
   },
   "repository": {
     "type": "git",
