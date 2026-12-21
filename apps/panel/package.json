@@ -36,7 +36,7 @@
     "@vueuse/core": "^14.3.0",
     "axios": "^1.22.0",
     "dompurify": "^3.5.1",
-    "livekit-client": "^2.26.2",
+    "livekit-client": "^2.26.3",
     "lowlight": "^3.3.0",
     "markdown-it": "^15.0.3",
     "naive-ui": "^2.45.3",
