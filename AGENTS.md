@@ -31,6 +31,7 @@ Self-hosted project workspace with chat, notifications and a plugin system. See 
 
 - Mechanical rules live in ESLint, prisma-lint and Prettier; rely on them.
 - Cross-package deps use `workspace:*`. Add new deps with the package manager, never hand-edit versions.
+- A dep that more than one package uses is `catalog:` in each `package.json`, with its version in `pnpm-workspace.yaml`. Add one with `pnpm --filter <package> add --save-catalog <dep>`. `peerDependencies` keep their own ranges; `api:check` compares them.
 - Run tasks through Turbo/pnpm scripts (`pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`), not per-app ad-hoc commands.
 - Never commit secrets; only `.env.example` is tracked.
 - Comments are in English and explain only why; the `code-comments` skill has the full rules.
