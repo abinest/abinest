@@ -35,6 +35,7 @@ export class PluginHost implements OnModuleDestroy {
   private readonly logger = new Logger(PluginHost.name);
   private readonly supervisors = new Map<string, PluginSupervisor>();
   private readonly warnedDeprecatedEngines = new Set<string>();
+  private readonly warnedDeprecatedCalls = new Set<string>();
 
   constructor(
     private readonly routes: PluginRouteRegistry,
@@ -210,6 +211,15 @@ export class PluginHost implements OnModuleDestroy {
     );
   }
 
+  private warnOnDeprecatedCall(pluginId: string, name: string, guidance: string): void {
+    const call = `${pluginId}/${name}`;
+    if (this.warnedDeprecatedCalls.has(call)) {
+      return;
+    }
+    this.warnedDeprecatedCalls.add(call);
+    this.logger.warn(`plugin ${pluginId} calls the deprecated ${name}: ${guidance}`);
+  }
+
   private enginesSatisfied({ pluginId, manifest }: DiscoveredPlugin): boolean {
     const rejection = engineRejection(manifest.engines, this.versions);
     if (rejection) {
@@ -240,6 +250,9 @@ export class PluginHost implements OnModuleDestroy {
         } else {
           this.logger.log(prefix + message);
         }
+      },
+      deprecatedCall: (name, guidance) => {
+        this.warnOnDeprecatedCall(pluginId, name, guidance);
       },
       sendMessage: (input) => plainRejection(() => this.messages.sendMessage(pluginId, input)),
       createEmbed: (input) => plainRejection(() => this.embeds.create(pluginId, input)),
