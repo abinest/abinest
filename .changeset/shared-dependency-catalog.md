@@ -14,5 +14,3 @@ Dependencies that more than one workspace package uses, such as `zod`, `vue` and
 
 - The published packages still list real version ranges, and this change does not alter them. The peer dependencies of the plugin SDKs stay the same.
 - `@types/node` goes from 24 to 22 to match the Node.js version abinest runs on.
-- Nothing changes at run time.
-- No database migration.
