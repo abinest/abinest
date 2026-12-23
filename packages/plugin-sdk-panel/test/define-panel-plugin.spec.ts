@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { definePanelPlugin } from "../src/define-panel-plugin.js";
-import { PANEL_SLOT_IDS } from "../src/types.js";
+import { PANEL_SLOT_IDS, type PanelSlotId } from "../src/types.js";
 
 describe("definePanelPlugin", () => {
   it("accepts setup only", () => {
@@ -26,7 +26,8 @@ describe("definePanelPlugin", () => {
 });
 
 describe("PANEL_SLOT_IDS", () => {
-  it("lists room.header.actions", () => {
-    assert.deepEqual([...PANEL_SLOT_IDS], ["room.header.actions"]);
+  it("lists every slot of PanelSlotProps", () => {
+    const slots: Record<PanelSlotId, true> = { "room.header.actions": true };
+    assert.deepEqual([...PANEL_SLOT_IDS].sort(), Object.keys(slots).sort());
   });
 });

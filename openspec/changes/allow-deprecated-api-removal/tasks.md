@@ -48,7 +48,7 @@
 
 ## 5. Slot ids
 
-- [ ] 5.1 In `packages/plugin-sdk-panel/src/types.ts`, derive `PanelSlotId` from `keyof PanelSlotProps` and type `PANEL_SLOT_IDS` as `readonly PanelSlotId[]`. Replace the slot id test with one that compares the list with a `Record<PanelSlotId, true>`. Verify that:
+- [x] 5.1 In `packages/plugin-sdk-panel/src/types.ts`, derive `PanelSlotId` from `keyof PanelSlotProps` and type `PANEL_SLOT_IDS` as `readonly PanelSlotId[]`. Replace the slot id test with one that compares the list with a `Record<PanelSlotId, true>`. Verify that:
   - `api:check` passes for the panel SDK against the `0.2.0` baseline with an empty accepted list;
   - a slot added to `PanelSlotProps` only makes the type check of the test fail;
   - `pnpm exec turbo run lint typecheck test --filter @abinest/plugin-sdk-panel --filter @abinest/panel` passes.
