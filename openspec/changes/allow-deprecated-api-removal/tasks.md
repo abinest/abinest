@@ -55,8 +55,8 @@
 
 ## 6. Integration checks
 
-- [ ] 6.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm exec turbo run test`, `pnpm exec turbo run build`, `pnpm exec turbo run api:check --filter="@abinest/plugin-sdk-*"` and `pnpm format:check`. Verify all pass.
-- [ ] 6.2 Check the acceptance criteria of #148 with the real SDKs in a scratch copy of the repository. In the copy, tag `users.search` of `PluginAppCtx`, `"PATCH"` of `PluginHttpMethod` and a second slot with `@deprecated 0.4.0`, regenerate the baselines, and then remove the three. Verify that:
+- [x] 6.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm exec turbo run test`, `pnpm exec turbo run build`, `pnpm exec turbo run api:check --filter="@abinest/plugin-sdk-*"` and `pnpm format:check`. Verify all pass.
+- [x] 6.2 Check the acceptance criteria of #148 with the real SDKs in a scratch copy of the repository. In the copy, tag `users.search` of `PluginAppCtx`, `"PATCH"` of `PluginHttpMethod` and a second slot with `@deprecated 0.4.0`, regenerate the baselines, and then remove the three. Verify that:
   - with the floor at `0.2.0`, the check fails and names `0.4.0`, also with accepted entries for the exports;
   - with the floor at `0.4.0`, both SDKs pass with empty accepted lists;
   - removing an item without a tag fails with the floor at `0.4.0`.
