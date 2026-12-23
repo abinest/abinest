@@ -37,7 +37,7 @@
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
     "@types/markdown-it": "^14.2.0",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.5",
     "@types/semver": "^7.8.0",
     "eslint": "^10.7.0",
     "typescript": "^5.9.3"
