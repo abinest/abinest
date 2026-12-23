@@ -34,7 +34,7 @@ const { endStatus } = useCallEndStatus();
 const { callPeer, callLabel } = useCallLabel();
 const { shownCallId } = useCallViewRoute();
 
-const onView = computed(() => calls.current !== null && calls.current.id === shownCallId.value);
+const onView = computed(() => calls.current?.id === shownCallId.value);
 
 // While joining, the previous call's end is a step of the switch, not news.
 const endedCall = computed(() => {
