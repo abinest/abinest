@@ -37,13 +37,13 @@
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
     "@changesets/cli": "^3.2.0",
-    "eslint": "^10.17.0",
+    "eslint": "catalog:",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
-    "prettier": "^3.10.3",
+    "prettier": "catalog:",
     "prettier-plugin-prisma": "^5.0.0",
     "turbo": "^2.11.14",
-    "typescript": "^5.9.3"
+    "typescript": "catalog:"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

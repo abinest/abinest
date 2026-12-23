@@ -20,14 +20,14 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "typescript": "^5.9.3",
-    "zod": "^4.6.7"
+    "typescript": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
-    "@types/node": "^24.19.1",
-    "eslint": "^10.17.0"
+    "@types/node": "catalog:",
+    "eslint": "catalog:"
   },
   "repository": {
     "type": "git",

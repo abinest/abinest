@@ -34,11 +34,11 @@
     "@abinest/api-baseline": "workspace:*",
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
-    "@types/node": "^24.19.5",
-    "eslint": "^10.17.0",
-    "naive-ui": "^2.45.3",
-    "typescript": "^5.9.3",
-    "vue": "^3.5.43"
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "naive-ui": "catalog:",
+    "typescript": "catalog:",
+    "vue": "catalog:"
   },
   "repository": {
     "type": "git",
