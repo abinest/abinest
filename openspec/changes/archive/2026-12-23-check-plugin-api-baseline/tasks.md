@@ -86,7 +86,7 @@
 ## 7. Release and CI
 
 - [x] 7.1 Change the root `changeset:version` script to `changeset version && turbo run api:baseline --filter="@abinest/plugin-sdk-*"`. Without the filter, turbo also builds `apps/api` and `apps/panel`. Add `packages/api-baseline/CHANGELOG.md` to the candidates in `scripts/extract-changelog.mjs`, so its notes reach the GitHub Release. Update `RELEASING.md`: step 3 says the baselines are regenerated in the version commit and the accepted lists emptied, and step 6 says not to merge changes to the SDKs or `@abinest/contracts` between the version commit and the tag. Verify by running `turbo run api:baseline` on a scratch copy of the branch and checking that both baselines are rewritten and both accepted lists are empty, then discard the scratch copy.
-- [ ] 7.2 Add a `pnpm exec turbo run api:check --filter="@abinest/plugin-sdk-*"` step to the Build job in `.github/workflows/ci.yml` after the build step. Verify the workflow file parses and the step runs on the pull request.
+- [x] 7.2 Add a `pnpm exec turbo run api:check --filter="@abinest/plugin-sdk-*"` step to the Build job in `.github/workflows/ci.yml` after the build step. Verify the workflow file parses and the step runs on the pull request.
 
 ## 8. Integration checks
 
@@ -142,4 +142,4 @@
 
 ## 12. Pull request
 
-- [ ] 12.1 Commit the remaining work, push the branch, and open a pull request against `main`
+- [x] 12.1 Commit the remaining work, push the branch, and open a pull request against `main`
