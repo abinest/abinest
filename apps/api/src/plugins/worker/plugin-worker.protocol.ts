@@ -127,6 +127,8 @@ export type PluginLogLevel = keyof PluginLogger;
 export interface HostFns {
   /** Fire-and-forget: registered as an event so the worker never waits. */
   log(level: PluginLogLevel, message: string): void;
+  /** Fire-and-forget, like `log`. */
+  deprecatedCall(name: string, guidance: string): void;
   sendMessage(input: Parameters<PluginAppCtx["messages"]["send"]>[0]): Promise<unknown>;
   createEmbed(input: Parameters<PluginAppCtx["embeds"]["create"]>[0]): Promise<{ id: string }>;
   publishChannel: PluginAppCtx["realtime"]["publish"];
@@ -176,7 +178,7 @@ export interface WorkerFns {
   ping(): "pong";
 }
 
-export const HOST_EVENT_NAMES: ["log"] = ["log"];
+export const HOST_EVENT_NAMES: ["log", "deprecatedCall"] = ["log", "deprecatedCall"];
 
 /**
  * birpc `onGeneralError` for both ends. It also fires on the *calling* side when the remote

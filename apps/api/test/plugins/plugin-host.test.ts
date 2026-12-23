@@ -1245,6 +1245,71 @@ describe("PluginHost command handlers", () => {
   });
 });
 
+describe("PluginHost deprecated calls", () => {
+  const SEARCH = "0.4.0 Use `users.find`.";
+  const GET = "0.5.0 Use `rooms.find`.";
+
+  // No context function is deprecated, so the plugin sends the worker's event itself.
+  function reporting(...calls: [name: string, guidance: string][]): string {
+    const events = calls.map((args) => ({ t: "q", m: "deprecatedCall", a: args }));
+    return `import { parentPort } from "node:worker_threads";
+      ${plugin(`for (const event of ${JSON.stringify(events)}) { parentPort.postMessage(event); }`)}`;
+  }
+
+  function captureWarnings(host: PluginHost): string[] {
+    const warnings: string[] = [];
+    const logger = (host as unknown as { logger: { warn: (message: string) => void } }).logger;
+    logger.warn = (message: string) => {
+      warnings.push(message);
+    };
+    return warnings;
+  }
+
+  it("warns once per plugin and function, also across reloads", async () => {
+    const source = reporting(
+      ["users.search", SEARCH],
+      ["users.search", SEARCH],
+      ["rooms.get", GET],
+    );
+    await withPlugin(source, {}, async ({ host, root }) => {
+      const warnings = captureWarnings(host);
+      const expected = [
+        "plugin hello calls the deprecated users.search: 0.4.0 Use `users.find`.",
+        "plugin hello calls the deprecated rooms.get: 0.5.0 Use `rooms.find`.",
+      ];
+      assert.equal(await launchPlugin(host, "hello", root), true);
+      assert.deepEqual(warnings, expected);
+
+      await host.stop("hello");
+      assert.equal(await launchPlugin(host, "hello", root), true);
+      assert.deepEqual(warnings, expected);
+    });
+  });
+
+  it("warns separately for each plugin", async () => {
+    await withPlugin(reporting(["users.search", SEARCH]), {}, async ({ host, root }) => {
+      const warnings = captureWarnings(host);
+      assert.equal(await launchPlugin(host, "hello", root), true);
+      assert.equal(await launchPlugin(host, "other", root), true);
+      assert.deepEqual(warnings, [
+        "plugin hello calls the deprecated users.search: 0.4.0 Use `users.find`.",
+        "plugin other calls the deprecated users.search: 0.4.0 Use `users.find`.",
+      ]);
+    });
+  });
+
+  it("does not warn about supported functions", async () => {
+    const source = plugin(
+      `${PING_ROUTE} app.commands.register({ name: "hello", handle: () => null }); app.log.info("hi");`,
+    );
+    await withPlugin(source, {}, async ({ host, root }) => {
+      const warnings = captureWarnings(host);
+      assert.equal(await launchPlugin(host, "hello", root), true);
+      assert.deepEqual(warnings, []);
+    });
+  });
+});
+
 describe("PluginHost discovery and launch", () => {
   async function writeFolder(
     pluginsDir: string,

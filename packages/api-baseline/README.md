@@ -34,6 +34,17 @@ An item can be removed when the baseline marks it as deprecated and the minimum 
    search: (query: string) => Promise<User[]>;
    ```
 
+   If the item is a function that the host provides in a plugin context, also call `warnDeprecated` first in its implementation, with the text of the tag. The API log or the browser console then names each plugin that calls the function.
+
+   ```ts
+   search: (query) => {
+     warnDeprecated(host, "users.search", "0.4.0 Use `find`.");
+     return host.searchUsers(query);
+   },
+   ```
+
+   The server context uses `apps/api/src/plugins/worker/warn-deprecated.ts`. The panel context uses `apps/panel/src/lib/plugin-deprecation.ts`, which takes the plugin id in place of `host`. The check does not notice a missing call.
+
 2. Publish a release, so that the baseline contains the tag.
 3. Remove the item in a later release. The pull request that removes it also raises `PLUGIN_MIN_SUPPORTED_VERSION` to at least the version in the tag. The check names the version it needs, but never changes it.
 
