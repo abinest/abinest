@@ -27,15 +27,15 @@
   },
   "dependencies": {
     "@abinest/contracts": "workspace:*",
-    "zod": "^4.6.7"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@abinest/api-baseline": "workspace:*",
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
-    "@types/node": "^24.19.5",
-    "eslint": "^10.7.0",
-    "typescript": "^5.9.3"
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:"
   },
   "repository": {
     "type": "git",

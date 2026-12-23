@@ -59,6 +59,7 @@ A pre-commit hook runs ESLint on staged files.
 - **Comments are in English** and explain intent, trade-offs or constraints. Do not narrate the code.
 - **User-visible text goes through i18n.**
 - **Dependencies.** Cross-package dependencies use `workspace:*`. Add new dependencies with the package manager rather than editing versions by hand.
+- **Shared dependencies.** When more than one package uses a dependency, its version lives in the `catalog` of `pnpm-workspace.yaml` and each `package.json` says `catalog:`. To add one, run `pnpm --filter <package> add --save-catalog <dependency>`. To change its version, edit the catalog and run `pnpm install`. Peer dependencies are not in the catalog and keep their own ranges.
 - **Secrets are never committed.** Only `.env.example` files are tracked.
 - **Endpoints and the API collection.** The Bruno collection in `bruno/` mirrors the API. Add or update the matching request when you change an endpoint.
 - **Migrations.** Create them with `pnpm --filter @abinest/api db:create-migration -- --name <name>` and never edit a generated migration.

@@ -1,5 +1,5 @@
 import { type DisplayedPresence, presenceWatchAckSchema } from "@abinest/contracts";
-import { computed, onUnmounted, reactive, watch, type Ref } from "vue";
+import { computed, onUnmounted, reactive, unref, watch, type Ref } from "vue";
 
 import { getRealtimeSocket, onRealtimeEvent, onRealtimeConnect } from "./useRealtimeSocket";
 
@@ -120,7 +120,7 @@ export function usePresenceStatus(
 ) {
   ensureBootstrap();
   return computed(() => {
-    const id = typeof userId === "object" && userId && "value" in userId ? userId.value : userId;
+    const id = unref(userId);
     return readPresenceStatus(statusByUserId, id);
   });
 }

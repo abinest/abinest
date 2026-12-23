@@ -29,6 +29,9 @@ const candidates = [
   "packages/api-baseline/CHANGELOG.md",
 ];
 
+/** Changesets writes this for packages bumped only because they share a fixed group. */
+const NO_CHANGES_BODY = "No changes in this release.";
+
 /**
  * Extract the body under `## 1.2.3` / `## [1.2.3]` / `## v1.2.3` until the next `## ` heading.
  */
@@ -59,7 +62,7 @@ for (const relative of candidates) {
   }
 
   const body = extractSection(readFileSync(absolute, "utf8"), version);
-  if (!body) {
+  if (!body || body === NO_CHANGES_BODY) {
     continue;
   }
 
