@@ -32,9 +32,9 @@
 
 ## 6. Changeset, docs and issues
 
-- [ ] 6.1 Add `.changeset/warn-deprecated-plugin-calls.md` with `@abinest/api` and `@abinest/panel` as `minor`. Say where the warnings appear, how often, that no function is deprecated yet, and that there is no database migration. Verify with `pnpm changeset status`
-- [ ] 6.2 Run the `check-docs-impact` skill on the final diff, against the `next` branch of `abinest/docs`. No existing page describes deprecation. The new compatibility page of abinest/docs#32 has to say that the API log and the browser console name deprecated functions a plugin calls. Draft a comment for that issue and post it only after the user approves. Verify the pull request description links abinest/docs#32
-- [ ] 6.3 Draft an update to the body of #154: deprecating a context function includes the `warnDeprecated` call, and no check notices when it is missing. Edit the issue only after the user approves
+- [x] 6.1 Add `.changeset/warn-deprecated-plugin-calls.md` with `@abinest/api` and `@abinest/panel` as `minor`. Say where the warnings appear, how often, that no function is deprecated yet, and that there is no database migration. Verify with `pnpm changeset status`
+- [x] 6.2 Run the `check-docs-impact` skill on the final diff, against the `next` branch of `abinest/docs`. No existing page describes deprecation. The new compatibility page of abinest/docs#32 has to say that the API log and the browser console name deprecated functions a plugin calls. Draft a comment for that issue and post it only after the user approves. Verify the pull request description links abinest/docs#32
+- [x] 6.3 Draft an update to the body of #154: deprecating a context function includes the `warnDeprecated` call, and no check notices when it is missing. Edit the issue only after the user approves
 
 ## 7. Pull request
 
