@@ -36,6 +36,8 @@ The check catches a new required field in an input type only when functions are 
 - A function the host provides is a property: `register: (route: PluginRoute) => void`. A new required field in `PluginRoute` then fails the check.
 - A member a plugin implements is a method: `start(app: PluginAppCtx): unknown`. A new field in `PluginAppCtx` then passes.
 
+The SDKs enforce the first form with `@typescript-eslint/method-signature-style`. A member that a plugin implements disables the rule on its line. Lint cannot tell when a new one is written as a property by mistake, so check it in review.
+
 ## Not covered
 
 The check does not notice a removed optional parameter, or a removed optional field of an inline object type.

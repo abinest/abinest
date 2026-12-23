@@ -167,11 +167,11 @@ An entry exempts the whole export, not one failure. Binding an entry to a specif
 - **`turbo.json`:**
   - `api:check`: `dependsOn: ["build", "^build"]`. The `^build` part also builds `@abinest/api-baseline` and `@abinest/contracts`.
   - `api:baseline`: the same dependencies, with `cache: false`.
-- **Root `changeset:version`:** `changeset version && turbo run api:baseline`.
-- **CI:** the Build job of `ci.yml` runs `pnpm exec turbo run api:check` after `turbo run build`.
+- **Root `changeset:version`:** `changeset version && turbo run api:baseline --filter="@abinest/plugin-sdk-*"`. Turbo runs the `build` dependency of a task even in packages without the script, so without the filter it would build both apps.
+- **CI:** the Build job of `ci.yml` runs `pnpm exec turbo run api:check --filter="@abinest/plugin-sdk-*"` after `turbo run build`.
 - **Ignored paths:**
   - `.api-check/` is gitignored.
-  - `api-baseline/` and `.api-check/` are ignored by Prettier and by both SDK ESLint configs.
+  - `api-baseline/` in the SDK packages and `.api-check/` are ignored by Prettier and by both SDK ESLint configs. The Prettier pattern names the SDK packages, because `**/api-baseline/` would also match `packages/api-baseline`.
 
 ### Tool package
 

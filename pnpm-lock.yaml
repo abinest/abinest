@@ -572,6 +572,9 @@ importers:
 
   packages/plugin-sdk-panel:
     devDependencies:
+      '@abinest/api-baseline':
+        specifier: workspace:*
+        version: link:../api-baseline
       '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
@@ -603,6 +606,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@abinest/api-baseline':
+        specifier: workspace:*
+        version: link:../api-baseline
       '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config

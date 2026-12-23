@@ -57,36 +57,36 @@
 
 ## 5. SDK wiring and first baselines
 
-- [ ] 5.1 In both SDKs:
+- [x] 5.1 In both SDKs:
   - add `@abinest/api-baseline` as a devDependency with `pnpm add -D`;
   - add the `api:baseline` and `api:check` scripts;
   - make ESLint ignore `api-baseline/**` and `.api-check/**`.
 
-  Add `**/api-baseline/` and `.api-check/` to `.prettierignore` and `.api-check/` to `.gitignore`. Verify `pnpm format:check` and `pnpm exec turbo run lint` pass. Verify that a clean `pnpm install` before any build links `abinest-api-baseline` into each SDK's `node_modules/.bin`.
-- [ ] 5.2 Add the `api:check` (`dependsOn: ["build", "^build"]`) and `api:baseline` (same dependencies, `cache: false`) tasks to `turbo.json`, following the installed Turborepo docs. Verify `pnpm exec turbo run api:check --dry` lists both SDKs.
-- [ ] 5.3 Generate both baselines from `0.2.0`:
+  Add `packages/plugin-sdk-*/api-baseline/` and `.api-check/` to `.prettierignore` (a `**/api-baseline/` pattern would also ignore `packages/api-baseline`) and `.api-check/` to `.gitignore`. Verify `pnpm format:check` and `pnpm exec turbo run lint` pass. Verify that a clean `pnpm install` before any build links `abinest-api-baseline` into each SDK's `node_modules/.bin`.
+- [x] 5.2 Add the `api:check` (`dependsOn: ["build", "^build"]`) and `api:baseline` (same dependencies, `cache: false`) tasks to `turbo.json`, following the installed Turborepo docs. Verify `pnpm exec turbo run api:check --dry` lists both SDKs.
+- [x] 5.3 Generate both baselines from `0.2.0`:
   1. Create a scratch worktree at tag `0.2.0`.
   2. Install and run `pnpm packages:build` in it.
   3. Run `api:baseline --from <scratch>/packages/<sdk>` for each SDK.
   4. Remove the worktree.
 
   Verify both `api-baseline/` directories exist, the server copy holds `deps/@abinest/contracts`, and `npm pack --dry-run` of each SDK lists no `api-baseline` file.
-- [ ] 5.4 Run `api:check` on the unchanged SDKs. Verify that both pass with empty accepted lists.
+- [x] 5.4 Run `api:check` on the unchanged SDKs. Verify that both pass with empty accepted lists.
 
 ## 6. SDK type changes
 
-- [ ] 6.1 Convert the signature styles in both SDKs (`src/types.ts`, `src/plugin-i18n.ts`), in interfaces and in type aliases:
+- [x] 6.1 Convert the signature styles in both SDKs (`src/types.ts`, `src/plugin-i18n.ts`), in interfaces and in type aliases:
   - functions the host provides become property signatures;
   - `start`, `stop`, both `handle` members, `authorize`, `setup` and `onActivate` are method signatures, each with an `eslint-disable-next-line` and its reason.
 
   Enable `@typescript-eslint/method-signature-style: ["error", "property"]` in both SDK ESLint configs. Verify SDK lint passes and `api:check` passes with empty accepted lists.
-- [ ] 6.2 Run `pnpm typecheck` across the monorepo and fix any parameter mismatch in `apps/api`, `apps/panel` or `packages/cli` that the stricter variance surfaces. Verify `pnpm typecheck` and `pnpm exec turbo run test` pass.
-- [ ] 6.3 Add an SDK test that implements `PluginDefinition` and `PanelPluginDefinition` with method shorthand. Verify it compiles.
+- [x] 6.2 Run `pnpm typecheck` across the monorepo and fix any parameter mismatch in `apps/api`, `apps/panel` or `packages/cli` that the stricter variance surfaces. Verify `pnpm typecheck` and `pnpm exec turbo run test` pass.
+- [x] 6.3 Add an SDK test that implements `PluginDefinition` and `PanelPluginDefinition` with method shorthand. Verify it compiles.
 
 ## 7. Release and CI
 
-- [ ] 7.1 Change the root `changeset:version` script to `changeset version && turbo run api:baseline`. Add `packages/api-baseline/CHANGELOG.md` to the candidates in `scripts/extract-changelog.mjs`, so its notes reach the GitHub Release. Update `RELEASING.md`: step 3 says the baselines are regenerated in the version commit and the accepted lists emptied, and step 6 says not to merge changes to the SDKs or `@abinest/contracts` between the version commit and the tag. Verify by running `turbo run api:baseline` on a scratch copy of the branch and checking that both baselines are rewritten and both accepted lists are empty, then discard the scratch copy.
-- [ ] 7.2 Add a `pnpm exec turbo run api:check` step to the Build job in `.github/workflows/ci.yml` after the build step. Verify the workflow file parses and the step runs on the pull request.
+- [x] 7.1 Change the root `changeset:version` script to `changeset version && turbo run api:baseline --filter="@abinest/plugin-sdk-*"`. Without the filter, turbo also builds `apps/api` and `apps/panel`. Add `packages/api-baseline/CHANGELOG.md` to the candidates in `scripts/extract-changelog.mjs`, so its notes reach the GitHub Release. Update `RELEASING.md`: step 3 says the baselines are regenerated in the version commit and the accepted lists emptied, and step 6 says not to merge changes to the SDKs or `@abinest/contracts` between the version commit and the tag. Verify by running `turbo run api:baseline` on a scratch copy of the branch and checking that both baselines are rewritten and both accepted lists are empty, then discard the scratch copy.
+- [ ] 7.2 Add a `pnpm exec turbo run api:check --filter="@abinest/plugin-sdk-*"` step to the Build job in `.github/workflows/ci.yml` after the build step. Verify the workflow file parses and the step runs on the pull request.
 
 ## 8. Integration checks
 

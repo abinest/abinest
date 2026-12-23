@@ -21,6 +21,8 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsc -p tsconfig.json && node --test \"dist-test/test/**/*.spec.js\"",
+    "api:baseline": "abinest-api-baseline update",
+    "api:check": "abinest-api-baseline check",
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
@@ -28,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@abinest/api-baseline": "workspace:*",
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
     "@types/node": "^24.0.0",

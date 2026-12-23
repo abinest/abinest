@@ -56,13 +56,14 @@ export interface PluginRoute {
   scope?: PluginRouteScope;
   /** Room kinds a scoped route accepts; requires `scope`. Any other kind gets `409`. */
   roomKinds?: readonly RoomKind[];
-  handle: (req: PluginReqCtx) => unknown;
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- see the signature style section of packages/api-baseline/README.md
+  handle(req: PluginReqCtx): unknown;
 }
 
 export interface PluginLogger {
-  info(message: string): void;
-  warn(message: string): void;
-  error(message: string): void;
+  info: (message: string) => void;
+  warn: (message: string) => void;
+  error: (message: string) => void;
 }
 
 export interface PluginCommandCtx {
@@ -77,7 +78,8 @@ export interface PluginCommand {
   name: string;
   /** Shown next to the command in the composer popover. */
   description?: string;
-  handle: (cmd: PluginCommandCtx) => unknown;
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- see the signature style section of packages/api-baseline/README.md
+  handle(cmd: PluginCommandCtx): unknown;
 }
 
 export interface PluginRoomTypeDefinition {
@@ -113,7 +115,8 @@ export interface PluginChannelDefinition {
    * Decides who may subscribe, after the host's own checks. Only `true` grants; any other result,
    * a throw or a timeout denies. Required without `scope`.
    */
-  authorize?: (ctx: PluginChannelAuthorizeCtx) => unknown;
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- see the signature style section of packages/api-baseline/README.md
+  authorize?(ctx: PluginChannelAuthorizeCtx): unknown;
 }
 
 export interface PluginDb {
@@ -131,10 +134,10 @@ export interface PluginAppCtx {
   readonly log: PluginLogger;
   readonly db: PluginDb;
   readonly routes: {
-    register(route: PluginRoute): void;
+    register: (route: PluginRoute) => void;
   };
   readonly commands: {
-    register(command: PluginCommand): void;
+    register: (command: PluginCommand) => void;
   };
   /**
    * Lookups read as the plugin, not as the signed-in user: they see every user and project. Take
@@ -142,63 +145,65 @@ export interface PluginAppCtx {
    */
   readonly users: {
     /** At most 100 ids. Unknown ids are left out; the rest keep the given order. */
-    get(ids: readonly string[]): Promise<PluginUser[]>;
+    get: (ids: readonly string[]) => Promise<PluginUser[]>;
     /** Name or email contains the trimmed query (2 to 120 characters), or the query is an id. */
-    search(query: string): Promise<PluginUser[]>;
+    search: (query: string) => Promise<PluginUser[]>;
   };
   readonly projects: {
-    get(projectId: string): Promise<PluginProject | null>;
+    get: (projectId: string) => Promise<PluginProject | null>;
     /** Rejects with `PROJECT_NOT_FOUND` for an unknown project. */
-    members(projectId: string, page?: PluginPageInput): Promise<PluginMemberPage>;
+    members: (projectId: string, page?: PluginPageInput) => Promise<PluginMemberPage>;
   };
   readonly rooms: {
     /** Declares a room type whose whole body the plugin's panel entry renders. */
-    registerType(roomType: PluginRoomTypeDefinition): void;
+    registerType: (roomType: PluginRoomTypeDefinition) => void;
     /** Null for a `PRIVATE` room or a plugin room whose plugin is not enabled, as for a missing one. */
-    get(roomId: string): Promise<PluginRoom | null>;
+    get: (roomId: string) => Promise<PluginRoom | null>;
     /**
      * The people who can see the room now: a group's remaining participants, otherwise the
      * project's members. Rejects with `ROOM_NOT_FOUND` where `get` returns null.
      */
-    participants(roomId: string, page?: PluginPageInput): Promise<PluginUserPage>;
+    participants: (roomId: string, page?: PluginPageInput) => Promise<PluginUserPage>;
   };
   readonly messages: {
-    send(input: { roomId: string; body: string }): unknown;
+    send: (input: { roomId: string; body: string }) => unknown;
   };
   readonly embeds: {
     /**
      * Registers a card for a room and resolves with the host embed id. Members place it in a
      * message as `<plugin:{id}>`. Only existing, non-archived chat or group rooms are accepted.
      */
-    create(input: { roomId: string; kind: string; ref: string }): Promise<{ id: string }>;
+    create: (input: { roomId: string; kind: string; ref: string }) => Promise<{ id: string }>;
   };
   readonly realtime: {
     /** Declares a channel; only callable during `start`. */
-    registerChannel(channel: PluginChannelDefinition): void;
+    registerChannel: (channel: PluginChannelDefinition) => void;
     /**
      * Sends a live event to the current subscribers of one channel instance. `event` is
      * dot-separated lowercase segments of at most 64 characters, such as `card.moved`. The host
      * does not store or replay `data`, so it must hold nothing a subscriber may not see: a JSON
      * object of at most 65536 UTF-8 bytes.
      */
-    publish(
+    publish: (
       input: PluginChannelTarget & {
         channel: string;
         event: string;
         data: Record<string, unknown>;
       },
-    ): Promise<void>;
+    ) => Promise<void>;
     /**
      * Unsubscribes one user from a channel instance. The user may subscribe again, so make
      * `authorize` refuse them in your own data first, then kick.
      */
-    kick(input: PluginChannelTarget & { channel: string; userId: string }): Promise<void>;
+    kick: (input: PluginChannelTarget & { channel: string; userId: string }) => Promise<void>;
     /** Unsubscribes everyone from a channel instance; later subscriptions are checked as usual. */
-    close(input: PluginChannelTarget & { channel: string }): Promise<void>;
+    close: (input: PluginChannelTarget & { channel: string }) => Promise<void>;
   };
 }
 
 export interface PluginDefinition {
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- see the signature style section of packages/api-baseline/README.md
   start(app: PluginAppCtx): unknown;
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- see the signature style section of packages/api-baseline/README.md
   stop?(): unknown;
 }
