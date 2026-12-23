@@ -1,0 +1,40 @@
+{
+  "name": "@abinest/api-baseline",
+  "version": "0.2.0",
+  "description": "Compare a package's public type declarations with those of its last release",
+  "license": "Apache-2.0",
+  "bin": {
+    "abinest-api-baseline": "./bin/abinest-api-baseline.js"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test \"dist-test/test/**/*.spec.js\"",
+    "clean": "rm -rf dist dist-test"
+  },
+  "dependencies": {
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@abinest/eslint-config": "workspace:*",
+    "@abinest/tsconfig": "workspace:*",
+    "@types/node": "^24.19.1",
+    "eslint": "^10.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abinest/abinest.git",
+    "directory": "packages/api-baseline"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

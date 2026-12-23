@@ -45,6 +45,7 @@ packages/
   plugin-sdk-server/    SDK for a plugin's server entry
   plugin-sdk-panel/     SDK for a plugin's panel entry
   cli/                  `abinest` command: build, watch, pack
+  api-baseline/         Checks SDK types against the last release
   eslint-config/        Shared ESLint config
   tsconfig/             Shared TypeScript config
 infra/docker/           Dockerfiles, Compose file and Swarm stack

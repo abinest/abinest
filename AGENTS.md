@@ -22,7 +22,7 @@ Self-hosted project workspace with chat, notifications and a plugin system. See 
 ## Layout
 
 - `apps/`: deployable apps (`api`, `panel`).
-- `packages/`: shared code (`contracts`, `logger`, `eslint-config`, `tsconfig`, `cli`, `plugin-sdk-server`, `plugin-sdk-panel`).
+- `packages/`: shared code (`contracts`, `logger`, `eslint-config`, `tsconfig`, `cli`, `plugin-sdk-server`, `plugin-sdk-panel`, `api-baseline`).
 - `plugins/`: workspace slot for plugin packages (empty in this repo).
 - `openspec/`: behaviour specs and changes.
 - `bruno/`, `infra/docker/`, `.github/workflows/`.
