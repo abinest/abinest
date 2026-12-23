@@ -55,7 +55,7 @@
     "@socket.io/redis-adapter": "^8.3.0",
     "argon2": "^0.45.3",
     "birpc": "^4.2.0",
-    "bullmq": "^5.81.2",
+    "bullmq": "^6.7.14",
     "cache-manager": "^7.2.9",
     "chokidar": "^6.0.1",
     "cookie-parser": "^1.4.7",
