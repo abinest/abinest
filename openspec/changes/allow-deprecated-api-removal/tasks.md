@@ -6,7 +6,7 @@
 
 ## 2. Floor input
 
-- [ ] 2.1 In `packages/api-baseline`:
+- [x] 2.1 In `packages/api-baseline`:
   - add `@abinest/contracts` (`workspace:*`) and `semver` (`catalog:`) as dependencies and `@types/semver` (`catalog:`) as a devDependency, with pnpm;
   - pass the minimum supported version to `checkBaseline` as an argument. The command reads it from `PLUGIN_MIN_SUPPORTED_VERSION` in `@abinest/contracts/plugin-engines`;
   - let the test fixtures set it.
@@ -15,21 +15,21 @@
 
 ## 3. Removals
 
-- [ ] 3.1 Add the module that walks the baseline and current type of each export and returns the removed exports, fields and methods, each with its path, its symbol and its `@deprecated` version, as in the design section "Finding removed members". Verify with fixture tests that it:
+- [x] 3.1 Add the module that walks the baseline and current type of each export and returns the removed exports, fields and methods, each with its path, its symbol and its `@deprecated` version, as in the design section "Finding removed members". Verify with fixture tests that it:
   - finds a removed nested method, a field of an inline return type and of an inline parameter type, a member behind `Omit`, and a field of an object inferred through a mapped type;
   - reports a removal once, at the export that declares it, and still finds it when the current side refers to a different type than the baseline's export;
   - reports nothing for an unchanged package, a `unique symbol` brand, a recursive type, an inline type moved to a named interface, or a type that became a union in which one member has the field;
   - reads the tag from the declaration and from an export specifier.
-- [ ] 3.2 Drop every removed declaration from the baseline text in memory before the assertions are built, and remove the `keyof` assertion that the walk replaces. Verify with fixture tests that:
+- [x] 3.2 Drop every removed declaration from the baseline text in memory before the assertions are built, and remove the `keyof` assertion that the walk replaces. Verify with fixture tests that:
   - the existing comparison tests still name the same exports;
   - a widened field next to a removed one is still reported as a type difference;
   - the files in `api-baseline/` are unchanged after a check.
-- [ ] 3.3 Read `@deprecated` comments above the members of exported literal unions, and treat a missing member like any other removal, as in the design section "Union members". A membership assertion that still fails counts as a removal that is not deprecated. Verify with fixture tests for:
+- [x] 3.3 Read `@deprecated` comments above the members of exported literal unions, and treat a missing member like any other removal, as in the design section "Union members". A membership assertion that still fails counts as a removal that is not deprecated. Verify with fixture tests for:
   - a comment before and after the `|`, and a comment over several lines;
   - a removed neighbour of a deprecated member;
   - a type that uses the narrowed union in a field;
   - a derived literal type and an `as const` tuple.
-- [ ] 3.4 Apply the floor rule: a removal passes when its version is at most the minimum supported version, and otherwise fails with the reason "not deprecated" or with the version it needs. Verify with a fixture test for each scenario of the requirements "Deprecated API can be removed once the floor allows it", "Required minimum supported version is named" and "Union members are deprecated by a comment above the member".
+- [x] 3.4 Apply the floor rule: a removal passes when its version is at most the minimum supported version, and otherwise fails with the reason "not deprecated" or with the version it needs. Verify with a fixture test for each scenario of the requirements "Deprecated API can be removed once the floor allows it", "Required minimum supported version is named" and "Union members are deprecated by a comment above the member".
 
 ## 4. Accepted list, tags and report
 

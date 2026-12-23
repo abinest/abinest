@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
+import { PLUGIN_MIN_SUPPORTED_VERSION } from "@abinest/contracts/plugin-engines";
+
 import { checkBaseline } from "./check.js";
 import { ApiBaselineError } from "./errors.js";
 import { updateBaseline } from "./update.js";
@@ -27,7 +29,10 @@ export function runApiBaseline(
       updateBaseline(cwd, resolve(cwd, parsed.from ?? "."));
       return 0;
     }
-    const report = checkBaseline(cwd);
+    const report = checkBaseline({
+      dir: cwd,
+      minSupportedVersion: PLUGIN_MIN_SUPPORTED_VERSION,
+    });
     stderr.write(report ?? "");
     return report === null ? 0 : 1;
   } catch (error) {

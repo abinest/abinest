@@ -472,6 +472,12 @@ importers:
 
   packages/api-baseline:
     dependencies:
+      '@abinest/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      semver:
+        specifier: 'catalog:'
+        version: 7.8.6
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -488,6 +494,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
+      '@types/semver':
+        specifier: 'catalog:'
+        version: 7.8.0
       eslint:
         specifier: 'catalog:'
         version: 10.17.0(jiti@2.7.0)

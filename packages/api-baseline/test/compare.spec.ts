@@ -6,7 +6,7 @@ import { checkBaseline } from "../src/check.js";
 import { updateBaseline } from "../src/update.js";
 
 import { linkDependency, tempDir, writeFixture } from "./fixture-package.js";
-import { check, failingExports } from "./fixture-sdk.js";
+import { check, compare, failingExports } from "./fixture-sdk.js";
 
 const SERVER = `
 export interface ReqCtx { user: string; body: unknown }
@@ -108,10 +108,71 @@ describe("compareDeclarations", () => {
     });
     linkDependency(sdk, "@x/contracts", contracts);
     updateBaseline(sdk);
-    assert.equal(checkBaseline(sdk), null);
+    assert.equal(checkBaseline({ dir: sdk, minSupportedVersion: "0.2.0" }), null);
 
     writeFixture(contracts, { "dist/index.d.ts": user("id: string") });
-    assert.match(checkBaseline(sdk) ?? "", /PluginUser[\s\S]*'name'/);
+    assert.match(
+      checkBaseline({ dir: sdk, minSupportedVersion: "0.2.0" }) ?? "",
+      /PluginUser\.name removed/,
+    );
+  });
+});
+
+describe("differences next to a removal", () => {
+  const ctx = (members: string): string => `export interface Ctx { id: string; ${members} }\n`;
+
+  it("still reports a widened field", (t) => {
+    const { removals, changes } = compare(
+      t,
+      ctx("kind: string; gone: string"),
+      ctx("kind: string | null"),
+    );
+    assert.deepEqual(
+      removals.map(({ path }) => path),
+      ["Ctx.gone"],
+    );
+    assert.match(changes.get("Ctx")?.join("\n") ?? "", /'kind' are incompatible/);
+  });
+
+  it("reports only the removal when nothing else changed", (t) => {
+    const baseline = `
+export interface Ctx { users: { get(): string; search?(): string }; slots: string }
+export type Runtime = Omit<Ctx, "slots">;
+export interface Definition { start: (runtime: Runtime) => void }
+export declare enum Kind { A = "a", B = "b" }
+`;
+    const current = baseline.replace("; search?(): string", "").replace('A = "a", ', "");
+    const { removals, changes } = compare(t, baseline, current);
+    assert.deepEqual(
+      removals.map(({ path }) => path),
+      ["Ctx.users.search", "Kind.A"],
+    );
+    assert.deepEqual([...changes.keys()], []);
+  });
+
+  it("drops a removed object once when its members are removed elsewhere", (t) => {
+    const declarations = (users: string, all: string): string => `
+interface Users { nested: { id: string; name: string } }
+export interface First { ${users} }
+export interface Second { users: ${all} }
+export {};
+`;
+    const { removals, changes } = compare(
+      t,
+      declarations("users: Users", "Users"),
+      declarations("users: {}", "{ nested: { id: string } }"),
+    );
+    assert.deepEqual(
+      removals.map(({ path }) => path),
+      ["First.users.nested", "Second.users.nested.name"],
+    );
+    assert.deepEqual([...changes.keys()], []);
+  });
+
+  it("fails a removed index signature", (t) => {
+    const labels = (signature: string): string =>
+      `export type Labels = { title: string; ${signature} };\n`;
+    assert.deepEqual(failingExports(t, labels("[key: string]: string"), labels("")), ["Labels"]);
   });
 });
 
