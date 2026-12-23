@@ -321,6 +321,19 @@ describe("plugin runtime context", () => {
     assert.equal(ctx.avatarUrl(panelUser("ada"), "sm"), "/avatar/ada/sm");
   });
 
+  it("does not warn about supported functions", async (t) => {
+    const warn = t.mock.method(console, "warn", () => undefined);
+    const h = harness([entry("alpha")], { "/s/alpha.js": slotOnly });
+    await loadPanelPlugins(h.deps);
+    const ctx = h.registry.entriesFor("room.header.actions")[0]?.ctx;
+    assert.ok(ctx);
+    ctx.me();
+    ctx.avatarUrl(panelUser("ada"), "sm");
+    ctx.t("title");
+    ctx.navigation.openRoom("r5");
+    assert.equal(warn.mock.callCount(), 0);
+  });
+
   it("opens rooms through the injected function", async () => {
     const opened: string[] = [];
     const listen = {
