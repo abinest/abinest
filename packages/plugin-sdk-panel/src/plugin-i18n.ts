@@ -16,7 +16,7 @@ export type PluginCatalogKey<C> = string extends keyof C
 
 export interface PluginI18n<Catalog extends PluginCatalog> {
   /** Translates a key of this plugin's catalog; named values replace `{name}`. */
-  t(key: PluginCatalogKey<Catalog>, values?: Readonly<Record<string, string | number>>): string;
+  t: (key: PluginCatalogKey<Catalog>, values?: Readonly<Record<string, string | number>>) => string;
   /** The panel's active locale; reactive. */
   readonly locale: Readonly<Ref<string>>;
 }

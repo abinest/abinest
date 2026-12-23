@@ -27,6 +27,13 @@
       "passThroughEnv": ["APP_SECRET"],
       "outputs": ["dist-test/**"]
     },
+    "api:check": {
+      "dependsOn": ["build", "^build"]
+    },
+    "api:baseline": {
+      "dependsOn": ["build", "^build"],
+      "cache": false
+    },
     "clean": {
       "cache": false
     },

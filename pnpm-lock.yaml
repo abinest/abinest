@@ -126,7 +126,7 @@ importers:
         specifier: ^3.0.2
         version: 3.0.2
       mjml:
-        specifier: ^5.4.0
+        specifier: ^5.4.1
         version: 5.4.1(svgo@4.1.0)(terser@5.51.2)(typescript@5.9.3)
       multer:
         specifier: ^2.5.0
@@ -410,6 +410,28 @@ importers:
         specifier: ^3.4.1
         version: 3.4.1(typescript@5.9.3)
 
+  packages/api-baseline:
+    dependencies:
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@abinest/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@abinest/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: ^24.19.1
+        version: 24.19.5
+      eslint:
+        specifier: ^10.12.0
+        version: 10.12.0(jiti@2.7.0)
+
   packages/cli:
     dependencies:
       '@abinest/contracts':
@@ -550,6 +572,9 @@ importers:
 
   packages/plugin-sdk-panel:
     devDependencies:
+      '@abinest/api-baseline':
+        specifier: workspace:*
+        version: link:../api-baseline
       '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
@@ -581,6 +606,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@abinest/api-baseline':
+        specifier: workspace:*
+        version: link:../api-baseline
       '@abinest/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config

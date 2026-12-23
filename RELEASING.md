@@ -10,10 +10,10 @@ Changesets bumps every `@abinest/*` package together, because they are one `fixe
 
 1. **Prepare.** `main` is up to date and the working tree is clean. `pnpm exec turbo run lint`, `pnpm typecheck` and `pnpm test` must pass.
 2. **Add a changeset.** Run `pnpm changeset`, select the changed packages and the bump type (patch, minor or major), and write the summary. Commit the resulting `.changeset/*.md` file.
-3. **Bump the version.** Run `pnpm changeset:version`. It updates the `packages/*` and `apps/*` versions and the `CHANGELOG.md` files.
+3. **Bump the version.** Run `pnpm changeset:version`. It updates the `packages/*` and `apps/*` versions and the `CHANGELOG.md` files, then builds the plugin SDKs, regenerates their `api-baseline/` directories and empties both `accepted.json` files. Commit all of it in the version commit.
 4. **Sync the root version.** Set the root `package.json` `version` to the same `X.Y.Z`. The release workflow fails if the package versions do not match the tag.
 5. **Open a pull request.** Commit as `Release X.Y.Z` on a `release/X.Y.Z` branch and squash-merge the pull request once the checks pass. `main` does not accept direct pushes.
-6. **Tag and push.** On an up-to-date `main` with a clean working tree, run `pnpm release`. It creates the `X.Y.Z` tag and pushes it to `origin`. Release tags cannot be moved or deleted.
+6. **Tag and push.** On an up-to-date `main` with a clean working tree, run `pnpm release`. It creates the `X.Y.Z` tag and pushes it to `origin`. Release tags cannot be moved or deleted. Do not merge changes to the plugin SDKs or `@abinest/contracts` between the version commit and the tag: the committed baselines would no longer match the published packages.
 7. **Watch the workflow** (GitHub → Actions → Release):
    - `publish-packages` compares the versions with the tag and publishes the `packages/*` packages to GitHub Packages.
    - `github-release` runs after the packages are published and creates the GitHub Release with the `CHANGELOG.md` notes. It does not wait for image approval.
@@ -26,7 +26,7 @@ A published package version cannot be overwritten, so ship the fix as a new patc
 
 ## Workflows
 
-- [`ci.yml`](./.github/workflows/ci.yml): on pull requests and `main`, lints, type-checks, tests and builds.
+- [`ci.yml`](./.github/workflows/ci.yml): on pull requests and `main`, lints, type-checks, tests, builds and checks the plugin SDKs against their API baselines.
 - [`release.yml`](./.github/workflows/release.yml): the tag flow above.
 
 ## Images

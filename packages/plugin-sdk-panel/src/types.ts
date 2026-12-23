@@ -31,11 +31,11 @@ export type PluginApiQuery = Record<string, string | number | boolean | undefine
 
 /** Client for the plugin's own backend, rooted at `/api/v1/ext/<pluginId>`. */
 export interface PluginApi {
-  get<T = unknown>(path: string, query?: PluginApiQuery): Promise<T>;
-  post<T = unknown>(path: string, body?: unknown): Promise<T>;
-  put<T = unknown>(path: string, body?: unknown): Promise<T>;
-  patch<T = unknown>(path: string, body?: unknown): Promise<T>;
-  delete<T = unknown>(path: string): Promise<T>;
+  get: <T = unknown>(path: string, query?: PluginApiQuery) => Promise<T>;
+  post: <T = unknown>(path: string, body?: unknown) => Promise<T>;
+  put: <T = unknown>(path: string, body?: unknown) => Promise<T>;
+  patch: <T = unknown>(path: string, body?: unknown) => Promise<T>;
+  delete: <T = unknown>(path: string) => Promise<T>;
 }
 
 /** Room kinds that can host a composer action; the other kinds have no embeds. */
@@ -66,7 +66,7 @@ export type PanelComposerActivation = PanelPluginRuntimeCtx & {
    * caret or at the end. Returns false, and changes nothing, for an id that cannot sit in a
    * token or after `signal` aborted. It never sends the message.
    */
-  insert(embedId: string): boolean;
+  insert: (embedId: string) => boolean;
   /** Aborted when the member switches rooms or the composer goes away; close your UI then. */
   readonly signal: AbortSignal;
 };
@@ -79,6 +79,7 @@ export interface PanelComposerAction {
   icon: Component;
   roomKinds: readonly PanelComposerRoomKind[];
   /** Called once per activation. A throw or rejection is logged by the host. */
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- see the signature style section of packages/api-baseline/README.md
   onActivate(activation: PanelComposerActivation): void | Promise<void>;
 }
 
@@ -133,30 +134,30 @@ export type PluginTranslate = (
 
 export interface PanelPluginComposer {
   /** Available only while `setup` runs. */
-  registerAction(action: PanelComposerAction): void;
+  registerAction: (action: PanelComposerAction) => void;
 }
 
 export interface PanelPluginEmbeds {
   /** Available only while `setup` runs. One renderer per kind. */
-  registerRenderer<C extends Component>(renderer: PanelEmbedRenderer<C>): void;
+  registerRenderer: <C extends Component>(renderer: PanelEmbedRenderer<C>) => void;
 }
 
 export interface PanelPluginRooms {
   /** Available only while `setup` runs. One renderer per room type. */
-  registerRenderer<C extends Component>(renderer: PanelRoomRenderer<C>): void;
+  registerRenderer: <C extends Component>(renderer: PanelRoomRenderer<C>) => void;
 }
 
 export interface PanelPluginI18n {
   /** Available only while `setup` runs; call once. */
-  register(catalogs: PluginCatalogs): void;
+  register: (catalogs: PluginCatalogs) => void;
 }
 
 export interface PanelPluginSlots {
   /** Available only while `setup` runs; registrations commit when `setup` settles successfully. */
-  register<S extends PanelSlotId, C extends Component>(
+  register: <S extends PanelSlotId, C extends Component>(
     slot: S,
     component: PanelSlotComponent<S, C>,
-  ): void;
+  ) => void;
 }
 
 export interface PanelPluginCtx {
@@ -187,14 +188,14 @@ export interface PanelPluginChannel {
    * listening. Events are neither stored nor replayed; refetch state in `onReconnect`. A handler
    * that throws or rejects is logged and does not affect other listeners.
    */
-  on(event: string, handler: (data: Readonly<Record<string, unknown>>) => unknown): () => void;
+  on: (event: string, handler: (data: Readonly<Record<string, unknown>>) => unknown) => () => void;
   /**
    * Calls `handler` each time the server accepts the subscription: the first time and after every
    * socket reconnect. A handle opened on an already joined channel is not called for the past.
    */
-  onReconnect(handler: () => unknown): () => void;
+  onReconnect: (handler: () => unknown) => () => void;
   /** Stops this handle's handlers; releasing the last handle unsubscribes. */
-  release(): void;
+  release: () => void;
 }
 
 export interface PanelPluginRealtime {
@@ -203,7 +204,7 @@ export interface PanelPluginRealtime {
    * one subscription. A handle opened inside a Vue effect scope, such as a component's `setup`,
    * is released when that scope is disposed; elsewhere call `release`.
    */
-  channel(name: string, target: PanelPluginChannelTarget): PanelPluginChannel;
+  channel: (name: string, target: PanelPluginChannelTarget) => PanelPluginChannel;
 }
 
 export interface PanelRoomOpenOptions {
@@ -215,7 +216,7 @@ export interface PanelRoomOpenOptions {
 
 export interface PanelPluginNavigation {
   /** Opens any room. Throws, without navigating, on an empty id or an invalid query. */
-  openRoom(roomId: string, options?: PanelRoomOpenOptions): void;
+  openRoom: (roomId: string, options?: PanelRoomOpenOptions) => void;
 }
 
 export type PanelAvatarSize = "thumb" | "sm";
@@ -241,13 +242,14 @@ export type PanelPluginRuntimeCtx = Omit<
   readonly realtime: PanelPluginRealtime;
   readonly navigation: PanelPluginNavigation;
   /** The signed-in user, or null once the session has ended; reactive. */
-  me(): PanelUser | null;
-  avatarUrl(
+  me: () => PanelUser | null;
+  avatarUrl: (
     user: { id: string; avatarUpdatedAt: string | null },
     size: PanelAvatarSize,
-  ): string | null;
+  ) => string | null;
 };
 
 export interface PanelPluginDefinition {
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- see the signature style section of packages/api-baseline/README.md
   setup(ctx: PanelPluginCtx): void | Promise<void>;
 }

@@ -49,7 +49,7 @@ Run tasks through the root scripts, not per-app ad-hoc commands.
 | `pnpm test`                         | Run every package's tests             |
 | `pnpm build`                        | Build all packages and apps           |
 | `pnpm changeset`                    | Add a changeset                       |
-| `pnpm changeset:version`            | Apply changesets (version + CHANGELOG) |
+| `pnpm changeset:version`            | Apply changesets (version, CHANGELOG, plugin API baselines) |
 
 A pre-commit hook runs ESLint on staged files.
 

@@ -138,3 +138,6 @@ jobs:
 
       - name: Build
         run: pnpm exec turbo run build
+
+      - name: Check plugin API baselines
+        run: pnpm exec turbo run api:check --filter="@abinest/plugin-sdk-*"
