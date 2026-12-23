@@ -77,7 +77,7 @@
   - the skill covers how to deprecate a union member, a slot and a Zod-derived contract field, and who raises the floor.
 
   Edit the issue only after the user approves.
-- [ ] 7.3 Run the `check-docs-impact` skill on the final diff, against the `next` branch of `abinest/docs`. No existing page describes the baseline rules or the slot id exports, so no page is expected to change. Draft a comment for abinest/docs#32, which adds the compatibility page: a deprecated value of a literal union, such as an HTTP method, shows no warning in the editor, so plugin developers find it in the release notes. Post it only after the user approves. Verify the pull request description links abinest/docs#32.
+- [x] 7.3 Run the `check-docs-impact` skill on the final diff, against the `next` branch of `abinest/docs`. No existing page describes the baseline rules or the slot id exports, so no page is expected to change. Draft a comment for abinest/docs#32, which adds the compatibility page: a deprecated value of a literal union, such as an HTTP method, shows no warning in the editor, so plugin developers find it in the release notes. Post it only after the user approves. Verify the pull request description links abinest/docs#32.
 
 ## 8. Changeset
 
@@ -85,4 +85,4 @@
 
 ## 9. Pull request
 
-- [ ] 9.1 Commit the remaining work, push the branch, and open a pull request against `main`. Write the title and description in English
+- [x] 9.1 Commit the remaining work, push the branch, and open a pull request against `main`. Write the title and description in English
