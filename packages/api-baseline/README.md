@@ -40,7 +40,7 @@ The SDKs enforce the first form with `@typescript-eslint/method-signature-style`
 
 ## Not covered
 
-The check does not notice a removed optional parameter, or a removed optional field of an inline object type.
+The check does not notice a parameter removed from a function, or an optional field removed from an inline object type.
 
 ## License
 

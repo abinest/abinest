@@ -37,7 +37,7 @@ See proposal.md for the motivation and specs/plugin-api-baseline/spec.md for the
 
 - Allowing deprecated removals (#148). The check builds the baseline program in memory, so #148 can later drop deprecated declarations from it before comparing, without changing the files on disk.
 - Packages with more than one entry point. The tool fails if `exports` declares a second typed subpath.
-- Removed optional parameters, and removed optional fields of inline object types. TypeScript accepts both and the field check covers only exported types. Review and #154's skill cover them.
+- Parameters removed from a function, and optional fields removed from an inline object type. TypeScript accepts both and the field check covers only exported types. Review and #154's skill cover them.
 - Surfaces outside type declarations: realtime event names, `window.__ABINEST__`, HTTP behavior and permission rules.
 
 ## Decisions

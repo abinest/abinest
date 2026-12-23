@@ -90,8 +90,8 @@
 
 ## 8. Integration checks
 
-- [ ] 8.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm exec turbo run test`, `pnpm exec turbo run build` and `pnpm exec turbo run api:check`. Verify all pass.
-- [ ] 8.2 Make each acceptance criterion of #147 fail or pass as expected on a scratch branch, then discard it:
+- [x] 8.1 Run `pnpm exec turbo run lint`, `pnpm typecheck`, `pnpm exec turbo run test`, `pnpm exec turbo run build` and `pnpm exec turbo run api:check`. Verify all pass.
+- [x] 8.2 Make each acceptance criterion of #147 fail or pass as expected on a scratch branch, then discard it:
   - remove an SDK export;
   - remove a field of `PluginReqCtx`;
   - remove a field of the `PluginUser` schema;
@@ -105,36 +105,36 @@
 
 ## 9. Documentation
 
-- [ ] 9.1 Run the `check-docs-impact` skill. At minimum, add `@abinest/api-baseline` to the package table in `abinest/docs` `reference/packages.md`. Verify the docs pull request or issue is linked from this change's pull request.
+- [x] 9.1 Run the `check-docs-impact` skill. At minimum, add `@abinest/api-baseline` to the package table in `abinest/docs` `reference/packages.md`. Verify the docs pull request or issue is linked from this change's pull request.
 
 ## 10. Issue updates
 
-- [ ] 10.1 Draft and show the user the updated body of #147:
+- [x] 10.1 Draft and show the user the updated body of #147:
   - the signature style rule replaces the "Known limit", effective from the `0.3.0` baseline;
-  - the remaining limit: removed optional parameters and removed optional fields of inline types pass;
+  - the remaining limit: a parameter removed from a function and an optional field removed from an inline type pass;
   - the `@abinest/api-baseline` package and commands;
   - `accepted.json`;
   - the literal and tuple membership rule, and the check for removed optional fields;
   - the first baseline produced with `--from`.
 
   Edit the issue only after the user approves.
-- [ ] 10.2 Draft and show the user the updated body of #148:
+- [x] 10.2 Draft and show the user the updated body of #148:
   - it reuses `abinest-api-baseline check` and drops deprecated declarations allowed by the floor from the in-memory baseline;
   - a removal cannot be cleared through `accepted.json`.
 
   Edit the issue only after the user approves.
-- [ ] 10.3 Draft and show the user the updated body of #154:
+- [x] 10.3 Draft and show the user the updated body of #154:
   - replace "API report" with the baseline and `api:check`;
   - the check runs on every pull request, not on a release pull request;
   - the skill flags running `api:baseline` outside a release and clearing a removal through `accepted.json`;
-  - the skill covers what the check misses (removed optional parameters) and the signature style of new members;
+  - the skill covers what the check misses (removed parameters) and the signature style of new members;
   - add `packages/api-baseline` to the skill's paths.
 
   Edit the issue only after the user approves.
 
 ## 11. Changeset
 
-- [ ] 11.1 Add a changeset in `.changeset/` covering:
+- [x] 11.1 Add a changeset in `.changeset/` covering:
   - the new `@abinest/api-baseline` package;
   - the changed signature style of the SDK declarations.
 
