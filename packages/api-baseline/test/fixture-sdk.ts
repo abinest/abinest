@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { type TestContext } from "node:test";
 
 import { checkBaseline } from "../src/check.js";
-import { compareDeclarations } from "../src/compare.js";
+import { compareDeclarations, type Comparison } from "../src/compare.js";
 
 import { tempDir, writeFixture, type FixtureFiles } from "./fixture-package.js";
 
@@ -15,6 +15,7 @@ export interface FixtureSdk {
   manifest?: object;
   compilerOptions?: object;
   files?: FixtureFiles;
+  minSupportedVersion?: string;
 }
 
 const COMPILER_OPTIONS = {
@@ -45,23 +46,28 @@ export function writeSdk(t: TestContext, sdk: FixtureSdk): string {
   });
 }
 
-/** Names of the exports that fail. */
-export function failingExports(
-  t: TestContext,
-  baseline: Declarations,
-  current: Declarations,
-): string[] {
+export function compare(t: TestContext, baseline: Declarations, current: Declarations): Comparison {
   const dir = writeSdk(t, { baseline, current });
-  const { failures } = compareDeclarations({
+  return compareDeclarations({
     dir,
     baselineEntry: join(dir, "api-baseline/types/index.d.ts"),
     currentEntry: join(dir, "dist/index.d.ts"),
+    dependencyDirs: [],
   });
-  return [...failures.keys()].sort();
+}
+
+/** Names of the exports that fail. */
+export function failingExports(...args: Parameters<typeof compare>): string[] {
+  const { removals, changes } = compare(...args);
+  const names = [...removals.map(({ exportName }) => exportName), ...changes.keys()];
+  return [...new Set(names)].sort();
 }
 
 export function check(t: TestContext, sdk: FixtureSdk): string | null {
-  return checkBaseline(writeSdk(t, sdk));
+  return checkBaseline({
+    dir: writeSdk(t, sdk),
+    minSupportedVersion: sdk.minSupportedVersion ?? "0.2.0",
+  });
 }
 
 function withPrefix(prefix: string, declarations: Declarations): Record<string, string> {

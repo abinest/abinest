@@ -6,6 +6,12 @@ Releases are cut by maintainers. A release tags the repository with `X.Y.Z` (no 
 
 Changesets bumps every `@abinest/*` package together, because they are one `fixed` group. The root `package.json` `version` field is the source of the tag, and Changesets does not bump it, so you set it by hand.
 
+## Removing plugin API
+
+A pull request that removes an item from the plugin SDKs also raises `PLUGIN_MIN_SUPPORTED_VERSION` in `packages/contracts/src/plugins/engines.ts`, to at least the version in the item's `@deprecated` tag. `api:check` fails otherwise. The full rules are in the [`@abinest/api-baseline` README](./packages/api-baseline/README.md#deprecating-and-removing-an-item).
+
+Do not raise it in the version commit or without a removal: plugins whose range starts below it stop working.
+
 ## Steps
 
 1. **Prepare.** `main` is up to date and the working tree is clean. `pnpm exec turbo run lint`, `pnpm typecheck` and `pnpm test` must pass.

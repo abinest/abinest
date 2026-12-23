@@ -20,6 +20,8 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@abinest/contracts": "workspace:*",
+    "semver": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:"
   },
@@ -27,6 +29,7 @@
     "@abinest/eslint-config": "workspace:*",
     "@abinest/tsconfig": "workspace:*",
     "@types/node": "catalog:",
+    "@types/semver": "catalog:",
     "eslint": "catalog:"
   },
   "repository": {

@@ -3,14 +3,9 @@ import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 
 import { toImportPath } from "./import-path.js";
+import { applyEdits, type TextEdit } from "./text-edits.js";
 
 type ShareableStatement = ts.TypeAliasDeclaration | ts.VariableStatement;
-
-interface TextEdit {
-  start: number;
-  end: number;
-  text: string;
-}
 
 const printer = ts.createPrinter({ removeComments: true });
 
@@ -123,13 +118,4 @@ function normalizedText(statement: ShareableStatement): string {
   return printer
     .printNode(ts.EmitHint.Unspecified, statement, statement.getSourceFile())
     .replace(/^export /, "");
-}
-
-function applyEdits(text: string, edits: readonly TextEdit[]): string {
-  return [...edits]
-    .sort((a, b) => b.start - a.start)
-    .reduce(
-      (result, edit) => result.slice(0, edit.start) + edit.text + result.slice(edit.end),
-      text,
-    );
 }

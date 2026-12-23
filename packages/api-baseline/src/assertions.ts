@@ -7,20 +7,26 @@ export interface Assertion {
   code: string;
   /** What a failure means, when the compiler's message does not say it. */
   note?: string;
+  /** For a comparison by membership, the union of the members of an export. */
+  members?: (symbol: ts.Symbol) => ts.Type | undefined;
 }
 
 export function moduleExports(program: ts.Program, entry: string): Map<string, ts.Symbol> {
+  const checker = program.getTypeChecker();
+  return new Map(
+    exportSymbols(program, entry).map((symbol) => [symbol.name, resolveAlias(symbol, checker)]),
+  );
+}
+
+/** The exports themselves, which are aliases when the entry re-exports a declaration. */
+export function exportSymbols(program: ts.Program, entry: string): ts.Symbol[] {
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(entry);
   const moduleSymbol = source && checker.getSymbolAtLocation(source);
   if (!moduleSymbol) {
     throw new ApiBaselineError(`${entry} is not a module`);
   }
-  return new Map(
-    checker
-      .getExportsOfModule(moduleSymbol)
-      .map((symbol) => [symbol.name, resolveAlias(symbol, checker)]),
-  );
+  return checker.getExportsOfModule(moduleSymbol);
 }
 
 /** Assertions over `Cur` and `Base`, the current and the baseline module. */
@@ -35,7 +41,7 @@ export function assertExport(
   }
   const assertions: Assertion[] = [];
   if (symbol.flags & ts.SymbolFlags.Value) {
-    assertions.push({ exportName: name, code: valueAssertion(name, symbol, checker) });
+    assertions.push(valueAssertion(name, symbol, checker));
   }
   if (symbol.flags & ts.SymbolFlags.Type) {
     assertions.push(...typeAssertions(name, symbol, baseline, checker));
@@ -43,11 +49,16 @@ export function assertExport(
   return assertions;
 }
 
-function valueAssertion(name: string, symbol: ts.Symbol, checker: ts.TypeChecker): string {
-  const type = checker.getTypeOfSymbol(symbol);
-  return isLiteralTuple(type, checker)
-    ? `= Assert<(typeof Base.${name})[number], (typeof Cur.${name})[number]>`
-    : `= Assert<typeof Cur.${name}, typeof Base.${name}>`;
+function valueAssertion(name: string, symbol: ts.Symbol, checker: ts.TypeChecker): Assertion {
+  if (!isLiteralTuple(checker.getTypeOfSymbol(symbol), checker)) {
+    return { exportName: name, code: `= Assert<typeof Cur.${name}, typeof Base.${name}>` };
+  }
+  return {
+    exportName: name,
+    code: `= Assert<(typeof Base.${name})[number], (typeof Cur.${name})[number]>`,
+    members: (tuple) =>
+      checker.getIndexTypeOfType(checker.getTypeOfSymbol(tuple), ts.IndexKind.Number),
+  };
 }
 
 function typeAssertions(
@@ -58,7 +69,13 @@ function typeAssertions(
 ): Assertion[] {
   const type = checker.getDeclaredTypeOfSymbol(symbol);
   if (isLiteralUnion(type)) {
-    return [{ exportName: name, code: `= Assert<Base.${name}, Cur.${name}>` }];
+    return [
+      {
+        exportName: name,
+        code: `= Assert<Base.${name}, Cur.${name}>`,
+        members: (union) => checker.getDeclaredTypeOfSymbol(union),
+      },
+    ];
   }
 
   const parameters = typeParameters(symbol);
@@ -77,12 +94,12 @@ function typeAssertions(
   const assertions: Assertion[] = [
     { exportName: name, code: `${parameterList} = Assert<${current}, ${base}>` },
   ];
-  if (type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) {
-    // Assignability accepts a removed optional field.
+  for (const { keyType } of checker.getIndexInfosOfType(type)) {
+    // A type alias without the index signature is still assignable to one that has it.
     assertions.push({
       exportName: name,
-      code: `${parameterList} = Assert<keyof ${base}, keyof ${current}>`,
-      note: "field removed:",
+      code: `${parameterList} = Assert<${checker.typeToString(keyType)}, keyof ${current}>`,
+      note: "index signature removed:",
     });
   }
   return assertions;
@@ -197,9 +214,10 @@ function importedName(declaration: ts.Declaration): string | undefined {
   return `${module}.default`;
 }
 
-function isLiteralUnion(type: ts.Type): boolean {
+/** A union that lost all its members is `never`. */
+export function isLiteralUnion(type: ts.Type): boolean {
   const members = type.isUnion() ? type.types : [type];
-  return members.every(({ flags }) => (flags & ts.TypeFlags.Literal) !== 0);
+  return members.every(({ flags }) => (flags & (ts.TypeFlags.Literal | ts.TypeFlags.Never)) !== 0);
 }
 
 function isLiteralTuple(type: ts.Type, checker: ts.TypeChecker): boolean {
@@ -210,6 +228,6 @@ function isLiteralTuple(type: ts.Type, checker: ts.TypeChecker): boolean {
   );
 }
 
-function resolveAlias(symbol: ts.Symbol, checker: ts.TypeChecker): ts.Symbol {
+export function resolveAlias(symbol: ts.Symbol, checker: ts.TypeChecker): ts.Symbol {
   return symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 }

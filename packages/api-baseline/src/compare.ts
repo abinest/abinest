@@ -4,17 +4,22 @@ import { dirname, join } from "node:path";
 import ts from "typescript";
 
 import { assertExport, moduleExports, type Assertion } from "./assertions.js";
+import { findInvalidTags, type InvalidTag } from "./deprecation-tags.js";
+import { dropDeclarations } from "./drop-declarations.js";
 import { ApiBaselineError } from "./errors.js";
 import { toImportPath } from "./import-path.js";
 import { moduleSpecifier } from "./module-specifier.js";
+import { findRemovals, type Removal } from "./removals.js";
 import { shareUnchangedDeclarations } from "./shared-declarations.js";
 
 export const CHECK_DIR = ".api-check";
 
 export interface Comparison {
   exportNames: ReadonlySet<string>;
-  /** Reasons by export name; an export without a failure is absent. */
-  failures: ReadonlyMap<string, readonly string[]>;
+  removals: readonly Removal[];
+  /** The compiler's reasons for other differences, by export name. */
+  changes: ReadonlyMap<string, readonly string[]>;
+  invalidTags: readonly InvalidTag[];
 }
 
 export interface ComparedPaths {
@@ -22,31 +27,32 @@ export interface ComparedPaths {
   dir: string;
   baselineEntry: string;
   currentEntry: string;
+  /** Directories with the declarations of the package's workspace dependencies. */
+  dependencyDirs: readonly string[];
 }
 
 export function compareDeclarations({
   dir,
   baselineEntry,
   currentEntry,
+  dependencyDirs,
 }: ComparedPaths): Comparison {
   const options = readCompilerOptions(dir);
   const baselineDir = dirname(baselineEntry);
   const currentDir = dirname(currentEntry);
 
-  const program = ts.createProgram([baselineEntry, currentEntry], options);
-  requireResolvedImports(program, [baselineDir, currentDir]);
+  const original = ts.createProgram([baselineEntry, currentEntry], options);
+  requireResolvedImports(original, [baselineDir, currentDir]);
+  const removals = findRemovals(original, baselineEntry, currentEntry);
+  const program = withoutRemovals(original, removals, dirname(baselineDir));
 
+  const checker = program.getTypeChecker();
   const baseline = moduleExports(program, baselineEntry);
   const current = moduleExports(program, currentEntry);
-  const failures = new Map<string, string[]>();
-  const assertions: Assertion[] = [];
-  for (const [name, symbol] of baseline) {
-    if (current.has(name)) {
-      assertions.push(...assertExport(name, symbol, baseline, program.getTypeChecker()));
-    } else {
-      failures.set(name, ["export removed"]);
-    }
-  }
+  const changes = new Map<string, string[]>();
+  const assertions = [...baseline]
+    .filter(([name]) => current.has(name))
+    .flatMap(([name, symbol]) => assertExport(name, symbol, baseline, checker));
 
   const checkFile = join(dir, CHECK_DIR, "check.ts");
   const lines = [
@@ -76,14 +82,69 @@ export function compareDeclarations({
     if (!assertion) {
       throw new ApiBaselineError(`cannot compile the check: ${message}`);
     }
-    const reasons = failures.get(assertion.exportName) ?? [];
+    const missing = missingMembers(assertion, baseline, current, checker);
+    if (missing.length > 0) {
+      removals.push(...missing);
+      continue;
+    }
+    const reasons = changes.get(assertion.exportName) ?? [];
     const reason = shortenPaths(message, baselineDir, currentDir);
-    failures.set(assertion.exportName, [
+    changes.set(assertion.exportName, [
       ...reasons,
       assertion.note ? `${assertion.note} ${reason}` : reason,
     ]);
   }
-  return { exportNames: new Set(baseline.keys()), failures };
+  return {
+    exportNames: new Set(baseline.keys()),
+    removals,
+    changes,
+    invalidTags: findInvalidTags(original, dir, [currentDir, ...dependencyDirs]),
+  };
+}
+
+/** Leaves only differences that are not removals for the assertions to find. */
+function withoutRemovals(
+  program: ts.Program,
+  removals: readonly Removal[],
+  baselineRoot: string,
+): ts.Program {
+  const texts = dropDeclarations(
+    removals.flatMap(({ declarations }) => declarations),
+    baselineRoot,
+  );
+  if (texts.size === 0) {
+    return program;
+  }
+  const options = program.getCompilerOptions();
+  return ts.createProgram(
+    program.getRootFileNames(),
+    options,
+    overlayHost(options, program, texts),
+  );
+}
+
+/** Members that nothing could mark as deprecated, because their union is derived. */
+function missingMembers(
+  { exportName, members }: Assertion,
+  baseline: ReadonlyMap<string, ts.Symbol>,
+  current: ReadonlyMap<string, ts.Symbol>,
+  checker: ts.TypeChecker,
+): Removal[] {
+  const [before, after] = [baseline, current].map((exports) => {
+    const symbol = exports.get(exportName);
+    return symbol && members?.(symbol);
+  });
+  if (!before) {
+    return [];
+  }
+  return (before.isUnion() ? before.types : [before])
+    .filter((member) => !after || !checker.isTypeAssignableTo(member, after))
+    .map((member) => ({
+      exportName,
+      path: `${exportName} ${checker.typeToString(member)}`,
+      declarations: [],
+      deprecatedSince: undefined,
+    }));
 }
 
 function readCompilerOptions(dir: string): ts.CompilerOptions {

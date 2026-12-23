@@ -1,9 +1,5 @@
 import type { Component, Ref } from "vue";
 
-export const PANEL_SLOT_IDS = ["room.header.actions"] as const;
-
-export type PanelSlotId = (typeof PANEL_SLOT_IDS)[number];
-
 export type PanelRoomKind = "ANNOUNCEMENT" | "CHAT" | "PRIVATE" | "GROUP" | "PLUGIN";
 
 export interface PanelSlotProps {
@@ -13,6 +9,11 @@ export interface PanelSlotProps {
     archived: boolean;
   };
 }
+
+// Derived from the interface because the build drops a `@deprecated` tag on an array element.
+export type PanelSlotId = keyof PanelSlotProps;
+
+export const PANEL_SLOT_IDS: readonly PanelSlotId[] = ["room.header.actions"];
 
 type ComponentPropsOf<C> = C extends abstract new (...args: never[]) => { $props: infer P }
   ? P
