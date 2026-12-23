@@ -65,13 +65,13 @@
 
 ## 7. Issues and documentation
 
-- [ ] 7.1 Draft and show the user the updated body of #148:
+- [x] 7.1 Draft and show the user the updated body of #148:
   - removals are found separately and dropped from the baseline in memory, allowed or not;
   - members of exported literal unions, the comment form, and slots through `PanelSlotProps`;
   - the pull request that removes an item raises the floor.
 
   Edit the issue only after the user approves.
-- [ ] 7.2 Draft and show the user the updated body of #154:
+- [x] 7.2 Draft and show the user the updated body of #154:
   - `api:check` now notices an optional field removed from an inline object type;
   - an accepted entry never covers a removal, but still hides later type differences in its export;
   - the skill covers how to deprecate a union member, a slot and a Zod-derived contract field, and who raises the floor.
@@ -81,7 +81,7 @@
 
 ## 8. Changeset
 
-- [ ] 8.1 Add a changeset in `.changeset/` for `@abinest/api-baseline` and `@abinest/plugin-sdk-panel`. It covers the rule for removing deprecated API, the narrower `accepted.json`, the required version in `@deprecated` tags, and the array type of `PANEL_SLOT_IDS`. Verify `pnpm changeset status` lists it.
+- [x] 8.1 Add a changeset in `.changeset/` for `@abinest/api-baseline` and `@abinest/plugin-sdk-panel`. It covers the rule for removing deprecated API, the narrower `accepted.json`, the required version in `@deprecated` tags, and the array type of `PANEL_SLOT_IDS`. Verify `pnpm changeset status` lists it.
 
 ## 9. Pull request
 
