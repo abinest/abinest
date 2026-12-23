@@ -15,19 +15,64 @@ The `@abinest` scope is served by GitHub Packages and needs a token. See [Packag
 Run both commands in the directory of a built package. They read everything they need from its `package.json`.
 
 - `abinest-api-baseline update [--from <package dir>]` replaces `api-baseline/` with the declarations in `dist/`, the declarations of the package's `workspace:*` dependencies and its `peerDependencies`. It empties `accepted.json`. With `--from`, it reads another checkout of the same package.
-- `abinest-api-baseline check` fails when an export of the baseline is missing, when its current type is not assignable to the baseline type, when a field of an exported type is gone, or when `peerDependencies` changed.
+- `abinest-api-baseline check` fails when:
+  - an export, a field, a method or a member of an exported literal union is gone and the deprecation policy does not allow its removal;
+  - the current type of an export is not assignable to its baseline type;
+  - a `@deprecated` tag does not start with a version;
+  - `peerDependencies` changed.
 
 Run `update` only when versioning a release. Regenerating the baseline in a pull request hides the break instead of resolving it.
 
+## Deprecating and removing an item
+
+An item can be removed when the baseline marks it as deprecated and the minimum supported version, `PLUGIN_MIN_SUPPORTED_VERSION` in `@abinest/contracts`, has reached the version in its tag.
+
+1. Tag the item with the release that introduced its replacement. If there is no replacement, name the release that deprecates the item.
+
+   ```ts
+   /** @deprecated 0.4.0 Use `find`. */
+   search: (query: string) => Promise<User[]>;
+   ```
+
+2. Publish a release, so that the baseline contains the tag.
+3. Remove the item in a later release. The pull request that removes it also raises `PLUGIN_MIN_SUPPORTED_VERSION` to at least the version in the tag. The check names the version it needs, but never changes it.
+
+The text of every `@deprecated` tag must start with a full version such as `0.4.0`. This also applies to the workspace dependencies whose types the package uses.
+
+Put the tag on the declaration or on its name in an export list. A comment above a whole `export { ... }` statement deprecates nothing. When a function has overloads, tag each of them. A tag on an object does not allow the removal of a single member while the object stays.
+
+### Members of a literal union
+
+Put the comment directly above the member:
+
+```ts
+export type HttpMethod =
+  | "GET"
+  | "PUT"
+  /** @deprecated 0.4.0 Use PUT. */
+  | "PATCH";
+```
+
+A comment at the end of the previous member's line does not count. TypeScript does not treat the comment as a tag, so editors show no warning to plugin authors. Announce the deprecation in a changeset.
+
+### Items that cannot carry a tag yet
+
+- **Members of a derived union**, such as `(typeof IDS)[number]`. Write the union out before you deprecate a member. If the union comes from an exported `as const` array, also give the array the type `readonly Id[]`, because its elements cannot carry a tag.
+- **Fields of a type inferred from a Zod schema.** The build drops their comments. Annotate the schema with a named shape first, as `pluginEnginesSchema` in `@abinest/contracts` does. If several schemas repeat the field, tag each copy.
+
+Both take effect with the next release, like any other tag.
+
 ## Accepted exports
 
-`api-baseline/accepted.json` lists exports that the check skips until the next release:
+`api-baseline/accepted.json` lists exports whose type may differ from the baseline until the next release:
 
 ```json
 [{ "export": "PluginReqRoom", "reason": "RoomKind gained a member; plugins ignore unknown kinds." }]
 ```
 
-An entry exempts the whole export, so it also hides later breaks in it. Keep entries few, and read each new one in review.
+An entry covers every type difference of its export, such as a widened union, a field that may now be null or a new required parameter. It therefore also hides later breaks of that kind. Keep entries few, and read each new one in review.
+
+An entry never covers a removal or a `@deprecated` tag without a version.
 
 ## Signature style
 
@@ -40,7 +85,17 @@ The SDKs enforce the first form with `@typescript-eslint/method-signature-style`
 
 ## Not covered
 
-The check does not notice a parameter removed from a function, or an optional field removed from an inline object type.
+The check does not notice:
+
+- a parameter removed from a function;
+- an optional field that is gone because a library type was replaced with another type;
+- a member removed from a literal union that is written inline in a field the host passes to a plugin;
+- a changed type that the baseline declares through a removed member, such as `Ctx["search"]`, once the removal is allowed.
+
+Two cases count as type differences instead of removals, so an accepted entry can cover them:
+
+- a member removed from a literal union that is written inline in a field a plugin passes to the host, such as `scope?: "room" | "embed"`;
+- a removed required field that another type still names in the baseline, such as `Pick<Ctx, "id" | "search">`. The check fails even when the removal is allowed.
 
 ## License
 

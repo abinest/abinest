@@ -13,8 +13,8 @@ export function deprecatedSince(symbol: ts.Symbol, checker: ts.TypeChecker): str
   return target && deprecatedSince(target, checker);
 }
 
-/** The version of the `@deprecated` tag in JSDoc comments that TypeScript attaches to no node. */
-export function commentVersion(comments: string): string | undefined {
+/** The `@deprecated` tag in the text of JSDoc comments that TypeScript attaches to no node. */
+export function commentTag(comments: string): ts.JSDocTag | undefined {
   const source = ts.createSourceFile(
     "comments.ts",
     `${comments}\ndeclare const member: unknown;`,
@@ -22,17 +22,19 @@ export function commentVersion(comments: string): string | undefined {
     true,
   );
   const [statement] = source.statements;
-  return statement && tagVersion(statement);
+  return statement && ts.getJSDocDeprecatedTag(statement);
+}
+
+/** The version that the text of a tag starts with. */
+export function tagVersion(tag: ts.JSDocTag | undefined): string | undefined {
+  return LEADING_VERSION.exec(ts.getTextOfJSDocComment(tag?.comment)?.trim() ?? "")?.[0];
 }
 
 /** An overload or a merged declaration without the tag is still supported. */
 function declaredVersion(declarations: readonly ts.Declaration[]): string | undefined {
-  const versions = declarations.map((declaration) => tagVersion(declaration));
+  const versions = declarations.map((declaration) =>
+    tagVersion(ts.getJSDocDeprecatedTag(declaration)),
+  );
   const tagged = versions.filter((version) => version !== undefined);
   return tagged.length === versions.length ? rsort(tagged)[0] : undefined;
-}
-
-function tagVersion(node: ts.Node): string | undefined {
-  const comment = ts.getTextOfJSDocComment(ts.getJSDocDeprecatedTag(node)?.comment);
-  return LEADING_VERSION.exec(comment?.trim() ?? "")?.[0];
 }

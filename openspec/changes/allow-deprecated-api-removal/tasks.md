@@ -33,10 +33,10 @@
 
 ## 4. Accepted list, tags and report
 
-- [ ] 4.1 Limit `accepted.json` to type differences, so an entry never covers a removal. Verify with a fixture test for each scenario of the requirement "Accepted exports are exempt until the next release".
-- [ ] 4.2 Fail on a `@deprecated` tag, or such a comment above a union member, that does not start with an `X.Y.Z` version. Check the current declarations of the package and of the workspace dependencies it loads, and name the file and line. Verify with a fixture test for each scenario of the requirement "Deprecation tags carry a version", and with one that shows an accepted entry does not cover the failure.
-- [ ] 4.3 Rewrite the report as in the design: removals and changes in separate sections, and only the guidance that applies. Verify with exact-output tests for a removal without a deprecation, a removal with a floor that is too low, a type change, and all of them together.
-- [ ] 4.4 Update `packages/api-baseline/README.md`:
+- [x] 4.1 Limit `accepted.json` to type differences, so an entry never covers a removal. Verify with a fixture test for each scenario of the requirement "Accepted exports are exempt until the next release".
+- [x] 4.2 Fail on a `@deprecated` tag, or such a comment above a union member, that does not start with an `X.Y.Z` version. Check the current declarations of the package and of the workspace dependencies it loads, and name the file and line. Verify with a fixture test for each scenario of the requirement "Deprecation tags carry a version", and with one that shows an accepted entry does not cover the failure.
+- [x] 4.3 Rewrite the report as in the design: removals and changes in separate sections, and only the guidance that applies. Verify with exact-output tests for a removal without a deprecation, a removal with a floor that is too low, a type change, and all of them together.
+- [x] 4.4 Update `packages/api-baseline/README.md`:
   - how to deprecate and remove an item, that the pull request that removes it raises the floor, and which version to name when there is no replacement (the release that deprecates it);
   - the comment form for union members, and that editors do not show it, so a changeset has to announce it;
   - that a derived union has to be written out, and that a field of an inferred Zod schema needs a named shape, before a member can be deprecated;
@@ -44,7 +44,7 @@
   - "Not covered": remove the optional field of an inline type, and add literal unions written inline in a field.
 
   Add to `RELEASING.md` that a removal of plugin API raises `PLUGIN_MIN_SUPPORTED_VERSION` in the same pull request. Verify `pnpm format:check` passes.
-- [ ] 4.5 Verify `pnpm exec turbo run lint typecheck test --filter @abinest/api-baseline` passes, and that `api:check` passes for both unchanged SDKs with empty accepted lists.
+- [x] 4.5 Verify `pnpm exec turbo run lint typecheck test --filter @abinest/api-baseline` passes, and that `api:check` passes for both unchanged SDKs with empty accepted lists.
 
 ## 5. Slot ids
 

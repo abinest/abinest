@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import ts from "typescript";
 
 import { assertExport, moduleExports, type Assertion } from "./assertions.js";
+import { findInvalidTags, type InvalidTag } from "./deprecation-tags.js";
 import { dropDeclarations } from "./drop-declarations.js";
 import { ApiBaselineError } from "./errors.js";
 import { toImportPath } from "./import-path.js";
@@ -18,6 +19,7 @@ export interface Comparison {
   removals: readonly Removal[];
   /** The compiler's reasons for other differences, by export name. */
   changes: ReadonlyMap<string, readonly string[]>;
+  invalidTags: readonly InvalidTag[];
 }
 
 export interface ComparedPaths {
@@ -25,12 +27,15 @@ export interface ComparedPaths {
   dir: string;
   baselineEntry: string;
   currentEntry: string;
+  /** Directories with the declarations of the package's workspace dependencies. */
+  dependencyDirs: readonly string[];
 }
 
 export function compareDeclarations({
   dir,
   baselineEntry,
   currentEntry,
+  dependencyDirs,
 }: ComparedPaths): Comparison {
   const options = readCompilerOptions(dir);
   const baselineDir = dirname(baselineEntry);
@@ -89,7 +94,12 @@ export function compareDeclarations({
       assertion.note ? `${assertion.note} ${reason}` : reason,
     ]);
   }
-  return { exportNames: new Set(baseline.keys()), removals, changes };
+  return {
+    exportNames: new Set(baseline.keys()),
+    removals,
+    changes,
+    invalidTags: findInvalidTags(original, dir, [currentDir, ...dependencyDirs]),
+  };
 }
 
 /** Leaves only differences that are not removals for the assertions to find. */

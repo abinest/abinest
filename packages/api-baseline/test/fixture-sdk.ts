@@ -52,6 +52,7 @@ export function compare(t: TestContext, baseline: Declarations, current: Declara
     dir,
     baselineEntry: join(dir, "api-baseline/types/index.d.ts"),
     currentEntry: join(dir, "dist/index.d.ts"),
+    dependencyDirs: [],
   });
 }
 

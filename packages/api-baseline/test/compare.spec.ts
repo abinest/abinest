@@ -113,7 +113,7 @@ describe("compareDeclarations", () => {
     writeFixture(contracts, { "dist/index.d.ts": user("id: string") });
     assert.match(
       checkBaseline({ dir: sdk, minSupportedVersion: "0.2.0" }) ?? "",
-      /PluginUser\.name removed/,
+      /PluginUser\.name: not deprecated/,
     );
   });
 });

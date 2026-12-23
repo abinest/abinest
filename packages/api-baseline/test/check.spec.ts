@@ -1,20 +1,23 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 
 import { checkBaseline } from "../src/check.js";
 import { API_BASELINE_USAGE, runApiBaseline } from "../src/cli.js";
+import { updateBaseline } from "../src/update.js";
 
+import { linkDependency, tempDir, writeFixture } from "./fixture-package.js";
 import { check, writeSdk, type FixtureSdk } from "./fixture-sdk.js";
 
 const BASELINE = "export interface Room { id: string; kind: string }\nexport type Id = string;\n";
-const BROKEN = "export interface Room { id: string }\nexport type Id = string;\n";
+const CHANGED =
+  "export interface Room { id: string; kind: string | null }\nexport type Id = string;\n";
 
 function withAccepted(accepted: object[]): FixtureSdk {
   return {
     baseline: BASELINE,
-    current: BROKEN,
+    current: CHANGED,
     files: { "api-baseline/accepted.json": accepted },
   };
 }
@@ -28,9 +31,55 @@ function withPeers(recorded: object | undefined, current: object): FixtureSdk {
   };
 }
 
+function section(report: string | null, title: string): string[] {
+  const lines = (report ?? "").split("\n");
+  const start = lines.indexOf(`${title}:`);
+  return start === -1 ? [] : lines.slice(start + 1, lines.indexOf("", start));
+}
+
 describe("accepted.json", () => {
   it("exempts a listed export", (t) => {
     assert.equal(check(t, withAccepted([{ export: "Room", reason: "kind was never set" }])), null);
+  });
+
+  it("exempts a widened union inside a listed export", (t) => {
+    const room = (kinds: string): string =>
+      `type Kind = ${kinds};\nexport interface Room { kind: Kind }\nexport {};\n`;
+    const sdk = {
+      baseline: room('"CHAT" | "GROUP"'),
+      current: room('"CHAT" | "GROUP" | "PLUGIN"'),
+    };
+    assert.match(check(t, sdk) ?? "", /^ {2}Room$/m);
+    const accepted = [{ export: "Room", reason: "plugins ignore unknown kinds" }];
+    assert.equal(check(t, { ...sdk, files: { "api-baseline/accepted.json": accepted } }), null);
+  });
+
+  it("never covers a removal", (t) => {
+    const baseline = `
+export declare function escapeText(text: string): string;
+export type Method = "GET" | "PATCH";
+export declare const SLOTS: readonly ["header", "footer"];
+export interface AppCtx { users: { get(): string; search(): string }; name: string }
+`;
+    const listed = ["escapeText", "Method", "SLOTS", "AppCtx"];
+    const report = check(t, {
+      baseline,
+      current: `
+export type Method = "GET";
+export declare const SLOTS: readonly ["header"];
+export interface AppCtx { users: { get(): string }; name: string | null }
+`,
+      files: {
+        "api-baseline/accepted.json": listed.map((name) => ({ export: name, reason: "unused" })),
+      },
+    });
+    assert.deepEqual(section(report, "Removed"), [
+      "  escapeText: not deprecated in the last release",
+      '  Method "PATCH": not deprecated in the last release',
+      "  AppCtx.users.search: not deprecated in the last release",
+      '  SLOTS "footer": not deprecated in the last release',
+    ]);
+    assert.doesNotMatch(report ?? "", /^Changed/m);
   });
 
   it("allows an entry for an export that passes, without exempting others", (t) => {
@@ -73,7 +122,7 @@ describe("peer dependencies", () => {
     );
     assert.match(
       report ?? "",
-      /peerDependencies\n {4}icons: added as "\^2\.0\.0"\n {4}ui: removed\n {4}vue: "\^3\.5\.0" is now "\^3\.6\.0"\n/,
+      /^Changed peerDependencies:\n {2}icons: added as "\^2\.0\.0"\n {2}ui: removed\n {2}vue: "\^3\.5\.0" is now "\^3\.6\.0"\n/m,
     );
   });
 
@@ -137,11 +186,11 @@ export declare enum Kind {
     const report = check(t, { baseline: app(deprecated("0.4.0", SEARCH)), current: app("") });
     assert.match(
       report ?? "",
-      /AppCtx\.users\.search removed: deprecated since 0\.4\.0, but the minimum supported version is 0\.2\.0/,
+      /AppCtx\.users\.search: deprecated since 0\.4\.0, but the minimum supported version is 0\.2\.0/,
     );
     assert.match(
       report ?? "",
-      /PLUGIN_MIN_SUPPORTED_VERSION in\n@abinest\/contracts to at least 0\.4\.0\./,
+      /PLUGIN_MIN_SUPPORTED_VERSION in @abinest\/contracts to at least 0\.4\.0 /,
     );
   });
 
@@ -154,7 +203,7 @@ export interface Room {
 }
 `;
     const report = check(t, { baseline: room, current: "export interface Room { id: string }\n" });
-    assert.match(report ?? "", /at least 0\.10\.0\./);
+    assert.match(report ?? "", /at least 0\.10\.0 /);
     assert.doesNotMatch(report ?? "", /at least 0\.9\.0/);
   });
 
@@ -164,7 +213,7 @@ export interface Room {
       current: app(""),
       minSupportedVersion: "1.0.0",
     });
-    assert.match(report ?? "", /AppCtx\.users\.search removed: not deprecated in the last release/);
+    assert.match(report ?? "", /AppCtx\.users\.search: not deprecated in the last release/);
     assert.doesNotMatch(report ?? "", /PLUGIN_MIN_SUPPORTED_VERSION/);
   });
 
@@ -179,7 +228,7 @@ export interface AppCtx {
       current: ctx(""),
       minSupportedVersion: "0.4.0",
     });
-    assert.match(report ?? "", /AppCtx\.users\.search removed: not deprecated/);
+    assert.match(report ?? "", /AppCtx\.users\.search: not deprecated/);
   });
 
   it("fails a deprecated function that changes instead of going away", (t) => {
@@ -221,7 +270,7 @@ export interface AppCtx { users: { get(): Promise<User | null> } }
     assert.equal(checkBaseline({ dir, minSupportedVersion: "0.4.0" }), null);
     assert.match(
       checkBaseline({ dir, minSupportedVersion: "0.2.0" }) ?? "",
-      /PluginUser\.email removed: deprecated since 0\.4\.0/,
+      /PluginUser\.email: deprecated since 0\.4\.0/,
     );
   });
 });
@@ -245,7 +294,7 @@ export interface AppCtx { register: (route: Route) => void }
     ]) {
       const sdk = { baseline: routes(tagged), current: routes('"GET" | "DELETE"') };
       assert.equal(check(t, { ...sdk, minSupportedVersion: "0.4.0" }), null);
-      assert.match(check(t, sdk) ?? "", /Method "PATCH" removed: deprecated since 0\.4\.0/);
+      assert.match(check(t, sdk) ?? "", /Method "PATCH": deprecated since 0\.4\.0/);
     }
   });
 
@@ -267,7 +316,7 @@ export interface AppCtx { register: (route: Route) => void }
         current: routes(current),
         minSupportedVersion: "0.4.0",
       });
-      assert.match(report ?? "", new RegExp(`Method "${removed}" removed: not deprecated`));
+      assert.match(report ?? "", new RegExp(`Method "${removed}": not deprecated`));
     }
   });
 
@@ -277,7 +326,7 @@ export interface AppCtx { register: (route: Route) => void }
       current: routes('"GET" | "PATCH"'),
       minSupportedVersion: "0.4.0",
     });
-    assert.match(report ?? "", /Method "DELETE" removed: not deprecated/);
+    assert.match(report ?? "", /Method "DELETE": not deprecated/);
   });
 
   it("fails a member of a derived union or of a constant tuple", (t) => {
@@ -294,7 +343,7 @@ export {};
       minSupportedVersion: "0.4.0",
     });
     for (const path of ['SLOTS "footer"', 'Slot "footer"', 'Status "closed"']) {
-      assert.match(report ?? "", new RegExp(`${path} removed: not deprecated in the last release`));
+      assert.match(report ?? "", new RegExp(`${path}: not deprecated in the last release`));
     }
   });
 
@@ -302,6 +351,115 @@ export {};
     const alias = (method: string): string => `${routes(method)}export type Verb = Method;\n`;
     const sdk = { baseline: alias(TAGGED), current: alias('"GET" | "DELETE"') };
     assert.equal(check(t, { ...sdk, minSupportedVersion: "0.4.0" }), null);
+  });
+});
+
+describe("deprecation tags", () => {
+  const tagged = (tag: string): string =>
+    `/** ${tag} */\nexport declare function escapeText(text: string): string;\n`;
+  const invalid = (report: string | null): string[] =>
+    section(report, "Deprecated without a version");
+
+  function checkTag(t: TestContext, tag: string, accepted: object[] = []): string[] {
+    return invalid(
+      check(t, {
+        baseline: "export declare function escapeText(text: string): string;\n",
+        current: tagged(tag),
+        files: { "api-baseline/accepted.json": accepted },
+      }),
+    );
+  }
+
+  it("accepts a tag that starts with a version", (t) => {
+    const baseline = "export declare function escapeText(text: string): string;\n";
+    for (const tag of ["@deprecated 0.4.0 Use fooTo.", "@deprecated 0.4.0"]) {
+      assert.equal(check(t, { baseline, current: tagged(tag) }), null);
+    }
+  });
+
+  it("rejects a missing or incomplete version", (t) => {
+    for (const tag of [
+      "@deprecated",
+      "@deprecated Use fooTo.",
+      "@deprecated 0.4 Use fooTo.",
+      "@deprecated v0.4.0 Use fooTo.",
+      "@deprecated 0.4.0-beta Use fooTo.",
+    ]) {
+      assert.deepEqual(checkTag(t, tag), [`  dist/index.d.ts:1: ${tag}`]);
+    }
+  });
+
+  it("is not covered by an accepted entry", (t) => {
+    assert.deepEqual(
+      checkTag(t, "@deprecated Use fooTo.", [{ export: "escapeText", reason: "unused" }]),
+      ["  dist/index.d.ts:1: @deprecated Use fooTo."],
+    );
+  });
+
+  it("finds tags of nested members, export specifiers and union members once", (t) => {
+    const report = check(t, {
+      baseline: "export {};\n",
+      current: {
+        "index.d.ts": `export {
+  /** @deprecated */
+  a,
+} from "./values.js";
+export interface Ctx {
+  users: {
+    /** @deprecated Use get. */
+    search(query: string): string;
+  };
+}
+export type Method = "GET"
+/**
+ * Partial update.
+ *
+ * @deprecated Use PUT.
+ */
+ | "PATCH" | /** @deprecated 0.4.0 Use PUT. */ "DELETE" | /** @deprecated 0.4 */ "HEAD";
+`,
+        "values.d.ts": "export declare const a: string;\n",
+      },
+    });
+    assert.deepEqual(invalid(report), [
+      "  dist/index.d.ts:2: @deprecated",
+      "  dist/index.d.ts:7: @deprecated Use get.",
+      "  dist/index.d.ts:15: @deprecated Use PUT.",
+      "  dist/index.d.ts:17: @deprecated 0.4",
+    ]);
+  });
+
+  it("checks the workspace dependencies that the package loads, but no library", (t) => {
+    const root = tempDir(t);
+    const contracts = writeFixture(join(root, "contracts"), {
+      "package.json": { name: "@x/contracts", types: "./dist/index.d.ts" },
+      "dist/index.d.ts": 'export type { User } from "./user.js";\n',
+      "dist/user.d.ts":
+        "export interface User {\n  id: string;\n  /** @deprecated Use id. */\n  key: string;\n}\n",
+      "dist/unused.d.ts": "/** @deprecated */\nexport declare const unused: string;\n",
+    });
+    const sdk = writeFixture(join(root, "sdk"), {
+      "package.json": {
+        name: "@x/sdk",
+        types: "./dist/index.d.ts",
+        dependencies: { "@x/contracts": "workspace:*" },
+      },
+      "tsconfig.json": {
+        compilerOptions: { module: "NodeNext", strict: true, types: [] },
+        include: ["src"],
+      },
+      "src/index.ts": "export {};\n",
+      "node_modules/ui/package.json": { name: "ui", types: "./index.d.ts" },
+      "node_modules/ui/index.d.ts":
+        "/** @deprecated Use Ref. */\nexport interface Component { render: () => string }\n",
+      "dist/index.d.ts":
+        'export type { User } from "@x/contracts";\nexport type { Component } from "ui";\n',
+    });
+    linkDependency(sdk, "@x/contracts", contracts);
+    updateBaseline(sdk);
+    assert.deepEqual(invalid(checkBaseline({ dir: sdk, minSupportedVersion: "0.2.0" })), [
+      "  ../contracts/dist/user.d.ts:3: @deprecated Use id.",
+    ]);
   });
 });
 
@@ -322,37 +480,114 @@ describe("check command", () => {
     assert.deepEqual(run(dir, ["check", "--from", "."]), { code: 1, written: API_BASELINE_USAGE });
   });
 
-  it("prints each failing export, the reason and how to resolve it", (t) => {
-    const dir = writeSdk(t, {
-      baseline: BASELINE,
-      current: "export interface Room { id: string | null }\n",
-      manifest: { peerDependencies: { vue: "^3.5.0" } },
-    });
-    const { code, written } = run(dir, ["check"]);
+  const ROOM = `
+export interface Room {
+  id: string;
+  kind: string;
+  /** @deprecated 0.4.0 Use id. */
+  key: string;
+}
+`;
+  const REGENERATE =
+    "Do not regenerate the baseline in a pull request: that hides the break. A release does it.\n";
+
+  function report(t: TestContext, sdk: FixtureSdk): string {
+    const { code, written } = run(writeSdk(t, sdk), ["check"]);
     assert.equal(code, 1);
+    return written;
+  }
+
+  it("explains a removal without a deprecation", (t) => {
     assert.equal(
-      written,
+      report(t, { baseline: ROOM, current: ROOM.replace("  kind: string;\n", "") }),
       `@x/sdk does not match its last release.
 
+Removed:
+  Room.kind: not deprecated in the last release
+
+Restore an item that was not deprecated, or follow the deprecation policy: deprecate it now
+and remove it in a later release.
+An entry in api-baseline/accepted.json does not cover a removal.
+${REGENERATE}`,
+    );
+  });
+
+  it("explains a removal that needs a higher floor", (t) => {
+    assert.equal(
+      report(t, { baseline: ROOM, current: ROOM.replace("  key: string;\n", "") }),
+      `@x/sdk does not match its last release.
+
+Removed:
+  Room.key: deprecated since 0.4.0, but the minimum supported version is 0.2.0
+
+Raise PLUGIN_MIN_SUPPORTED_VERSION in @abinest/contracts to at least 0.4.0 to remove the
+deprecated items.
+An entry in api-baseline/accepted.json does not cover a removal.
+${REGENERATE}`,
+    );
+  });
+
+  it("explains a type change", (t) => {
+    assert.equal(
+      report(t, { baseline: ROOM, current: ROOM.replace("kind: string", "kind: string | null") }),
+      `@x/sdk does not match its last release.
+
+Changed:
+  Room
+    Type 'current.Room' does not satisfy the constraint 'baseline.Room'.
+      Types of property 'kind' are incompatible.
+        Type 'string | null' is not assignable to type 'string'.
+          Type 'null' is not assignable to type 'string'.
+
+Restore the changed exports. If existing plugins keep working, add the export with a reason
+to api-baseline/accepted.json.
+${REGENERATE}`,
+    );
+  });
+
+  it("puts every kind of failure in its own section", (t) => {
+    assert.equal(
+      report(t, {
+        baseline: `${ROOM}export type Id = string;\n`,
+        current: `
+export interface Room {
+  /** @deprecated Use name. */
+  id: string | null;
+}
+`,
+        manifest: { peerDependencies: { vue: "^3.5.0" } },
+      }),
+      `@x/sdk does not match its last release.
+
+Removed:
+  Room.kind: not deprecated in the last release
+  Room.key: deprecated since 0.4.0, but the minimum supported version is 0.2.0
+  Id: not deprecated in the last release
+
+Changed:
   Room
     Type 'current.Room' does not satisfy the constraint 'baseline.Room'.
       Types of property 'id' are incompatible.
         Type 'string | null' is not assignable to type 'string'.
           Type 'null' is not assignable to type 'string'.
-    Room.kind removed: not deprecated in the last release
 
-  Id
-    Id removed: not deprecated in the last release
+Deprecated without a version:
+  dist/index.d.ts:3: @deprecated Use name.
 
-  peerDependencies
-    vue: added as "^3.5.0"
+Changed peerDependencies:
+  vue: added as "^3.5.0"
 
-Restore the listed exports, or remove them under the deprecation policy: deprecate in one
-release, remove in a later one. If existing plugins keep working, add the export with a
-reason to api-baseline/accepted.json.
+Restore an item that was not deprecated, or follow the deprecation policy: deprecate it now
+and remove it in a later release.
+Raise PLUGIN_MIN_SUPPORTED_VERSION in @abinest/contracts to at least 0.4.0 to remove the
+deprecated items.
+An entry in api-baseline/accepted.json does not cover a removal.
+Restore the changed exports. If existing plugins keep working, add the export with a reason
+to api-baseline/accepted.json.
+Start the text of each @deprecated tag with the release that introduced the replacement, such
+as 0.4.0. Without a replacement, name the release that deprecates the item.
 If the peer dependency change is intended, update api-baseline/peer-dependencies.json.
-Do not regenerate the baseline in a pull request: that hides the break. A release does it.
-`,
+${REGENERATE}`,
     );
   });
 });
